@@ -1,0 +1,228 @@
+# Light of Huedot: Apple signing, store uploads and store listings.
+# Certificates and profiles are kept by match in the storage repository (Matchfile).
+# Owner, on their Mac: `bundle exec fastlane certs` creates what is missing. CI only reads.
+# Credentials come from the environment, see fastlane/SIGNING.md.
+default_platform(:ios)
+
+APP_ID = "com.xfreebird.lightofhuedot"              # the iOS and the Mac app: one App Store record
+WIDGETS_ID = "com.xfreebird.lightofhuedot.widgets"  # the iOS extension that holds the Live Activity
+IOS_IDS = [APP_ID, WIDGETS_ID]
+ANDROID_PACKAGE = "com.xfreebird.lightofhuedot"
+# Absolute paths: lanes run inside fastlane/, the actions they call run in the folder above it.
+FASTLANE_DIR = File.expand_path(__dir__)
+ROOT = File.expand_path("..", FASTLANE_DIR)
+PROJECT = File.join(ROOT, "ios", "LightOfDot.xcodeproj")
+APPLE_METADATA = File.join(FASTLANE_DIR, "metadata", "apple")
+ANDROID_METADATA = File.join(FASTLANE_DIR, "metadata", "android")
+
+# The build number is a whole number; marketing versions stay x.y.z.
+def integer_build_number
+  value = ENV.fetch("BUILD_NUMBER", "1")
+  UI.user_error!("BUILD_NUMBER must be a positive whole number") unless value.match?(/\A[1-9][0-9]*\z/)
+  value
+end
+
+# App Store Connect API key: ASC_KEY_ID + ASC_ISSUER_ID + (ASC_KEY_P8 content | ASC_KEY_PATH file).
+def asc_key
+  app_store_connect_api_key(
+    key_id: ENV.fetch("ASC_KEY_ID"),
+    issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+    key_content: ENV["ASC_KEY_P8"],
+    key_filepath: ENV["ASC_KEY_PATH"],
+    in_house: false
+  )
+end
+
+# An archive signs with a keychain other than the login keychain when SIGNING_KEYCHAIN names one.
+def keychain_args
+  ENV["SIGNING_KEYCHAIN"].to_s.empty? ? "" : " OTHER_CODE_SIGN_FLAGS=\"--keychain #{ENV.fetch('SIGNING_KEYCHAIN')}\""
+end
+
+# Runs the block with manual signing written into the project, and puts the project file back afterwards.
+def with_manual_signing(settings)
+  pbxproj = File.join(PROJECT, "project.pbxproj")
+  original = File.read(pbxproj)
+  begin
+    settings.each do |target, (team, profile)|
+      # Per target: overrides on the command line would reach every target of the scheme.
+      update_code_signing_settings(path: PROJECT, use_automatic_signing: false, targets: [target],
+                                   build_configurations: ["Release"], team_id: team, profile_name: profile,
+                                   code_sign_identity: "Apple Distribution")
+    end
+    yield
+  ensure
+    File.write(pbxproj, original)   # never leave manual signing in the committed project
+  end
+end
+
+desc "Register the App IDs of the app and of its widget extension (does nothing when they exist)"
+lane :register_ids do
+  Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(hash: asc_key)
+  # UNIVERSAL: the same identifier serves the iOS and the Mac app.
+  { APP_ID => ["Light of Huedot", "UNIVERSAL"],
+    WIDGETS_ID => ["Light of Huedot Widgets", Spaceship::ConnectAPI::Platform::IOS] }.each do |identifier, (name, platform)|
+    if Spaceship::ConnectAPI::BundleId.find(identifier)
+      UI.message("#{identifier} already registered")
+    else
+      Spaceship::ConnectAPI::BundleId.create(name: name, identifier: identifier, platform: platform)
+      UI.success("Registered #{identifier}")
+    end
+  end
+end
+
+desc "Create what is missing (owner, on their Mac): App IDs, certificates and profiles for iOS and macOS. force:true renews the profiles"
+lane :certs do |options|
+  UI.user_error!("certs writes to the storage repository; CI only reads (ios_release, mac_release)") if is_ci
+  register_ids
+  key = asc_key
+  refresh = options[:force].to_s == "true"
+  match(type: "appstore", platform: "ios", app_identifier: IOS_IDS, api_key: key, readonly: false, force: refresh)
+  match(type: "development", platform: "ios", app_identifier: IOS_IDS, api_key: key, readonly: false, force: refresh)
+  # The Mac App Store wants the app signed with Apple Distribution and the package with the installer certificate.
+  match(type: "appstore", platform: "macos", app_identifier: APP_ID, api_key: key, readonly: false, force: refresh,
+        additional_cert_types: ["mac_installer_distribution"])
+end
+
+desc "iOS: archive, export the App Store IPA into dist/ios, upload to TestFlight in CI (upload:true|false)"
+lane :ios_release do |options|
+  setup_ci if is_ci
+  key = asc_key
+  match(type: "appstore", platform: "ios", app_identifier: IOS_IDS, api_key: key, readonly: true)
+  team = ENV.fetch("sigh_#{APP_ID}_appstore_team-id")
+  profile = ENV.fetch("sigh_#{APP_ID}_appstore_profile-name")
+  widgets_profile = ENV.fetch("sigh_#{WIDGETS_ID}_appstore_profile-name")
+  out = File.join(ROOT, "dist", "ios")
+  with_manual_signing("LightOfDot" => [team, profile], "LightOfDotWidgets" => [team, widgets_profile]) do
+    version = get_version_number(xcodeproj: PROJECT, target: "LightOfDot", configuration: "Release")
+    # The project also has a Mac app: name the platform, or the export takes the Mac method.
+    build_app(project: PROJECT, scheme: "LightOfDot", configuration: "Release", destination: "generic/platform=iOS",
+              sdk: "iphoneos", export_team_id: team, output_directory: out,
+              archive_path: File.join(out, "LightOfHuedot-iOS.xcarchive"),
+              export_method: "app-store",
+              export_options: { provisioningProfiles: { APP_ID => profile, WIDGETS_ID => widgets_profile } },
+              output_name: "LightOfHuedot-#{version}.ipa", clean: true,
+              xcargs: "CURRENT_PROJECT_VERSION=#{integer_build_number}#{keychain_args}")
+    upload = options.key?(:upload) ? options[:upload].to_s != "false" : is_ci
+    if upload
+      # Returns once App Store Connect has the binary; processing goes on at Apple. Nothing is sent to review.
+      upload_to_testflight(api_key: key, ipa: File.join(out, "LightOfHuedot-#{version}.ipa"),
+                           app_identifier: APP_ID, app_platform: "ios",
+                           skip_waiting_for_build_processing: true, skip_submission: true)
+    end
+  end
+end
+
+desc "macOS: archive, export the Mac App Store package into dist/macos, upload to TestFlight in CI (upload:true|false)"
+lane :mac_release do |options|
+  setup_ci if is_ci
+  key = asc_key
+  match(type: "appstore", platform: "macos", app_identifier: APP_ID, api_key: key, readonly: true,
+        additional_cert_types: ["mac_installer_distribution"])
+  team = ENV.fetch("sigh_#{APP_ID}_appstore_macos_team-id")
+  profile = ENV.fetch("sigh_#{APP_ID}_appstore_macos_profile-name")
+  out = File.join(ROOT, "dist", "macos")
+  with_manual_signing("LightOfDotMac" => [team, profile]) do
+    version = get_version_number(xcodeproj: PROJECT, target: "LightOfDotMac", configuration: "Release")
+    build_mac_app(project: PROJECT, scheme: "LightOfDotMac", configuration: "Release",
+                  destination: "generic/platform=macOS", output_directory: out,
+                  archive_path: File.join(out, "LightOfHuedot-macOS.xcarchive"),
+                  output_name: "LightOfHuedot-#{version}", clean: true,
+                  export_method: "app-store", export_team_id: team,
+                  export_options: { signingStyle: "manual", provisioningProfiles: { APP_ID => profile },
+                                    signingCertificate: "Apple Distribution",
+                                    installerSigningCertificate: "3rd Party Mac Developer Installer" },
+                  xcargs: "CURRENT_PROJECT_VERSION=#{integer_build_number}#{keychain_args}")
+    package = File.join(out, "LightOfHuedot-#{version}.pkg")
+    sh("pkgutil", "--check-signature", package)
+    upload = options.key?(:upload) ? options[:upload].to_s != "false" : is_ci
+    if upload
+      upload_to_testflight(api_key: key, pkg: package, app_identifier: APP_ID, app_platform: "osx",
+                           skip_waiting_for_build_processing: true, skip_submission: true)
+    end
+  end
+end
+
+desc "App Store: send the texts, categories, age rating and screenshots in fastlane/metadata/apple and fastlane/screenshots (platform:ios|osx, screenshots:false). No binary, nothing submitted"
+lane :apple_metadata do |options|
+  platform = (options[:platform] || "ios").to_s
+  version = get_version_number(xcodeproj: PROJECT, target: platform == "osx" ? "LightOfDotMac" : "LightOfDot",
+                               configuration: "Release")
+  upload_to_app_store(api_key: asc_key, app_identifier: APP_ID, platform: platform, app_version: version,
+                      metadata_path: APPLE_METADATA,
+                      screenshots_path: File.join(FASTLANE_DIR, "screenshots", platform == "osx" ? "mac" : "ios"),
+                      app_rating_config_path: File.join(APPLE_METADATA, "app_rating.json"),
+                      price_tier: 0,   # free
+                      skip_binary_upload: true, skip_screenshots: options[:screenshots].to_s == "false",
+                      overwrite_screenshots: true, submit_for_review: false, automatic_release: false,
+                      force: true, run_precheck_before_submit: false)
+end
+
+desc "Google Play: upload the signed bundle at AAB_PATH to a track as a draft (track:internal by default)"
+lane :android_upload do |options|
+  bundle = File.expand_path(ENV.fetch("AAB_PATH"))
+  UI.user_error!("No bundle at #{bundle}") unless File.exist?(bundle)
+  upload_to_play_store(package_name: ANDROID_PACKAGE, json_key_data: ENV.fetch("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"),
+                       aab: bundle, track: (options[:track] || "internal").to_s,
+                       release_status: (options[:status] || "draft").to_s,
+                       skip_upload_metadata: true, skip_upload_images: true, skip_upload_screenshots: true,
+                       skip_upload_changelogs: true)
+end
+
+desc "Google Play: send the listing texts and pictures in fastlane/metadata/android (images:false leaves the pictures). No bundle, no track changes"
+lane :android_metadata do |options|
+  # Talks to the listing directly: upload_to_play_store wants a release in a track before it touches a listing.
+  require "supply"
+  Supply.config = FastlaneCore::Configuration.create(Supply::Options.available_options, {
+    package_name: ANDROID_PACKAGE, json_key_data: ENV.fetch("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON")
+  })
+  client = Supply::Client.make_from_config
+  client.begin_edit(package_name: ANDROID_PACKAGE)
+  begin
+    Dir.children(ANDROID_METADATA).sort.each do |language|
+      folder = File.join(ANDROID_METADATA, language)
+      next unless File.directory?(folder)
+      text = lambda { |name| File.exist?(File.join(folder, name)) ? File.read(File.join(folder, name)).strip : nil }
+      client.update_listing_for_language(language: language, title: text.call("title.txt"),
+                                         short_description: text.call("short_description.txt"),
+                                         full_description: text.call("full_description.txt"), video: text.call("video.txt"))
+      UI.message("#{language}: texts")
+      next if options[:images].to_s == "false"
+      # One picture: images/icon.png. Several: images/phoneScreenshots/1.png, 2.png …, shown in that order.
+      %w[icon featureGraphic].each do |type|
+        picture = Dir[File.join(folder, "images", "#{type}.{png,jpg}")].first
+        next unless picture
+        client.upload_image(image_path: picture, image_type: type, language: language)
+        UI.message("#{language}: #{type}")
+      end
+      %w[phoneScreenshots sevenInchScreenshots tenInchScreenshots].each do |type|
+        pictures = Dir[File.join(folder, "images", type, "*.{png,jpg}")].sort
+        next if pictures.empty?
+        client.clear_screenshots(image_type: type, language: language)
+        pictures.each { |picture| client.upload_image(image_path: picture, image_type: type, language: language) }
+        UI.message("#{language}: #{pictures.length} #{type}")
+      end
+    end
+    begin
+      # Never let a listing change start or cancel a review by itself.
+      client.client.commit_edit(client.current_package_name, client.current_edit.id,
+                                changes_not_sent_for_review: true, changes_in_review_behavior: "ERROR_IF_IN_REVIEW")
+    rescue Google::Apis::ClientError => error
+      # An app that has never been published refuses the parameter; nothing can be sent for review there anyway.
+      details = "#{error.message} #{error.body}"
+      UI.message("Play refused the first commit form: #{details.gsub(/\s+/, ' ')[0, 300]}")
+      raise unless details.include?("changesNotSentForReview must not be set")
+      begin
+        client.client.commit_edit(client.current_package_name, client.current_edit.id,
+                                  changes_in_review_behavior: "ERROR_IF_IN_REVIEW")
+      rescue Google::Apis::ClientError => second
+        UI.user_error!("Play refused the listing: #{second.message} #{second.body.to_s.gsub(/\s+/, ' ')[0, 400]}")
+      end
+    end
+    client.current_edit = nil
+    client.current_package_name = nil
+    UI.success("Listing saved; nothing was sent for review")
+  rescue
+    client.abort_current_edit if client.current_edit
+    raise
+  end
+end

@@ -1,0 +1,5 @@
+# Credentials come only from the environment (App Store Connect API key: ASC_KEY_ID, ASC_ISSUER_ID,
+# ASC_KEY_P8 or ASC_KEY_PATH); nothing secret lives in git. See SIGNING.md.
+app_identifier("com.xfreebird.lightofhuedot")
+team_id(ENV["APPLE_TEAM_ID"]) if ENV["APPLE_TEAM_ID"]
+package_name("com.xfreebird.lightofhuedot")

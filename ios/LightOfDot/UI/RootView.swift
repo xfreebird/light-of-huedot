@@ -1,0 +1,96 @@
+import SwiftUI
+
+/// Where a tap on the home screen can lead.
+enum Route: Hashable {
+    case show(String)
+    case settings
+    /// The editor, for the custom show with this id or, with nil, for a new one.
+    case editor(String?)
+    /// Asking the assistant on the device for a show in plain words.
+    case assistant
+}
+
+struct RootView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        @Bindable var model = model
+        Group {
+            switch model.phase {
+            case .launching:
+                LaunchView()
+            case .onboarding:
+                NavigationStack {
+                    ConnectView()
+                }
+            case .ready:
+                NavigationStack(path: $model.path) {
+                    HomeView()
+                        .navigationDestination(for: Route.self) { route in
+                            switch route {
+                            case .show(let id):
+                                ShowRoute(id: id)
+                            case .settings:
+                                SettingsView()
+                            case .editor(let id):
+                                EditorView(showID: id)
+                            case .assistant:
+                                AssistantView()
+                            }
+                        }
+                }
+            }
+        }
+        .tint(Theme.accent)
+        #if os(iOS)
+        // For the first frame; the windows themselves are set right after (see Platform.apply).
+        .preferredColorScheme(model.appearance.colorScheme)
+        .onAppear { Platform.apply(model.appearance) }
+        #endif
+        .task {
+            await model.bootstrap()
+        }
+        .onOpenURL { url in
+            // A tap on the Live Activity (iOS), or a link from elsewhere: it opens a show, it never starts one.
+            guard let id = DeepLink.showID(from: url) else { return }
+            Task { _ = await model.reveal(showID: id) }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // A Mac does not suspend an app behind other windows, so a show carries on there.
+            guard !Platform.playsInBackground else { return }
+            switch phase {
+            case .active: model.setForeground(true)
+            case .background: model.setForeground(false)
+            default: break
+            }
+        }
+        #if os(macOS)
+        // A link opens in the window that is there; without this a Mac would make a second one for it.
+        .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+        #endif
+    }
+}
+
+/// Looks a show up when the screen is drawn, so a show edited in the meantime appears as it is now.
+private struct ShowRoute: View {
+    @Environment(AppModel.self) private var model
+    let id: String
+
+    var body: some View {
+        if let config = model.show(id: id) {
+            ShowView(config: config)
+        } else {
+            Theme.background.ignoresSafeArea()
+        }
+    }
+}
+
+private struct LaunchView: View {
+    var body: some View {
+        ZStack {
+            Theme.background.ignoresSafeArea()
+            BrandDot(size: 28, pulsing: true)
+        }
+    }
+}

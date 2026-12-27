@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    "instructions" is read by an assistant's model and is not shown to the user, so it is written here in
+    English. "displayDescription" is shown to the user.
+-->
+<AppFunctionAppMetadata xmlns:appfn="http://schemas.android.com/apk/res-auto"
+    appfn:displayDescription="@string/app_functions_description"
+    appfn:instructions="Light of Huedot plays animated light shows on the user's Philips Hue lights. Use listShows to find a show and its id, playShow to start one, stopShow to end it, getPlayingShow to see what is playing, and setShowBrightness to make a show dimmer or brighter. A show can only be started while the app is open on screen: when playShow returns started false with openApp, launch openApp, which opens the app and starts the show. Shows whose containsFlashes is true have sudden flashes of light; mention that before playing one unless the user asked for that show by name. Never say that a show is playing unless playShow returned started true." />

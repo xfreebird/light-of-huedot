@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The shortcut that is always under the app's icon. The shows played most recently are added while the app
+    runs; see assistant/ShowShortcuts.kt.
+-->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_stop"
+        android:shortcutId="stop-show"
+        android:shortcutLongLabel="@string/shortcut_stop_long_label"
+        android:shortcutShortLabel="@string/shortcut_stop_short_label">
+        <intent
+            android:action="com.lightofdot.app.action.STOP_SHOW"
+            android:targetClass="com.lightofdot.app.assistant.ShortcutActivity"
+            android:targetPackage="com.xfreebird.lightofhuedot" />
+    </shortcut>
+</shortcuts>

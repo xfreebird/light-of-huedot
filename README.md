@@ -1,0 +1,424 @@
+# Light of Huedot
+
+Light shows for Philips Hue lights. Three native apps that behave the same way:
+
+- `ios/`: Swift and SwiftUI, one Xcode project with two apps built from the same code:
+  - iOS 17 or later (iPhone, iPhone Duo and iPad)
+  - macOS 14 or later
+- `android/`: Kotlin and Jetpack Compose (Android 8.0 or later; phones, foldables, tablets and resizable
+  windows)
+
+Each app finds the Hue Bridge on the local network, pairs with it once (you press the button on the bridge),
+and then plays one of seventeen built-in shows, or a show you made yourself, in a room, a zone or the whole
+home. A demo mode plays every show on screen without touching a light.
+
+Around the shows:
+
+- **Live Sound**, a show that follows the microphone: the note sets the colour, the loudness the brightness.
+- **Siri, Shortcuts and an on-device assistant** on iOS and macOS; **AppFunctions, launcher shortcuts and
+  links** on Android.
+- **A Live Activity** on iOS, **a menu bar item** on macOS and **an ongoing notification** on Android for
+  the show that is playing, each with a way to stop it.
+- **One file of texts** for all three apps, `strings/strings.json`.
+- **A light and a dark appearance**, see "Appearance".
+
+Website, privacy policy and support: <https://xfreebird.github.io/light-of-huedot/> (the `docs/` folder).
+
+## The seventeen shows
+
+| Show | What it does | Pattern |
+| --- | --- | --- |
+| Aurora | Greens, teals and violets drifting like northern lights | wave |
+| Sunset Drift | Amber, coral and magenta changing very slowly | wave |
+| Ocean Tide | Blues and cyans rising and falling from light to light | wave |
+| Rainbow Wheel | The full colour wheel spread across the lights, turning | wave |
+| Campfire | Warm oranges that flicker and dip at random | flicker |
+| Thunderstorm | A dim stormy sky with sudden white strikes | lightning |
+| Running Dot | One bright dot bouncing end to end with a fading tail | chase |
+| Disco Pulse | Saturated colours jumping on a steady beat | beat |
+| Starlight | A dark blue night where single lights twinkle | sparkle |
+| Fireworks | Quick colourful bursts in a dark room | sparkle |
+| Lava Lamp | Each light wandering through reds, oranges and purples | lava |
+| Zen Breath | The whole room brightening for 4 s and dimming for 6 s | breathe |
+| Yoga | Sage, peach and lavender gliding gently from light to light | wave |
+| Meditation | Deep indigo and violet, dim and barely moving | lava |
+| Rock | Red, white and electric blue on a driving beat | beat |
+| Gratitude | A warm golden room where single lights bloom in rose and amber | sparkle |
+| Live Sound | The lights follow what the microphone hears (see below) | sound |
+
+Every show has a speed (0.25× to 2×) and a brightness (10 % to 100 %) setting, remembered per show. Live
+Sound has only brightness: it answers as fast as the lights allow. Thunderstorm, Disco Pulse, Fireworks and
+Rock contain flashes, and Live Sound jumps with a clap or a drum; the apps say so on those shows, and
+abrupt changes are held below three per second at any speed.
+
+The show definitions live in `ios/LightOfDot/Shows/ShowCatalog.swift` and in
+`android/app/src/main/java/com/lightofdot/app/shows/ShowCatalog.kt`. They hold the same ids, colours, texts
+and timings; change both when you change one.
+
+## Your own shows
+
+"New show" on the home screen opens the editor. A show is a row of up to 24 steps that play in order and
+repeat. Each step has:
+
+- a **length**, from 0.3 s to 60 s;
+- a **fade**: how much of that length the lights spend gliding to the step's colours before they hold
+  (none at all makes the step a jump);
+- one to six **colours**, each with its own brightness or switched off. One colour goes to every light;
+  several repeat along the lights in order, so shifting the colours from step to step makes them travel.
+
+The editor shows the selected step on a row of dots and can preview the whole show on screen before any
+light is touched. Saved shows appear under "Your shows", play like the built-in ones, and are stored on the
+device only. A step that is too short for the number of lights plays as fast as the bridge allows, and the
+editor says so. A show with quick jumps gets the same flash notice as the built-in ones.
+
+## Live Sound
+
+Sing, talk, whistle or play music near the device and the lights follow. The app listens in windows of
+2048 samples, finds the note with the McLeod pitch method and measures the loudness:
+
+- the **note** sets the colour. One octave is one turn of the colour wheel with A (110, 220, 440 Hz…) at
+  red, so a note has the same colour in every octave;
+- the **loudness** sets the brightness, between a dim resting level and the brightness you chose;
+- a sound without a clear note, such as a clap, keeps the last colour and washes it out;
+- in silence the lights settle, dim, in the last colour.
+
+One light is updated every 125 ms, in turn, which is as fast as a bridge passes commands on, so a sound
+sweeps across the room. A light brightens quickly (120 ms) and dims slowly (350 ms), and no light gets a
+new target more often than every 350 ms, however few lights there are.
+
+**Privacy.** Sound is analysed on the device, in memory. Nothing is recorded, stored or sent anywhere. The
+microphone is on only while Live Sound plays. On iOS and Android that also means only while the app is on
+screen: the show pauses when you leave the app. On a Mac the show carries on behind other windows, so it
+can follow music from another app, and the system's microphone indicator stays lit until you stop it. The
+first Play asks for permission; if it is refused the show does not start and the app says where
+to allow it. The preview on the show's screen plays a made-up tune and does not use the microphone.
+
+The analyser and the pattern are in `ios/LightOfDot/Sound/` and in `android/.../sound/` with
+`SoundPattern` in `android/.../shows/Patterns.kt`. They hold the same numbers; change both when you change
+one.
+
+## Illustrations
+
+Every show has a small drawing in its own colours, and all shows made in the editor share one. The drawings
+are vector outlines on a 120 × 80 canvas, defined once in `tools/illustrations.py`. Running
+
+```sh
+python3 tools/illustrations.py              # writes the Swift and Kotlin data files
+python3 tools/illustrations.py preview      # also writes tools/preview.svg to look at
+python3 tools/illustrations.py preview 2.5  # the same, as the drawings look 2.5 seconds in
+```
+
+rewrites `ios/LightOfDot/UI/IllustrationData.swift` and
+`android/app/src/main/java/com/lightofdot/app/ui/IllustrationData.kt`. Do not edit those two by hand.
+A new built-in show needs a drawing with the show's id in that script.
+
+The drawings move: waves roll, flames flicker, the wheel turns, the heart beats. Each outline can carry
+one movement, either a `sway` (back and forth) or a `loop` (from one end to the other, then again), which
+shifts, turns, scales or fades it. Every movement repeats without a visible jump, and none flashes. The
+sums are in `tools/illustrations.py`, `ios/LightOfDot/Core/Motion.swift` and
+`android/.../core/Motion.kt`; keep the three in step. The picture stands still when Reduce Motion (iOS)
+or "Remove animations" (Android) is on.
+
+The movement is made to cost next to nothing:
+
+- **iOS and macOS:** every outline is a layer, and its movement is handed to Core Animation once as a repeating
+  animation. The system's compositor then moves the layers; the app draws nothing and runs no code while
+  a picture plays. Measured in the simulator with six pictures on screen: the app went from 13–28 % of a
+  processor core (redrawing a canvas 30 times a second) to 0 %.
+- **Android:** each moving piece of a picture is drawn once into a layer of its own, and a new frame only
+  shifts, turns, scales or fades those layers; nothing is drawn again. One clock steps every picture on
+  screen 20 times a second, or 30 if something in it moves quickly, and sleeps in between. Measured in the
+  emulator on a phone's home screen: the render thread went from 13.8 % to 5.3 % of a processor core and
+  the main thread from 4.7 % to 3.3 %. A tablet with all seventeen pictures on screen: 7.8 % and 5.2 %.
+  Not measured on a device yet.
+
+On both, a picture stops when it leaves the screen or the app leaves the foreground.
+
+## Siri, Shortcuts and the assistant (iOS and macOS)
+
+The iOS app offers its shows to Siri, Spotlight, the Shortcuts app and the Action button through App
+Intents, and the Mac app offers the same to Siri, Spotlight and Shortcuts on the Mac. Nothing has to be
+set up; the phrases work once the app has been opened:
+
+| Say | What happens |
+| --- | --- |
+| "Play Aurora in Light of Huedot" | Opens the app and starts the show in the chosen room |
+| "Stop Light of Huedot" | Stops the show and puts the lights back, without bringing the app forward |
+| "Set Light of Huedot brightness" | Asks for 10 to 100 percent and applies it to the show that is playing |
+| "What is playing in Light of Huedot" | Says which show is playing and where |
+| "Ask Light of Huedot" | Asks what you would like and hands it to the assistant (below) |
+| "Open Yoga in Light of Huedot" | Opens the show's screen without starting it |
+
+Shows made in the editor answer to their own names. Playing opens the app because a show is sent from the
+device and runs only while the app is on screen.
+
+**Shortcuts.** The Shortcuts app has seven actions: Play Light Show, Stop Light Show, Set Light Show
+Brightness, Set Light Show Speed, Get Playing Light Show, Open Light Show and Ask for a Light Show. A show
+is a value there, with a name, a tagline and whether it was made in the editor, so a shortcut can find
+shows, filter and sort them, pass one from action to action, and start one from an automation.
+
+**The assistant.** "Ask for a show" (the sparkle button on the home screen, the Shortcuts action, or "Ask
+Light of Huedot") takes a request in your own words: "something calm for reading", "a sunset on the
+beach", "make it dimmer", "stop". It runs on the device, on Apple's Foundation Models framework; what you
+type or say does not leave the device, and there is no account or key. The model has four tools: play a
+show, stop, change brightness and speed, and make a new show of two to eight steps, which is saved under
+"Your shows". It needs iOS 26 or macOS 26 and a device with Apple Intelligence switched on and ready.
+Without them the screen says what is missing, and the rest of the app works as before. The model does not
+run in the simulator.
+
+The code is in `ios/LightOfDot/Intents/` and `ios/LightOfDot/Assistant/`. The apps run on iOS 17 and
+macOS 14; newer systems add to them:
+
+| System | Adds |
+| --- | --- |
+| iOS 17, macOS 14 | App Shortcuts, Siri phrases with show names, Shortcuts actions; the Live Activity (iOS), the menu bar item (macOS) |
+| iOS 18, macOS 15 | Shows listed in Spotlight |
+| iOS 26, macOS 26 | The assistant, on devices with Apple Intelligence; Play declares that it needs the app in front (`supportedModes`) |
+| iOS 27.1 | Layouts that follow the fold of iPhone Duo |
+
+## Assistants, shortcuts and links (Android)
+
+- **AppFunctions.** The app describes five functions to the system with `androidx.appfunctions`:
+  `listShows`, `getPlayingShow`, `playShow`, `stopShow` and `setShowBrightness`. An assistant on the device
+  that supports AppFunctions (Android 16 and later) can call them for the user. Whether and when it does
+  is up to that assistant. The code is in `android/.../assistant/ShowAppFunctions.kt`.
+- **Launcher shortcuts.** Press and hold the app's icon: "Stop the show" and the three shows played most
+  recently.
+- **Links.** `lightofhuedot://show/<id>` opens a show's screen, on iOS as well. A link never starts a show.
+
+## While a show plays
+
+**iOS: Live Activity.** Starting a show starts a Live Activity, on the Lock Screen and in the Dynamic
+Island: the show's name and colours, where it plays, and a Stop button that works without opening the app.
+A show pauses when the app leaves the screen, and the Live Activity then says "Paused. Open the app to
+carry on." It ends when the show stops. The views are in the widget extension, `ios/LightOfDotWidgets/`.
+
+**macOS: menu bar item.** A Mac does not suspend an app behind other windows, so a show keeps playing
+there, also after the window is closed. For as long as a show plays, the menu bar has an item with the
+show's name, where it plays, Stop Show and Open Light of Huedot. Stop Show is in the Show menu as well
+(⌘.). Closing the window quits the app only when nothing is playing. Quitting in the middle of a show stops
+it first and waits until the lights have been put back. While a show plays the app asks the system not to
+slow it down; with "Keep this Mac awake during shows" on, the Mac and its display stay awake too.
+
+**Android: ongoing notification.** A show keeps playing when you leave the app or the device locks. It runs
+in a foreground service of the type `connectedDevice`, with a notification that says what is playing and
+where and has a Stop button. On Android 16 and later the notification asks to be shown as a Live Update;
+the system decides whether it is. If notifications are not allowed, the show pauses in the background, as
+on iOS. Closing the app from the recent apps stops the show. Live Sound always pauses in the background,
+because it listens only while the app is on screen.
+
+## Appearance
+
+Settings has an Appearance choice: System follows the device, Light and Dark override it. The tint is a
+blue indigo, darker on a light page (`#3D4ED8`) and lighter on a dark one (`#8C9EFF`) so text and buttons
+keep at least 4.5:1 contrast. The stage that previews the lights and the show pictures stay dark in both,
+because lights glow on dark.
+
+To start an app in one appearance without touching the setting: the launch argument `-appearance light`
+(or `dark`, `system`) on iOS and macOS; on Android the app follows the device while System is chosen, so
+`adb shell cmd uimode night yes` (or `no`) switches it. On Android the start-up splash follows the device,
+not the in-app choice.
+
+## Screen sizes
+
+The layouts go by the size of the app's window, never by the kind of device, so a tablet in split screen,
+a resized window and a phone on its side all get a fitting layout.
+
+- Home: as many columns of cards as fit, two on a phone and up to six on a large tablet.
+- Show and editor: one column in a narrow window; two panes side by side in a wide one (from 760 points
+  on iOS, 840 dp on Android), with the lights in one pane and the controls in the other.
+- Settings, connecting and pairing: one column of readable width, centred.
+
+**Mac.** The window can be any size from 420 points wide, and gets the phone layout or the two panes by
+the same rule. The home screen's heading is in the window's title bar there, with the assistant and
+Settings as toolbar buttons, and Settings is also under the app's menu (⌘,).
+
+**iPhone Duo.** The outer display gets the phone layout, the open display the two panes. On iOS 27.1 the
+app asks the system where the fold is and puts one pane on each side of it. When the device stands half
+open like a small laptop, the lights are on the upright half and the controls on the flat half. Toolbar
+buttons carry symbols so they can move into the bar the Duo places along the side; a text-only button
+would be left out of it. The rules are in `ios/LightOfDot/UI/Layout.swift`, with tests in
+`LayoutTests.swift`. All four orientations are supported.
+
+## How it talks to the bridge
+
+- **Finding it**: Bonjour (`_hue._tcp`) first. Only if that finds nothing after three seconds, the Hue cloud
+  lookup at `discovery.meethue.com`. An IP address can also be typed in.
+- **Pairing**: `POST /api` while someone presses the bridge button. The key it returns is stored in the
+  iOS keychain, or on Android encrypted with an Android Keystore key.
+- **Trust**: a bridge's certificate is issued by Signify's private authority and the apps connect by IP
+  address, so normal certificate checks cannot pass. The apps record the SHA-256 of the certificate shown
+  during pairing and afterwards only talk to a device that presents exactly that certificate.
+- **Commands**: the Hue API v2 (`/clip/v2/resource/...`). The bridge passes on about ten light commands a
+  second, so the apps send at most one every 125 ms, at most one group command a second, send only the
+  attributes that changed, and let the lamps do the fading with transition times.
+- **Which lights**: only dimmable lights. Smart plugs and other on/off devices are never driven by a show.
+- **Afterwards**: the state of the lights is recorded before the first show starts and put back when you
+  stop (this can be switched off in Settings).
+
+## Things to know
+
+- Shows are sent from the device. On iOS a show runs while the app is on screen and pauses when the app
+  goes to the background. On Android it carries on in the background for as long as its notification is
+  showing, and on a Mac for as long as the app runs (see "While a show plays"). The screen is kept awake
+  during a show unless you switch that off.
+- With many lights a show moves more slowly, because each light gets its turn within the bridge's rate
+  limit. The Hue Entertainment streaming API, which would lift that limit, is not used.
+- If the app is closed in the middle of a show, the lights stay as they were at that moment.
+- Lights that were off before a show are switched off again when it stops. The next time one of them is
+  switched on directly, and not through a scene, it may come on in the last colour the show gave it.
+- If the router gives the bridge a new address, the apps look for the bridge by its id and carry on.
+
+## Texts
+
+Every text of both apps is in one file, `strings/strings.json`, one entry per line:
+
+```json
+"home.your_shows": {"en": "Your shows"},
+"count.lights": {"en": {"one": "{count:d} light", "other": "{count:d} lights"}},
+"pair.waiting": {"en": "Waiting for the button… {seconds:d} s", "only": "android"},
+```
+
+`{name}` stands for a piece of text and `{count:d}` for a whole number. An entry with `one` and `other` is
+a plural, `"only"` keeps a text to one platform, and `"note"` is a hint for the translator. After a change
+run
+
+```sh
+python3 tools/strings.py          # writes the files below
+python3 tools/strings.py check    # changes nothing; fails if something is out of step
+```
+
+| For | Written (do not edit by hand) |
+| --- | --- |
+| iOS and macOS | `ios/Shared/Generated/Localizable.xcstrings`, `InfoPlist.xcstrings` and `L10n.swift` |
+| Android | `android/app/src/main/res/values/strings.xml` and `android/.../l10n/L10n.kt` |
+
+The code names a text the same way in both apps: `L10n.homeYourShows`, `L10n.countLights(3)`.
+
+`check` fails when a written file is out of date, when a text is shown by neither app, when the Siri
+wording in the Swift code differs from the file, and when the texts in `ios/project.yml` differ from the
+file. Siri and Shortcuts find some texts by their English wording (action titles, parameter names,
+phrases), so those are written out in the Swift code too, and the file lists them with `"ios": {"key": …}`.
+
+**Another language.** Add its code to `"languages"`, give the entries a text under that code
+(`"de": "Deine Shows"`) and run the script; Android gets a `values-de/strings.xml`. A text without a
+translation shows in English. No second language has been added yet, so this path is untried.
+
+**Not in the file.** Sentences that only an assistant model reads: the instructions and tool results of the
+iOS assistant and the descriptions of the Android AppFunctions. They stay in English in the code.
+
+## iOS
+
+Open `ios/LightOfDot.xcodeproj` in Xcode and run the `LightOfDot` scheme. The simulator needs no signing;
+for a device, choose your team under Signing & Capabilities, for the app and for the `LightOfDotWidgets`
+extension that holds the Live Activity. The first launch asks for permission to use the local network,
+which the app needs to reach the bridge. Live Sound asks for the microphone the first time it plays.
+
+From the command line (replace the simulator name with one you have):
+
+```sh
+cd ios
+xcodebuild -project LightOfDot.xcodeproj -scheme LightOfDot \
+  -destination 'platform=iOS Simulator,name=iPhone 17' build
+xcodebuild -project LightOfDot.xcodeproj -scheme LightOfDot \
+  -destination 'platform=iOS Simulator,name=iPhone 17' test
+```
+
+The project file is generated by [XcodeGen](https://github.com/yonaskolb/XcodeGen) from `ios/project.yml`.
+After adding or removing source files, run `xcodegen generate` in `ios/`.
+
+## macOS
+
+The Mac app is the `LightOfDotMac` target and scheme of the same project, `ios/LightOfDot.xcodeproj`. It
+is a native Mac app, not the iPad app running on a Mac, and it is built from the same files as the iOS
+app:
+
+- what only one platform has is inside `#if os(iOS)` or `#if os(macOS)`. The larger pieces: the Live
+  Activity and the fold of iPhone Duo are iOS only; the audio session that iOS needs around the microphone
+  has no counterpart on a Mac;
+- `ios/LightOfDot/App/Platform.swift` holds the small differences (keeping the device awake, the way to
+  the microphone's privacy setting, navigation bar details);
+- `ios/LightOfDotMac/` holds what only the Mac app has: the menu bar item, the menus, and what happens
+  when the window is closed or the app quits.
+
+```sh
+cd ios
+xcodebuild -project LightOfDot.xcodeproj -scheme LightOfDotMac -destination 'platform=macOS' \
+  -derivedDataPath build/DerivedData build
+xcodebuild -project LightOfDot.xcodeproj -scheme LightOfDotMac -destination 'platform=macOS' \
+  -derivedDataPath build/DerivedData test
+open "build/DerivedData/Build/Products/Debug/Light of Huedot.app" --args -demo YES   # starts in demo mode
+```
+
+The tests are the same files as the iOS tests, run on the Mac itself, so they need no simulator.
+
+The app is sandboxed. It may make outgoing network connections (to reach the bridge) and use the
+microphone (for Live Sound), and nothing else. The first time it looks for a bridge, macOS asks whether it
+may find devices on the local network. As generated, the target is signed to run on this Mac only; choose
+your team under Signing & Capabilities before giving it to anyone (the App Store build is signed by the
+`mac_release` lane, see `fastlane/SIGNING.md`). A build signed that way gets a new
+signature each time it is built, and macOS may then ask for your password before it hands the bridge's key
+back from the keychain; a build signed with a team does not have that.
+
+The Mac icon is the iOS icon in the rounded square Mac icons have. `tools/mac_icon.swift` makes it:
+
+```sh
+ICONS=ios/LightOfDot/Resources/Assets.xcassets/AppIcon.appiconset
+xcrun swift tools/mac_icon.swift $ICONS/icon-1024.png $ICONS
+```
+
+## Android
+
+```sh
+cd android
+./gradlew :app:assembleDebug        # build
+./gradlew :app:installDebug         # install on a connected device or emulator
+./gradlew :app:testDebugUnitTest    # unit tests
+./gradlew :app:lintDebug            # Android lint
+```
+
+The build runs Gradle on JDK 17 (`gradle/gradle-daemon-jvm.properties`), whatever `java` is on the path.
+
+On an emulator:
+
+- Bonjour services on your Wi-Fi are out of reach, so the bridge is found through the cloud lookup, or use
+  "Enter IP address". "Try demo mode" needs no bridge at all.
+- Start it with `-no-audio` unless you want Live Sound to hear the computer's microphone. Opening the host
+  microphone froze and ended the emulator here once.
+- The notification does not become a Live Update and assistants do not call AppFunctions on the images
+  tried so far; both need a device.
+
+Before publishing on Google Play, the Play Console asks for a declaration of the `connectedDevice`
+foreground service (the show is sent to lights on the local network while the app is in the background), and
+the Data safety form has to say that the microphone is used on the device only and that no audio is
+collected.
+
+## Identifiers
+
+| App | Identifier |
+|---|---|
+| iOS app and Mac app | `com.xfreebird.lightofhuedot` |
+| iOS extension that holds the Live Activity | `com.xfreebird.lightofhuedot.widgets` |
+| Android app | `com.xfreebird.lightofhuedot` |
+
+The iOS and the Mac app share the identifier on purpose, so that they are one record, and one purchase,
+in the App Store. Folders, Xcode targets and the Kotlin package (`com.lightofdot.app`) still say
+`lightofdot` from before the app was renamed; only the name people see and the identifiers the stores see
+were changed. To publish under another account, change `PRODUCT_BUNDLE_IDENTIFIER` in `ios/project.yml`,
+`applicationId` in `android/app/build.gradle.kts`, `targetPackage` in
+`android/app/src/main/res/xml/shortcuts.xml` and the constants at the top of `fastlane/Fastfile`. A new
+identifier is a new app as far as a device is concerned, and it has to be paired with the bridge again.
+
+## Checks, releases and the stores
+
+- **Pull requests and `main`** are checked by the `CI` workflow: the shared texts, the Android build with
+  unit tests and lint, and the iOS and macOS builds with unit tests. It uses no secrets.
+- **TestFlight** and **Google Play** uploads are workflows started by hand from `main`, each with a build
+  number. They upload a build for testing; neither sends anything to review or releases it.
+- **Signing, the store listings and the lanes behind all of this** are described in
+  [`fastlane/SIGNING.md`](fastlane/SIGNING.md). The store texts are in `fastlane/metadata`, the store
+  pictures in `fastlane/screenshots` and `fastlane/metadata/android/en-US/images`.
+- **The website** is the `docs/` folder, served by GitHub Pages from `main`.
+
+Light of Huedot is an independent app. It is not affiliated with, endorsed by or sponsored by Signify or
+Philips. Philips Hue is a trademark of its owner.

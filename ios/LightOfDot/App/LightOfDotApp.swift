@@ -1,0 +1,51 @@
+import SwiftUI
+
+@main
+struct LightOfDotApp: App {
+    @State private var model: AppModel
+    #if os(iOS)
+    /// Kept for as long as the app runs; it holds the Live Activity of the show that is playing.
+    private let liveActivity: ShowActivityController
+    #else
+    @NSApplicationDelegateAdaptor(MacAppDelegate.self) private var appDelegate
+    #endif
+
+    init() {
+        let model = AppModel()
+        _model = State(initialValue: model)
+        SiriSupport.connect(model)
+        #if os(iOS)
+        liveActivity = ShowActivityController.connect(model)
+        #else
+        MacAppDelegate.model = model
+        #endif
+    }
+
+    var body: some Scene {
+        #if os(iOS)
+        WindowGroup {
+            RootView()
+                .environment(model)
+        }
+        #else
+        WindowGroup(id: MainWindow.id) {
+            RootView()
+                .environment(model)
+                .frame(minWidth: 420, minHeight: 600)
+        }
+        .defaultSize(width: 1080, height: 780)
+        .commands {
+            MacCommands(model: model)
+        }
+
+        // There for as long as a show plays, as the Live Activity is on an iPhone.
+        MenuBarExtra(isInserted: Binding(get: { model.activeShowID != nil }, set: { _ in })) {
+            NowPlayingMenu()
+                .environment(model)
+        } label: {
+            Image(systemName: "lightbulb.led.fill")
+                .accessibilityLabel(L10n.macMenuPlaying(model.activeShow?.name ?? L10n.appName))
+        }
+        #endif
+    }
+}

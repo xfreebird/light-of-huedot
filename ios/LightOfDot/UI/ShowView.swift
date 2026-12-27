@@ -1,0 +1,303 @@
+import SwiftUI
+
+/// One show: a live dot preview, its two settings, and the play button.
+struct ShowView: View {
+    let config: ShowConfig
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var preview: ShowEngine?
+    @State private var isStarting = false
+    @State private var space = ScreenSpace()
+
+    private var arrangement: PaneArrangement { Layout.arrangement(for: space) }
+
+    private var isActive: Bool { model.activeShowID == config.id }
+    private var tuning: ShowTuning { model.tuning(for: config.id) }
+    private var targetCount: Int { model.targetLights.count }
+
+    var body: some View {
+        Group {
+            if arrangement == .single {
+                narrowBody
+            } else {
+                paneBody
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.background.ignoresSafeArea())
+        .measuringScreenSpace($space)
+        .navigationTitle(config.name)
+        .onScreenShow(config)
+        .inlineTitle()
+        .onAppear(perform: startPreview)
+        .onDisappear(perform: stopPreview)
+        .onChange(of: isActive) { _, active in
+            if active {
+                stopPreview()
+            } else {
+                startPreview()
+            }
+        }
+        .onChange(of: targetCount) { _, _ in
+            stopPreview()
+            startPreview()
+        }
+        .onChange(of: config) { _, _ in
+            stopPreview()
+            startPreview()
+        }
+        .toolbar {
+            if config.isCustom {
+                ToolbarItem(placement: .primaryAction) {
+                    NavigationLink(value: Route.editor(config.id)) {
+                        Label(L10n.commonEdit, systemImage: "pencil")
+                    }
+                }
+                .worksInSideBar()
+            }
+        }
+    }
+
+    /// One column: the stage, the words, the settings, and the play button fixed at the bottom.
+    private var narrowBody: some View {
+        ScrollView {
+            VStack(spacing: 24) {
+                stage(fillsPane: false)
+                details
+                controls
+            }
+            .padding(20)
+            .frame(maxWidth: Layout.columnWidth)
+            .frame(maxWidth: .infinity)
+        }
+        .safeAreaInset(edge: .bottom) {
+            playButton
+                .frame(maxWidth: Layout.columnWidth)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+                .background(Theme.background.opacity(0.94))
+        }
+    }
+
+    /// Two panes for iPad, the open iPhone Duo and other wide windows: the stage takes one pane, and
+    /// everything there is to read and set, with the play button, scrolls in the other. On a device that
+    /// stands half open the stage is on the upright half.
+    private var paneBody: some View {
+        TwoPanes(arrangement: arrangement) {
+            stage(fillsPane: true)
+        } secondary: {
+            ScrollView {
+                VStack(spacing: 24) {
+                    details
+                    controls
+                    playButton
+                }
+                .padding(.bottom, Layout.paneSpacing)
+            }
+        }
+    }
+
+    /// The width the stage gets in the current arrangement.
+    private var stageWidth: CGFloat {
+        switch arrangement {
+        case .sideBySide(let leading, _): leading - Layout.paneSpacing
+        case .stacked, .single: min(space.size.width - 40, Layout.columnWidth)
+        }
+    }
+
+    private func stage(fillsPane: Bool) -> some View {
+        var sideBySide = false
+        if case .sideBySide = arrangement { sideBySide = true }
+        return VStack(spacing: 16) {
+            if fillsPane {
+                Spacer(minLength: 0)
+            }
+            DotField(dots: visibleDots, scale: fillsPane ? Layout.dotScale(forPaneWidth: stageWidth) : 1)
+                .padding(.vertical, fillsPane ? 12 : 28)
+                .frame(maxWidth: .infinity, minHeight: fillsPane ? 120 : 220)
+            if fillsPane {
+                Spacer(minLength: 0)
+            }
+            if let heard {
+                SoundMeter(reading: heard)
+            }
+            Text(stageCaption)
+                .font(.footnote)
+                .foregroundStyle(Theme.onStageSecondary)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: fillsPane ? .infinity : nil)
+        .background(Theme.stage, in: RoundedRectangle(cornerRadius: 28))
+        // The glow of a dot near the edge stays on the stage; on a light page it would look like a stain.
+        .clipShape(RoundedRectangle(cornerRadius: 28))
+        .overlay(RoundedRectangle(cornerRadius: 28).stroke(Theme.stageHairline, lineWidth: 1))
+        .padding(.bottom, fillsPane && sideBySide ? Layout.paneSpacing : 0)
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 14) {
+                ShowIllustration(config: config)
+                    .frame(width: 96)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                Text(config.tagline)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(Theme.text)
+            }
+            Text(config.description)
+                .font(.body)
+                .foregroundStyle(Theme.secondaryText)
+            if config.intense {
+                Label(L10n.showFlashesNote, systemImage: "exclamationmark.triangle.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.warning)
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.warning.opacity(0.14), in: RoundedRectangle(cornerRadius: 16))
+            }
+            if config.pattern == .sound, model.microphoneDenied {
+                MicrophoneNotice()
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var controls: some View {
+        VStack(spacing: 18) {
+            // Live Sound answers as fast as the lights allow; there is no pace to set.
+            if config.pattern != .sound {
+                TuningSlider(
+                    title: L10n.commonSpeed,
+                    valueText: String(format: "%.2g×", tuning.speed),
+                    value: Binding(
+                        get: { tuning.speed },
+                        set: { update(speed: $0) }
+                    ),
+                    range: ShowTuning.speedRange,
+                    step: 0.05
+                )
+            }
+            TuningSlider(
+                title: L10n.commonBrightness,
+                valueText: L10n.commonPercent(Int((tuning.brightness * 100).rounded())),
+                value: Binding(
+                    get: { tuning.brightness },
+                    set: { update(brightness: $0) }
+                ),
+                range: ShowTuning.brightnessRange,
+                step: 0.05
+            )
+        }
+        .padding(18)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
+    }
+
+    @ViewBuilder
+    private var playButton: some View {
+        if isActive {
+            Button {
+                model.stopShow()
+            } label: {
+                Label(L10n.commonStop, systemImage: "stop.fill")
+            }
+            .buttonStyle(PrimaryButtonStyle(tint: Theme.text, foreground: Theme.background))
+            .keyboardShortcut(.space, modifiers: [])
+        } else {
+            Button {
+                isStarting = true
+                Task {
+                    await model.start(config)
+                    isStarting = false
+                }
+            } label: {
+                Label(playTitle, systemImage: "play.fill")
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .keyboardShortcut(.space, modifiers: [])
+            .disabled(targetCount == 0 || isStarting)
+            .opacity(targetCount == 0 ? 0.5 : 1)
+        }
+    }
+
+    private var playTitle: String {
+        if targetCount == 0 { return L10n.showNoLights }
+        if model.isDemo { return L10n.showPlayInDemo }
+        return L10n.showPlayIn(model.selectedGroup?.name ?? L10n.homeYourLights)
+    }
+
+    private var stageCaption: String {
+        if isActive {
+            return model.isDemo ? L10n.showPlayingInDemoMode : L10n.showPlayingOn(lightCount(targetCount, demo: false))
+        }
+        return preview == nil ? L10n.showPreviewReducedMotion : L10n.commonPreview
+    }
+
+    private var visibleDots: [DotVisual] {
+        if isActive, let engine = model.engine {
+            return engine.dots
+        }
+        if let preview {
+            return preview.dots
+        }
+        return (0..<previewCount).map {
+            DotVisual(id: $0, state: DotState(color: config.paletteColor($0), brightness: 0.7), transitionMs: 0)
+        }
+    }
+
+    /// What the microphone hears, while this show plays and is one that listens. A preview never listens,
+    /// so it shows no meter that would suggest it does.
+    private var heard: SoundReading? {
+        isActive ? model.engine?.heard : nil
+    }
+
+    private var previewCount: Int {
+        targetCount > 0 ? targetCount : AppModel.demoDotCount
+    }
+
+    private func startPreview() {
+        guard preview == nil, !isActive, !reduceMotion else { return }
+        let engine = ShowEngine(config: config, count: previewCount, tuning: tuning)
+        preview = engine
+        engine.start()
+    }
+
+    private func stopPreview() {
+        preview?.stop()
+        preview = nil
+    }
+
+    private func update(speed: Double? = nil, brightness: Double? = nil) {
+        var next = tuning
+        if let speed { next.speed = speed }
+        if let brightness { next.brightness = brightness }
+        model.setTuning(next, for: config.id)
+        preview?.speed = next.clamped.speed
+        preview?.brightness = next.clamped.brightness
+    }
+}
+
+struct TuningSlider: View {
+    let title: String
+    let valueText: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let step: Double
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(title)
+                    .font(.headline)
+                    .foregroundStyle(Theme.text)
+                Spacer()
+                Text(valueText)
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(Theme.secondaryText)
+            }
+            Slider(value: $value, in: range, step: step)
+                .accessibilityLabel(title)
+                .accessibilityValue(valueText)
+        }
+    }
+}

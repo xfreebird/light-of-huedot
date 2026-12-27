@@ -1,0 +1,27 @@
+/* Light of Huedot site: plain pages, no scripts, nothing loaded from other sites. */
+:root {
+  color-scheme: light dark;
+  --page: #f6f6fb; --card: #ffffff; --text: #16182a; --muted: #565a78; --line: #dcdcec; --accent: #4543c9;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --page: #0b0d17; --card: #151829; --text: #eef0ff; --muted: #a3a8c9; --line: #262a45; --accent: #a5a8ff; }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--page); color: var(--text);
+  font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+main { max-width: 44rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+header.app { display: flex; align-items: center; gap: 1.1rem; margin-bottom: 1.5rem; }
+header.app img { width: 84px; height: 84px; border-radius: 19px; }
+header.app p { margin: 0.15rem 0 0; color: var(--muted); }
+h1 { font-size: 2rem; line-height: 1.2; margin: 0; }
+h2 { font-size: 1.25rem; margin: 2.2rem 0 0.5rem; }
+p, li { max-width: 40rem; }
+ul { padding-left: 1.2rem; }
+li { margin: 0.35rem 0; }
+a { color: var(--accent); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 1rem 1.25rem; margin: 1.5rem 0; }
+.muted, footer { color: var(--muted); }
+nav a { margin-right: 1.1rem; }
+footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: 0.9rem; }

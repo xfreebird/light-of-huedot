@@ -1,0 +1,150 @@
+import Foundation
+
+/// A bridge found on the network, before pairing.
+struct DiscoveredBridge: Identifiable, Equatable, Hashable, Sendable {
+    /// Bridge id, lowercase hex (for example `ecb5fafffe1a2b3c`).
+    let id: String
+    var host: String
+    var name: String
+    var modelID: String?
+}
+
+/// A bridge this app has been paired with. The app key itself lives in the keychain.
+struct PairedBridge: Codable, Equatable, Sendable {
+    var id: String
+    var host: String
+    var name: String
+    /// SHA-256 of the certificate the bridge presented at pairing, lowercase hex.
+    var fingerprint: String
+}
+
+/// The part of `/api/0/config` the app uses. The bridge serves it without a key.
+struct BridgeConfig: Equatable, Sendable {
+    var id: String
+    var name: String
+    var modelID: String?
+    var apiVersion: String?
+}
+
+struct HueLight: Identifiable, Equatable, Sendable {
+    let id: String
+    var name: String
+    /// The device that owns this light service. Rooms list devices, not lights.
+    var deviceID: String
+    var supportsDimming: Bool
+    var supportsColor: Bool
+    var supportsColorTemperature: Bool
+    var mirekMin = 153
+    var mirekMax = 500
+    var isOn = false
+    /// Percent, 0...100.
+    var brightness = 100.0
+    var xy: XYPoint?
+    /// Set only while the light is in colour-temperature mode.
+    var mirek: Int?
+}
+
+struct HueGroup: Identifiable, Equatable, Sendable {
+    enum Kind: Int, Sendable {
+        case home, room, zone
+    }
+
+    let id: String
+    var name: String
+    var kind: Kind
+    /// Lights a show can drive, in display order.
+    var lightIDs: [String]
+    /// The bridge's `grouped_light` service for this group, when it has one.
+    var groupedLightID: String?
+}
+
+enum HueError: Error, Equatable, LocalizedError {
+    case linkButtonNotPressed
+    case unauthorized
+    case rateLimited
+    case identityChanged
+    case unreachable(String)
+    case badResponse(Int)
+    case bridge(String)
+    case malformed
+
+    var errorDescription: String? {
+        switch self {
+        case .linkButtonNotPressed:
+            return L10n.hueErrorButtonNotPressed
+        case .unauthorized:
+            return L10n.hueErrorNotAccepted
+        case .rateLimited:
+            return L10n.hueErrorBusy
+        case .identityChanged:
+            return L10n.hueErrorWrongBridge
+        case .unreachable(let reason):
+            return L10n.hueErrorUnreachableReason(reason)
+        case .badResponse(let status):
+            return L10n.hueErrorStatus(status)
+        case .bridge(let message):
+            return message
+        case .malformed:
+            return L10n.hueErrorNotUnderstood
+        }
+    }
+}
+
+/// The changes one command makes to a light or a group. Only the fields that are set are sent.
+struct LightUpdate: Equatable, Sendable {
+    var on: Bool?
+    /// Percent, 1...100.
+    var brightness: Double?
+    var xy: XYPoint?
+    var mirek: Int?
+    /// Transition time for the change.
+    var durationMs: Int?
+
+    var hasChanges: Bool {
+        on != nil || brightness != nil || xy != nil || mirek != nil
+    }
+
+    /// Folds a newer update for the same target into this one; newer values win.
+    mutating func merge(_ newer: LightUpdate) {
+        if newer.on == false {
+            self = LightUpdate(on: false, durationMs: newer.durationMs ?? durationMs)
+            return
+        }
+        if let value = newer.on { on = value }
+        if let value = newer.brightness { brightness = value }
+        if let value = newer.xy {
+            xy = value
+            mirek = nil
+        }
+        if let value = newer.mirek {
+            mirek = value
+            xy = nil
+        }
+        if let value = newer.durationMs { durationMs = value }
+    }
+
+    /// The request body for the bridge's v2 API.
+    var json: [String: Any] {
+        var body: [String: Any] = [:]
+        if let on { body["on"] = ["on": on] }
+        if let brightness { body["dimming"] = ["brightness": brightness] }
+        if let xy { body["color"] = ["xy": ["x": xy.x, "y": xy.y]] }
+        if let mirek { body["color_temperature"] = ["mirek": mirek] }
+        if let durationMs { body["dynamics"] = ["duration": durationMs] }
+        return body
+    }
+}
+
+struct HueCommand: Equatable, Sendable {
+    enum Resource: String, Sendable {
+        case light
+        case groupedLight = "grouped_light"
+    }
+
+    var resource: Resource
+    var id: String
+    var update: LightUpdate
+
+    var key: String { "\(resource.rawValue)/\(id)" }
+    var isGroup: Bool { resource == .groupedLight }
+}

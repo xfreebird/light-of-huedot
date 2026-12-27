@@ -74,8 +74,14 @@ function Close-AndWait([System.Diagnostics.Process] $Process) {
         $Process.Kill()
         throw "The app did not end within $CloseTimeoutSeconds seconds of being asked to close"
     }
-    Write-Host "  closed, exit code $($Process.ExitCode)"
-    if ($Process.ExitCode -ne 0) { throw "The app ended with exit code $($Process.ExitCode)" }
+    # Windows tells the exit code only to the one who started the process; a package is started by Windows itself.
+    $code = $Process.ExitCode
+    if ($null -eq $code) {
+        Write-Host '  closed'
+        return
+    }
+    Write-Host "  closed, exit code $code"
+    if ($code -ne 0) { throw "The app ended with exit code $code" }
 }
 
 function Assert-NoErrorReport([string] $Folder) {
@@ -93,13 +99,16 @@ if ($PSCmdlet.ParameterSetName -eq 'Executable') {
     Remove-Item (Join-Path $data 'last-error.txt') -ErrorAction SilentlyContinue
     Write-Host "Unpackaged, demo mode: $(Split-Path -Leaf $exe)"
     $started = Start-Process -FilePath $exe -ArgumentList '--demo' -PassThru
+    $null = $started.Handle   # keeps the exit code readable after the process has ended
     try {
         $process = Wait-ForWindow (Split-Path -Parent $exe)
+        if ($process.Id -ne $started.Id) { throw 'The window belongs to another process than the one that was started' }
         Write-Host "  window up (process $($process.Id))"
         Start-Sleep -Seconds 4
         Save-Screen 'unpackaged-demo'
-        if ($process.HasExited) { throw "The app ended by itself with exit code $($process.ExitCode)" }
-        Close-AndWait $process
+        $started.Refresh()
+        if ($started.HasExited) { throw "The app ended by itself with exit code $($started.ExitCode)" }
+        Close-AndWait $started
     }
     finally {
         if (-not $started.HasExited) { $started.Kill() }
@@ -135,7 +144,7 @@ try {
     Write-Host "  window up after the link (process $($process.Id))"
     Start-Sleep -Seconds 4
     Save-Screen 'packaged-link'
-    if ($process.HasExited) { throw "The app ended by itself with exit code $($process.ExitCode)" }
+    if ($process.HasExited) { throw 'The app ended by itself' }
     Close-AndWait $process
     Assert-NoErrorReport $data
 }

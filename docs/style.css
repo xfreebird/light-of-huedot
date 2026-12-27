@@ -1,4 +1,4 @@
-/* Light of Huedot site: plain pages, no scripts, nothing loaded from other sites. */
+/* Light of Huedot site: plain pages, nothing loaded from other sites. One page has a script: show/, which reads a shared show out of its own link. */
 :root {
   color-scheme: light dark;
   --page: #f6f6fb; --card: #ffffff; --text: #16182a; --muted: #565a78; --line: #dcdcec; --accent: #4543c9;
@@ -32,3 +32,13 @@ figure.wide { margin-top: 0.9rem; }
 figure.wide img { border-radius: 12px; }
 figcaption { margin-top: 0.45rem; color: var(--muted); font-size: 0.9rem; text-align: center; }
 @media (max-width: 30rem) { .shots { gap: 0.5rem; } figure img { border-radius: 12px; } figcaption { font-size: 0.8rem; } }
+/* show/: the page a shared show link opens. The stage stays dark in both appearances, as in the app. */
+.stage { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; background: #0b0d17; border: 1px solid var(--line); border-radius: 18px; padding: 2.2rem 1.4rem; margin: 1.2rem 0 0.8rem; }
+.dot { flex: 0 1 3rem; aspect-ratio: 1; border-radius: 50%; background: #1d2036; }
+.controls { margin: 0 0 1.2rem; }
+button, a.button { font: inherit; border-radius: 12px; padding: 0.6rem 1.1rem; cursor: pointer; }
+button { background: var(--card); color: var(--text); border: 1px solid var(--line); }
+a.button { display: inline-block; background: #3d4ed8; color: #ffffff; border: 1px solid #3d4ed8; text-decoration: none; font-weight: 600; }
+button:focus-visible, a.button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.95em; }
+[hidden] { display: none !important; }

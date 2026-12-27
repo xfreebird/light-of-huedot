@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>A light show for Light of Huedot</title>
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main>
+<header class="app"><img src="../icon.png" alt=""><div><h1 id="name">A light show</h1><p id="summary">Shared from Light of Huedot.</p></div></header>
+
+<section id="found" hidden>
+<div class="stage" id="stage" role="img" aria-label="A preview of the show: six dots stand for six lights."></div>
+<p class="controls"><button type="button" id="toggle" aria-pressed="false">Play the preview</button></p>
+<p><a class="button" id="open" href="#">Open in Light of Huedot</a></p>
+<p class="muted">The app asks before it adds the show, and no light changes until you press Play there. If nothing happens when you press the button, the app is not on this device: <a href="../">see where to get it</a>, then open this link again.</p>
+<p class="muted" id="flash" hidden>This show changes colour abruptly. Skip the preview and the show if flashing lights affect you.</p>
+</section>
+
+<section id="missing" hidden>
+<div class="card"><strong>This link does not hold a show that Light of Huedot can read.</strong> It may have been cut short when it was copied. Ask for it again, or <a href="../">read about the app</a>.</div>
+</section>
+
+<noscript><div class="card">This page needs JavaScript to read the show in the link. Nothing is sent anywhere: the show is in the link itself.</div></noscript>
+
+<h2>What is in the link</h2>
+<p>Only the show: its name, and for each step how long it lasts and which colours the lights take. Nothing about the person who made it, their bridge or their lights. The show sits in the part of the link after the <code>#</code>, which a browser never sends to a website, so this page reads it on your device and this site does not receive it.</p>
+<footer>
+<nav><a href="../">Light of Huedot</a><a href="../privacy/">Privacy</a><a href="../support/">Support</a><a href="https://github.com/xfreebird/light-of-huedot">Source</a></nav>
+<p>Light of Huedot is an independent app. It is not affiliated with, endorsed by or sponsored by Signify or Philips. Philips Hue is a trademark of its owner.</p>
+</footer>
+</main>
+<script src="show.js"></script>
+</body>
+</html>

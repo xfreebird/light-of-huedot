@@ -4,9 +4,11 @@
 # Credentials come from the environment, see fastlane/SIGNING.md.
 default_platform(:ios)
 
-APP_ID = "com.xfreebird.lightofhuedot"              # the iOS and the Mac app: one App Store record
+APP_ID = "com.xfreebird.lightofhuedot"              # the iOS, Mac, Apple TV and Vision Pro apps: one App Store record
 WIDGETS_ID = "com.xfreebird.lightofhuedot.widgets"  # the iOS extension that holds the Live Activity
-IOS_IDS = [APP_ID, WIDGETS_ID]
+WATCH_ID = "com.xfreebird.lightofhuedot.watchkitapp" # the Apple Watch app, which travels inside the iOS app
+# What an iOS profile signs: the iPhone and iPad app with its extension and its watch app, and the Vision Pro app.
+IOS_IDS = [APP_ID, WIDGETS_ID, WATCH_ID]
 ANDROID_PACKAGE = "com.xfreebird.lightofhuedot"
 # Absolute paths: lanes run inside fastlane/, the actions they call run in the folder above it.
 FASTLANE_DIR = File.expand_path(__dir__)
@@ -55,24 +57,35 @@ def with_manual_signing(settings)
   end
 end
 
-desc "Register the App IDs of the app and of its widget extension (does nothing when they exist)"
+desc "Register the App IDs and switch iCloud on for the app (does nothing when that is already so)"
 lane :register_ids do
   Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(hash: asc_key)
-  # UNIVERSAL: the same identifier serves the iOS and the Mac app.
-  { APP_ID => ["Light of Huedot", "UNIVERSAL"],
-    WIDGETS_ID => ["Light of Huedot Widgets", Spaceship::ConnectAPI::Platform::IOS] }.each do |identifier, (name, platform)|
+  # UNIVERSAL: one identifier serves the iOS, Mac, Apple TV and Vision Pro apps.
+  { APP_ID => "Light of Huedot", WIDGETS_ID => "Light of Huedot Widgets", WATCH_ID => "Light of Huedot Watch" }.each do |identifier, name|
     if Spaceship::ConnectAPI::BundleId.find(identifier)
       UI.message("#{identifier} already registered")
     else
-      Spaceship::ConnectAPI::BundleId.create(name: name, identifier: identifier, platform: platform)
+      Spaceship::ConnectAPI::BundleId.create(name: name, identifier: identifier, platform: "UNIVERSAL")
       UI.success("Registered #{identifier}")
     end
   end
+  # The shows a person made are kept in iCloud's key-value store (spec/show-link.md, section 6).
+  app = Spaceship::ConnectAPI::BundleId.all(filter: { identifier: APP_ID }, includes: "bundleIdCapabilities")
+                                      .find { |bundle| bundle.identifier == APP_ID }
+  if (app.bundle_id_capabilities || []).any? { |capability| capability.capability_type == "ICLOUD" }
+    UI.message("iCloud is already on for #{APP_ID}")
+  else
+    Spaceship::ConnectAPI::BundleIdCapability.create(
+      bundle_id_id: app.id, capability_type: "ICLOUD",
+      settings: [{ key: "ICLOUD_VERSION", options: [{ key: "XCODE_6" }] }]
+    )
+    UI.success("Switched iCloud on for #{APP_ID}; its profiles must be renewed: certs force:true")
+  end
 end
 
-desc "Create what is missing (owner, on their Mac): App IDs, certificates and profiles for iOS and macOS. force:true renews the profiles"
+desc "Create what is missing (owner, on their Mac): App IDs, certificates and profiles for every Apple platform. force:true renews the profiles"
 lane :certs do |options|
-  UI.user_error!("certs writes to the storage repository; CI only reads (ios_release, mac_release)") if is_ci
+  UI.user_error!("certs writes to the storage repository; CI only reads (the release lanes)") if is_ci
   register_ids
   key = asc_key
   refresh = options[:force].to_s == "true"
@@ -81,6 +94,7 @@ lane :certs do |options|
   # The Mac App Store wants the app signed with Apple Distribution and the package with the installer certificate.
   match(type: "appstore", platform: "macos", app_identifier: APP_ID, api_key: key, readonly: false, force: refresh,
         additional_cert_types: ["mac_installer_distribution"])
+  match(type: "appstore", platform: "tvos", app_identifier: APP_ID, api_key: key, readonly: false, force: refresh)
 end
 
 desc "iOS: archive, export the App Store IPA into dist/ios, upload to TestFlight in CI (upload:true|false)"

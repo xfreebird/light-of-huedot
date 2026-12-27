@@ -1,0 +1,238 @@
+#if os(iOS)
+import Foundation
+import Observation
+import UIKit
+import WatchConnectivity
+
+/// The part of WatchConnectivity the link uses, so that tests can stand in for it.
+protocol WatchSession: AnyObject {
+    /// Whether there is a watch with the app on it to tell anything.
+    var canSend: Bool { get }
+    func updateApplicationContext(_ applicationContext: [String: Any]) throws
+}
+
+extension WCSession: WatchSession {
+    var canSend: Bool {
+        activationState == .activated && isPaired && isWatchAppInstalled
+    }
+}
+
+/// The iPhone app's side of the Apple Watch app (the form of the messages is in Shared/WatchMessage.swift).
+///
+/// It tells the watch which shows there are and what is playing, and it answers what the watch asks for.
+/// What the watch sends is a request. The link checks each one: a show is started only while this app is
+/// on screen, so nothing ever starts to play because a message arrived in the background; a show the app
+/// does not have is refused; brightness and speed are brought into range.
+@MainActor
+final class WatchLink {
+    private let model: AppModel
+    private let session: WatchSession?
+    /// Whether the app is the one the person is looking at, as UIKit sees it at this moment.
+    private let isActive: () -> Bool
+    /// Set by the app's own coming and going, which arrives a moment before `isActive` changes.
+    private(set) var isOnScreen: Bool
+    private var lastSent: WatchState?
+    private var observers: [NSObjectProtocol] = []
+    private var receiver: Receiver?
+
+    /// The one the running app uses. Kept here so it lives as long as the app.
+    private(set) static var shared: WatchLink?
+
+    /// Call once, when the app starts. Does nothing where there can be no watch (an iPad).
+    static func connect(_ model: AppModel) {
+        guard shared == nil, WCSession.isSupported() else { return }
+        let session = WCSession.default
+        let link = WatchLink(model: model, session: session) {
+            UIApplication.shared.applicationState == .active
+        }
+        let receiver = Receiver(link: link)
+        link.receiver = receiver
+        session.delegate = receiver
+        session.activate()
+        link.followTheApp()
+        link.followTheModel()
+        shared = link
+    }
+
+    /// A link starts as "not on screen": the app is told when it comes on screen, and UIKit must not be
+    /// asked while the app is still starting.
+    init(model: AppModel, session: WatchSession?, isOnScreen: Bool = false, isActive: @escaping () -> Bool) {
+        self.model = model
+        self.session = session
+        self.isActive = isActive
+        self.isOnScreen = isOnScreen
+    }
+
+    // MARK: - What the watch is told
+
+    var state: WatchState {
+        let ready = model.phase == .ready && !model.needsPairing
+        let playing = model.activeShowID
+        let tuning = playing.map(model.tuning(for:)) ?? ShowTuning()
+        return WatchState(
+            shows: (ShowCatalog.all + model.customShows.map(\.config)).map {
+                WatchState.Show(id: $0.id, name: $0.name, colors: $0.palette.map(Self.hex), isCustom: $0.isCustom)
+            },
+            link: !ready ? .noBridge : model.isDemo ? .demo : .ready,
+            isOnScreen: isOnScreen,
+            playingID: playing,
+            isPaused: playing != nil && (model.engine?.isPaused ?? false),
+            brightness: Int((tuning.clamped.brightness * 100).rounded()),
+            speed: Int((tuning.clamped.speed * 100).rounded()),
+            place: model.isDemo ? nil : model.selectedGroup?.name,
+            lights: model.targetLights.count
+        ).bounded
+    }
+
+    /// Sends the state as the application context if it changed. The watch gets the latest one whenever it
+    /// next runs; states in between are of no use to it.
+    func publish() {
+        let state = state
+        guard state != lastSent, let session, session.canSend else { return }
+        do {
+            try session.updateApplicationContext(state.dictionary)
+            lastSent = state
+        } catch {
+            // No watch at this moment. The next change, or the watch's own question, brings it up to date.
+        }
+    }
+
+    /// The watch app was installed, or the session came up: what was sent before may never have arrived.
+    func sessionChanged() {
+        lastSent = nil
+        publish()
+    }
+
+    func setOnScreen(_ onScreen: Bool) {
+        isOnScreen = onScreen
+        publish()
+    }
+
+    // MARK: - What the watch asks for
+
+    /// Answers one message from the watch. Always with a reply in the form of `WatchReply`.
+    func answer(_ message: [String: Any]) async -> [String: Any] {
+        let reply = await handle(WatchCommand(dictionary: message))
+        publish()
+        return reply.dictionary
+    }
+
+    func handle(_ command: WatchCommand?) async -> WatchReply {
+        guard let command else { return .refused(.unknownCommand, state) }
+        switch command {
+        case .state:
+            return .done(state)
+
+        case .play(let id):
+            // First of all: never from the background.
+            guard isOnScreen, isActive() else { return .refused(.notOnScreen, state) }
+            guard model.show(id: id) != nil else { return .refused(.unknownShow, state) }
+            switch await model.play(showID: id) {
+            case .started: return .done(state)
+            case .notConnected: return .refused(.notConnected, state)
+            case .unreachable: return .refused(.unreachable, state)
+            case .noLights: return .refused(.noLights, state)
+            case .unknownShow: return .refused(.unknownShow, state)
+            case .microphoneDenied: return .refused(.microphoneDenied, state)
+            }
+
+        case .stop:
+            // Stopping is always allowed: it ends what this app is doing and starts nothing.
+            model.stopShow()
+            return .done(state)
+
+        case .brightness(let percent):
+            guard model.activeShowID != nil else { return .refused(.notPlaying, state) }
+            _ = model.setBrightness(percent: WatchWire.clamp(percent, to: WatchWire.brightnessRange), showID: nil)
+            return .done(state)
+
+        case .speed(let percent):
+            guard model.activeShowID != nil else { return .refused(.notPlaying, state) }
+            _ = model.setSpeed(percent: WatchWire.clamp(percent, to: WatchWire.speedRange), showID: nil)
+            return .done(state)
+        }
+    }
+
+    // MARK: - Keeping up
+
+    private func followTheApp() {
+        let center = NotificationCenter.default
+        let changes: [(Notification.Name, Bool)] = [
+            (UIApplication.didBecomeActiveNotification, true),
+            (UIApplication.willResignActiveNotification, false),
+            (UIApplication.didEnterBackgroundNotification, false),
+        ]
+        observers = changes.map { name, onScreen in
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.setOnScreen(onScreen)
+                }
+            }
+        }
+    }
+
+    /// Publishes again whenever something the state is made of changes. The model's own callbacks belong
+    /// to Siri and to the Live Activity, so this watches the values themselves.
+    private func followTheModel() {
+        withObservationTracking {
+            _ = state
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.publish()
+                self?.followTheModel()
+            }
+        }
+        publish()
+    }
+
+    private static func hex(_ color: RGB) -> Int {
+        func part(_ value: Double) -> Int { Int((min(max(value, 0), 1) * 255).rounded()) }
+        return part(color.r) << 16 | part(color.g) << 8 | part(color.b)
+    }
+
+    /// WatchConnectivity calls its delegate on a queue of its own; this takes the calls to the main actor.
+    private final class Receiver: NSObject, WCSessionDelegate {
+        private weak var link: WatchLink?
+
+        init(link: WatchLink) {
+            self.link = link
+        }
+
+        func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
+            Task { @MainActor [link] in link?.sessionChanged() }
+        }
+
+        func sessionDidBecomeInactive(_ session: WCSession) {}
+
+        /// The person switched to another watch: start again for that one.
+        func sessionDidDeactivate(_ session: WCSession) {
+            session.activate()
+        }
+
+        func sessionWatchStateDidChange(_ session: WCSession) {
+            Task { @MainActor [link] in link?.sessionChanged() }
+        }
+
+        func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
+            // The dictionary holds property-list values only; it is handed over as it came.
+            nonisolated(unsafe) let message = message
+            nonisolated(unsafe) let replyHandler = replyHandler
+            Task { @MainActor [link] in
+                guard let link else {
+                    replyHandler([:])
+                    return
+                }
+                replyHandler(await link.answer(message))
+            }
+        }
+
+        /// A message that wants no reply is handled all the same.
+        func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+            nonisolated(unsafe) let message = message
+            Task { @MainActor [link] in
+                _ = await link?.answer(message)
+            }
+        }
+    }
+}
+#endif

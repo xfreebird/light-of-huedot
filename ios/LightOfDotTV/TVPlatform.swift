@@ -1,0 +1,49 @@
+import SwiftUI
+import UIKit
+
+// What the code shared with the iOS and the Mac app expects from a platform, as an Apple TV does it.
+// The iOS and Mac forms are in LightOfDot/App/Platform.swift and LightOfDot/UI/RootView.swift, which
+// are not part of this app: when the shared code starts to use something new from there, it needs its
+// Apple TV form here.
+
+/// The few things an Apple TV does differently from an iPhone and a Mac, apart from how the screens look.
+@MainActor
+enum Platform {
+    /// tvOS suspends an app that leaves the screen, as iOS does, so a show pauses there.
+    static let playsInBackground = false
+
+    /// Call when a show starts or ends. An Apple TV left alone starts its screen saver and then sleeps,
+    /// which would end the show, so it stays awake for as long as one plays, whatever `keepAwake` says:
+    /// nobody holds a television in their hand to keep it on.
+    static func showIsPlaying(_ playing: Bool, keepAwake: Bool) {
+        UIApplication.shared.isIdleTimerDisabled = playing
+    }
+
+    /// Makes everything the app shows light or dark, or hands the choice back to the Apple TV.
+    static func apply(_ appearance: Appearance) {
+        let style: UIUserInterfaceStyle = switch appearance {
+        case .system: .unspecified
+        case .light: .light
+        case .dark: .dark
+        }
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for window in scene.windows {
+                window.overrideUserInterfaceStyle = style
+            }
+        }
+    }
+}
+
+/// Where the home screen can lead. The model keeps the open screens as a list of these. An Apple TV has
+/// no editor and no assistant; the two cases are here because the shared model is written for all apps.
+enum Route: Hashable {
+    case show(String)
+    case settings
+    case editor(String?)
+    case assistant
+}
+
+/// What is said about lights and dots: demo mode has dots on the screen, a bridge has lights.
+func lightCount(_ count: Int, demo: Bool) -> String {
+    demo ? L10n.countDots(count) : L10n.countLights(count)
+}

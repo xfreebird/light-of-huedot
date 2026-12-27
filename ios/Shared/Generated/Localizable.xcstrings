@@ -3496,6 +3496,344 @@
           }
         }
       }
+    },
+    "step.brighter" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brighter"
+          }
+        }
+      }
+    },
+    "step.dimmer" : {
+      "comment" : "Apple TV: the button that lowers a show's brightness by one step.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dimmer"
+          }
+        }
+      }
+    },
+    "step.faster" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faster"
+          }
+        }
+      }
+    },
+    "step.slower" : {
+      "comment" : "Apple TV and Apple Watch: what the button that lowers a show's speed by one step is called for VoiceOver.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slower"
+          }
+        }
+      }
+    },
+    "tv.connect.none_found_help" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No bridge answered. The Apple TV and the Hue Bridge must be on the same network. You can also enter the bridge's IP address."
+          }
+        }
+      }
+    },
+    "tv.home.own_shows_hint" : {
+      "comment" : "Apple TV, under the heading Your shows, while there are none. The Apple TV app has no editor.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows you make on iPhone, iPad or Mac appear here through iCloud."
+          }
+        }
+      }
+    },
+    "tv.settings.awake_note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A show runs while Light of Huedot is on screen, and the Apple TV stays awake for as long as one plays. It pauses when you leave the app."
+          }
+        }
+      }
+    },
+    "tv.settings.disconnect_note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnecting removes the bridge's key from this Apple TV. To revoke it on the bridge as well, remove Light of Huedot in the Hue app."
+          }
+        }
+      }
+    },
+    "tv.settings.flashing_note" : {
+      "comment" : "Apple TV: like settings.flashing_note without Live Sound, which an Apple TV does not have.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes. Abrupt changes are kept below three per second, but skip those shows if flashing lights affect you or anyone in the room."
+          }
+        }
+      }
+    },
+    "tv.settings.read_only_note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Here you play shows. You make and change them on iPhone, iPad or Mac, and they appear here through iCloud."
+          }
+        }
+      }
+    },
+    "tv.settings.read_only_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On Apple TV"
+          }
+        }
+      }
+    },
+    "tv.show.remote_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play/Pause on the remote starts and stops the show."
+          }
+        }
+      }
+    },
+    "watch.crown_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn the Digital Crown to set the brightness."
+          }
+        }
+      }
+    },
+    "watch.no_bridge" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No bridge connected"
+          }
+        }
+      }
+    },
+    "watch.no_bridge_note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect your Hue Bridge in the app on your iPhone."
+          }
+        }
+      }
+    },
+    "watch.not_reachable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone not reachable"
+          }
+        }
+      }
+    },
+    "watch.not_reachable_note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep your iPhone nearby and switched on."
+          }
+        }
+      }
+    },
+    "watch.now_playing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now playing"
+          }
+        }
+      }
+    },
+    "watch.ok" : {
+      "comment" : "Apple Watch: closes a message.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "watch.open_on_iphone" : {
+      "comment" : "Apple Watch: the iPhone answered, but its app is not on screen, so it cannot play a show.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Light of Huedot on your iPhone"
+          }
+        }
+      }
+    },
+    "watch.open_on_iphone_note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A show plays only while the app is on the iPhone's screen."
+          }
+        }
+      }
+    },
+    "watch.paused_note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused. Open the app on your iPhone to carry on."
+          }
+        }
+      }
+    },
+    "watch.refused.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That did not work. Try again."
+          }
+        }
+      }
+    },
+    "watch.refused.microphone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow the microphone for Light of Huedot on your iPhone."
+          }
+        }
+      }
+    },
+    "watch.refused.no_lights" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are no lights to play on."
+          }
+        }
+      }
+    },
+    "watch.refused.unknown_show" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your iPhone no longer has this show."
+          }
+        }
+      }
+    },
+    "watch.refused.unreachable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your iPhone cannot reach the Hue Bridge."
+          }
+        }
+      }
+    },
+    "watch.shows_title" : {
+      "comment" : "Apple Watch: the title of the list of shows.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows"
+          }
+        }
+      }
+    },
+    "watch.waiting_note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Light of Huedot on your iPhone. The watch controls the show that plays there."
+          }
+        }
+      }
+    },
+    "watch.waiting_title" : {
+      "comment" : "Apple Watch: shown until the iPhone app has told the watch which shows there are.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for your iPhone"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

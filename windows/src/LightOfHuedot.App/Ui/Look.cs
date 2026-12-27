@@ -94,13 +94,15 @@ internal static class Look
         var downAlpha = fillAlpha < 0.05 ? 0.16 : fillAlpha;
         var overFill = fillAlpha < 0.05 ? label : over;
         var downFill = fillAlpha < 0.05 ? label : down;
+        // A clear button still has to take the pointer over its whole shape, so its fill is never quite nothing.
+        var restAlpha = Math.Max(fillAlpha, 1.0 / 255.0);
         var resources = button.Resources;
         foreach (var kind in new[] { "Button", "ToggleButton" })
         {
-            resources[kind + "Background"] = Brush(fill, fillAlpha);
+            resources[kind + "Background"] = Brush(fill, restAlpha);
             resources[kind + "BackgroundPointerOver"] = Brush(overFill, overAlpha);
             resources[kind + "BackgroundPressed"] = Brush(downFill, downAlpha);
-            resources[kind + "BackgroundDisabled"] = Brush(fill, fillAlpha * 0.45);
+            resources[kind + "BackgroundDisabled"] = Brush(fill, Math.Max(fillAlpha * 0.45, 1.0 / 255.0));
             resources[kind + "Foreground"] = Brush(label);
             resources[kind + "ForegroundPointerOver"] = Brush(label);
             resources[kind + "ForegroundPressed"] = Brush(label, 0.85);
@@ -111,7 +113,7 @@ internal static class Look
             resources[kind + "BorderBrushPressed"] = line;
             resources[kind + "BorderBrushDisabled"] = line;
         }
-        button.Background = Brush(fill, fillAlpha);
+        button.Background = Brush(fill, restAlpha);
         button.Foreground = Brush(label);
         button.BorderBrush = border is { } shown ? Brush(shown) : Clear;
         button.BorderThickness = new Thickness(border is null ? 0 : 1);
@@ -152,7 +154,8 @@ internal static class Look
 
     /// <summary>The Stop button: as strong as the main button, but not in the tint.</summary>
     public static Button Quiet(string text, Action click, string? glyph = null, double height = 40) =>
-        Pill(text, glyph, Palette.QuietButton, Palette.OnQuietButton, click, height);
+        Pill(text, glyph, Palette.QuietButton, Palette.OnQuietButton, click, height,
+            border: Rgb.Lerp(Palette.QuietButton, Palette.OnQuietButton, 0.30));
 
     /// <summary>An action beside the main one.</summary>
     public static Button Tonal(string text, Action click, string? glyph = null, double height = 40) =>

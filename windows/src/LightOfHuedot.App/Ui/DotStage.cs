@@ -16,24 +16,25 @@ namespace LightOfHuedot.App.Ui;
 /// </summary>
 internal sealed class Dot : Grid
 {
-    private readonly GradientStop _glow = new() { Offset = 0.0 };
+    private readonly RadialGradientBrush _halo;
     private readonly SolidColorBrush _core = new();
+    private Windows.UI.Color _glow;
 
     public Dot(double diameter)
     {
         Width = diameter;
         Height = diameter;
         IsHitTestVisible = false;
-        var halo = new RadialGradientBrush
+        _halo = new RadialGradientBrush
         {
             Center = new Point(0.5, 0.5),
             GradientOrigin = new Point(0.5, 0.5),
             RadiusX = 0.5,
             RadiusY = 0.5,
         };
-        halo.GradientStops.Add(_glow);
-        halo.GradientStops.Add(new GradientStop { Offset = 1.0, Color = Microsoft.UI.Colors.Transparent });
-        Children.Add(new Ellipse { Fill = halo });
+        _halo.GradientStops.Add(new GradientStop { Offset = 0.0, Color = Microsoft.UI.Colors.Transparent });
+        _halo.GradientStops.Add(new GradientStop { Offset = 1.0, Color = Microsoft.UI.Colors.Transparent });
+        Children.Add(new Ellipse { Fill = _halo });
         Children.Add(new Ellipse
         {
             Width = diameter / 2,
@@ -48,7 +49,13 @@ internal sealed class Dot : Grid
     public void Show(Rgb color, double level)
     {
         var light = Math.Clamp(level, 0.0, 1.0);
-        _glow.Color = Look.Color(color, 0.6 * light);
+        // The brush redraws when a stop is replaced, not when a stop's colour is changed in place.
+        var glow = Look.Color(color, 0.6 * light);
+        if (glow != _glow)
+        {
+            _glow = glow;
+            _halo.GradientStops[0] = new GradientStop { Offset = 0.0, Color = glow };
+        }
         _core.Color = Look.Color(Rgb.Lerp(ThemePalette.DotOff, color, 0.15 + 0.85 * light));
     }
 }

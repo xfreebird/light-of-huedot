@@ -43,8 +43,12 @@ internal sealed class AppUi(AppModel model, IScheduler scheduler, MainWindow win
         finally
         {
             _asking = false;
+            AfterAsk?.Invoke();
         }
     }
+
+    /// <summary>Told when a dialog has closed: something that had to wait for it can be shown now.</summary>
+    public Action? AfterAsk { get; set; }
 
     public async Task<bool> Confirm(string title, string message, string yes, string no)
     {
@@ -105,6 +109,7 @@ internal sealed class Shell
     private string? _shownNotice;
     private IDisposable? _toastTimer;
     private CustomShow? _offered;
+    private bool _waitingForWindow;
 
     public Shell(Grid root, AppUi ui)
     {
@@ -112,6 +117,8 @@ internal sealed class Shell
         _ui = ui;
         ui.Root = root;
         ui.Toast = ShowToast;
+        // A show that arrived while another dialog was open is offered when that one has closed.
+        ui.AfterAsk = () => root.DispatcherQueue.TryEnqueue(OfferImport);
         _toastText = new TextBlock { TextWrapping = TextWrapping.WrapWholeWords, FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
         _toast = new Border
         {
@@ -219,11 +226,28 @@ internal sealed class Shell
         _toastTimer = _ui.Scheduler.After(4_500, () => _toast.Visibility = Visibility.Collapsed);
     }
 
+    private void OnWindowShown(object sender, RoutedEventArgs shown)
+    {
+        _root.Loaded -= OnWindowShown;
+        _waitingForWindow = false;
+        OfferImport();
+    }
+
     /// <summary>A link brought a show: ask before anything is kept, as the contract for links says.</summary>
     private async void OfferImport()
     {
         var model = _ui.Model;
         if (model.PendingImport is not { } show || ReferenceEquals(show, _offered) || _ui.Asking) return;
+        if (_root.XamlRoot is null)
+        {
+            // The window is not on screen yet (the app was started with the link): ask as soon as it is.
+            if (!_waitingForWindow)
+            {
+                _waitingForWindow = true;
+                _root.Loaded += OnWindowShown;
+            }
+            return;
+        }
         _offered = show;
         var add = await ImportDialogs.Confirm(_ui, show);
         _offered = null;

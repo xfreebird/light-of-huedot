@@ -19,6 +19,7 @@ internal sealed class EditorScreen : IScreen
 
     private const int FadeParts = 20;
     private const double TwoPaneWidth = 980;
+    private const double PaneMargin = 24;
 
     private sealed record Swatch(string Name, double Hue, double Saturation);
 
@@ -278,7 +279,7 @@ internal sealed class EditorScreen : IScreen
 
         _panes.Children.Add(_showPart);
         _panes.Children.Add(_stepPart);
-        _panes.Margin = new Thickness(24, 8, 24, 32);
+        _panes.HorizontalAlignment = HorizontalAlignment.Left;
         var scroll = new ScrollViewer { Content = _panes, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         _page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -302,6 +303,11 @@ internal sealed class EditorScreen : IScreen
     private void Arrange(double width)
     {
         var wide = width >= TwoPaneWidth;
+        // The panes get their width and their place from the window itself, so they stay inside it at any size.
+        var room = Math.Max(0, width - 2 * PaneMargin);
+        var paneWidth = Math.Min(room, wide ? 1_240 : WindowLayout.ContentMaxWidth);
+        _panes.Width = paneWidth;
+        _panes.Margin = new Thickness(PaneMargin + (room - paneWidth) / 2, 8, 0, 32);
         if (_laidOut && wide == _wide) return;
         _laidOut = true;
         _wide = wide;
@@ -314,7 +320,6 @@ internal sealed class EditorScreen : IScreen
             _panes.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(420) });
             Grid.SetRow(_stepPart, 0);
             Grid.SetColumn(_stepPart, 1);
-            _panes.MaxWidth = 1_240;
             _stage.Height = 300;
         }
         else
@@ -323,7 +328,6 @@ internal sealed class EditorScreen : IScreen
             _panes.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             Grid.SetRow(_stepPart, 1);
             Grid.SetColumn(_stepPart, 0);
-            _panes.MaxWidth = WindowLayout.ContentMaxWidth;
             _stage.Height = 220;
         }
     }

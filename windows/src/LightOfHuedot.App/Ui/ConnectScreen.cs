@@ -241,9 +241,12 @@ internal static class ImportDialogs
         };
         box.Resources["TextControlBorderBrushFocused"] = Look.Brush(Look.Palette.Accent);
         AutomationProperties.SetName(box, L10n.ImportPrompt);
+        Action? pasted = null;
         var paste = Look.Tonal(L10n.ImportPaste, async () =>
         {
-            if (await Platform.Sharing.Pasted() is { } text) box.Text = text.Trim();
+            if (await Platform.Sharing.Pasted() is not { } text) return;
+            box.Text = text.Trim();
+            pasted?.Invoke();
         }, Glyph.Paste);
         paste.HorizontalAlignment = HorizontalAlignment.Left;
         var dialog = new ContentDialog
@@ -255,9 +258,13 @@ internal static class ImportDialogs
             DefaultButton = ContentDialogButton.Primary,
             IsPrimaryButtonEnabled = false,
         };
-        box.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(box.Text);
+        // The box says that its text changed only once it is on screen, so the button is also set by hand.
+        void Sync() => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(box.Text);
+        pasted = Sync;
+        box.TextChanged += (_, _) => Sync();
         // A link that is already on the clipboard is most likely the one the user came here with.
         if (await Platform.Sharing.Pasted() is { } waiting && ShowLinkCodec.LooksLikeLink(waiting)) box.Text = waiting.Trim();
+        Sync();
         if (await ui.Ask(dialog) != ContentDialogResult.Primary) return;
         ui.Model.OfferImport(box.Text);
     }
@@ -266,7 +273,8 @@ internal static class ImportDialogs
     public static async Task<bool> Confirm(AppUi ui, CustomShow show)
     {
         var config = show.ToConfig();
-        var stage = new DotStage(padding: 16, radius: 20) { Height = 150, Description = L10n.ShowPreviewOf(show.Name) };
+        // Small dots, so six of them stand in one row of the dialog.
+        var stage = new DotStage(padding: 16, radius: 20) { Height = 120, DotScale = 0.6, Description = L10n.ShowPreviewOf(show.Name) };
         var preview = new ShowEngine(config, AppModel.DemoDots, groupAvailable: true);
         stage.Follow(preview);
         if (Animations.Enabled) preview.Start(ui.Scheduler);

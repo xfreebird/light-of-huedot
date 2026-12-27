@@ -58,7 +58,7 @@ data class CustomShow(val id: String, val name: String, val steps: List<Timeline
 
     /** This show with everything brought inside the limits the editor and the engine rely on. */
     fun sanitized(): CustomShow {
-        val cleanName = name.trim().take(MAX_NAME_LENGTH).trim().ifBlank { DEFAULT_NAME }
+        val cleanName = cutName(name.trim()).trim().ifBlank { DEFAULT_NAME }
         val cleanSteps = steps.take(MAX_STEPS).map { it.sanitized() }.ifEmpty { starterSteps() }
         return CustomShow(id, cleanName, cleanSteps)
     }
@@ -129,6 +129,12 @@ data class CustomShow(val id: String, val name: String, val steps: List<Timeline
         const val MAX_PALETTE = 6
         const val MIN_DURATION_MS = 300.0
         const val MAX_DURATION_MS = 60_000.0
+
+        /** [text] cut to the longest name the app keeps, and never through the middle of an emoji or the like. */
+        fun cutName(text: String): String {
+            val cut = text.take(MAX_NAME_LENGTH)
+            return if (cut.length < text.length && cut.last().isHighSurrogate()) cut.dropLast(1) else cut
+        }
 
         /** Used when a step arrives with no colour at all: a plain white at a comfortable level. */
         val FALLBACK_COLOR = StepColor(0.0, 0.0, 0.8)

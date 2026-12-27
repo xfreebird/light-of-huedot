@@ -1,9 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    What leaves the device in a backup or in a transfer to a new phone, on Android 12 and later: the one file
+    that holds the shows the person made and the settings. Naming a file to include leaves everything else
+    out, which is the point: the bridge key and whatever names the bridge or its rooms stay on this device.
+    backup_rules.xml says the same for earlier versions; a test keeps both in step with data/Storage.kt.
+-->
 <data-extraction-rules>
     <cloud-backup>
-        <exclude domain="sharedpref" path="." />
+        <include
+            domain="sharedpref"
+            path="light_of_dot_shows_and_settings.xml" />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="sharedpref" path="." />
+        <include
+            domain="sharedpref"
+            path="light_of_dot_shows_and_settings.xml" />
     </device-transfer>
 </data-extraction-rules>

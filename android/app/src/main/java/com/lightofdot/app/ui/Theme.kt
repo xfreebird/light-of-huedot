@@ -54,6 +54,9 @@ object DotColors {
     val QuietButton: Color @Composable @ReadOnlyComposable get() = LocalDotScheme.current.quietButton
     val OnQuietButton: Color @Composable @ReadOnlyComposable get() = LocalDotScheme.current.onQuietButton
 
+    /** Whether the page is dark, which decides how the system draws what it lays over the page. */
+    val IsDark: Boolean @Composable @ReadOnlyComposable get() = LocalDotScheme.current.dark
+
     /** A dot with no light in it: still visible, so the layout of the lights can be read. */
     val DotOff = Color(0xFF23273A)
 }

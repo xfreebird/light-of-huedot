@@ -283,4 +283,20 @@
     <string name="catalog_sound_name">Live Sound</string>
     <string name="catalog_sound_tagline">Colours follow your voice</string>
     <string name="catalog_sound_description">Sing, talk, whistle or play music near this device. The note sets the colour and the loudness sets the brightness. Sound is analysed on this device; nothing is recorded or sent anywhere.</string>
+    <!-- Hands a show the person made to someone else, as a link. -->
+    <string name="share_action">Share</string>
+    <!-- The line of text that goes out with a shared show, above its link. -->
+    <string name="share_message">“%1$s”, a light show for Light of Huedot</string>
+    <!-- Home: adds a show someone shared. -->
+    <string name="import_action">Add from a link</string>
+    <string name="import_prompt">Paste a show link</string>
+    <string name="import_paste">Paste</string>
+    <string name="import_title">Add this show?</string>
+    <string name="import_note">It is added to your shows. Nothing plays until you press Play.</string>
+    <string name="import_add">Add to my shows</string>
+    <string name="import_invalid">This link does not hold a show that Light of Huedot can read.</string>
+    <string name="import_already">You already have this show.</string>
+    <string name="backup_note">Your shows and settings are part of this device\'s backup when backup is on. The bridge key is not: pair again after restoring.</string>
+    <!-- The one button under a short message. -->
+    <string name="common_ok">OK</string>
 </resources>

@@ -30,8 +30,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -151,6 +150,7 @@ fun EditorScreen(vm: AppViewModel) {
         }
     }
     val close: () -> Unit = { if (vm.editorHasChanges) confirmDiscard = true else vm.back() }
+    val context = LocalContext.current
 
     BackHandler { close() }
 
@@ -173,6 +173,14 @@ fun EditorScreen(vm: AppViewModel) {
             title = if (vm.editorIsNew) L10n.homeNewShow else L10n.editorEditShow,
             onBack = close,
             action = {
+                // Shares the show as it stands here, saved or not.
+                IconButton(onClick = { shareShow(context, draft) }) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_share),
+                        contentDescription = L10n.shareAction,
+                        tint = DotColors.Accent,
+                    )
+                }
                 TextButton(onClick = { vm.saveDraft() }, enabled = draft.name.isNotBlank()) { Text(L10n.commonSave) }
             },
         )
@@ -181,7 +189,7 @@ fun EditorScreen(vm: AppViewModel) {
     val showPart: @Composable (Boolean) -> Unit = { roomy ->
         OutlinedTextField(
             value = draft.name,
-            onValueChange = { edit(draft.copy(name = it.take(CustomShow.MAX_NAME_LENGTH))) },
+            onValueChange = { edit(draft.copy(name = CustomShow.cutName(it))) },
             label = { Text(L10n.commonName) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -764,20 +772,15 @@ private fun EditorSlider(
             Spacer(Modifier.height(6.dp))
             Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(legend))
         }
-        Slider(
+        DotSlider(
             value = value.coerceIn(range.start, range.endInclusive),
             onValueChange = onChange,
-            valueRange = range,
+            range = range,
             steps = steps,
             modifier = Modifier.fillMaxWidth().semantics {
                 contentDescription = label
                 if (valueText.isNotEmpty()) stateDescription = valueText
             },
-            colors = SliderDefaults.colors(
-                thumbColor = DotColors.Accent,
-                activeTrackColor = DotColors.Accent,
-                inactiveTrackColor = DotColors.SurfaceHigh,
-            ),
         )
     }
 }

@@ -1,6 +1,7 @@
 package com.lightofdot.app.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import com.lightofdot.app.core.Appearance
 import com.lightofdot.app.hue.PairedBridge
 import com.lightofdot.app.l10n.L10n
@@ -9,27 +10,41 @@ import com.lightofdot.app.shows.CustomShowJson
 import com.lightofdot.app.shows.ShowTuning
 
 /**
- * Everything the app remembers that is not secret: which bridge it is paired with, where shows run, how each
- * show is tuned, the shows the user made, and the two settings. The bridge key itself lives in [SecretStore].
+ * Everything the app remembers that is not secret, in two files.
+ *
+ * [kept] holds what belongs to the person: the shows they made, how each show is tuned, and the settings.
+ * It is the one file the device's backup takes (`res/xml/data_extraction_rules.xml` and `backup_rules.xml`
+ * name it), so it comes back after a restore and moves to a new phone.
+ *
+ * [device] holds what belongs to this device and its network: which bridge it is paired with, where shows
+ * run, demo mode, and what has been asked or played here. It is never backed up. Neither is the bridge key,
+ * which lives in [SecretStore].
  */
-class Storage(context: Context) {
+class Storage(private val kept: SharedPreferences, private val device: SharedPreferences) {
 
-    private val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    constructor(context: Context) : this(
+        kept = context.applicationContext.getSharedPreferences(KEPT_FILE, Context.MODE_PRIVATE),
+        device = context.applicationContext.getSharedPreferences(DEVICE_FILE, Context.MODE_PRIVATE),
+    )
+
+    init {
+        moveKeptValuesToTheirFile()
+    }
 
     fun loadBridge(): PairedBridge? {
-        val id = prefs.getString(BRIDGE_ID, null) ?: return null
-        val host = prefs.getString(BRIDGE_HOST, null) ?: return null
-        val fingerprint = prefs.getString(BRIDGE_FINGERPRINT, null) ?: return null
+        val id = device.getString(BRIDGE_ID, null) ?: return null
+        val host = device.getString(BRIDGE_HOST, null) ?: return null
+        val fingerprint = device.getString(BRIDGE_FINGERPRINT, null) ?: return null
         return PairedBridge(
             id = id,
             host = host,
-            name = prefs.getString(BRIDGE_NAME, null) ?: L10n.hueBridge,
+            name = device.getString(BRIDGE_NAME, null) ?: L10n.hueBridge,
             fingerprint = fingerprint,
         )
     }
 
     fun saveBridge(bridge: PairedBridge) {
-        prefs.edit()
+        device.edit()
             .putString(BRIDGE_ID, bridge.id)
             .putString(BRIDGE_HOST, bridge.host)
             .putString(BRIDGE_NAME, bridge.name)
@@ -38,7 +53,7 @@ class Storage(context: Context) {
     }
 
     fun clearBridge() {
-        prefs.edit()
+        device.edit()
             .remove(BRIDGE_ID)
             .remove(BRIDGE_HOST)
             .remove(BRIDGE_NAME)
@@ -48,94 +63,131 @@ class Storage(context: Context) {
     }
 
     var selectedGroupId: String?
-        get() = prefs.getString(SELECTED_GROUP, null)
+        get() = device.getString(SELECTED_GROUP, null)
         set(value) {
-            prefs.edit().putString(SELECTED_GROUP, value).apply()
+            device.edit().putString(SELECTED_GROUP, value).apply()
         }
 
     var demo: Boolean
-        get() = prefs.getBoolean(DEMO, false)
+        get() = device.getBoolean(DEMO, false)
         set(value) {
-            prefs.edit().putBoolean(DEMO, value).apply()
+            device.edit().putBoolean(DEMO, value).apply()
         }
 
     var restoreOnStop: Boolean
-        get() = prefs.getBoolean(RESTORE_ON_STOP, true)
+        get() = kept.getBoolean(RESTORE_ON_STOP, true)
         set(value) {
-            prefs.edit().putBoolean(RESTORE_ON_STOP, value).apply()
+            kept.edit().putBoolean(RESTORE_ON_STOP, value).apply()
         }
 
     var keepAwake: Boolean
-        get() = prefs.getBoolean(KEEP_AWAKE, true)
+        get() = kept.getBoolean(KEEP_AWAKE, true)
         set(value) {
-            prefs.edit().putBoolean(KEEP_AWAKE, value).apply()
+            kept.edit().putBoolean(KEEP_AWAKE, value).apply()
         }
 
     /** Light, dark, or as the device is. Kept as the plain word. */
     var appearance: Appearance
-        get() = Appearance.fromKey(prefs.getString(APPEARANCE, null))
+        get() = Appearance.fromKey(kept.getString(APPEARANCE, null))
         set(value) {
-            prefs.edit().putString(APPEARANCE, value.key).apply()
+            kept.edit().putString(APPEARANCE, value.key).apply()
         }
 
     /** True once the user has been asked whether the app may show notifications; it asks only once. */
     var askedToNotify: Boolean
-        get() = prefs.getBoolean(ASKED_TO_NOTIFY, false)
+        get() = device.getBoolean(ASKED_TO_NOTIFY, false)
         set(value) {
-            prefs.edit().putBoolean(ASKED_TO_NOTIFY, value).apply()
+            device.edit().putBoolean(ASKED_TO_NOTIFY, value).apply()
         }
 
     /** The ids of the shows played most recently, newest first: the ones offered under the app's icon. */
     var recentShowIds: List<String>
-        get() = prefs.getString(RECENT_SHOWS, null)?.split(SEPARATOR)?.filter { it.isNotEmpty() } ?: emptyList()
+        get() = device.getString(RECENT_SHOWS, null)?.split(SEPARATOR)?.filter { it.isNotEmpty() } ?: emptyList()
         set(value) {
-            prefs.edit().putString(RECENT_SHOWS, value.joinToString(SEPARATOR)).apply()
+            device.edit().putString(RECENT_SHOWS, value.joinToString(SEPARATOR)).apply()
         }
 
     fun loadTuning(showId: String): ShowTuning? {
-        if (!prefs.contains(SPEED + showId) && !prefs.contains(BRIGHTNESS + showId)) return null
+        if (!kept.contains(SPEED + showId) && !kept.contains(BRIGHTNESS + showId)) return null
         return ShowTuning(
-            speed = prefs.getFloat(SPEED + showId, ShowTuning.DEFAULT_SPEED.toFloat()).toDouble()
+            speed = kept.getFloat(SPEED + showId, ShowTuning.DEFAULT_SPEED.toFloat()).toDouble()
                 .coerceIn(ShowTuning.MIN_SPEED, ShowTuning.MAX_SPEED),
-            brightness = prefs.getFloat(BRIGHTNESS + showId, ShowTuning.DEFAULT_BRIGHTNESS.toFloat()).toDouble()
+            brightness = kept.getFloat(BRIGHTNESS + showId, ShowTuning.DEFAULT_BRIGHTNESS.toFloat()).toDouble()
                 .coerceIn(ShowTuning.MIN_BRIGHTNESS, ShowTuning.MAX_BRIGHTNESS),
         )
     }
 
     fun saveTuning(showId: String, tuning: ShowTuning) {
-        prefs.edit()
+        kept.edit()
             .putFloat(SPEED + showId, tuning.speed.toFloat())
             .putFloat(BRIGHTNESS + showId, tuning.brightness.toFloat())
             .apply()
     }
 
     fun removeTuning(showId: String) {
-        prefs.edit().remove(SPEED + showId).remove(BRIGHTNESS + showId).apply()
+        kept.edit().remove(SPEED + showId).remove(BRIGHTNESS + showId).apply()
     }
 
     /** The shows made in the editor, oldest first. */
-    fun loadCustomShows(): List<CustomShow> = CustomShowJson.decode(prefs.getString(CUSTOM_SHOWS, null))
+    fun loadCustomShows(): List<CustomShow> = CustomShowJson.decode(kept.getString(CUSTOM_SHOWS, null))
 
     fun saveCustomShows(shows: List<CustomShow>) {
-        prefs.edit().putString(CUSTOM_SHOWS, CustomShowJson.encode(shows)).apply()
+        kept.edit().putString(CUSTOM_SHOWS, CustomShowJson.encode(shows)).apply()
     }
 
-    private companion object {
-        const val FILE = "light_of_dot"
-        const val CUSTOM_SHOWS = "customShows"
-        const val BRIDGE_ID = "bridge.id"
-        const val BRIDGE_HOST = "bridge.host"
-        const val BRIDGE_NAME = "bridge.name"
-        const val BRIDGE_FINGERPRINT = "bridge.fingerprint"
-        const val SELECTED_GROUP = "target.group"
-        const val DEMO = "demo"
-        const val RESTORE_ON_STOP = "settings.restoreOnStop"
-        const val KEEP_AWAKE = "settings.keepAwake"
-        const val APPEARANCE = "settings.appearance"
-        const val ASKED_TO_NOTIFY = "asked.notifications"
-        const val RECENT_SHOWS = "recentShows"
-        const val SEPARATOR = "\n"
-        const val SPEED = "tuning.speed."
-        const val BRIGHTNESS = "tuning.brightness."
+    /**
+     * Earlier versions kept everything in the device's file. What belongs in [kept] is moved there once,
+     * so the backup, which takes that file whole, never carries anything about the bridge.
+     */
+    private fun moveKeptValuesToTheirFile() {
+        val old = device.all.filterKeys { isKept(it) }
+        if (old.isEmpty()) return
+        val into = kept.edit()
+        for ((key, value) in old) {
+            // What is already there is newer: it was written by this version, or came back from a backup.
+            if (kept.contains(key)) continue
+            when (value) {
+                is String -> into.putString(key, value)
+                is Boolean -> into.putBoolean(key, value)
+                is Float -> into.putFloat(key, value)
+                is Int -> into.putInt(key, value)
+                is Long -> into.putLong(key, value)
+            }
+        }
+        // Only once they are safely written are the old copies removed.
+        if (!into.commit()) return
+        val from = device.edit()
+        for (key in old.keys) from.remove(key)
+        from.apply()
+    }
+
+    companion object {
+        /** The file the backup takes. The backup rules in `res/xml` name it; a test keeps the two in step. */
+        const val KEPT_FILE = "light_of_dot_shows_and_settings"
+
+        /** The file that stays on this device. */
+        const val DEVICE_FILE = "light_of_dot"
+
+        private const val CUSTOM_SHOWS = "customShows"
+        private const val SETTINGS = "settings."
+        private const val RESTORE_ON_STOP = SETTINGS + "restoreOnStop"
+        private const val KEEP_AWAKE = SETTINGS + "keepAwake"
+        private const val APPEARANCE = SETTINGS + "appearance"
+        private const val TUNING = "tuning."
+        private const val SPEED = TUNING + "speed."
+        private const val BRIGHTNESS = TUNING + "brightness."
+
+        private const val BRIDGE_ID = "bridge.id"
+        private const val BRIDGE_HOST = "bridge.host"
+        private const val BRIDGE_NAME = "bridge.name"
+        private const val BRIDGE_FINGERPRINT = "bridge.fingerprint"
+        private const val SELECTED_GROUP = "target.group"
+        private const val DEMO = "demo"
+        private const val ASKED_TO_NOTIFY = "asked.notifications"
+        private const val RECENT_SHOWS = "recentShows"
+        private const val SEPARATOR = "\n"
+
+        private fun isKept(key: String): Boolean =
+            key == CUSTOM_SHOWS || key.startsWith(SETTINGS) || key.startsWith(TUNING)
     }
 }

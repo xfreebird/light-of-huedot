@@ -465,6 +465,30 @@ object L10n {
     val catalogSoundTagline: String get() = text(R.string.catalog_sound_tagline, "Colours follow your voice")
     /** Sing, talk, whistle or play music near this device. The note sets the colour and the loudness sets the brig… */
     val catalogSoundDescription: String get() = text(R.string.catalog_sound_description, "Sing, talk, whistle or play music near this device. The note sets the colour and the loudness sets the brightness. Sound is analysed on this device; nothing is recorded or sent anywhere.")
+    /** Share */
+    val shareAction: String get() = text(R.string.share_action, "Share")
+    /** “{name}”, a light show for Light of Huedot */
+    fun shareMessage(name: String): String = text(R.string.share_message, "“%1\$s”, a light show for Light of Huedot", name)
+    /** Add from a link */
+    val importAction: String get() = text(R.string.import_action, "Add from a link")
+    /** Paste a show link */
+    val importPrompt: String get() = text(R.string.import_prompt, "Paste a show link")
+    /** Paste */
+    val importPaste: String get() = text(R.string.import_paste, "Paste")
+    /** Add this show? */
+    val importTitle: String get() = text(R.string.import_title, "Add this show?")
+    /** It is added to your shows. Nothing plays until you press Play. */
+    val importNote: String get() = text(R.string.import_note, "It is added to your shows. Nothing plays until you press Play.")
+    /** Add to my shows */
+    val importAdd: String get() = text(R.string.import_add, "Add to my shows")
+    /** This link does not hold a show that Light of Huedot can read. */
+    val importInvalid: String get() = text(R.string.import_invalid, "This link does not hold a show that Light of Huedot can read.")
+    /** You already have this show. */
+    val importAlready: String get() = text(R.string.import_already, "You already have this show.")
+    /** Your shows and settings are part of this device's backup when backup is on. The bridge key is not: pair aga… */
+    val backupNote: String get() = text(R.string.backup_note, "Your shows and settings are part of this device's backup when backup is on. The bridge key is not: pair again after restoring.")
+    /** OK */
+    val commonOk: String get() = text(R.string.common_ok, "OK")
 
     private fun text(id: Int, fallback: String): String = resources?.getString(id) ?: fallback
 

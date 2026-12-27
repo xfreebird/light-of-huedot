@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Window theme shown while the app starts; the screens themselves are drawn with Compose. It follows
-         the device (values-night has the dark one); the choice in Settings applies once the app draws. -->
+    <!-- Window theme shown while the app starts; the screens themselves are drawn with Compose. values-night
+         has the dark one. From Android 12 on the system picks between them by the appearance chosen in
+         Settings (SystemAppearance.kt tells it); before that by the device, until the app draws. -->
     <style name="Theme.LightOfDot" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
         <item name="android:colorAccent">@color/accent</item>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The same as data_extraction_rules.xml, for Android 11 and earlier: the backup takes the one file that
+    holds the shows the person made and the settings, and nothing else.
+-->
+<full-backup-content>
+    <include
+        domain="sharedpref"
+        path="light_of_dot_shows_and_settings.xml" />
+</full-backup-content>

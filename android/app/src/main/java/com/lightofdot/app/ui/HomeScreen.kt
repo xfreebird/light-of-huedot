@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
@@ -30,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,10 +59,15 @@ import com.lightofdot.app.l10n.L10n
 import com.lightofdot.app.shows.ShowCatalog
 import com.lightofdot.app.shows.ShowConfig
 
-/** The built-in shows and the user's own, where they will play, and what is playing now. */
+/**
+ * The built-in shows and the user's own, where they will play, and what is playing now. [grid] is how far
+ * the cards are scrolled; it is kept by whoever shows this screen, so that coming back from a show finds
+ * the cards where they were left.
+ */
 @Composable
-fun HomeScreen(vm: AppViewModel) {
+fun HomeScreen(vm: AppViewModel, grid: LazyGridState) {
     var choosingGroup by rememberSaveable { mutableStateOf(false) }
+    var addingFromLink by rememberSaveable { mutableStateOf(false) }
     val canChoose = !vm.demo && vm.groups.isNotEmpty()
     val ownShows = vm.customShows.map { it.toConfig() }
 
@@ -77,6 +84,7 @@ fun HomeScreen(vm: AppViewModel) {
 
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
+                state = grid,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -105,7 +113,22 @@ fun HomeScreen(vm: AppViewModel) {
                     )
                 }
                 item(key = "new-show") {
-                    NewShowCard(onClick = { vm.openEditor(null) })
+                    ActionCard(
+                        icon = R.drawable.ic_add,
+                        title = L10n.homeNewShow,
+                        line = L10n.homeNewShowHint,
+                        clickLabel = L10n.homeCreateNewShow,
+                        onClick = { vm.openEditor(null) },
+                    )
+                }
+                item(key = "add-from-link") {
+                    ActionCard(
+                        icon = R.drawable.ic_link,
+                        title = L10n.importAction,
+                        line = L10n.importPrompt,
+                        clickLabel = L10n.importAction,
+                        onClick = { addingFromLink = true },
+                    )
                 }
             }
 
@@ -123,6 +146,16 @@ fun HomeScreen(vm: AppViewModel) {
                 }
             }
         }
+    }
+
+    if (addingFromLink) {
+        ImportPrompt(
+            onLink = { link ->
+                addingFromLink = false
+                vm.receiveLink(link)
+            },
+            onDismiss = { addingFromLink = false },
+        )
     }
 
     if (choosingGroup) {
@@ -316,29 +349,32 @@ private fun YourShowsHeader(empty: Boolean) {
     }
 }
 
-/** The last card of the grid: opens the editor on a new show. Laid out like a show card so it lines up. */
+/**
+ * The cards at the end of the grid that add a show: one opens the editor on a new show, one takes a show
+ * from a link. Laid out like a show card so they line up.
+ */
 @Composable
-private fun NewShowCard(onClick: () -> Unit) {
+private fun ActionCard(icon: Int, title: String, line: String, clickLabel: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(20.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .border(1.5.dp, DotColors.TextDim.copy(alpha = 0.45f), shape)
-            .clickable(onClickLabel = L10n.homeCreateNewShow, role = Role.Button, onClick = onClick),
+            .clickable(onClickLabel = clickLabel, role = Role.Button, onClick = onClick),
     ) {
         Box(
             modifier = Modifier.fillMaxWidth().aspectRatio(1.5f),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                painter = painterResource(R.drawable.ic_add),
+                painter = painterResource(icon),
                 contentDescription = null,
                 tint = DotColors.Accent,
                 modifier = Modifier.size(40.dp),
             )
         }
-        CardText(title = L10n.homeNewShow, line = L10n.homeNewShowHint, highlighted = false)
+        CardText(title = title, line = line, highlighted = false)
     }
 }
 
@@ -383,7 +419,17 @@ private fun GroupSheet(
     onPick: (HueGroup) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = DotColors.Surface) {
+    // The sheet lies over the page in a window of its own, and that window decides how the system bars are
+    // drawn while it is up: dark icons on a light page, light ones on a dark page.
+    val lightBars = !DotColors.IsDark
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = DotColors.Surface,
+        properties = ModalBottomSheetProperties(
+            isAppearanceLightStatusBars = lightBars,
+            isAppearanceLightNavigationBars = lightBars,
+        ),
+    ) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Text(
                 text = L10n.homePlacePickerTitle,

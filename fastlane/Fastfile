@@ -147,8 +147,19 @@ lane :apple_metadata do |options|
   platform = (options[:platform] || "ios").to_s
   version = get_version_number(xcodeproj: PROJECT, target: platform == "osx" ? "LightOfDotMac" : "LightOfDot",
                                configuration: "Release")
+  # Who App Review may call is personal and this repository is public, so it comes from the environment.
+  # App Store Connect refuses the notes alone while the contact is empty; without the four values the
+  # review information is left as it is there.
+  contact = %w[APP_REVIEW_FIRST_NAME APP_REVIEW_LAST_NAME APP_REVIEW_PHONE APP_REVIEW_EMAIL].map { |name| ENV[name].to_s.strip }
+  review = nil
+  if contact.none?(&:empty?)
+    review = { first_name: contact[0], last_name: contact[1], phone_number: contact[2], email_address: contact[3],
+               notes: File.read(File.join(APPLE_METADATA, "review_notes.txt")).strip }
+  else
+    UI.important("APP_REVIEW_FIRST_NAME, _LAST_NAME, _PHONE and _EMAIL are not all set: review notes and contact are not sent")
+  end
   upload_to_app_store(api_key: asc_key, app_identifier: APP_ID, platform: platform, app_version: version,
-                      metadata_path: APPLE_METADATA,
+                      metadata_path: APPLE_METADATA, app_review_information: review,
                       screenshots_path: File.join(FASTLANE_DIR, "screenshots", platform == "osx" ? "mac" : "ios"),
                       app_rating_config_path: File.join(APPLE_METADATA, "app_rating.json"),
                       price_tier: 0,   # free

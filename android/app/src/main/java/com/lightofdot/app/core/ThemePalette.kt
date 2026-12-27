@@ -42,6 +42,8 @@ data class ThemePalette(
     /** The label on something filled with the tint. */
     val onAccent: Rgb,
     val danger: Rgb,
+    /** A caution about what a show does, such as flashing. Not the tint: a caution must not look like a link. */
+    val warning: Rgb,
     /** The thin line around a card that is not selected. */
     val outline: Rgb,
     /** The fill of the Stop button, and its label. */
@@ -62,6 +64,7 @@ data class ThemePalette(
             accent = Rgb.hex("#8C9EFF"),
             onAccent = Rgb.hex("#0B0D2B"),
             danger = Rgb.hex("#FF8A80"),
+            warning = Rgb.hex("#FF8A65"),
             outline = Rgb.hex("#151826"),
             quietButton = Rgb.hex("#222638"),
             onQuietButton = Rgb.White,
@@ -77,6 +80,7 @@ data class ThemePalette(
             accent = Rgb.hex("#3D4ED8"),
             onAccent = Rgb.White,
             danger = Rgb.hex("#B3261E"),
+            warning = Rgb.hex("#A8340E"),
             outline = Rgb.hex("#DFE2EE"),
             quietButton = Rgb.hex("#12142A"),
             onQuietButton = Rgb.hex("#F3F4FA"),

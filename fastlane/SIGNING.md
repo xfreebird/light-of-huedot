@@ -39,6 +39,7 @@ The Kotlin code stays in the package `com.lightofdot.app` and the Xcode targets 
 | `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Gradle | for that keystore |
 | `AAB_PATH` | `android_upload` | the signed bundle to upload |
 | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Google Play lanes | the service account key, as text |
+| `APP_REVIEW_FIRST_NAME`, `APP_REVIEW_LAST_NAME`, `APP_REVIEW_PHONE`, `APP_REVIEW_EMAIL` | `apple_metadata` | optional: who App Review may contact (phone as `+` and country code). With all four set, the lane also sends them and `fastlane/metadata/apple/review_notes.txt`; without them it leaves the review information in App Store Connect alone. |
 
 GitHub Actions has the same names as repository secrets, plus `ANDROID_KEYSTORE_BASE64` (the keystore
 file, base64) in place of `ANDROID_KEYSTORE_PATH`.

@@ -22,6 +22,7 @@ class DotScheme(val palette: ThemePalette, val dark: Boolean) {
     val text = palette.text.toColor()
     val textDim = text.copy(alpha = palette.textDimAlpha.toFloat())
     val danger = palette.danger.toColor()
+    val warning = palette.warning.toColor()
     val outline = palette.outline.toColor()
     val quietButton = palette.quietButton.toColor()
     val onQuietButton = palette.onQuietButton.toColor()
@@ -48,6 +49,7 @@ object DotColors {
     val Text: Color @Composable @ReadOnlyComposable get() = LocalDotScheme.current.text
     val TextDim: Color @Composable @ReadOnlyComposable get() = LocalDotScheme.current.textDim
     val Danger: Color @Composable @ReadOnlyComposable get() = LocalDotScheme.current.danger
+    val Warning: Color @Composable @ReadOnlyComposable get() = LocalDotScheme.current.warning
     val Outline: Color @Composable @ReadOnlyComposable get() = LocalDotScheme.current.outline
     val QuietButton: Color @Composable @ReadOnlyComposable get() = LocalDotScheme.current.quietButton
     val OnQuietButton: Color @Composable @ReadOnlyComposable get() = LocalDotScheme.current.onQuietButton

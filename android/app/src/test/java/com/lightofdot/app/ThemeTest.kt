@@ -73,6 +73,16 @@ class ThemeTest {
         }
     }
 
+    /** The flashing-lights notice is written in the warning colour on a wash of the same colour. */
+    @Test
+    fun theWarningColourReadsOnItsOwnWash() {
+        for ((name, palette) in palettes) {
+            val wash = Rgb.lerp(palette.background, palette.warning, 0.14)
+            assertReadable("$name: the notice title", palette.warning, wash)
+            assertReadable("$name: the notice detail", palette.textDim(wash), wash)
+        }
+    }
+
     /** What is written on the stage takes the dark colours, and the stage is dark in both appearances. */
     @Test
     fun theStageIsReadableInBothAppearances() {

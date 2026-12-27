@@ -352,7 +352,8 @@ private fun FlashNotice() {
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .border(1.dp, DotColors.Accent.copy(alpha = 0.6f), shape)
+            .background(DotColors.Warning.copy(alpha = 0.14f))
+            .border(1.dp, DotColors.Warning.copy(alpha = 0.6f), shape)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -361,7 +362,7 @@ private fun FlashNotice() {
                 text = L10n.showFlashesTitle,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = DotColors.Accent,
+                color = DotColors.Warning,
             )
             Text(
                 text = L10n.showFlashesDetail,

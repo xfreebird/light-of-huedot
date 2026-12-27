@@ -1,0 +1,70 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Light of Huedot for Windows: WinUI 3 (Windows App SDK) with a self-contained Windows App SDK runtime.
+    Builds on Windows only (the XAML compiler and MakePri are Windows tools):
+      dotnet build src/LightOfHuedot.App -c Debug -r win-x64 -p:Platform=x64
+
+    One project, two ways to run it (scripts/package-windows.ps1 builds the second):
+      * unpackaged (default, WindowsPackageType=None): what `dotnet run` and a plain folder use. Settings
+        live in %LOCALAPPDATA%\LightOfHuedot, and the app registers the lightofhuedot: links for the user
+        when it starts.
+      * single-project MSIX: -p:WindowsPackageType=MSIX -p:GenerateAppxPackageOnBuild=true, with
+        Package.appxmanifest (its identity placeholders are replaced by the script). The manifest registers
+        the lightofhuedot: links.
+    Signing is never configured here.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <RootNamespace>LightOfHuedot.App</RootNamespace>
+    <AssemblyName>LightOfHuedot</AssemblyName>
+    <AssemblyTitle>Light of Huedot</AssemblyTitle>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+    <Platforms>x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <UseWinUI>true</UseWinUI>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsPackageType Condition="'$(WindowsPackageType)' == ''">None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <DefaultLanguage>en-US</DefaultLanguage>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Program.cs is the entry point: it keeps the app to one window and passes links on to it. -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+  </PropertyGroup>
+
+  <!-- MSIX packaging defaults (used only when WindowsPackageType=MSIX). -->
+  <PropertyGroup>
+    <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
+    <AppxBundle>Never</AppxBundle>
+    <UapAppxPackageBuildMode>SideloadOnly</UapAppxPackageBuildMode>
+    <GenerateAppInstallerFile>false</GenerateAppInstallerFile>
+    <GenerateTestArtifacts>false</GenerateTestArtifacts>
+    <AppxSymbolPackageEnabled>false</AppxSymbolPackageEnabled>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      Assets/** is already Content (WinUI EnableDefaultAssets): AppIcon.ico and the MSIX logos, all made by
+      scripts/make-icons.py. Copy them next to the exe for the unpackaged app; the MSIX packs the same items.
+    -->
+    <Content Update="Assets\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.7705" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../LightOfHuedot.Core/LightOfHuedot.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Manifest Include="$(ApplicationManifest)" />
+  </ItemGroup>
+
+</Project>

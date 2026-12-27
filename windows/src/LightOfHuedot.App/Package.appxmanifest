@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Single-project MSIX manifest. Used only when building with -p:WindowsPackageType=MSIX
+  (scripts/package-windows.ps1); the default build is unpackaged and ignores this file.
+
+  THE STORE IDENTITY IS NOT IN THIS FILE. The three values below are placeholders; scripts/package-windows.ps1
+  replaces them at packaging time from the environment and puts this file back afterwards:
+    Identity/@Name                  LIGHTOFHUEDOT_MSIX_IDENTITY (Partner Center: Package/Identity/Name)
+    Identity/@Publisher             LIGHTOFHUEDOT_MSIX_PUBLISHER (Partner Center: Package/Identity/Publisher;
+                                    a test signature needs a certificate with this very subject)
+    Properties/PublisherDisplayName LIGHTOFHUEDOT_MSIX_PUBLISHER_DISPLAY_NAME (Partner Center: PublisherDisplayName)
+    Identity/@Version               the version in Directory.Build.props with a fourth part of 0
+  In GitHub Actions they come from the repository variables of the same names. Never write the real values here.
+-->
+<Package
+    xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+    xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+    xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+    IgnorableNamespaces="uap rescap">
+
+    <Identity
+        Name="Placeholder.LightOfHuedot"
+        Publisher="CN=Light of Huedot placeholder publisher"
+        Version="1.0.0.0" />
+
+    <Properties>
+        <DisplayName>Light of Huedot</DisplayName>
+        <PublisherDisplayName>Placeholder publisher</PublisherDisplayName>
+        <Logo>Assets\StoreLogo.png</Logo>
+    </Properties>
+
+    <Dependencies>
+        <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+    </Dependencies>
+
+    <Resources>
+        <Resource Language="x-generate" />
+    </Resources>
+
+    <Applications>
+        <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="$targetentrypoint$">
+            <uap:VisualElements
+                DisplayName="Light of Huedot"
+                Description="Light shows for Philips Hue lights"
+                BackgroundColor="transparent"
+                Square150x150Logo="Assets\Square150x150Logo.png"
+                Square44x44Logo="Assets\Square44x44Logo.png">
+                <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+                <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#0B0D17" />
+            </uap:VisualElements>
+
+            <Extensions>
+                <!--
+                  lightofhuedot://show/<id> opens a show's screen; lightofhuedot://import/<token> offers the
+                  show a link holds (spec/show-link.md). The web page's button uses the second form.
+                -->
+                <uap:Extension Category="windows.protocol">
+                    <uap:Protocol Name="lightofhuedot">
+                        <uap:DisplayName>Light of Huedot</uap:DisplayName>
+                    </uap:Protocol>
+                </uap:Extension>
+            </Extensions>
+        </Application>
+    </Applications>
+
+    <Capabilities>
+        <!-- The lookup service that finds a bridge when the local network does not announce it. -->
+        <Capability Name="internetClient" />
+        <!-- The Hue Bridge on the home network. -->
+        <Capability Name="privateNetworkClientServer" />
+        <rescap:Capability Name="runFullTrust" />
+        <!-- Live Sound; asked for by Windows the first time that show is played. -->
+        <DeviceCapability Name="microphone" />
+    </Capabilities>
+</Package>

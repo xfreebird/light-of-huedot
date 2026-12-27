@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The one window. Everything in it is built in code (Ui/); this file only gives it a root to fill. -->
+<Window
+    x:Class="LightOfHuedot.App.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Light of Huedot">
+    <Grid x:Name="Root" />
+</Window>

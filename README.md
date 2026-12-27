@@ -475,6 +475,48 @@ foreground service (the show is sent to lights on the local network while the ap
 the Data safety form has to say that the microphone is used on the device only and that no audio is
 collected.
 
+## Windows
+
+`windows/` holds the Windows app: C# and WinUI 3, for Windows 10 version 2004 or later, on x64 and ARM64.
+It behaves as the Android app does: the same seventeen shows and pictures, the editor, shows shared as links
+and added from a link, demo mode, the same texts from `strings/strings.json`, and the light and the dark
+appearance with the same tint. The part that knows about colours, shows and the bridge
+(`windows/src/LightOfHuedot.Core`) is a port of the Kotlin code and has no Windows API in it, so it builds
+and its tests run on any system:
+
+```sh
+cd windows && dotnet test LightOfHuedot.Portable.slnf
+```
+
+The app itself builds on Windows:
+
+```powershell
+cd windows
+dotnet build src\LightOfHuedot.App\LightOfHuedot.App.csproj -c Debug -p:Platform=x64     # or ARM64
+```
+
+Start `LightOfHuedot.exe --demo` to see it without a bridge.
+
+What Windows does its own way:
+
+- A show plays for as long as the window is open, also behind other windows and while minimised. Closing
+  the window stops the show and puts the lights back first. There is no notification for the show that is
+  playing.
+- Live Sound is there. It listens while the window is open and waits while it is minimised. The microphone
+  is allowed in the settings of Windows (Privacy & security > Microphone).
+- `lightofhuedot:` links open the app, so the button on a shared show's web page works.
+- The bridge key is in the Windows credential store. The other settings are in a file under
+  `%LOCALAPPDATA%`.
+- Not there: launcher shortcuts, the functions Android offers to an assistant, and keeping shows in step
+  between devices.
+
+`windows/scripts/package-windows.ps1` builds an MSIX for each architecture and the package for the Microsoft
+Store. The package identity is not in the repository: the manifest holds placeholders, and the real values
+come from the repository variables `LIGHTOFHUEDOT_MSIX_IDENTITY`, `LIGHTOFHUEDOT_MSIX_PUBLISHER` and
+`LIGHTOFHUEDOT_MSIX_PUBLISHER_DISPLAY_NAME` while a package is built. `.github/workflows/windows.yml` runs
+the tests on Windows, builds the packages and keeps them with the run; nothing is uploaded to the Store
+from there. More in [`windows/README.md`](windows/README.md).
+
 ## Identifiers
 
 | App | Identifier |

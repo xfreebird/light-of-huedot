@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Every text of both apps lives in strings/strings.json. This writes it out in each platform's own form.
+"""Every text of the apps lives in strings/strings.json. This writes it out in each platform's own form.
 
     python3 tools/strings.py          write the files below
-    python3 tools/strings.py ios      write only the iOS ones (or: android)
+    python3 tools/strings.py ios      write only the iOS ones (or: android, windows)
     python3 tools/strings.py check    change nothing; fail if a file is out of date, if a text is shown by
-                                      neither app, or if the Siri wording in the code and the source
+                                      no app, or if the Siri wording in the code and the source
                                       disagree (run it before a release)
 
 Written for iOS:
@@ -16,12 +16,18 @@ Written for Android:
     android/app/src/main/res/values/strings.xml          (values-<language>/ for each further language)
     android/app/src/main/java/com/lightofdot/app/l10n/L10n.kt   the same names as in Swift
 
+Written for Windows:
+    windows/src/LightOfHuedot.Core/Generated/L10n.cs     the names again, as C# writes them (L10n.HomeYourShows,
+                                                         L10n.CountLights(3)), with the texts of every language
+
 The source, strings/strings.json:
 
     "home.your_shows":  { "en": "Your shows" }
     "home.greeting":    { "en": "Hello {name}, {count:d} shows", "note": "for the translator" }
     "count.lights":     { "en": { "one": "{count:d} light", "other": "{count:d} lights" } }
     "android.only":     { "en": "…", "only": "android" }
+    "windows.only":     { "en": "…", "only": "windows" }
+    "not.on.ios":       { "en": "…", "only": ["android", "windows"] }
     "app.name":         { "en": "…", "ios": { "table": "InfoPlist", "key": "CFBundleDisplayName" } }
     "intent.summary":   { "en": "Play ${show}", "only": "ios", "ios": { "key": "Play ${show}" } }
     "siri.play.1":      { "en": "Play ${show} in ${applicationName}", "only": "ios", "ios": { "phrase": true } }
@@ -45,6 +51,10 @@ IOS_CODE = [ROOT / "ios/LightOfDot", ROOT / "ios/Shared", ROOT / "ios/LightOfDot
 ANDROID_RES = ROOT / "android/app/src/main/res"
 ANDROID_CODE = ROOT / "android/app/src/main/java"
 ANDROID_L10N = ANDROID_CODE / "com/lightofdot/app/l10n/L10n.kt"
+WINDOWS_CODE = ROOT / "windows/src"
+WINDOWS_L10N = WINDOWS_CODE / "LightOfHuedot.Core/Generated/L10n.cs"
+
+PLATFORMS = ["ios", "android", "windows"]
 
 PLURAL_FORMS = ["zero", "one", "two", "few", "many", "other"]
 KEY = re.compile(r"[a-z][a-z0-9]*(?:[._][a-z0-9]+)*")
@@ -66,8 +76,14 @@ class Entry:
             raise Problem(f"{key}: unknown field {sorted(unknown)[0]!r} (a language must be listed under \"languages\")")
         self.note = raw.get("note")
         self.only = raw.get("only")
-        if self.only not in (None, "ios", "android"):
-            raise Problem(f"{key}: \"only\" is \"ios\" or \"android\"")
+        named = [self.only] if isinstance(self.only, str) else self.only
+        if self.only is not None and (
+            not isinstance(named, list) or not named or len(set(map(str, named))) != len(named)
+            or any(name not in PLATFORMS for name in named)
+        ):
+            raise Problem(f"{key}: \"only\" is one of {', '.join(PLATFORMS)}, or a list of them")
+        # The platforms that show this text: all of them unless "only" names some.
+        self.platforms = set(PLATFORMS if self.only is None else named)
         ios = raw.get("ios", {})
         if set(ios) - {"table", "key", "phrase"}:
             raise Problem(f"{key}: \"ios\" takes \"table\", \"key\" and \"phrase\"")
@@ -78,7 +94,7 @@ class Entry:
         self.phrase = bool(ios.get("phrase"))
         # Read by iOS under its English wording: copied as it stands, no placeholders, no name in code.
         self.verbatim = self.phrase or (self.ios_key is not None and self.table == "Localizable")
-        if self.verbatim and self.only != "ios":
+        if self.verbatim and self.platforms != {"ios"}:
             raise Problem(f"{key}: an entry iOS reads by its wording needs \"only\": \"ios\"")
         if self.table == "InfoPlist" and not self.ios_key:
             raise Problem(f"{key}: an InfoPlist entry names its key, such as CFBundleDisplayName")
@@ -120,11 +136,15 @@ class Entry:
 
     @property
     def on_ios(self):
-        return self.only in (None, "ios")
+        return "ios" in self.platforms
 
     @property
     def on_android(self):
-        return self.only in (None, "android") and not self.verbatim
+        return "android" in self.platforms and not self.verbatim
+
+    @property
+    def on_windows(self):
+        return "windows" in self.platforms and not self.verbatim
 
     @property
     def named(self):
@@ -140,6 +160,10 @@ class Entry:
         parts = re.split(r"[._]", self.key)
         return parts[0] + "".join(part[:1].upper() + part[1:] for part in parts[1:])
 
+    @property
+    def csharp_name(self):
+        return self.code_name[:1].upper() + self.code_name[1:]
+
     def summary(self, source_language):
         text = self.texts[source_language]
         text = text["other"] if self.plural else text
@@ -148,8 +172,17 @@ class Entry:
 
 
 def load():
+    def once(pairs):
+        """An object of the source, refusing a key that is there twice: JSON itself would keep the last."""
+        seen = {}
+        for key, value in pairs:
+            if key in seen:
+                raise Problem(f"{key} is in {SOURCE.relative_to(ROOT)} twice; keep one")
+            seen[key] = value
+        return seen
+
     try:
-        data = json.loads(SOURCE.read_text(encoding="utf-8"))
+        data = json.loads(SOURCE.read_text(encoding="utf-8"), object_pairs_hook=once)
     except json.JSONDecodeError as error:
         raise Problem(f"{SOURCE.relative_to(ROOT)} is not valid JSON: {error}")
     source_language = data.get("source_language", "en")
@@ -400,6 +433,95 @@ def kotlin_accessors(entries, source_language):
 
 
 # ---------------------------------------------------------------------------------------------------------
+# Windows
+
+
+CSHARP_KEYWORDS = {
+    "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class", "const", "continue",
+    "decimal", "default", "delegate", "do", "double", "else", "enum", "event", "explicit", "extern", "false",
+    "finally", "fixed", "float", "for", "foreach", "goto", "if", "implicit", "in", "int", "interface",
+    "internal", "is", "lock", "long", "namespace", "new", "null", "object", "operator", "out", "override",
+    "params", "private", "protected", "public", "readonly", "ref", "return", "sbyte", "sealed", "short",
+    "sizeof", "stackalloc", "static", "string", "struct", "switch", "this", "throw", "true", "try", "typeof",
+    "uint", "ulong", "unchecked", "unsafe", "ushort", "using", "virtual", "void", "volatile", "while",
+}
+
+
+def csharp_literal(text):
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
+
+
+def csharp_format(text, entry):
+    """`text` as a .NET composite format: {name} becomes {0}, and a brace that is just a brace is doubled."""
+    if not entry.params:
+        return text
+    positions = {name: index for index, (name, _) in enumerate(entry.params)}
+    out, last = [], 0
+    for match in PLACEHOLDER.finditer(text):
+        out.append(text[last:match.start()].replace("{", "{{").replace("}", "}}"))
+        out.append("{%d}" % positions[match.group(1)])
+        last = match.end()
+    out.append(text[last:].replace("{", "{{").replace("}", "}}"))
+    return "".join(out)
+
+
+def csharp_accessors(entries, source_language, languages):
+    def parameter(name):
+        return "@" + name if name in CSHARP_KEYWORDS else name
+
+    lines = [
+        "// <auto-generated/>",
+        f"// {NOTICE}",
+        "#nullable enable",
+        "",
+        "namespace LightOfHuedot.Core;",
+        "",
+        "/// <summary>",
+        "/// Every text the app shows, by name. The words are in strings/strings.json, which the iOS and Android",
+        "/// apps share. How a text is looked up and filled in is in L10n.Runtime.cs.",
+        "/// </summary>",
+        "public static partial class L10n",
+        "{",
+    ]
+    shown = [entry for entry in entries if entry.on_windows]
+    for entry in shown:
+        summary = entry.summary(source_language).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        key = csharp_literal(entry.key)
+        lines.append(f"    /// <summary>{summary}</summary>")
+        declared = ", ".join(f"{'int' if kind == 'int' else 'string'} {parameter(name)}" for name, kind in entry.params)
+        passed = "".join(f", {parameter(name)}" for name, _ in entry.params)
+        if entry.plural:
+            lines.append(f"    public static string {entry.csharp_name}({declared}) => Plural({key}{passed});")
+        elif entry.params:
+            lines.append(f"    public static string {entry.csharp_name}({declared}) => Text({key}{passed});")
+        else:
+            lines.append(f"    public static string {entry.csharp_name} => Text({key});")
+    lines += [
+        "",
+        f"    private const string SourceLanguage = {csharp_literal(source_language)};",
+        "",
+        "    /// <summary>Language, then key, then the text. A text with plural forms has one entry per form, as key/form.</summary>",
+        "    private static readonly Dictionary<string, Dictionary<string, string>> Tables = new()",
+        "    {",
+    ]
+    for language in languages:
+        lines += [f"        [{csharp_literal(language)}] = new()", "        {"]
+        for entry in shown:
+            text = entry.texts.get(language)
+            if text is None:
+                continue
+            if entry.plural:
+                for form in PLURAL_FORMS:
+                    if form in text:
+                        lines.append(f"            [{csharp_literal(entry.key + '/' + form)}] = {csharp_literal(csharp_format(text[form], entry))},")
+            else:
+                lines.append(f"            [{csharp_literal(entry.key)}] = {csharp_literal(csharp_format(text, entry))},")
+        lines.append("        },")
+    lines += ["    };", "}", ""]
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------------------------------------
 # Does the code agree with the source?
 
 
@@ -470,6 +592,16 @@ def code_problems(entries, source_language):
         if entry.on_android and not used.search(kotlin) and not re.search(rf"@string/{entry.android_name}\b", android_xml_text):
             problems.append(f"{entry.key} is not used by the Android app: use it, or mark it \"only\": \"ios\"")
 
+    # The Windows app need not show every shared text, but one marked for it must be shown by it.
+    if WINDOWS_CODE.exists():
+        csharp = "\n".join(
+            path.read_text(encoding="utf-8") for path in sorted(WINDOWS_CODE.rglob("*.cs"))
+            if path != WINDOWS_L10N and not {"bin", "obj"} & set(path.parts)
+        )
+        for entry in entries:
+            if entry.only is not None and entry.on_windows and not re.search(rf"\bL10n\.{entry.csharp_name}\b", csharp):
+                problems.append(f"{entry.key} is not used by the Windows app: use it, or take \"windows\" out of its \"only\"")
+
     # The values in the project file are what iOS shows before it has read the catalog; keep them the same.
     project = IOS_PROJECT.read_text(encoding="utf-8") if IOS_PROJECT.exists() else ""
     for entry in entries:
@@ -496,15 +628,17 @@ def outputs(entries, source_language, languages, platforms):
         for language in languages:
             folder = "values" if language == source_language else f"values-{language.replace('-', '-r')}"
             files[ANDROID_RES / folder / "strings.xml"] = android_xml(entries, language, source_language)
+    if "windows" in platforms:
+        files[WINDOWS_L10N] = csharp_accessors(entries, source_language, languages)
     return files
 
 
 def main():
     arguments = sys.argv[1:]
     checking = arguments == ["check"]
-    if arguments not in ([], ["check"], ["ios"], ["android"]):
+    if arguments not in [[], ["check"]] + [[platform] for platform in PLATFORMS]:
         sys.exit(__doc__)
-    platforms = arguments if arguments in (["ios"], ["android"]) else ["ios", "android"]
+    platforms = arguments if arguments and arguments != ["check"] else PLATFORMS
     try:
         entries, source_language, languages = load()
         files = outputs(entries, source_language, languages, platforms)
@@ -531,8 +665,9 @@ def main():
             changed += 1
     both = sum(1 for entry in entries if entry.only is None)
     print(
-        f"strings: {len(entries)} texts ({both} shared, {sum(1 for e in entries if e.only == 'ios')} iOS only, "
-        f"{sum(1 for e in entries if e.only == 'android')} Android only), {len(languages)} language(s), "
+        f"strings: {len(entries)} texts ({both} shared, {sum(1 for e in entries if e.platforms == {'ios'})} iOS only, "
+        f"{sum(1 for e in entries if e.platforms == {'android'})} Android only, "
+        f"{sum(1 for e in entries if e.platforms == {'windows'})} Windows only), {len(languages)} language(s), "
         f"{changed} file(s) written"
     )
 

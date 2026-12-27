@@ -286,7 +286,7 @@
     "intent.playing.short_title": {"en": "What's Playing", "only": "ios", "ios": {"key": "What's Playing"}},
     "intent.playing.is_playing": {"en": "{name} is playing.", "note": "Siri says this.", "only": "ios"},
     "intent.ask.title": {"en": "Ask for a Light Show", "only": "ios", "ios": {"key": "Ask for a Light Show"}},
-    "intent.ask.description": {"en": "Say what you want in your own words, such as “something calm for reading”. Apple Intelligence works it out on this device: it picks a show or makes a new one, and plays it.", "only": "ios", "ios": {"key": "Say what you want in your own words, such as “something calm for reading”. Apple Intelligence works it out on this device: it picks a show or makes a new one, and plays it."}},
+    "intent.ask.description": {"en": "Say what you want in your own words, such as “something calm for reading”. It is worked out on this device: the app picks a show or makes a new one, and plays it.", "only": "ios", "ios": {"key": "Say what you want in your own words, such as “something calm for reading”. It is worked out on this device: the app picks a show or makes a new one, and plays it."}},
     "intent.ask.request_ask": {"en": "What would you like the lights to do?", "note": "Siri asks this.", "only": "ios", "ios": {"key": "What would you like the lights to do?"}},
     "intent.ask.short_title": {"en": "Ask for a Show", "only": "ios", "ios": {"key": "Ask for a Show"}},
     "intent.ask.summary": {"en": "Ask for ${request}", "note": "The line of the action in the Shortcuts app; ${request} is a field of the action.", "only": "ios", "ios": {"key": "Ask for ${request}"}},

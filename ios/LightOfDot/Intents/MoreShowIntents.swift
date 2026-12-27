@@ -82,7 +82,7 @@ enum AssistantIntentError: Error, CustomLocalizedStringResourceConvertible {
 struct AskAssistantIntent: AppIntent {
     static let title: LocalizedStringResource = "Ask for a Light Show"
     static let description = IntentDescription(
-        "Say what you want in your own words, such as “something calm for reading”. Apple Intelligence works it out on this device: it picks a show or makes a new one, and plays it.",
+        "Say what you want in your own words, such as “something calm for reading”. It is worked out on this device: the app picks a show or makes a new one, and plays it.",
         categoryName: "Shows"
     )
     static let openAppWhenRun = true

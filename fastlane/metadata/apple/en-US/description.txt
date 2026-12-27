@@ -19,6 +19,9 @@ Sing, talk, whistle or play music near the device. The note sets the colour and 
 MAKE YOUR OWN
 Build a show step by step: up to 24 steps, each with its length, its fade and one to six colours. Shift the colours from step to step and they travel along your lights. The editor plays your show on screen before any light is touched.
 
+SHARE AND SYNC
+Send a show you made as a link. Whoever opens it sees it in the browser and can add it to their own Light of Huedot. Your own shows also travel through iCloud to your other Apple devices; the key to your bridge never leaves the device.
+
 SIRI AND SHORTCUTS
 "Play Aurora in Light of Huedot." "Stop Light of Huedot." Your shows appear in Spotlight and in the Shortcuts app, where you can also set brightness and speed. On devices with Apple Intelligence, an on-device assistant can pick a show for a mood or make a new one from a sentence.
 

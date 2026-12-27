@@ -13,6 +13,10 @@ on:
         description: Whole number higher than every build already in App Store Connect
         type: string
         required: true
+      upload:
+        description: Upload to TestFlight (off = build and keep the signed build as a run artifact only)
+        type: boolean
+        default: true
 permissions:
   contents: read
 jobs:
@@ -42,14 +46,15 @@ jobs:
         with: { persist-credentials: false }
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
         with: { ruby-version: '3.3', bundler-cache: true }
-      - name: Build and upload
+      - name: Build, and upload unless switched off
         env:
           PLATFORM: ${{ matrix.platform }}
+          UPLOAD: ${{ inputs.upload }}
         run: |
           if [[ "$PLATFORM" == ios ]]; then
-            bundle exec fastlane ios_release upload:true
+            bundle exec fastlane ios_release upload:"$UPLOAD"
           else
-            bundle exec fastlane mac_release upload:true
+            bundle exec fastlane mac_release upload:"$UPLOAD"
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

@@ -74,17 +74,21 @@ jobs:
           echo "SIMULATOR=$udid" >> "$GITHUB_ENV"
       - name: Build and test
         run: |
-          set -o pipefail
+          # The whole log goes to a file; the job shows the lines that matter and ends as xcodebuild ended.
+          status=0
           xcodebuild -project ios/LightOfDot.xcodeproj -scheme LightOfDot -destination "id=$SIMULATOR" \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" -resultBundlePath "$RUNNER_TEMP/ios.xcresult" test \
-            | grep -E "error|warning: unre|Test Suite .* (passed|failed)|Executed|\*\* TEST|failed \(" || true
-          test "${PIPESTATUS[0]}" -eq 0
+            > "$RUNNER_TEMP/ios-test.log" 2>&1 || status=$?
+          grep -E "error|Test Suite .* (passed|failed)|Executed|\*\* (TEST|BUILD)|failed \(" "$RUNNER_TEMP/ios-test.log" || true
+          exit "$status"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: ios-test-result-${{ github.run_id }}
           retention-days: 7
-          path: ${{ runner.temp }}/ios.xcresult
+          path: |
+            ${{ runner.temp }}/ios.xcresult
+            ${{ runner.temp }}/ios-test.log
           if-no-files-found: ignore
 
   macos:
@@ -99,15 +103,18 @@ jobs:
       # The target is signed to run on the building Mac only, so this needs no certificate.
       - name: Build and test
         run: |
-          set -o pipefail
+          status=0
           xcodebuild -project ios/LightOfDot.xcodeproj -scheme LightOfDotMac -destination "platform=macOS" \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" -resultBundlePath "$RUNNER_TEMP/macos.xcresult" test \
-            | grep -E "error|Test Suite .* (passed|failed)|Executed|\*\* TEST|failed \(" || true
-          test "${PIPESTATUS[0]}" -eq 0
+            > "$RUNNER_TEMP/macos-test.log" 2>&1 || status=$?
+          grep -E "error|Test Suite .* (passed|failed)|Executed|\*\* (TEST|BUILD)|failed \(" "$RUNNER_TEMP/macos-test.log" || true
+          exit "$status"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: macos-test-result-${{ github.run_id }}
           retention-days: 7
-          path: ${{ runner.temp }}/macos.xcresult
+          path: |
+            ${{ runner.temp }}/macos.xcresult
+            ${{ runner.temp }}/macos-test.log
           if-no-files-found: ignore

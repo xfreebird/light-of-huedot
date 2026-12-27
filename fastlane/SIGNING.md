@@ -66,6 +66,9 @@ decisions made in App Store Connect and in Play Console.
 | `Apple TestFlight` (`apple-testflight.yml`) | by hand, from `main` | `ios_release` and/or `mac_release` with the build number you give, uploaded to TestFlight. |
 | `Google Play` (`android-play.yml`) | by hand, from `main` | signed bundle with the build number you give as version code, uploaded to a testing track as a draft. |
 
+Both release workflows have an `upload` switch. Off, they build and sign, keep the result as an artifact of
+the run and upload nothing: a way to try the signing without touching a store.
+
 ## A release, step by step
 
 1. Raise `MARKETING_VERSION` in `ios/project.yml` (then `xcodegen generate` in `ios/`) and `versionName`

@@ -1,0 +1,7 @@
+hue
+light show
+smart lights
+hue bridge
+ambient light
+party lights
+music lights

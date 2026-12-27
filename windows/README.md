@@ -159,6 +159,30 @@ mode, in a maximised window on a desktop of 2720 × 1700 pixels at 200 %, and cu
 taskbar and no pointer is in them. To take them again: start `LightOfHuedot.exe --demo`, maximise the
 window, and capture each screen.
 
+## The Store listing
+
+`store/listing/en-us/` holds the texts of the Store listing: the description, the short description, the
+product features, the keywords and the notes for certification. Partner Center has the same texts; change
+them here first.
+
+The first submission is filled in Partner Center by hand: price and markets, properties (category Lifestyle,
+the privacy page, the website and the support page), the listing with the five pictures, and "Don't publish
+this submission until I select Publish now". Two things are left to a person there: the age rating, which
+is a questionnaire, and the package, which is the `.msixupload` file from the workflow's Store artifact,
+dragged onto the Packages page (tick "Windows 10/11 Desktop" below it). Then "Submit for certification".
+
+`scripts/store-draft.py` sends the same listing, the pictures and a package through the Store's submission
+interface, with the `MSSTORE_*` values in the environment:
+
+```
+python3 windows/scripts/store-draft.py state
+python3 windows/scripts/store-draft.py fill --package LightOfHuedot-1.0.0.0.msixupload
+```
+
+It never asks for certification. Partner Center does not show what it staged: the Store reads the staged
+files only when a submission is committed, and committing is the request for certification. It is meant
+for the versions after the first one.
+
 ## The workflow
 
 `.github/workflows/windows.yml` runs for pushes and pull requests that touch the Windows app or what it is

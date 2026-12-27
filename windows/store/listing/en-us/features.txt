@@ -1,0 +1,7 @@
+Seventeen light shows, each with its own speed and brightness
+Live Sound: the lights follow your voice or your music
+An editor for your own shows, with a preview on screen
+Share a show as a link and add shows from a link
+Demo mode: try every show without a bridge
+No account and no cloud: the app talks to the bridge on your network
+Light and dark appearance

@@ -1,0 +1,33 @@
+Light of Huedot turns the Philips Hue lights in a room, a zone or your whole home into a light show.
+
+Find your Hue Bridge, press its button once, and pick a show. No account, no cloud, no subscription: the app talks straight to the bridge on your own network.
+
+SEVENTEEN SHOWS
+• Aurora, Sunset Drift, Ocean Tide and Rainbow Wheel: slow colours that travel from light to light
+• Campfire and Lava Lamp: warm, wandering, never quite the same twice
+• Starlight and Gratitude: a quiet room where single lights twinkle and bloom
+• Zen Breath, Yoga and Meditation: calm colours and a breathing rhythm for the mat
+• Thunderstorm, Fireworks, Disco Pulse and Rock: strikes, bursts and a beat
+• Running Dot: one bright dot bouncing from end to end
+• Live Sound: the lights follow your voice or your music
+
+Every show has its own speed and brightness, and a small moving picture so you can tell them apart at a glance.
+
+LIVE SOUND
+Sing, talk, whistle or play music near your PC. The note sets the colour and the loudness sets the brightness. Sound is analysed on the device; nothing is recorded or sent anywhere.
+
+MAKE YOUR OWN
+Build a show step by step: up to 24 steps, each with its length, its fade and one to six colours. Shift the colours from step to step and they travel along your lights. The editor plays your show on screen before any light is touched.
+
+SHARE YOUR SHOWS
+Send a show you made as a link. Whoever opens it sees it in the browser and can add it to their own Light of Huedot.
+
+GOOD TO KNOW
+• A show plays while the app's window is open and stops when you close it.
+• Your lights go back to how they were when you stop a show.
+• Demo mode plays every show on screen, so you can try the app without a bridge.
+• Light and dark appearance.
+• Needs a Philips Hue Bridge (the square one, or Bridge Pro) and Hue lights that can dim, on the same network as your PC.
+• Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes, and Live Sound jumps with sudden sounds. Abrupt changes are kept below three per second, but skip those shows if flashing lights affect you or anyone in the room.
+
+Light of Huedot is an independent app. It is not affiliated with, endorsed by or sponsored by Signify or Philips. Philips Hue is a trademark of its owner.

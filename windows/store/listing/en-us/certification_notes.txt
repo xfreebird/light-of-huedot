@@ -1,0 +1,5 @@
+The app controls Philips Hue lights through a Hue Bridge on the local network. No bridge is needed to test it: on the first screen choose "Try demo mode". Every show then plays on screen, the editor and sharing work, and nothing is sent to any device.
+
+There is no account and no sign-in.
+
+Capabilities: internetClient and privateNetworkClientServer are used to find the Hue Bridge and to talk to it on the local network. The microphone is used only by the show "Live Sound", after the user presses Play; sound is analysed in memory and never recorded, stored or sent. runFullTrust is declared because this is a packaged desktop app (WinUI 3 with the Windows App SDK).

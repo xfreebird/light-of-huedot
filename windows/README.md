@@ -62,7 +62,7 @@ That is the unpackaged app: a plain folder that runs where it lies.
 | --- | --- |
 | `--demo` | Starts in demo mode: six lights on screen, no bridge, nothing remembered from it |
 | `--link <text>` | Opens a show link, as if it had been pressed in a browser |
-| `--unregister` | Takes back what the unpackaged app told Windows about `lightofhuedot:` links, and ends |
+| `--unregister` | Takes the unpackaged app off the list of apps for `lightofhuedot:` links, and ends |
 
 ## What is in it, next to Android
 
@@ -150,6 +150,14 @@ every upload to be higher than the last: set `BUILD_NUMBER` (1 to 65535) and the
 `1.0.<BUILD_NUMBER>.0`.
 
 Nothing is uploaded to the Store from here.
+
+## Pictures for the Store
+
+`store/screenshots/` holds five pictures of 2720 × 1604 pixels: Home in the dark appearance, a show playing,
+the editor, Home in the light appearance, and Settings. They were taken from the ARM64 Debug build in demo
+mode, in a maximised window on a desktop of 2720 × 1700 pixels at 200 %, and cut to the window, so no
+taskbar and no pointer is in them. To take them again: start `LightOfHuedot.exe --demo`, maximise the
+window, and capture each screen.
 
 ## The workflow
 

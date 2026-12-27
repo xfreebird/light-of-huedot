@@ -396,6 +396,24 @@
     "catalog.gratitude.description": {"en": "A room of warm gold where single lights bloom in rose and amber, then settle back."},
     "catalog.sound.name": {"en": "Live Sound", "note": "The name of a built-in show."},
     "catalog.sound.tagline": {"en": "Colours follow your voice"},
-    "catalog.sound.description": {"en": "Sing, talk, whistle or play music near this device. The note sets the colour and the loudness sets the brightness. Sound is analysed on this device; nothing is recorded or sent anywhere."}
+    "catalog.sound.description": {"en": "Sing, talk, whistle or play music near this device. The note sets the colour and the loudness sets the brightness. Sound is analysed on this device; nothing is recorded or sent anywhere."},
+
+    "share.action": {"en": "Share", "note": "Hands a show the person made to someone else, as a link."},
+    "share.message": {"en": "“{name}”, a light show for Light of Huedot", "note": "The line of text that goes out with a shared show, above its link."},
+    "import.action": {"en": "Add from a link", "note": "Home: adds a show someone shared."},
+    "import.prompt": {"en": "Paste a show link"},
+    "import.paste": {"en": "Paste"},
+    "import.title": {"en": "Add this show?"},
+    "import.note": {"en": "It is added to your shows. Nothing plays until you press Play."},
+    "import.add": {"en": "Add to my shows"},
+    "import.invalid": {"en": "This link does not hold a show that Light of Huedot can read."},
+    "import.already": {"en": "You already have this show."},
+    "sync.title": {"en": "iCloud", "note": "Settings: the heading over the switch that keeps shows in iCloud.", "only": "ios"},
+    "sync.toggle": {"en": "Keep my shows in iCloud", "only": "ios"},
+    "sync.note": {"en": "Shows you make appear on your other Apple devices that use the same iCloud account. The bridge key stays on this device.", "only": "ios"},
+    "sync.unavailable": {"en": "Sign in to iCloud on this device to use this.", "only": "ios"},
+    "sync.full": {"en": "Your shows no longer fit in iCloud. They stay on this device.", "only": "ios"},
+    "backup.note": {"en": "Your shows and settings are part of this device's backup when backup is on. The bridge key is not: pair again after restoring.", "only": "android"},
+    "common.ok": {"en": "OK", "note": "The one button under a short message.", "only": "android"}
   }
 }

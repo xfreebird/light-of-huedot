@@ -18,6 +18,7 @@ struct EditorView: View {
     @State private var confirmingDiscard = false
     @State private var confirmingDelete = false
     @State private var space = ScreenSpace()
+    @State private var shared = SharedText()
 
     private var arrangement: PaneArrangement { Layout.arrangement(for: space) }
 
@@ -70,6 +71,15 @@ struct EditorView: View {
                 }
             }
             .worksInSideBar()
+            // The show as it stands in the editor, saved or not.
+            if original != nil, let text = shared.text(for: draft) {
+                ToolbarItem(placement: .primaryAction) {
+                    ShareLink(item: text) {
+                        Label(L10n.shareAction, systemImage: "square.and.arrow.up")
+                    }
+                }
+                .worksInSideBar()
+            }
             ToolbarItem(placement: .confirmationAction) {
                 Button(L10n.commonSave, systemImage: "checkmark", action: save)
                     .disabled(draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -79,10 +89,6 @@ struct EditorView: View {
         .confirmationDialog(L10n.editorDiscardTitle, isPresented: $confirmingDiscard, titleVisibility: .visible) {
             Button(L10n.editorDiscard, role: .destructive, action: close)
             Button(L10n.editorKeepEditing, role: .cancel) {}
-        }
-        .confirmationDialog(L10n.editorDeleteTitle, isPresented: $confirmingDelete, titleVisibility: .visible) {
-            Button(L10n.commonDelete, role: .destructive, action: delete)
-            Button(L10n.commonCancel, role: .cancel) {}
         }
         .onAppear(perform: load)
         .onDisappear(perform: stopPreview)
@@ -144,6 +150,11 @@ struct EditorView: View {
                 confirmingDelete = true
             }
             .font(.headline)
+            // The question belongs to this button: where iOS shows it as a bubble, it points here.
+            .confirmationDialog(L10n.editorDeleteTitle, isPresented: $confirmingDelete, titleVisibility: .visible) {
+                Button(L10n.commonDelete, role: .destructive, action: delete)
+                Button(L10n.commonCancel, role: .cancel) {}
+            }
             .frame(maxWidth: .infinity, minHeight: 52)
         }
     }
@@ -720,7 +731,7 @@ private struct LegendSlider: View {
                 // A legend that ends in white would run out into a white panel.
                 .overlay(Capsule().stroke(Theme.hairline, lineWidth: 1))
                 .accessibilityHidden(true)
-            Slider(value: $value, in: 0...1, step: step)
+            StepSlider(value: $value, range: 0...1, step: step)
                 .accessibilityLabel(title)
                 .accessibilityValue(valueText.isEmpty ? L10n.commonPercentSpoken(Int((value * 100).rounded())) : valueText)
         }

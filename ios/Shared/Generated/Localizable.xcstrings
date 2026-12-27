@@ -2651,6 +2651,95 @@
         }
       }
     },
+    "import.action" : {
+      "comment" : "Home: adds a show someone shared.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add from a link"
+          }
+        }
+      }
+    },
+    "import.add" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to my shows"
+          }
+        }
+      }
+    },
+    "import.already" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You already have this show."
+          }
+        }
+      }
+    },
+    "import.invalid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This link does not hold a show that Light of Huedot can read."
+          }
+        }
+      }
+    },
+    "import.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It is added to your shows. Nothing plays until you press Play."
+          }
+        }
+      }
+    },
+    "import.paste" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste"
+          }
+        }
+      }
+    },
+    "import.prompt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste a show link"
+          }
+        }
+      }
+    },
+    "import.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add this show?"
+          }
+        }
+      }
+    },
     "intent.brightness.done" : {
       "comment" : "Siri says this.",
       "extractionState" : "manual",
@@ -3327,6 +3416,30 @@
         }
       }
     },
+    "share.action" : {
+      "comment" : "Hands a show the person made to someone else, as a link.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share"
+          }
+        }
+      }
+    },
+    "share.message" : {
+      "comment" : "The line of text that goes out with a shared show, above its link.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”, a light show for Light of Huedot"
+          }
+        }
+      }
+    },
     "show.flashes_note" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3493,6 +3606,62 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Silence"
+          }
+        }
+      }
+    },
+    "sync.full" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your shows no longer fit in iCloud. They stay on this device."
+          }
+        }
+      }
+    },
+    "sync.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows you make appear on your other Apple devices that use the same iCloud account. The bridge key stays on this device."
+          }
+        }
+      }
+    },
+    "sync.title" : {
+      "comment" : "Settings: the heading over the switch that keeps shows in iCloud.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud"
+          }
+        }
+      }
+    },
+    "sync.toggle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep my shows in iCloud"
+          }
+        }
+      }
+    },
+    "sync.unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to iCloud on this device to use this."
           }
         }
       }

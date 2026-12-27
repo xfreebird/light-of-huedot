@@ -52,11 +52,28 @@ struct RootView: View {
             await model.bootstrap()
         }
         .onOpenURL { url in
-            // A tap on the Live Activity (iOS), or a link from elsewhere: it opens a show, it never starts one.
-            guard let id = DeepLink.showID(from: url) else { return }
-            Task { _ = await model.reveal(showID: id) }
+            // A tap on the Live Activity (iOS), or a link from elsewhere: it opens a show or offers to add
+            // one, it never starts one.
+            if let id = DeepLink.showID(from: url) {
+                Task { _ = await model.reveal(showID: id) }
+            } else if let token = DeepLink.sharedShowToken(from: url) {
+                Task { await model.receive(link: token) }
+            }
         }
+        .sheet(item: $model.linkEntry, onDismiss: { model.linkSheetClosed() }) { entry in
+            ImportShowView(entry: entry)
+                .environment(model)
+                .tint(Theme.accent)
+        }
+        .alert(
+            model.linkNotice ?? "",
+            isPresented: Binding(get: { model.linkNotice != nil }, set: { if !$0 { model.linkNotice = nil } })
+        ) {}
         .onChange(of: scenePhase) { _, phase in
+            // Back in front: what the person's other devices did to the shows in the meantime is taken in.
+            if phase == .active {
+                model.syncShows()
+            }
             // A Mac does not suspend an app behind other windows, so a show carries on there.
             guard !Platform.playsInBackground else { return }
             switch phase {

@@ -526,6 +526,36 @@ enum L10n {
     static var catalogSoundTagline: String { text("catalog.sound.tagline", "Colours follow your voice") }
     /// Sing, talk, whistle or play music near this device. The note sets the colour and the loudness sets the brig…
     static var catalogSoundDescription: String { text("catalog.sound.description", "Sing, talk, whistle or play music near this device. The note sets the colour and the loudness sets the brightness. Sound is analysed on this device; nothing is recorded or sent anywhere.") }
+    /// Share
+    static var shareAction: String { text("share.action", "Share") }
+    /// “{name}”, a light show for Light of Huedot
+    static func shareMessage(_ name: String) -> String { text("share.message", "“%@”, a light show for Light of Huedot", name) }
+    /// Add from a link
+    static var importAction: String { text("import.action", "Add from a link") }
+    /// Paste a show link
+    static var importPrompt: String { text("import.prompt", "Paste a show link") }
+    /// Paste
+    static var importPaste: String { text("import.paste", "Paste") }
+    /// Add this show?
+    static var importTitle: String { text("import.title", "Add this show?") }
+    /// It is added to your shows. Nothing plays until you press Play.
+    static var importNote: String { text("import.note", "It is added to your shows. Nothing plays until you press Play.") }
+    /// Add to my shows
+    static var importAdd: String { text("import.add", "Add to my shows") }
+    /// This link does not hold a show that Light of Huedot can read.
+    static var importInvalid: String { text("import.invalid", "This link does not hold a show that Light of Huedot can read.") }
+    /// You already have this show.
+    static var importAlready: String { text("import.already", "You already have this show.") }
+    /// iCloud
+    static var syncTitle: String { text("sync.title", "iCloud") }
+    /// Keep my shows in iCloud
+    static var syncToggle: String { text("sync.toggle", "Keep my shows in iCloud") }
+    /// Shows you make appear on your other Apple devices that use the same iCloud account. The bridge key stays on…
+    static var syncNote: String { text("sync.note", "Shows you make appear on your other Apple devices that use the same iCloud account. The bridge key stays on this device.") }
+    /// Sign in to iCloud on this device to use this.
+    static var syncUnavailable: String { text("sync.unavailable", "Sign in to iCloud on this device to use this.") }
+    /// Your shows no longer fit in iCloud. They stay on this device.
+    static var syncFull: String { text("sync.full", "Your shows no longer fit in iCloud. They stay on this device.") }
 
     private static func text(_ key: String, _ fallback: String) -> String {
         Bundle.main.localizedString(forKey: key, value: fallback, table: nil)

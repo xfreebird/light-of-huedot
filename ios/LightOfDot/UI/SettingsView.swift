@@ -124,6 +124,28 @@ struct SettingsView: View {
             .listRowBackground(Theme.surface)
 
             Section {
+                Toggle(L10n.syncToggle, isOn: Binding(
+                    get: { model.keepsShowsInCloud },
+                    set: { model.setKeepsShowsInCloud($0) }
+                ))
+                if model.keepsShowsInCloud, !model.cloudAccountAvailable {
+                    Text(L10n.syncUnavailable)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.secondaryText)
+                }
+                if model.keepsShowsInCloud, model.cloudIsFull {
+                    Label(L10n.syncFull, systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.warning)
+                }
+            } header: {
+                Text(L10n.syncTitle)
+            } footer: {
+                Text(L10n.syncNote)
+            }
+            .listRowBackground(Theme.surface)
+
+            Section {
                 Text(L10n.settingsFlashingNote)
                     .font(.subheadline)
                     .foregroundStyle(Theme.secondaryText)

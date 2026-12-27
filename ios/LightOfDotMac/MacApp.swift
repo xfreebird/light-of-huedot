@@ -81,8 +81,14 @@ struct MacCommands: Commands {
     let model: AppModel
 
     var body: some Commands {
-        // One bridge and one show at a time: there is nothing a second window could add.
-        CommandGroup(replacing: .newItem) {}
+        // One bridge and one show at a time: there is nothing a second window could add. What the File menu
+        // does have is the way in for a show someone shared.
+        CommandGroup(replacing: .newItem) {
+            Button(L10n.importAction) {
+                model.linkEntry = .paste
+            }
+            .disabled(model.phase != .ready || model.linkEntry != nil)
+        }
         CommandGroup(replacing: .appSettings) {
             Button(L10n.macMenuSettings) {
                 guard model.phase == .ready else { return }

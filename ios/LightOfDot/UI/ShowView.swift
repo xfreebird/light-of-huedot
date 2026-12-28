@@ -235,7 +235,7 @@ struct ShowView: View {
 
     private var playTitle: String {
         if targetCount == 0 { return L10n.showNoLights }
-        if model.isDemo { return L10n.showPlayInDemo }
+        if model.isDemo && !model.hidesDemoCaption { return L10n.showPlayInDemo }
         return L10n.showPlayIn(model.selectedGroup?.name ?? L10n.homeYourLights)
     }
 

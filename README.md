@@ -305,10 +305,13 @@ macOS 14; newer systems add to them:
 - **AppFunctions.** The app describes six functions to the system with `androidx.appfunctions`:
   `listShows`, `listPlaces`, `getPlayingShows`, `playShow`, `stopShow` and `setShowBrightness`. An assistant
   on the device that supports AppFunctions (Android 16 and later) can call them for the user. Whether and
-  when it does is up to that assistant. `playShow` and `stopShow` take an optional place, by the name
-  `listPlaces` gives: without one, a show starts in the place chosen in the app and Stop stops every show;
-  a name the bridge does not have is refused. `getPlayingShows` answers with every place that plays. The
-  code is in `android/.../assistant/ShowAppFunctions.kt`.
+  when it does is up to that assistant. `playShow` and `stopShow` take an optional place, by the id or the
+  name `listPlaces` gives: without one, a show starts in the place chosen in the app and Stop stops every
+  show; a name no bridge has is refused. With several bridges `listPlaces` gives each place the name of its
+  bridge, and a name that several bridges have means the place on the bridge of the place chosen in the app;
+  when that bridge has none of that name the request is refused, and the answer says that the id tells
+  which place is meant. `getPlayingShows` answers with every place that plays. The code is in
+  `android/.../assistant/ShowAppFunctions.kt`.
 - **Launcher shortcuts.** Press and hold the app's icon: "Stop the show", which stops every show, and the
   three shows played most recently, which start in the place chosen in the app.
 - **Links.** `lightofhuedot://show/<id>` opens a show's screen, on iOS as well. A link never starts a show.
@@ -738,6 +741,10 @@ On an emulator:
 - With `-no-audio` a show's sound still plays as far as the app and the system can tell, into an output
   nobody hears. `adb shell dumpsys media_session` shows the session and its state, and `adb shell dumpsys
   audio` the player and who has the audio focus.
+- `adb shell am start -n com.xfreebird.lightofhuedot/com.lightofdot.app.MainActivity --ei demoBridges 2`
+  starts demo mode with two bridges that are not there, which is how everything about several bridges can
+  be seen without them (see "Several bridges" below). It lasts for that run of the app, and a device that
+  is paired with a bridge ignores it.
 
 **Several places at once.** A show plays in a place: a room, a zone or the whole home. More than one place
 can play at the same time, each with its own show; the rules are in `spec/rooms.md`. This is how the
@@ -753,13 +760,47 @@ Android app looks with them:
   most. Starting a show in a place stops the shows of the places that share a light with it. The lights the
   new place did not take are put back; the ones it took go back to what they were before any show when the
   new place stops.
-- There is still one queue of commands for the bridge. Every show paces its fades by all the lights of all
-  playing places, and starting or stopping one place drops only what waited for that place's lights.
+- A bridge has one queue of commands. Every show paces its fades by all the lights of all the places
+  playing on its bridge, and starting or stopping one place drops only what waited for that place's lights.
 - Demo mode has three places that share no dot: "Demo room" with six dots, "Demo kitchen" with four and
   "Demo bedroom" with three.
 
 Which place plays what, and whose record of a light it is, is `PlayingPlaces` with `LightRecords` in
 `android/.../playback/`; the view model keeps one engine for each playing place.
+
+**Several bridges.** The app can be paired with more than one Hue Bridge, and treats their rooms and zones
+as one list of places; the rules are in `spec/bridges.md`. With one bridge every screen and every answer is
+what it was. This is how the Android app looks with several:
+
+- Settings lists the bridges in the order they were paired, each with its name, address, id and number of
+  lights, how it is doing, and Disconnect. A bridge that cannot be reached says so and has "Try again"; one
+  that no longer accepts the app has "Pair again", which pairs that bridge and leaves the others alone.
+  "Add a bridge" opens the same search as the start, with "Enter IP address"; a bridge that is paired
+  already is shown there as "Paired" and cannot be chosen. With one bridge "Add a bridge" is the only thing
+  that is new.
+- The list of places is grouped by bridge, each group under the bridge's name. All the lights of a bridge
+  are a place named after that bridge. A bridge that cannot be reached, or that wants to be paired again,
+  keeps its heading, says what is wrong and lists no places until that is over.
+- Two bridges of the same name are written with the end of their ids, as in `Hue Bridge · 1A2B3C`. Where a
+  place is named by itself (the chip, what is playing, the notification, an answer to an assistant) it has
+  its bridge with it only when another bridge has a place of that name: "Kitchen (Garden house)".
+- Each bridge has its own connection, its own queue and its own count of failed commands, so two bridges
+  carry twice the commands, and a show paces itself by the lights driven on its own bridge. Eight commands
+  in a row that fail on a bridge stop the shows of that bridge's places; the message names the bridge, and
+  the shows on the other bridges play on.
+- Disconnecting a bridge removes its key and stops the shows of its places only. If the chosen place was
+  one of them, the first room of the first bridge that is left becomes the chosen place. Disconnecting the
+  last bridge leads back to the Connect screen.
+- An update from a version that knew one bridge keeps that bridge, its key and the chosen place: the
+  bridge becomes the first of the list, and its key is moved under the bridge's id in the same store.
+- Demo mode is one bridge that is not there, as before. Started with `--ei demoBridges 2` it has two,
+  "Demo bridge 1" with the demo room and the demo kitchen and "Demo bridge 2" with the demo bedroom, and
+  Settings lists them with Disconnect and "Add a bridge", which then offers the demo bridges only.
+
+A place is identified by its bridge's id together with its id on that bridge (`HueGroup.key`), wherever it
+is stored or passed. The list of bridges and its migration are in `android/.../data/Storage.kt`, the keys in
+`BridgeKeys`, the queues and the failure rule in `android/.../hue/BridgeQueues.kt`, and what the places of
+several bridges are called in `android/.../playback/PlaceList.kt`.
 
 **A sound for a show.** A show's screen has "Add a sound" (`spec/show-sound.md`). The system's file picker
 chooses an audio file, so the app asks for no access to storage; the app copies the file into its own
@@ -801,11 +842,11 @@ not added twice. A link is a stranger's data: it goes through one decoder with f
 are in one file of preferences, `light_of_dot_shows_and_settings`. That file is part of the device's backup,
 both Google's cloud backup and the transfer to a new phone: `allowBackup` is on, and
 `res/xml/data_extraction_rules.xml` (Android 12 and later) and `res/xml/backup_rules.xml` (earlier) include
-that one file and nothing else. The bridge key, the bridge's id, address and certificate, the chosen room,
-demo mode and the recently played shows are in other files and stay on the device, and so do the sounds
-added to shows. After a restore the app therefore has the shows and the settings and no bridge: it opens on
-the Connect screen, and after pairing again everything is as before, except that the sounds have to be
-chosen again. Settings says so under "Good to know". This is a backup that comes back
+that one file and nothing else. The key of each bridge, the bridges' ids, addresses and certificates, the
+chosen place, demo mode and the recently played shows are in other files and stay on the device, and so do
+the sounds added to shows. After a restore the app therefore has the shows and the settings and no bridge:
+it opens on the Connect screen, and after pairing again everything is as before, except that the sounds
+have to be chosen again. Settings says so under "Good to know". This is a backup that comes back
 when the app is installed on a device. It does not keep two devices in step while both are in use.
 
 To see what the backup takes, on an emulator: `adb shell bmgr enable true`, `adb shell bmgr transport

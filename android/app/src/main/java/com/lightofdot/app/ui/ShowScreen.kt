@@ -342,7 +342,7 @@ private fun ShowDetails(
         if (session?.pausedByUser == true) {
             // Paused from the controls of its sound, on the lock screen or a headset. Here it carries on.
             OutlinedButton(
-                onClick = { vm.carryOn(session.place.id) },
+                onClick = { vm.carryOn(session.place.key) },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
             ) {
                 Icon(painter = painterResource(R.drawable.ic_play), contentDescription = null)
@@ -381,18 +381,18 @@ private fun ShowDetails(
             PlaceChip(vm = vm, onChoose = onChoosePlace)
         }
         // The same show can be playing in other places too; the home screen is where those are stopped.
-        val elsewhere = vm.sessions.filter { it.config.id == config.id && it.place.id != vm.currentPlace?.id }
+        val elsewhere = vm.sessions.filter { it.config.id == config.id && it.place.key != vm.currentPlace?.key }
         if (elsewhere.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             Text(
-                text = L10n.commonTwoParts(L10n.commonPlaying, elsewhere.joinToString { it.place.name }),
+                text = L10n.commonTwoParts(L10n.commonPlaying, elsewhere.joinToString { vm.nameOf(it.place) }),
                 style = MaterialTheme.typography.bodySmall,
                 color = DotColors.TextDim,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        val problem = vm.errorMessage
+        val problem = vm.trouble?.message
         if (problem != null) {
             Spacer(Modifier.height(10.dp))
             Text(

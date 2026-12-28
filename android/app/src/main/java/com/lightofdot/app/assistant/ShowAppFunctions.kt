@@ -29,12 +29,22 @@ data class ShowSummary(
     val brightnessPercent: Int,
 )
 
-/** A room, a zone or the whole home of the user's Hue Bridge: somewhere a show can play. */
+/** A room, a zone or all the lights of one of the user's Hue Bridges: somewhere a show can play. */
 @AppFunctionSerializable(isDescribedByKDoc = true)
 data class PlaceSummary(
-    /** The name of the place as the user sees it, for example "Living room". playShow and stopShow take it. */
+    /**
+     * The id of the place. playShow and stopShow take it as place, and it always means this one place, also
+     * when the user has several Hue Bridges with places of the same name.
+     */
+    val id: String,
+    /** The name of the place as the user sees it, for example "Living room". playShow and stopShow take it too. */
     val name: String,
-    /** What kind of place it is: "room", "zone" or "home". "home" is every light of the bridge. */
+    /**
+     * The name of the Hue Bridge the place is on, when the user has more than one. Null with one bridge,
+     * which is the usual case. Say it with the name of the place when two places have the same name.
+     */
+    val bridge: String?,
+    /** What kind of place it is: "room", "zone" or "home". "home" is every light of its bridge. */
     val kind: String,
     /** How many lights a show plays on there. */
     val lightCount: Int,
@@ -52,10 +62,13 @@ data class PlaybackStatus(
     /** The name of the show that is playing. */
     val showName: String,
     /**
-     * The room, zone or home whose lights the show plays on. In the app's demo mode, the name of one of its
-     * demo places.
+     * The room, zone or home whose lights the show plays on. When the user has several Hue Bridges and another
+     * of them has a place of the same name, the name of the bridge is with it, as in "Kitchen (Garden house)".
+     * In the app's demo mode, the name of one of its demo places.
      */
     val place: String,
+    /** The id of that place, as listPlaces returns it. stopShow takes it as place. */
+    val placeId: String,
     /** True while the show plays in the app's demo mode, which shows it on the screen only and changes no lights. */
     val isDemo: Boolean,
     /** How many lights the show plays on. */
@@ -139,10 +152,11 @@ abstract class BaseShowAppFunctionService : AppFunctionService() {
     /**
      * Lists the places where a light show can play: the rooms and zones of the user's Hue Bridge, and the
      * whole home. Shows can play in several places at the same time, a different show in each, as long as
-     * the places share no light.
+     * the places share no light. A user with several Hue Bridges has the places of all of them here, bridge
+     * by bridge, each with the name of its bridge.
      *
-     * @return Every place, with the name that playShow and stopShow take. Empty while the app is not open on
-     *   screen, because the app only asks the bridge for its places while it is open.
+     * @return Every place, with the id and the name that playShow and stopShow take. Empty while the app is
+     *   not open on screen, because the app only asks the bridge for its places while it is open.
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true)
     fun listPlaces(): List<PlaceSummary> {
@@ -150,7 +164,9 @@ abstract class BaseShowAppFunctionService : AppFunctionService() {
         val playing = assistant.playing()
         return assistant.places().map { place ->
             PlaceSummary(
+                id = place.id,
                 name = place.name,
+                bridge = place.bridgeName,
                 kind = place.kind.name.lowercase(),
                 lightCount = place.lightCount,
                 isChosenInApp = place.current,
@@ -174,6 +190,7 @@ abstract class BaseShowAppFunctionService : AppFunctionService() {
                 showId = playing.showId,
                 showName = playing.showName,
                 place = playing.placeName,
+                placeId = playing.placeId,
                 isDemo = playing.demo,
                 lightCount = playing.lightCount,
                 isPaused = playing.paused,
@@ -193,9 +210,11 @@ abstract class BaseShowAppFunctionService : AppFunctionService() {
      * starts the show when it is launched.
      *
      * @param showId The id of the show to play, as returned by listShows, for example "aurora".
-     * @param place The name of the room or zone to play in, as returned by listPlaces, for example
+     * @param place The room or zone to play in: its id or its name, as returned by listPlaces, for example
      *   "Living room". Leave it out to play in the place chosen in the app. A place that does not exist is
-     *   an error: the show is not started anywhere else.
+     *   an error: the show is not started anywhere else. When several Hue Bridges have a place of that name,
+     *   it is the one on the bridge of the place chosen in the app; if that bridge has none, it is an error
+     *   and the id says which place is meant.
      * @return Whether the show is playing now and, if not, why and how to start it.
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true)
@@ -215,8 +234,9 @@ abstract class BaseShowAppFunctionService : AppFunctionService() {
      * it stops the show of that place only. The lights go back to how they were before the show started,
      * unless the user switched that off in the app.
      *
-     * @param place The name of the room or zone whose show to stop, as returned by listPlaces. Leave it out
-     *   to stop every show. A place that does not exist is an error.
+     * @param place The room or zone whose show to stop: its id or its name, as returned by listPlaces.
+     *   Leave it out to stop every show. A place that does not exist is an error, and so is a name that
+     *   several Hue Bridges have when the bridge of the place chosen in the app has none of that name.
      * @return Whether a show was playing and has been stopped.
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true)
@@ -275,6 +295,9 @@ abstract class BaseShowAppFunctionService : AppFunctionService() {
         throw AppFunctionElementNotFoundException(e.message)
     } catch (e: UnknownPlaceException) {
         throw AppFunctionElementNotFoundException(e.message)
+    } catch (e: AmbiguousPlaceException) {
+        // The name is not wrong, it is not enough: the id of the place says which one.
+        throw AppFunctionInvalidArgumentException(e.message)
     } catch (e: IllegalArgumentException) {
         throw AppFunctionInvalidArgumentException(e.message)
     }

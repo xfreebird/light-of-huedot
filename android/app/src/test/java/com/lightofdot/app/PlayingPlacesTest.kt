@@ -72,8 +72,8 @@ class PlayingPlacesTest {
 
         val places = PlayingPlaces(
             scope = scope,
-            submit = { sent += it },
-            drop = { dropped += it },
+            submit = { _, command -> sent += command },
+            drop = { _, keys -> dropped += keys },
             clock = { now },
             onChange = { changes += 1 },
         )
@@ -148,7 +148,7 @@ class PlayingPlacesTest {
         assertTrue("the lights were put back in between", rig.putBack.isEmpty())
         // The record of how the lights were is kept, so the bridge is not asked again.
         assertEquals(asked, rig.asked)
-        assertEquals(home[0], rig.places.records.of("a"))
+        assertEquals(home[0], rig.places.records().of("a"))
     }
 
     @Test
@@ -169,8 +169,8 @@ class PlayingPlacesTest {
         assertEquals(listOf("a"), rig.putBack)
         // The one it took kept its record, without asking the bridge about it.
         assertEquals(asked, rig.asked)
-        assertTrue(rig.places.records.isHeld("b"))
-        assertEquals(home[1], rig.places.records.of("b"))
+        assertTrue(rig.places.records().isHeld("b"))
+        assertEquals(home[1], rig.places.records().of("b"))
 
         rig.clear()
         assertTrue(rig.places.stop("counter", restore = true))
@@ -199,7 +199,7 @@ class PlayingPlacesTest {
 
         assertEquals(listOf("bedroom"), rig.playing)
         assertEquals(listOf("a", "b", "e"), rig.putBack)
-        assertTrue(rig.places.records.isHeld("c") && rig.places.records.isHeld("d"))
+        assertTrue(rig.places.records().isHeld("c") && rig.places.records().isHeld("d"))
     }
 
     @Test
@@ -242,7 +242,7 @@ class PlayingPlacesTest {
         rig.places.stop("kitchen", restore = false)
 
         assertTrue(rig.sent.isEmpty())
-        assertNull(rig.places.records.of("a"))
+        assertNull(rig.places.records().of("a"))
         // The next show there asks the bridge again.
         rig.start(kitchen, lava)
         assertEquals(2, rig.asked)
@@ -268,7 +268,7 @@ class PlayingPlacesTest {
         val sent = ArrayList<HueCommand>()
         places = PlayingPlaces(
             scope = backgroundScope,
-            submit = { sent += it },
+            submit = { _, command -> sent += command },
             // As the app does for a show that may not run yet: off screen and without a notification.
             onChange = { places!!.sessions.forEach { it.engine.pause() } },
         )
@@ -411,14 +411,14 @@ class PlayingPlacesTest {
         val rig = rig()
         rig.start(kitchen, aurora)
         rig.places.stop("kitchen", restore = true)
-        assertEquals(home[0], rig.places.records.of("a"))
+        assertEquals(home[0], rig.places.records().of("a"))
 
         // The queue reports each command it sent, as an object of its own.
         rig.places.commandSent(HueShowOutput.restoreCommand(home[0]))
         rig.places.commandFailed(HueShowOutput.restoreCommand(home[1]))
 
-        assertNull(rig.places.records.of("a"))
-        assertNull(rig.places.records.of("b"))
+        assertNull(rig.places.records().of("a"))
+        assertNull(rig.places.records().of("b"))
         // The person may have changed the lights since: the next show asks the bridge.
         rig.start(kitchen, lava)
         assertEquals(2, rig.asked)
@@ -439,7 +439,7 @@ class PlayingPlacesTest {
 
         assertNull(starting.await())
         assertTrue(rig.playing.isEmpty())
-        assertNull(rig.places.records.of("a"))
+        assertNull(rig.places.records().of("a"))
     }
 
     @Test

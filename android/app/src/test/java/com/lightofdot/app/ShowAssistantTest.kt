@@ -1,13 +1,16 @@
 package com.lightofdot.app
 
+import com.lightofdot.app.assistant.AmbiguousPlaceException
 import com.lightofdot.app.assistant.ShowAssistant
 import com.lightofdot.app.assistant.UnknownPlaceException
 import com.lightofdot.app.assistant.UnknownShowException
 import com.lightofdot.app.hue.GroupKind
 import com.lightofdot.app.playback.NowPlaying
+import com.lightofdot.app.playback.PlaceFound
 import com.lightofdot.app.playback.PlaceInfo
 import com.lightofdot.app.playback.PlayOutcome
 import com.lightofdot.app.playback.ShowPlayer
+import com.lightofdot.app.playback.find
 import com.lightofdot.app.playback.named
 import com.lightofdot.app.shows.ShowCatalog
 import com.lightofdot.app.shows.ShowConfig
@@ -45,7 +48,15 @@ class ShowAssistantTest {
 
         override suspend fun play(showId: String, place: String?): PlayOutcome {
             played += showId to place
-            val target = if (place == null) places.first { it.current } else places.named(place) ?: return PlayOutcome.NoSuchPlace
+            val target = if (place == null) {
+                places.first { it.current }
+            } else {
+                when (val found = places.find(place)) {
+                    is PlaceFound.One -> found.place
+                    PlaceFound.OnSeveralBridges -> return PlayOutcome.PlaceOnSeveralBridges
+                    PlaceFound.None -> return PlayOutcome.NoSuchPlace
+                }
+            }
             if (outcome == PlayOutcome.Started) start(showId, target.id)
             return outcome
         }
@@ -63,7 +74,7 @@ class ShowAssistantTest {
                 showId = showId,
                 showName = ShowCatalog.byId(showId)!!.name,
                 placeId = place.id,
-                placeName = place.name,
+                placeName = place.nameAlone,
                 demo = demo,
                 lightCount = place.lightCount,
                 paused = false,
@@ -289,6 +300,97 @@ class ShowAssistantTest {
         assertEquals("No show was playing in Kitchen.", again.message)
         assertEquals(listOf("room-1"), player.playing.map { it.placeId })
     }
+
+    // region Several bridges
+
+    /**
+     * Two bridges, each with a kitchen, and a third that has none. The app tells of every place with its id,
+     * its bridge and the name it has by itself.
+     */
+    private fun severalBridges(current: String): List<PlaceInfo> {
+        fun place(bridge: String, bridgeName: String, id: String, name: String, lights: Int, shared: Boolean = false) = PlaceInfo(
+            id = "$bridge/$id",
+            name = name,
+            kind = GroupKind.ROOM,
+            lightCount = lights,
+            current = "$bridge/$id" == current,
+            bridgeId = bridge,
+            bridgeName = bridgeName,
+            nameAlone = if (shared) "$name ($bridgeName)" else name,
+        )
+        return listOf(
+            place("hall", "Bridge in the hall", "r1", "Kitchen", 4, shared = true),
+            place("hall", "Bridge in the hall", "r2", "Living room", 3),
+            place("garden", "Garden house", "r1", "Kitchen", 2, shared = true),
+            place("garden", "Garden house", "r7", "Shed", 1),
+            place("attic", "Attic", "r3", "Store", 1),
+        )
+    }
+
+    @Test
+    fun aNameThatSeveralBridgesHaveMeansTheOneOnTheBridgeOfThePlaceChosenInTheApp() = runTest {
+        val player = FakePlayer()
+        player.places = severalBridges(current = "garden/r7")
+
+        val answer = ShowAssistant(player).play("aurora", place = "Kitchen")
+
+        assertEquals("garden/r1", player.playing.single().placeId)
+        // The answer says which kitchen.
+        assertEquals("Aurora is now playing in Kitchen (Garden house) on 2 lights.", answer.message)
+    }
+
+    @Test
+    fun aNameThatSeveralBridgesHaveIsRefusedWhenItCannotBeToldWhichIsMeant() {
+        val player = FakePlayer()
+        player.places = severalBridges(current = "attic/r3")
+        player.start("lava", "hall/r1")
+
+        val refusal = assertThrows(AmbiguousPlaceException::class.java) {
+            runBlocking { ShowAssistant(player).play("aurora", place = "Kitchen") }
+        }
+
+        assertTrue(refusal.message!!.contains("More than one Hue Bridge has a place called \"Kitchen\""))
+        assertTrue(refusal.message!!.contains("listPlaces"))
+        // Nothing started, in neither kitchen and nowhere else.
+        assertEquals(listOf("lava"), player.playing.map { it.showId })
+
+        assertThrows(AmbiguousPlaceException::class.java) { ShowAssistant(player).stop("kitchen") }
+        assertEquals(1, player.playing.size)
+    }
+
+    @Test
+    fun theIdOfAPlaceSaysWhichBridgeIsMeant() = runTest {
+        val player = FakePlayer()
+        player.places = severalBridges(current = "attic/r3")
+        val assistant = ShowAssistant(player)
+
+        val answer = assistant.play("aurora", place = "hall/r1")
+        assertEquals("Aurora is now playing in Kitchen (Bridge in the hall) on 4 lights.", answer.message)
+        assistant.play("lava", place = "garden/r1")
+        assertEquals(listOf("hall/r1", "garden/r1"), player.playing.map { it.placeId })
+
+        // So does the name written with its bridge, which is how the app's answers name it.
+        val stopped = assistant.stop("Kitchen (Bridge in the hall)")
+        assertEquals("The show in Kitchen (Bridge in the hall) was stopped.", stopped.message)
+        assertEquals(listOf("garden/r1"), player.playing.map { it.placeId })
+
+        val other = assistant.stop("garden/r1")
+        assertEquals("The show in Kitchen (Garden house) was stopped.", other.message)
+        assertTrue(player.playing.isEmpty())
+    }
+
+    @Test
+    fun aNameOnlyOneBridgeHasNeedsNoBridge() = runTest {
+        val player = FakePlayer()
+        player.places = severalBridges(current = "attic/r3")
+
+        val answer = ShowAssistant(player).play("aurora", place = "shed")
+
+        assertEquals("Aurora is now playing in Shed on 1 light.", answer.message)
+        assertThrows(UnknownPlaceException::class.java) { ShowAssistant(player).stop("Garage") }
+    }
+
+    // endregion
 
     @Test
     fun stoppingInAPlaceTheBridgeDoesNotHaveStopsNothing() {

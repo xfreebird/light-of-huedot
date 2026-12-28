@@ -77,6 +77,16 @@ object L10n {
     val placeRoom: String get() = text(R.string.place_room, "Room")
     /** Zone */
     val placeZone: String get() = text(R.string.place_zone, "Zone")
+    /** {place} ({bridge}) */
+    fun placeOnBridge(place: String, bridge: String): String = text(R.string.place_on_bridge, "%1\$s (%2\$s)", place, bridge)
+    /** {bridge}: {message} */
+    fun bridgeNamedMessage(bridge: String, message: String): String = text(R.string.bridge_named_message, "%1\$s: %2\$s", bridge, message)
+    /** Connected */
+    val bridgeStateReachable: String get() = text(R.string.bridge_state_reachable, "Connected")
+    /** Cannot be reached */
+    val bridgeStateUnreachable: String get() = text(R.string.bridge_state_unreachable, "Cannot be reached")
+    /** Needs to be paired again */
+    val bridgeStateNeedsPairing: String get() = text(R.string.bridge_state_needs_pairing, "Needs to be paired again")
     /** The button on the Hue Bridge has not been pressed yet. */
     val hueErrorButtonNotPressed: String get() = text(R.string.hue_error_button_not_pressed, "The button on the Hue Bridge has not been pressed yet.")
     /** The Hue Bridge no longer accepts this app. Pair with it again. */
@@ -105,6 +115,10 @@ object L10n {
     val demoKitchen: String get() = text(R.string.demo_kitchen, "Demo kitchen")
     /** Demo bedroom */
     val demoBedroom: String get() = text(R.string.demo_bedroom, "Demo bedroom")
+    /** Demo bridge 1 */
+    val demoBridgeFirst: String get() = text(R.string.demo_bridge_first, "Demo bridge 1")
+    /** Demo bridge 2 */
+    val demoBridgeSecond: String get() = text(R.string.demo_bridge_second, "Demo bridge 2")
     /** Light shows for your Philips Hue lights. Start by connecting to your Hue Bridge. */
     val connectIntro: String get() = text(R.string.connect_intro, "Light shows for your Philips Hue lights. Start by connecting to your Hue Bridge.")
     /** Looking for your Hue Bridge… */
@@ -129,6 +143,8 @@ object L10n {
     val connectAddressInvalid: String get() = text(R.string.connect_address_invalid, "Enter the bridge's IP address, for example 192.168.1.20.")
     /** Connect */
     val connectConnect: String get() = text(R.string.connect_connect, "Connect")
+    /** Paired */
+    val connectPaired: String get() = text(R.string.connect_paired, "Paired")
     /** Checking… */
     val connectChecking: String get() = text(R.string.connect_checking, "Checking…")
     /** No Hue Bridge answered at that address. */
@@ -343,6 +359,12 @@ object L10n {
     val settingsDisconnectMessage: String get() = text(R.string.settings_disconnect_message, "Any running show stops. To use the bridge again you will need to press its button once more.")
     /** Disconnect */
     val settingsDisconnect: String get() = text(R.string.settings_disconnect, "Disconnect")
+    /** Disconnect {bridge}? */
+    fun settingsDisconnectNamedTitle(bridge: String): String = text(R.string.settings_disconnect_named_title, "Disconnect %1\$s?", bridge)
+    /** The shows playing on its lights stop, and the others play on. To use this bridge again you will need to pre… */
+    val settingsDisconnectNamedMessage: String get() = text(R.string.settings_disconnect_named_message, "The shows playing on its lights stop, and the others play on. To use this bridge again you will need to press its button once more.")
+    /** Add a bridge */
+    val settingsAddBridge: String get() = text(R.string.settings_add_bridge, "Add a bridge")
     /** Appearance */
     val settingsAppearance: String get() = text(R.string.settings_appearance, "Appearance")
     /** System */
@@ -367,6 +389,8 @@ object L10n {
     fun intentStopStoppedSeveral(count: Int): String = plural(R.plurals.intent_stop_stopped_several, count, "Stopped %1\$d show.", "Stopped %1\$d shows.")
     /** Your Hue Bridge has no such room or zone. */
     val intentErrorUnknownPlace: String get() = text(R.string.intent_error_unknown_place, "Your Hue Bridge has no such room or zone.")
+    /** More than one Hue Bridge has a place of that name. */
+    val intentErrorAmbiguousPlace: String get() = text(R.string.intent_error_ambiguous_place, "More than one Hue Bridge has a place of that name.")
     /** Show playing */
     val notificationChannelName: String get() = text(R.string.notification_channel_name, "Show playing")
     /** Says which light show is playing and lets you stop it. */

@@ -2,9 +2,11 @@ package com.lightofdot.app
 
 import com.lightofdot.app.core.Appearance
 import com.lightofdot.app.data.SoundFiles
+import com.lightofdot.app.data.KnownBridge
 import com.lightofdot.app.data.StartState
 import com.lightofdot.app.data.Storage
 import com.lightofdot.app.hue.PairedBridge
+import com.lightofdot.app.hue.PlaceKey
 import com.lightofdot.app.playback.ShowSoundInfo
 import com.lightofdot.app.shows.CustomShow
 import com.lightofdot.app.shows.ShowTuning
@@ -42,8 +44,8 @@ class BackupTest {
 
     /** Uses the app the way a person with a bridge does, so every kind of value is stored. */
     private fun useTheApp(storage: Storage) {
-        storage.saveBridge(bridge)
-        storage.selectedGroupId = room
+        storage.saveBridges(listOf(bridge))
+        storage.currentPlace = PlaceKey.of(bridge.id, room)
         storage.demo = true
         storage.askedToNotify = true
         storage.recentShowIds = listOf("aurora", glow.id)
@@ -83,7 +85,9 @@ class BackupTest {
         }
         assertEquals(
             setOf(
-                "bridge.id", "bridge.host", "bridge.name", "bridge.fingerprint", "target.group",
+                "bridges",
+                "bridges.${bridge.id}.host", "bridges.${bridge.id}.name", "bridges.${bridge.id}.fingerprint",
+                "target.place",
                 "demo", "asked.notifications", "recentShows",
             ),
             device.values.keys,
@@ -105,13 +109,13 @@ class BackupTest {
         assertFalse(storage.restoreOnStop)
         assertFalse(storage.keepAwake)
         assertEquals(1.5, storage.loadTuning(glow.id)!!.speed, 1e-6)
-        assertEquals(bridge, storage.loadBridge())
-        assertEquals(room, storage.selectedGroupId)
+        assertEquals(listOf(bridge), storage.loadBridges())
+        assertEquals(PlaceKey.of(bridge.id, room), storage.currentPlace)
         assertTrue(storage.demo)
         assertTrue(storage.askedToNotify)
         assertEquals(listOf("aurora", glow.id), storage.recentShowIds)
         assertTrue(device.values.keys.none { it == "customShows" || it.startsWith("settings.") || it.startsWith("tuning.") })
-        assertTrue(kept.values.keys.none { it.startsWith("bridge.") || it == "target.group" })
+        assertTrue(kept.values.keys.none { it.startsWith("bridge") || it.startsWith("target.") })
 
         // Starting again changes nothing, and what the kept file holds is not overwritten by a leftover.
         device.values["customShows"] = "[]"
@@ -143,23 +147,30 @@ class BackupTest {
         assertEquals("Rain on the roof.m4a", sound.name)
         assertEquals(0.6, sound.volume, 1e-6)
 
-        assertNull(storage.loadBridge())
-        assertNull(storage.selectedGroupId)
+        assertEquals(emptyList<PairedBridge>(), storage.loadBridges())
+        assertNull(storage.currentPlace)
         assertFalse(storage.demo)
         assertFalse("the new device asks about notifications itself", storage.askedToNotify)
         assertEquals(emptyList<String>(), storage.recentShowIds)
-        assertEquals(StartState.Connect, StartState.from(storage.demo, storage.loadBridge(), key = null))
+        assertEquals(StartState.Connect, StartState.from(storage.demo, storage.loadBridges().map { KnownBridge(it, key = null) }))
     }
 
     @Test
     fun aBridgeIsOnlyUsedWithItsKey() {
-        assertEquals(StartState.Connect, StartState.from(demo = false, bridge = null, key = null))
+        val withKey = KnownBridge(bridge, "key")
+        val withoutKey = KnownBridge(bridge.copy(id = "001788fffe4d5e6f"), key = null)
+
+        assertEquals(StartState.Connect, StartState.from(demo = false, bridges = emptyList()))
         // A transfer that copied more than it should: the bridge is remembered, its key cannot be read.
-        assertEquals(StartState.Connect, StartState.from(demo = false, bridge = bridge, key = null))
-        assertEquals(StartState.Connect, StartState.from(demo = false, bridge = null, key = "left-over"))
-        assertEquals(StartState.Ready(bridge, "key"), StartState.from(demo = false, bridge = bridge, key = "key"))
-        assertEquals(StartState.Demo, StartState.from(demo = true, bridge = null, key = null))
-        assertEquals(StartState.Demo, StartState.from(demo = true, bridge = bridge, key = "key"))
+        assertEquals(StartState.Connect, StartState.from(demo = false, bridges = listOf(withoutKey)))
+        assertEquals(StartState.Ready(listOf(withKey)), StartState.from(demo = false, bridges = listOf(withKey)))
+        // One bridge of several whose key is gone is still listed, so that it can be paired again.
+        assertEquals(
+            StartState.Ready(listOf(withKey, withoutKey)),
+            StartState.from(demo = false, bridges = listOf(withKey, withoutKey)),
+        )
+        assertEquals(StartState.Demo, StartState.from(demo = true, bridges = emptyList()))
+        assertEquals(StartState.Demo, StartState.from(demo = true, bridges = listOf(withKey)))
     }
 
     // endregion

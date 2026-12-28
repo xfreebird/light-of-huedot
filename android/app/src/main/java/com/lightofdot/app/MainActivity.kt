@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.graphics.drawable.toDrawable
 import com.lightofdot.app.assistant.ShowLink
 import com.lightofdot.app.playback.ShowRemote
+import com.lightofdot.app.ui.AddBridgeScreen
 import com.lightofdot.app.ui.ConnectScreen
 import com.lightofdot.app.ui.DotColors
 import com.lightofdot.app.ui.EditorScreen
@@ -56,7 +57,12 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         // Only for a fresh start: after a rotation the screen it opened is already there.
-        if (savedInstanceState == null) followLink(intent)
+        if (savedInstanceState == null) {
+            // `--ei demoBridges 2` starts demo mode with two bridges that are not there, for checks and
+            // pictures (spec/bridges.md, section 6).
+            intent?.getIntExtra("demoBridges", 0)?.takeIf { it > 0 }?.let { viewModel.showDemoBridges(it) }
+            followLink(intent)
+        }
         // The intro (spec/intro.md) plays when the app is started from its icon: not after a rotation, not
         // when a link, a shortcut or the notification opened the app, and not with `--ez intro false`.
         val heldAt = introHeldAt()
@@ -162,13 +168,16 @@ fun AppRoot(vm: AppViewModel) {
     // Home is not drawn while another screen is on top of it. How far its cards are scrolled is kept here,
     // so that coming back from a show finds them where they were. Another bridge, or demo mode, starts at
     // the top again.
-    val homeGrid = rememberSaveable(vm.demo, vm.bridge?.id, saver = LazyGridState.Saver) { LazyGridState() }
+    val homeGrid = rememberSaveable(vm.demo, vm.firstBridgeId, saver = LazyGridState.Saver) { LazyGridState() }
 
     Box(Modifier.fillMaxSize().background(DotColors.Background).safeDrawingPadding()) {
         val top = vm.stack.lastOrNull()
         when {
             vm.phase == Phase.CONNECT && top is Screen.Pairing -> PairScreen(vm)
             vm.phase == Phase.CONNECT -> ConnectScreen(vm)
+            // One more bridge, or one paired again, from Settings.
+            top is Screen.Pairing -> PairScreen(vm)
+            top is Screen.AddBridge -> AddBridgeScreen(vm)
             top is Screen.Editor -> EditorScreen(vm)
             top is Screen.Show -> ShowScreen(vm, top.showId)
             top is Screen.Settings -> SettingsScreen(vm)

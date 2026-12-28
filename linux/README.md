@@ -105,6 +105,21 @@ only. They open one screen, for pictures and for looking at one thing:
 
 The app people get drops all of these: no argument can make it play on real lights by itself.
 
+## Pictures
+
+`screenshots/` shows the app on GNOME, in demo mode: Home in both appearances, a show playing, the editor
+and the intro at rest. Each is the window of a development build started with the arguments above:
+
+```sh
+swift run lightofhuedot --demo --appearance dark --screen home                                         # home-dark.png
+swift run lightofhuedot --demo --appearance dark --screen show --show aurora --autoplay --storeshots   # show-playing.png
+swift run lightofhuedot --demo --appearance dark --screen editor --show custom                         # editor.png
+swift run lightofhuedot --demo --appearance light --screen home                                        # home-light.png
+swift run lightofhuedot --demo --intro-at 2.2                                                          # intro.png
+```
+
+The AppStream metainfo names the first four by their address in the repository, so the file names stay.
+
 ## What Linux does its own way
 
 - **One app, one window.** A second start hands its link to the app that runs and ends. That is also how
@@ -124,8 +139,8 @@ The app people get drops all of these: no argument can make it play on real ligh
   for the Flatpak).
 - **Live Sound** listens through PulseAudio's simple API, which PipeWire answers as well, to the input
   chosen in the desktop's sound settings.
-- **Less motion.** When the desktop's animations are off (GNOME: Settings > Accessibility > Seeing >
-  Reduced Animation), the show pictures stand still, previews are off and the intro fades in at rest.
+- **Less motion.** When the desktop's animations are switched off (GNOME: Settings > Accessibility >
+  Seeing), the show pictures stand still, previews are off and the intro fades in at rest.
 - **Texts** are the shared ones (`strings/strings.json`), in the language of the desktop (`LANGUAGE`,
   `LC_ALL`, `LC_MESSAGES`, `LANG`) when the file has it.
 - **Not there:** the assistant, notifications, a tray icon, and keeping shows in step between devices. To

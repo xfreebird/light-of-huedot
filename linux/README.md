@@ -182,5 +182,21 @@ where they are installed. They do need libraries as new as the ones they were bu
 Fedora 44 is for Fedora 44 and later, one built on Ubuntu 24.04 serves everything newer than that. The
 Flatpak brings its own and runs anywhere.
 
+So the archive, the `.deb` and the `.rpm` of a release are cut on Ubuntu 24.04: in a container on any
+Linux machine, with the steps of the workflow. Run it in a copy of the repository of its own, because the
+container's build folder must not be the machine's:
+
+```sh
+podman run --rm -v "$PWD":/src:Z -w /src swift:6.4.1-noble bash -euc '
+  apt-get update
+  DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    libadwaita-1-dev libsoup-3.0-dev libsecret-1-dev libpulse-dev zlib1g-dev pkg-config \
+    python3 openssl ca-certificates dpkg-dev debhelper rpm desktop-file-utils appstream
+  LIGHTOFHUEDOT_PACKAGES="tar deb rpm" scripts/package-linux.sh 5'
+```
+
+The Flatpak is built on the machine itself, by `flatpak-builder`: `LIGHTOFHUEDOT_PACKAGES=flatpak
+scripts/package-linux.sh 5`.
+
 `.github/workflows/linux.yml` builds and tests on Ubuntu 24.04, for x86-64 and ARM64, and keeps the
 packages with the run. It is for what the development machine cannot do; build and test locally first.

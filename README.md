@@ -262,6 +262,22 @@ the system decides whether it is. If notifications are not allowed, the show pau
 on iOS. Closing the app from the recent apps stops the show. Live Sound always pauses in the background,
 because it listens only while the app is on screen.
 
+## The intro
+
+When an app is started, the scene of its icon comes together: the sphere lights up, the ring appears and the
+four small spheres sweep round it, behind the sphere and in front of it, to where the icon has them; then the
+first screen fades in. It takes a little over two seconds, a tap, a click or a key ends it, and the app gets
+ready underneath in the meantime. With less motion asked for in the system's settings nothing moves: the
+scene fades in at rest. Apple Watch has no intro.
+
+`spec/intro.md` is the contract, with the scene's numbers and the motion's formulas. `tools/intro.py` is the
+reference: `python3 tools/intro.py vectors` writes `spec/intro-vectors.json`, the moments each app's tests
+compare its own code with (`IntroMotion` in Swift and Kotlin), and `check` fails when that file is out of
+date. Start an Apple app with `-intro NO`, or the Android app with `--ez intro false`, to go without it;
+the pictures for the stores and the tests do. A build made for development holds the intro at one moment with
+`-introAt 1.2` (Android: `--ef introAt 1.2`), which is how the apps' intros are compared with each other.
+The website plays the same scene on its first page (`docs/assets/intro.js`, `?intro-at=1.2` holds it).
+
 ## Appearance
 
 Settings has an Appearance choice: System follows the device, Light and Dark override it. The tint is a

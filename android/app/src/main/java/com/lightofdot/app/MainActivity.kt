@@ -1,6 +1,7 @@
 package com.lightofdot.app
 
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.os.Bundle
 import android.os.SystemClock
@@ -18,7 +19,10 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
@@ -30,6 +34,8 @@ import com.lightofdot.app.ui.DotColors
 import com.lightofdot.app.ui.EditorScreen
 import com.lightofdot.app.ui.HomeScreen
 import com.lightofdot.app.ui.IncomingShowDialog
+import com.lightofdot.app.ui.IntroField
+import com.lightofdot.app.ui.IntroOverlay
 import com.lightofdot.app.ui.LightOfDotTheme
 import com.lightofdot.app.ui.NoticeDialog
 import com.lightofdot.app.ui.PairScreen
@@ -51,6 +57,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Only for a fresh start: after a rotation the screen it opened is already there.
         if (savedInstanceState == null) followLink(intent)
+        // The intro (spec/intro.md) plays when the app is started from its icon: not after a rotation, not
+        // when a link, a shortcut or the notification opened the app, and not with `--ez intro false`.
+        val heldAt = introHeldAt()
+        var introShowing by mutableStateOf(
+            heldAt != null || (savedInstanceState == null && intent?.action == Intent.ACTION_MAIN &&
+                intent?.getBooleanExtra("intro", true) != false && viewModel.stack.isEmpty()),
+        )
         setContent {
             val dark = viewModel.appearance.isDark(deviceIsDark = isSystemInDarkTheme())
             LightOfDotTheme(dark = dark) {
@@ -58,19 +71,37 @@ class MainActivity : ComponentActivity() {
                 // dark on the light page, light on the dark one, also when the device itself is the other
                 // way round. What is behind the screens while they move takes the page's colour too.
                 val page = DotColors.Background
-                DisposableEffect(dark, page) {
-                    val bars = if (dark) {
+                DisposableEffect(dark, page, introShowing) {
+                    // The intro's field is dark whatever the appearance.
+                    val bars = if (dark || introShowing) {
                         SystemBarStyle.dark(Color.TRANSPARENT)
                     } else {
                         SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                     }
                     enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
-                    window.setBackgroundDrawable(page.toArgb().toDrawable())
+                    window.setBackgroundDrawable((if (introShowing) IntroField else page).toArgb().toDrawable())
                     onDispose {}
                 }
                 AppRoot(viewModel)
+                if (introShowing) {
+                    IntroOverlay(
+                        // A show that came in, something to say about one, or a screen that was asked for.
+                        interrupted = viewModel.incomingShow != null || viewModel.notice != null || viewModel.stack.isNotEmpty(),
+                        heldAt = heldAt,
+                    ) { introShowing = false }
+                }
             }
         }
+    }
+
+    /**
+     * `--ef introAt 1.2` holds the intro still at that many seconds, to compare it with the other apps'.
+     * Only builds made for development listen to it.
+     */
+    private fun introHeldAt(): Double? {
+        val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        val at = intent?.getFloatExtra("introAt", -1f) ?: -1f
+        return if (debuggable && at >= 0f) at.toDouble() else null
     }
 
     /** The app was already running when a link, the notification or a shortcut asked for it. */

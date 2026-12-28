@@ -14,5 +14,8 @@ object RepoFiles {
     /** The vectors every app's tests read (spec/show-link.md). */
     val showLinkVectors: File get() = File(root, "spec/show-link-vectors.json")
 
+    /** The intro's moments, the same for every app (spec/intro.md). */
+    val introVectors: File get() = File(root, "spec/intro-vectors.json")
+
     fun androidMain(path: String): File = File(root, "android/app/src/main/$path")
 }

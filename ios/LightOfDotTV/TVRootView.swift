@@ -35,6 +35,8 @@ struct TVRootView: View {
                 }
             }
         }
+        // The icon's scene coming together, once, when the app starts (spec/intro.md).
+        .modifier(IntroGate(ready: model.phase != .launching, interrupted: false))
         .tint(Theme.accent)
         // For the first frame; the windows themselves are set right after (see Platform.apply).
         .preferredColorScheme(model.appearance.colorScheme)

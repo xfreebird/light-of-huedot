@@ -42,6 +42,9 @@ struct RootView: View {
                 }
             }
         }
+        // The icon's scene coming together, once, when the app starts (spec/intro.md). A link that comes
+        // in is not kept waiting behind it.
+        .modifier(IntroGate(ready: model.phase != .launching, interrupted: model.linkEntry != nil || model.linkNotice != nil))
         .tint(Theme.accent)
         #if os(iOS) || os(visionOS)
         // For the first frame; the windows themselves are set right after (see Platform.apply).

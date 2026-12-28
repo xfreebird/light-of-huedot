@@ -1,0 +1,671 @@
+{
+ "about": "Made by tools/intro.py from spec/intro.md. Compare numbers with a tolerance of 0.00001.",
+ "scene": {
+  "sphereRadius": 0.212,
+  "ringAcross": 0.405,
+  "ringAlong": 0.128,
+  "ringRollDegrees": -16.0,
+  "depth": 0.3,
+  "orbs": [
+   {
+    "name": "blue",
+    "restAngle": 300.0,
+    "radius": 0.04
+   },
+   {
+    "name": "red",
+    "restAngle": 212.0,
+    "radius": 0.035
+   },
+   {
+    "name": "violet",
+    "restAngle": 38.0,
+    "radius": 0.036
+   },
+   {
+    "name": "green",
+    "restAngle": 148.0,
+    "radius": 0.034
+   }
+  ]
+ },
+ "length": 2.2,
+ "leave": 0.35,
+ "calmLength": 1.0,
+ "calmLeave": 0.25,
+ "moments": [
+  {
+   "t": 0.0,
+   "sphereScale": 0.55,
+   "sphereOpacity": 0.0,
+   "glow": 0.0,
+   "ringOpacity": 0.0,
+   "nameOpacity": 0.0,
+   "nameRise": 0.03,
+   "orbs": [
+    {
+     "name": "blue",
+     "angle": -120.0,
+     "x": -0.22521,
+     "y": -0.05074,
+     "near": 0.866025,
+     "radius": 0.050392,
+     "opacity": 0.0
+    },
+    {
+     "name": "red",
+     "angle": -238.0,
+     "x": -0.176383,
+     "y": 0.163502,
+     "near": -0.848048,
+     "radius": 0.026095,
+     "opacity": 0.0
+    },
+    {
+     "name": "violet",
+     "angle": -442.0,
+     "x": 0.019243,
+     "y": -0.13738,
+     "near": 0.990268,
+     "radius": 0.046695,
+     "opacity": 0.0
+    },
+    {
+     "name": "green",
+     "angle": -362.0,
+     "x": 0.387843,
+     "y": -0.115859,
+     "near": 0.034899,
+     "radius": 0.034356,
+     "opacity": 0.0
+    }
+   ]
+  },
+  {
+   "t": 0.1,
+   "sphereScale": 0.828207,
+   "sphereOpacity": 0.4,
+   "glow": 0.0,
+   "ringOpacity": 0.0,
+   "nameOpacity": 0.0,
+   "nameRise": 0.03,
+   "orbs": [
+    {
+     "name": "blue",
+     "angle": -120.0,
+     "x": -0.22521,
+     "y": -0.05074,
+     "near": 0.866025,
+     "radius": 0.050392,
+     "opacity": 0.0
+    },
+    {
+     "name": "red",
+     "angle": -238.0,
+     "x": -0.176383,
+     "y": 0.163502,
+     "near": -0.848048,
+     "radius": 0.026095,
+     "opacity": 0.0
+    },
+    {
+     "name": "violet",
+     "angle": -442.0,
+     "x": 0.019243,
+     "y": -0.13738,
+     "near": 0.990268,
+     "radius": 0.046695,
+     "opacity": 0.0
+    },
+    {
+     "name": "green",
+     "angle": -362.0,
+     "x": 0.387843,
+     "y": -0.115859,
+     "near": 0.034899,
+     "radius": 0.034356,
+     "opacity": 0.0
+    }
+   ]
+  },
+  {
+   "t": 0.25,
+   "sphereScale": 1.019241,
+   "sphereOpacity": 1.0,
+   "glow": 0.118076,
+   "ringOpacity": 0.0,
+   "nameOpacity": 0.0,
+   "nameRise": 0.03,
+   "orbs": [
+    {
+     "name": "blue",
+     "angle": -120.0,
+     "x": -0.22521,
+     "y": -0.05074,
+     "near": 0.866025,
+     "radius": 0.050392,
+     "opacity": 0.0
+    },
+    {
+     "name": "red",
+     "angle": -238.0,
+     "x": -0.176383,
+     "y": 0.163502,
+     "near": -0.848048,
+     "radius": 0.026095,
+     "opacity": 0.0
+    },
+    {
+     "name": "violet",
+     "angle": -442.0,
+     "x": 0.019243,
+     "y": -0.13738,
+     "near": 0.990268,
+     "radius": 0.046695,
+     "opacity": 0.0
+    },
+    {
+     "name": "green",
+     "angle": -362.0,
+     "x": 0.387843,
+     "y": -0.115859,
+     "near": 0.034899,
+     "radius": 0.034356,
+     "opacity": 0.0
+    }
+   ]
+  },
+  {
+   "t": 0.3,
+   "sphereScale": 1.039464,
+   "sphereOpacity": 1.0,
+   "glow": 0.198251,
+   "ringOpacity": 0.0,
+   "nameOpacity": 0.0,
+   "nameRise": 0.03,
+   "orbs": [
+    {
+     "name": "blue",
+     "angle": -78.03272,
+     "x": 0.04621,
+     "y": -0.143515,
+     "near": 0.978266,
+     "radius": 0.051739,
+     "opacity": 0.2
+    },
+    {
+     "name": "red",
+     "angle": -238.0,
+     "x": -0.176383,
+     "y": 0.163502,
+     "near": -0.848048,
+     "radius": 0.026095,
+     "opacity": 0.0
+    },
+    {
+     "name": "violet",
+     "angle": -442.0,
+     "x": 0.019243,
+     "y": -0.13738,
+     "near": 0.990268,
+     "radius": 0.046695,
+     "opacity": 0.0
+    },
+    {
+     "name": "green",
+     "angle": -362.0,
+     "x": 0.387843,
+     "y": -0.115859,
+     "near": 0.034899,
+     "radius": 0.034356,
+     "opacity": 0.0
+    }
+   ]
+  },
+  {
+   "t": 0.45,
+   "sphereScale": 1.028861,
+   "sphereOpacity": 1.0,
+   "glow": 0.5,
+   "ringOpacity": 0.216,
+   "nameOpacity": 0.0,
+   "nameRise": 0.03,
+   "orbs": [
+    {
+     "name": "blue",
+     "angle": 30.923777,
+     "x": 0.352102,
+     "y": -0.032534,
+     "near": -0.513897,
+     "radius": 0.033833,
+     "opacity": 0.8
+    },
+    {
+     "name": "red",
+     "angle": -137.402355,
+     "x": -0.310462,
+     "y": -0.001104,
+     "near": 0.676846,
+     "radius": 0.042107,
+     "opacity": 0.44
+    },
+    {
+     "name": "violet",
+     "angle": -419.678081,
+     "x": 0.166092,
+     "y": -0.162569,
+     "near": 0.863202,
+     "radius": 0.045323,
+     "opacity": 0.08
+    },
+    {
+     "name": "green",
+     "angle": -362.0,
+     "x": 0.387843,
+     "y": -0.115859,
+     "near": 0.034899,
+     "radius": 0.034356,
+     "opacity": 0.0
+    }
+   ]
+  },
+  {
+   "t": 0.6,
+   "sphereScale": 1.0,
+   "sphereOpacity": 1.0,
+   "glow": 0.801749,
+   "ringOpacity": 0.648,
+   "nameOpacity": 0.0,
+   "nameRise": 0.03,
+   "orbs": [
+    {
+     "name": "blue",
+     "angle": 116.632088,
+     "x": -0.142974,
+     "y": 0.160028,
+     "near": -0.893903,
+     "radius": 0.029273,
+     "opacity": 1.0
+    },
+    {
+     "name": "red",
+     "angle": -26.107922,
+     "x": 0.334062,
+     "y": -0.154389,
+     "near": 0.440063,
+     "radius": 0.039621,
+     "opacity": 1.0
+    },
+    {
+     "name": "violet",
+     "angle": -273.894797,
+     "x": 0.061644,
+     "y": 0.115175,
+     "near": -0.99769,
+     "radius": 0.025225,
+     "opacity": 0.68
+    },
+    {
+     "name": "green",
+     "angle": -265.144723,
+     "x": 0.002204,
+     "y": 0.132049,
+     "near": -0.996412,
+     "radius": 0.023837,
+     "opacity": 0.32
+    }
+   ]
+  },
+  {
+   "t": 0.8,
+   "sphereScale": 1.0,
+   "sphereOpacity": 1.0,
+   "glow": 1.0,
+   "ringOpacity": 1.0,
+   "nameOpacity": 0.0,
+   "nameRise": 0.03,
+   "orbs": [
+    {
+     "name": "blue",
+     "angle": 199.567838,
+     "x": -0.378643,
+     "y": 0.063976,
+     "near": 0.334923,
+     "radius": 0.044019,
+     "opacity": 1.0
+    },
+    {
+     "name": "red",
+     "angle": 81.58627,
+     "x": 0.091866,
+     "y": 0.105383,
+     "near": -0.989237,
+     "radius": 0.024613,
+     "opacity": 1.0
+    },
+    {
+     "name": "violet",
+     "angle": -132.827428,
+     "x": -0.290526,
+     "y": -0.014352,
+     "near": 0.733405,
+     "radius": 0.043921,
+     "opacity": 1.0
+    },
+    {
+     "name": "green",
+     "angle": -78.282872,
+     "x": 0.044515,
+     "y": -0.143148,
+     "near": 0.979162,
+     "radius": 0.043987,
+     "opacity": 1.0
+    }
+   ]
+  },
+  {
+   "t": 1.0,
+   "sphereScale": 1.0,
+   "sphereOpacity": 1.0,
+   "glow": 1.0,
+   "ringOpacity": 1.0,
+   "nameOpacity": 0.0,
+   "nameRise": 0.03,
+   "orbs": [
+    {
+     "name": "blue",
+     "angle": 252.74591,
+     "x": -0.149167,
+     "y": -0.084393,
+     "near": 0.954999,
+     "radius": 0.05146,
+     "opacity": 1.0
+    },
+    {
+     "name": "red",
+     "angle": 150.639356,
+     "x": -0.322006,
+     "y": 0.157622,
+     "near": -0.490305,
+     "radius": 0.029852,
+     "opacity": 1.0
+    },
+    {
+     "name": "violet",
+     "angle": -42.375594,
+     "x": 0.263821,
+     "y": -0.165397,
+     "near": 0.673988,
+     "radius": 0.043279,
+     "opacity": 1.0
+    },
+    {
+     "name": "green",
+     "angle": 41.532201,
+     "x": 0.314825,
+     "y": -0.001985,
+     "near": -0.663041,
+     "radius": 0.027237,
+     "opacity": 1.0
+    }
+   ]
+  },
+  {
+   "t": 1.2,
+   "sphereScale": 1.0,
+   "sphereOpacity": 1.0,
+   "glow": 1.0,
+   "ringOpacity": 1.0,
+   "nameOpacity": 0.216,
+   "nameRise": 0.02352,
+   "orbs": [
+    {
+     "name": "blue",
+     "angle": 282.779122,
+     "x": 0.051705,
+     "y": -0.144686,
+     "near": 0.97523,
+     "radius": 0.051703,
+     "opacity": 1.0
+    },
+    {
+     "name": "red",
+     "angle": 189.638249,
+     "x": -0.389723,
+     "y": 0.089457,
+     "near": 0.167427,
+     "radius": 0.036758,
+     "opacity": 1.0
+    },
+    {
+     "name": "violet",
+     "angle": 8.708603,
+     "x": 0.390165,
+     "y": -0.091717,
+     "near": -0.151409,
+     "radius": 0.034365,
+     "opacity": 1.0
+    },
+    {
+     "name": "green",
+     "angle": 109.199782,
+     "x": -0.094711,
+     "y": 0.15291,
+     "near": -0.944378,
+     "radius": 0.024367,
+     "opacity": 1.0
+    }
+   ]
+  },
+  {
+   "t": 1.45,
+   "sphereScale": 1.0,
+   "sphereOpacity": 1.0,
+   "glow": 1.0,
+   "ringOpacity": 1.0,
+   "nameOpacity": 0.896,
+   "nameRise": 0.00312,
+   "orbs": [
+    {
+     "name": "blue",
+     "angle": 297.84739,
+     "x": 0.150658,
+     "y": -0.160939,
+     "near": 0.884195,
+     "radius": 0.05061,
+     "opacity": 1.0
+    },
+    {
+     "name": "red",
+     "angle": 209.204781,
+     "x": -0.357037,
+     "y": 0.037407,
+     "near": 0.487933,
+     "radius": 0.040123,
+     "opacity": 1.0
+    },
+    {
+     "name": "violet",
+     "angle": 34.338575,
+     "x": 0.341363,
+     "y": -0.022772,
+     "near": -0.564082,
+     "radius": 0.029908,
+     "opacity": 1.0
+    },
+    {
+     "name": "green",
+     "angle": 143.149973,
+     "x": -0.290371,
+     "y": 0.16312,
+     "near": -0.599723,
+     "radius": 0.027883,
+     "opacity": 1.0
+    }
+   ]
+  },
+  {
+   "t": 1.7,
+   "sphereScale": 1.0,
+   "sphereOpacity": 1.0,
+   "glow": 1.0,
+   "ringOpacity": 1.0,
+   "nameOpacity": 1.0,
+   "nameRise": 0.0,
+   "orbs": [
+    {
+     "name": "blue",
+     "angle": 300.0,
+     "x": 0.164101,
+     "y": -0.162374,
+     "near": 0.866025,
+     "radius": 0.050392,
+     "opacity": 1.0
+    },
+    {
+     "name": "red",
+     "angle": 212.0,
+     "x": -0.348851,
+     "y": 0.029468,
+     "near": 0.529919,
+     "radius": 0.040564,
+     "opacity": 1.0
+    },
+    {
+     "name": "violet",
+     "angle": 38.0,
+     "x": 0.328503,
+     "y": -0.012216,
+     "near": -0.615661,
+     "radius": 0.029351,
+     "opacity": 1.0
+    },
+    {
+     "name": "green",
+     "angle": 148.0,
+     "x": -0.311458,
+     "y": 0.159872,
+     "near": -0.529919,
+     "radius": 0.028595,
+     "opacity": 1.0
+    }
+   ]
+  },
+  {
+   "t": 2.2,
+   "sphereScale": 1.0,
+   "sphereOpacity": 1.0,
+   "glow": 1.0,
+   "ringOpacity": 1.0,
+   "nameOpacity": 1.0,
+   "nameRise": 0.0,
+   "orbs": [
+    {
+     "name": "blue",
+     "angle": 300.0,
+     "x": 0.164101,
+     "y": -0.162374,
+     "near": 0.866025,
+     "radius": 0.050392,
+     "opacity": 1.0
+    },
+    {
+     "name": "red",
+     "angle": 212.0,
+     "x": -0.348851,
+     "y": 0.029468,
+     "near": 0.529919,
+     "radius": 0.040564,
+     "opacity": 1.0
+    },
+    {
+     "name": "violet",
+     "angle": 38.0,
+     "x": 0.328503,
+     "y": -0.012216,
+     "near": -0.615661,
+     "radius": 0.029351,
+     "opacity": 1.0
+    },
+    {
+     "name": "green",
+     "angle": 148.0,
+     "x": -0.311458,
+     "y": 0.159872,
+     "near": -0.529919,
+     "radius": 0.028595,
+     "opacity": 1.0
+    }
+   ]
+  },
+  {
+   "t": 3.4,
+   "sphereScale": 1.0,
+   "sphereOpacity": 1.0,
+   "glow": 1.0,
+   "ringOpacity": 1.0,
+   "nameOpacity": 1.0,
+   "nameRise": 0.0,
+   "orbs": [
+    {
+     "name": "blue",
+     "angle": 300.0,
+     "x": 0.164101,
+     "y": -0.162374,
+     "near": 0.866025,
+     "radius": 0.050392,
+     "opacity": 1.0
+    },
+    {
+     "name": "red",
+     "angle": 212.0,
+     "x": -0.348851,
+     "y": 0.029468,
+     "near": 0.529919,
+     "radius": 0.040564,
+     "opacity": 1.0
+    },
+    {
+     "name": "violet",
+     "angle": 38.0,
+     "x": 0.328503,
+     "y": -0.012216,
+     "near": -0.615661,
+     "radius": 0.029351,
+     "opacity": 1.0
+    },
+    {
+     "name": "green",
+     "angle": 148.0,
+     "x": -0.311458,
+     "y": 0.159872,
+     "near": -0.529919,
+     "radius": 0.028595,
+     "opacity": 1.0
+    }
+   ]
+  }
+ ],
+ "calm": [
+  {
+   "t": 0.0,
+   "opacity": 0.0
+  },
+  {
+   "t": 0.1,
+   "opacity": 0.15625
+  },
+  {
+   "t": 0.2,
+   "opacity": 0.5
+  },
+  {
+   "t": 0.4,
+   "opacity": 1.0
+  },
+  {
+   "t": 1.0,
+   "opacity": 1.0
+  }
+ ]
+}

@@ -100,6 +100,9 @@ targets:
       # The links every app must read the same way; the file stays where the other apps find it too.
       - path: ../spec/show-link-vectors.json
         buildPhase: resources
+      # The intro's moments, the same for every app (spec/intro.md).
+      - path: ../spec/intro-vectors.json
+        buildPhase: resources
     dependencies:
       - target: LightOfDot
     settings:
@@ -173,6 +176,8 @@ targets:
       - LightOfDotTests
       - path: ../spec/show-link-vectors.json
         buildPhase: resources
+      - path: ../spec/intro-vectors.json
+        buildPhase: resources
     dependencies:
       - target: LightOfDotMac
     settings:
@@ -200,6 +205,7 @@ targets:
           - "UI/DotField.swift"
           - "UI/IllustrationData.swift"
           - "UI/Illustrations.swift"
+          - "UI/IntroView.swift"
           - "UI/Theme.swift"
           - "Resources/PrivacyInfo.xcprivacy"
         excludes:
@@ -402,6 +408,8 @@ targets:
     sources:
       - LightOfDotTests
       - path: ../spec/show-link-vectors.json
+        buildPhase: resources
+      - path: ../spec/intro-vectors.json
         buildPhase: resources
     dependencies:
       - target: LightOfDotVision

@@ -4,8 +4,7 @@
   <name>Light of Huedot</name>
   <summary>Light shows for Philips Hue lights</summary>
   <metadata_license>CC0-1.0</metadata_license>
-  <!-- The project has no licence file yet. -->
-  <project_license>LicenseRef-proprietary</project_license>
+  <project_license>MIT</project_license>
   <developer id="io.github.xfreebird">
     <name>Nicolae Ghimbovschi</name>
   </developer>

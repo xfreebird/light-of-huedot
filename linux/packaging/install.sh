@@ -22,6 +22,7 @@ bin="${LIGHTOFHUEDOT_BIN:-$linux/.build/release/lightofhuedot}"
 [[ -f "$bin" ]] || { echo "install.sh: missing $bin (build it: cd linux && swift build -c release --static-swift-stdlib)" >&2; exit 1; }
 
 install -Dm755 "$bin" "$root/bin/lightofhuedot"
+install -Dm644 "$linux/../LICENSE" "$root/share/licenses/lightofhuedot/LICENSE"
 install -Dm644 "$linux/data/$id.desktop" "$root/share/applications/$id.desktop"
 install -Dm644 "$linux/data/$id.metainfo.xml" "$root/share/metainfo/$id.metainfo.xml"
 for icon in "$linux"/data/icons/hicolor/*/apps/"$id".png; do

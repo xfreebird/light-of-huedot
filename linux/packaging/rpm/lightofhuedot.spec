@@ -19,8 +19,7 @@ Version:        %{huedot_version}
 # The build number, without the distribution's tag: one package serves every distribution new enough.
 Release:        %{huedot_build}
 Summary:        Light shows for Philips Hue lights
-# The project has no licence file yet.
-License:        LicenseRef-proprietary
+License:        MIT
 URL:            https://xfreebird.github.io/light-of-huedot/
 
 BuildRequires:  pkgconfig(libadwaita-1) >= 1.5
@@ -58,6 +57,7 @@ cp -a %{huedot_stage}/. %{buildroot}/
 %endif
 
 %files
+%license %{_datadir}/licenses/%{name}/LICENSE
 %{_bindir}/lightofhuedot
 %{_datadir}/applications/%{app_id}.desktop
 %{_datadir}/metainfo/%{app_id}.metainfo.xml

@@ -27,6 +27,9 @@ else
 	mkdir -p debian/lightofhuedot
 	cp -a $(LIGHTOFHUEDOT_STAGE)/. debian/lightofhuedot/
 endif
+	# A Debian package says its licence in /usr/share/doc/<package>/copyright, which debhelper writes from
+	# debian/copyright; the copy the other packages carry would be a second one.
+	rm -rf debian/lightofhuedot/usr/share/licenses
 
 # A Swift program with its own copy of the Swift libraries: no separate symbols package, and dwz has
 # nothing it could do with them.
@@ -34,6 +37,10 @@ override_dh_strip:
 	dh_strip --no-automatic-dbgsym
 
 override_dh_dwz:
+
+# Nothing in the package is made while it is cut: the program is built before and the pictures are in the
+# repository, so there are no dates to take out. (The tool is also not there on a machine that is not Debian.)
+override_dh_strip_nondeterminism:
 
 # On a machine that is not Debian (the packages are also cut on Fedora) the libraries' own packages are not
 # known; the Depends in debian/control name them.

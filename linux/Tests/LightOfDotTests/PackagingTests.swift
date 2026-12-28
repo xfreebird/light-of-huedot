@@ -42,6 +42,18 @@ final class PackagingTests: XCTestCase {
         XCTAssertEqual(String(version), AppVersion.current)
     }
 
+    func testThePackagesNameTheLicenceTheRepositoryHas() throws {
+        let licence = try String(contentsOf: SpecFile.repository.appendingPathComponent("LICENSE"), encoding: .utf8)
+        XCTAssertTrue(licence.hasPrefix("MIT License"))
+        XCTAssertTrue(try text("data/\(App.identifier).metainfo.xml").contains("<project_license>MIT</project_license>"))
+        XCTAssertTrue(try text("packaging/rpm/lightofhuedot.spec").contains("\nLicense:        MIT\n"))
+        // Debian's name for the MIT licence is Expat, and its copyright file carries the text.
+        let copyright = try text("packaging/debian/copyright")
+        XCTAssertTrue(copyright.contains("\nLicense: Expat\n"))
+        XCTAssertTrue(copyright.contains("Permission is hereby granted, free of charge"))
+        XCTAssertTrue(try text("packaging/install.sh").contains("share/licenses/lightofhuedot/LICENSE"))
+    }
+
     func testThereIsAnIconAtEverySizeTheScriptMakes() throws {
         for size in [32, 48, 64, 128, 256, 512] {
             let icon = linux.appendingPathComponent("data/icons/hicolor/\(size)x\(size)/apps/\(App.identifier).png")

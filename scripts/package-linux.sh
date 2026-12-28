@@ -99,6 +99,7 @@ if wants tar; then
   name="lightofhuedot-$version-$build-$arch"
   mkdir -p "$work/tar/$name"
   cp -a "$stage/usr/." "$work/tar/$name/"
+  cp "$root/LICENSE" "$work/tar/$name/LICENSE"
   cat > "$work/tar/$name/README.txt" <<EOF
 Light of Huedot $version (build $build) for Linux, $arch
 

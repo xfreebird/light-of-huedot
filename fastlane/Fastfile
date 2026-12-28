@@ -111,9 +111,10 @@ lane :ios_release do |options|
   with_manual_signing("LightOfDot" => [team, profile], "LightOfDotWidgets" => [team, widgets_profile],
                       "LightOfDotWatch" => [team, watch_profile]) do
     version = get_version_number(xcodeproj: PROJECT, target: "LightOfDot", configuration: "Release")
-    # The project also has a Mac app: name the platform, or the export takes the Mac method.
+    # The project also has a Mac app: name the platform, or the export takes the Mac method. No "sdk" here:
+    # it would be forced on the watch app too, which is built for watchOS inside this archive.
     build_app(project: PROJECT, scheme: "LightOfDot", configuration: "Release", destination: "generic/platform=iOS",
-              sdk: "iphoneos", export_team_id: team, output_directory: out,
+              export_team_id: team, output_directory: out,
               archive_path: File.join(out, "LightOfHuedot-iOS.xcarchive"),
               export_method: "app-store",
               export_options: { provisioningProfiles: { APP_ID => profile, WIDGETS_ID => widgets_profile,

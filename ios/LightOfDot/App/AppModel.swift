@@ -71,6 +71,20 @@ final class AppModel {
     private(set) var keepsShowsInCloud: Bool
     /// The shows no longer fit in iCloud, so they are kept on this device only.
     private(set) var cloudIsFull = false
+    /// The person's iCloud storage had no room for the sound of a show, so that sound is kept on this
+    /// device only (spec/show-sound.md, section 4).
+    private(set) var cloudSoundsHaveNoRoom = false
+    /// The sound of a show is larger than iCloud takes, so it is kept on this device only.
+    private(set) var cloudSoundsTooLarge = false
+    /// The sounds the person's other devices have and this one does not yet: the show's id and the
+    /// name of the file that is on its way from iCloud.
+    private(set) var awaitedSounds: [String: String] = [:]
+    /// The sounds that came with community shows and are not here: on their way from the website, or
+    /// they could not be fetched (spec/community-sound.md, section 4). By the show's id. Kept on this
+    /// device only, until the person has the sound or leaves it.
+    private(set) var soundOffers: [String: CommunitySound] = [:]
+    /// The shows whose sound is being fetched from the website right now.
+    private(set) var fetchingSounds: Set<String> = []
     /// The list of places on the home screen, while it is up.
     var showsPlaces = false
     /// The next show's screen opens moved up to the show's sound. Pictures of the app ask for it.
@@ -100,7 +114,7 @@ final class AppModel {
     /// Whether the app is on screen. Only iOS, tvOS and visionOS ever say that it is not.
     @ObservationIgnored private var isInFront = true
     /// Plays the sounds of shows. The app puts its player here when it starts; nil where there is none
-    /// (Apple TV), and then no show has a sound.
+    /// (tests of other things), and then no show is heard.
     @ObservationIgnored var soundOutput: (any ShowSoundOutput)? {
         didSet {
             soundOutput?.onEvent = { [weak self] event in self?.soundEvent(event) }
@@ -111,6 +125,27 @@ final class AppModel {
     @ObservationIgnored private let soundLibrary: SoundLibrary?
     /// Which sound plays.
     @ObservationIgnored private var director = SoundDirector()
+    /// False on a device that plays the sounds iCloud brings and gives a show none itself (Apple TV).
+    @ObservationIgnored private let changesSounds: Bool
+    /// Where the audio files are kept between the person's devices. Nil where there is no such place:
+    /// then every sound stays on the device it was added on.
+    @ObservationIgnored private let soundCloud: (any SoundCloud)?
+    /// Keeps the sounds the same on the person's other devices. Nil where they stay on this one.
+    @ObservationIgnored private let soundSync: SoundSync?
+    /// What is under way for the sounds in iCloud, by the show's id: one thing at a time for each show.
+    @ObservationIgnored private var soundTasks: [String: Task<Void, Never>] = [:]
+    /// The merge that waits for the volume to come to rest.
+    @ObservationIgnored private var soundSyncSoon: Task<Void, Never>?
+    /// Copies whose sum could not be worked out, by file name. They are not tried again in this run.
+    @ObservationIgnored private var unmeasurable: Set<String> = []
+    /// Asks the website for the sound of a community show. The app puts its fetcher here when it starts;
+    /// nil where nothing is fetched (Apple TV), and then a link's sound is passed over.
+    @ObservationIgnored var soundFetcher: (any SoundFetcher)?
+    /// The fetches from the website that are under way, by the show's id.
+    @ObservationIgnored private var offerTasks: [String: Task<Void, Never>] = [:]
+    /// True where the system stops the app's sound when the app leaves the screen (Apple TV): there a
+    /// sound pauses with its show and carries on with it, and never keeps a show running off screen.
+    @ObservationIgnored var soundPausesOffScreen = false
     /// Where the bridge is reached. Tests put a stand-in here.
     @ObservationIgnored private let transport: (PairedBridge) -> any HueHTTP
     /// Keeps the shows the same on the person's other devices. Nil where there is no store for that (tests).
@@ -123,7 +158,9 @@ final class AppModel {
 
     /// `cloud` is where the shows are kept between the person's devices; with nil they stay on this one.
     /// With `cloudWrites` false this device takes in what the others made and never writes (Apple TV).
-    /// `sounds` is where the audio files of shows are kept; with nil no show has a sound.
+    /// `sounds` is where the audio files of shows are kept; with nil no show has a sound. `soundCloud` is
+    /// where those files are kept between the person's devices; with nil, or without `cloud`, each
+    /// sound stays on the device it was added on.
     init(
         storage: Storage = Storage(),
         cloud: CloudStore? = nil,
@@ -131,13 +168,26 @@ final class AppModel {
         cloudAccount: @escaping () -> Bool = { ICloudShowStore.isAccountAvailable },
         now: @escaping () -> Date = Date.init,
         transport: @escaping (PairedBridge) -> any HueHTTP = { HueTransport(host: $0.host, pinnedFingerprint: $0.fingerprint) },
-        sounds soundLibrary: SoundLibrary? = nil
+        sounds soundLibrary: SoundLibrary? = nil,
+        soundCloud: (any SoundCloud)? = nil
     ) {
         self.storage = storage
         self.cloudAccount = cloudAccount
         self.transport = transport
         self.soundLibrary = soundLibrary
+        self.soundCloud = soundCloud
+        changesSounds = cloudWrites
         sounds = soundLibrary?.load() ?? [:]
+        soundOffers = soundLibrary?.loadOffers() ?? [:]
+        if let cloud, let soundLibrary, soundCloud != nil {
+            let soundSync = SoundSync(
+                cloud: cloud, state: soundLibrary.loadSyncState(), isOn: storage.showsInCloud, writes: cloudWrites, now: now
+            )
+            soundSync.onStateChanged = { soundLibrary.saveSyncState($0) }
+            self.soundSync = soundSync
+        } else {
+            soundSync = nil
+        }
         tunings = storage.tunings
         customShows = storage.customShows
         restoreOnStop = storage.restoreOnStop
@@ -523,16 +573,23 @@ final class AppModel {
         if tunings.removeValue(forKey: id) != nil {
             storage.tunings = tunings
         }
-        removeSound(for: id)
+        forgetSoundOffer(for: id)
+        dropSound(for: id, noted: true)
         onShowsChanged?()
         syncShows()
     }
 
     // MARK: - The same shows on the person's other devices
 
-    /// Takes in what the person's other devices did to the shows, and hands on what was done here. Called at
-    /// launch, when the app comes to the front, when iCloud says something changed, and after a save or delete.
+    /// Takes in what the person's other devices did to the shows and to their sounds, and hands on what
+    /// was done here. Called at launch, when the app comes to the front, when iCloud says something
+    /// changed, and after a save or delete.
     func syncShows() {
+        mergeShows()
+        syncSounds()
+    }
+
+    private func mergeShows() {
         guard let sync, !holdsPictureShow else { return }
         let merged = sync.merge(customShows)
         if cloudIsFull != sync.isFull {
@@ -553,9 +610,13 @@ final class AppModel {
             orphaned.forEach { tunings.removeValue(forKey: $0) }
             storage.tunings = tunings
         }
-        // A show that was deleted on another device takes its sound with it here.
+        // A show that was deleted on another device takes its sound with it here, and the sound that
+        // was still to be fetched for it.
         for id in sounds.keys where id.hasPrefix(CustomShow.idPrefix) && !ids.contains(id) {
-            removeSound(for: id)
+            dropSound(for: id, noted: true)
+        }
+        for id in soundOffers.keys where !ids.contains(id) {
+            forgetSoundOffer(for: id)
         }
         // The screen of a show that is gone has nothing left to show.
         path.removeAll { route in
@@ -580,6 +641,7 @@ final class AppModel {
         keepsShowsInCloud = value
         storage.showsInCloud = value
         sync?.isOn = value
+        soundSync?.isOn = value
         syncShows()
     }
 
@@ -587,8 +649,10 @@ final class AppModel {
 
     /// What a link holds, set against the shows that are here.
     enum LinkContent: Equatable {
-        /// A show this device does not have yet, ready to be added. It has no id until it is.
-        case offer(CustomShow)
+        /// A show this device does not have yet, ready to be added. It has no id until it is. `sound` is
+        /// the sound the link names beside it, when it is a community show that comes with one and this
+        /// device can fetch it.
+        case offer(CustomShow, sound: CommunitySound? = nil)
         /// The person already has this very show, under this id.
         case already(id: String)
         case unreadable
@@ -607,7 +671,8 @@ final class AppModel {
         if unnamed {
             show.name = unusedName()
         }
-        return .offer(show)
+        // A sound never makes a show unreadable: one that is not as the contract says is no sound.
+        return .offer(show, sound: fetchesCommunitySounds ? ShowLink.sound(in: text) : nil)
     }
 
     /// A link came in from outside the app. The person is asked whether to add its show; nothing plays and
@@ -615,8 +680,8 @@ final class AppModel {
     func receive(link text: String) async {
         await bootstrap()
         switch read(link: text) {
-        case .offer(let show):
-            linkEntry = .offer(show)
+        case .offer(let show, let sound):
+            linkEntry = .offer(show, sound: sound)
         case .already(let id):
             openExisting(showID: id)
         case .unreadable:
@@ -627,11 +692,17 @@ final class AppModel {
     /// Adds a show that came in a link as a new show of this device, and opens its screen. It does not play.
     /// Before a bridge or demo mode is chosen there is no screen to open it on, and nothing on the Connect
     /// screen would tell that the show was kept; then a message says so.
+    ///
+    /// With `sound`, the sound the show comes with is fetched once the show is added; nothing is asked
+    /// of the website before that, and the show is there whether or not the sound arrives.
     @discardableResult
-    func add(shared show: CustomShow) -> CustomShow {
+    func add(shared show: CustomShow, sound: CommunitySound? = nil) -> CustomShow {
         var copy = show
         copy.id = Self.newShowID()
         let saved = save(copy)
+        if let sound {
+            fetchSound(sound, for: saved.id)
+        }
         if phase == .ready {
             linkEntry = nil
             path = [.show(saved.id)]
@@ -697,6 +768,8 @@ final class AppModel {
         putBack(plan.putBack)
         consecutiveFailures = 0
         playbackChanged()
+        // A sound that is gone from this device is asked for again; the show does not wait for it.
+        askForSound(of: config.id)
 
         var showOutput: HueShowOutput?
         if !isDemo, let api, let queue {
@@ -972,9 +1045,10 @@ final class AppModel {
         return sounds[showID]
     }
 
-    /// True where a show can be given a sound: not on an Apple TV, and never the show that listens.
+    /// True where a show can be given a sound: not on an Apple TV, which has the sounds that iCloud
+    /// brings, and never the show that listens.
     func canHaveSound(_ config: ShowConfig) -> Bool {
-        soundLibrary != nil && soundOutput != nil && config.pattern != .sound
+        soundLibrary != nil && soundOutput != nil && changesSounds && config.pattern != .sound
     }
 
     /// The show has a sound that cannot be played any more: the copy is gone or damaged. The show plays
@@ -991,7 +1065,7 @@ final class AppModel {
     /// storage, so the original can be moved or deleted. A file that is too large or that this device
     /// cannot play is refused, and nothing changes.
     func setSound(from file: URL, for showID: String) async -> SoundOutcome {
-        guard let soundLibrary, let soundOutput, let config = show(id: showID), config.pattern != .sound else { return .unplayable }
+        guard changesSounds, let soundLibrary, let soundOutput, let config = show(id: showID), config.pattern != .sound else { return .unplayable }
         let adopted: ShowSound
         do {
             // A large file from another volume takes a moment to copy; the screens stay free meanwhile.
@@ -1016,12 +1090,29 @@ final class AppModel {
         }
         brokenSounds.remove(showID)
         soundLibrary.save(sounds)
+        // The person has chosen: a sound that was still to be fetched for this show is no longer wanted.
+        forgetSoundOffer(for: showID)
         playbackChanged()
+        if let shared = kept.shared {
+            soundSync?.noteSet(shared, for: showID)
+        }
+        syncSounds()
         return .added
     }
 
     /// Takes a show's sound away and deletes the copy.
     func removeSound(for showID: String) {
+        guard changesSounds else { return }
+        dropSound(for: showID, noted: true)
+        syncSounds()
+    }
+
+    /// Takes a show's sound away from this device. `noted` when the person did it here, which the other
+    /// devices are told; not when it only follows what was done on another.
+    private func dropSound(for showID: String, noted: Bool) {
+        if noted {
+            soundSync?.noteRemoved(for: showID)
+        }
         guard let sound = sounds.removeValue(forKey: showID) else { return }
         brokenSounds.remove(showID)
         // The player lets go of the file first.
@@ -1032,13 +1123,18 @@ final class AppModel {
 
     /// From 0 to 1; acts at once on a sound that plays.
     func setSoundVolume(_ volume: Double, for showID: String) {
-        guard var sound = sounds[showID] else { return }
+        guard changesSounds, var sound = sounds[showID] else { return }
         sound.volume = volume
         sound = sound.clamped
         guard sound != sounds[showID] else { return }
         sounds[showID] = sound
         soundLibrary?.save(sounds)
         playbackChanged()
+        if let shared = sound.shared {
+            soundSync?.noteSet(shared, for: showID)
+        }
+        // A slider tells of every step on its way; the other devices hear of where it came to rest.
+        syncSoundsSoon()
     }
 
     /// The sound a show plays with: the one it keeps, if its copy is there and plays.
@@ -1067,7 +1163,8 @@ final class AppModel {
                 showID: session.show.id,
                 showName: session.show.name,
                 startedAt: session.startedAt,
-                isPaused: runs[session.place.id]?.isPausedByPerson ?? false,
+                // Where the system stops the sound off screen, it waits there with its show.
+                isPaused: (runs[session.place.id]?.isPausedByPerson ?? false) || (soundPausesOffScreen && !isInFront),
                 sound: playableSound(for: session.show)
             )
         }
@@ -1113,6 +1210,318 @@ final class AppModel {
         case .stopAsked:
             stop(placeID: cue.placeID)
         }
+    }
+
+    // MARK: - Sounds in iCloud (spec/show-sound.md, section 4)
+
+    /// True in an app that keeps the sounds of shows in the person's iCloud, whatever the switch says.
+    var syncsSounds: Bool { soundSync != nil }
+
+    /// True while a sound that is added here goes to the person's other devices: the app keeps sounds
+    /// in iCloud, the switch is on, and the device is signed in.
+    var soundsGoToCloud: Bool { soundSync != nil && keepsShowsInCloud && cloudAccountAvailable }
+
+    /// The name of the sound a show has on the person's other devices and that is not on this one yet:
+    /// its file is on the way from iCloud. Nil when there is none, or it is here.
+    func awaitedSound(for showID: String) -> String? {
+        guard show(id: showID)?.pattern != .sound else { return nil }
+        return awaitedSounds[showID]
+    }
+
+    /// Whether a show is one of this device's that can have a sound. The sound of a show that has not
+    /// arrived yet waits for it.
+    private func takesSound(showID: String) -> Bool {
+        guard let config = show(id: showID) else { return false }
+        return config.pattern != .sound
+    }
+
+    /// What this device has: for each show the sum and size of the copy that is here, and the name and
+    /// volume it is kept with.
+    private var heldSounds: [String: SoundLedger.Sound] {
+        guard let soundLibrary else { return [:] }
+        return sounds.compactMapValues { soundLibrary.holds($0) ? $0.shared : nil }
+    }
+
+    /// Takes in what the person's other devices did to the sounds of shows, hands on what was done
+    /// here, and starts whatever has to be fetched, sent or deleted. None of that is waited for, and
+    /// when any of it fails the sound simply stays as it is on this device until the next time.
+    func syncSounds() {
+        soundSyncSoon?.cancel()
+        soundSyncSoon = nil
+        guard let soundSync, let soundLibrary, !holdsPictureShow else { return }
+        // A copy from before sums were kept is measured first: until then nobody can tell whether it
+        // is the file the other devices have.
+        let unmeasured = sounds.filter { $0.value.sum == nil && !unmeasurable.contains($0.value.file) && soundLibrary.holds($0.value) }
+        guard unmeasured.isEmpty else {
+            measure(unmeasured)
+            return
+        }
+        let work = soundSync.merge(held: heldSounds, knows: { takesSound(showID: $0) })
+        for id in work.remove {
+            dropSound(for: id, noted: false)
+        }
+        for (id, described) in work.describe {
+            guard var sound = sounds[id] else { continue }
+            sound.name = described.name
+            sound.volume = described.volume
+            sounds[id] = sound.clamped
+        }
+        if !work.describe.isEmpty {
+            soundLibrary.save(sounds)
+            playbackChanged()
+        }
+        for (id, sum) in work.delete {
+            deleteRecord(of: id, sum: sum)
+        }
+        for (id, sound) in work.save {
+            saveRecord(of: id, sound)
+        }
+        for (id, sound) in work.fetch {
+            fetchRecord(of: id, sound)
+        }
+        let awaited = work.fetch.mapValues(\.name)
+        if awaited != awaitedSounds {
+            awaitedSounds = awaited
+        }
+        soundRoomChanged()
+    }
+
+    /// The merge, once the volume has come to rest.
+    private func syncSoundsSoon() {
+        guard soundSync != nil else { return }
+        soundSyncSoon?.cancel()
+        soundSyncSoon = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(800))
+            guard !Task.isCancelled else { return }
+            self?.syncSounds()
+        }
+    }
+
+    /// A show starts whose sound is not on this device although the person's devices say it has one
+    /// (an Apple TV may have emptied its folder): it is asked for now.
+    private func askForSound(of showID: String) {
+        guard let wanted = soundSync?.sound(for: showID), heldSounds[showID]?.sum != wanted.sum else { return }
+        syncSounds()
+    }
+
+    private func soundRoomChanged() {
+        let noRoom = soundSync?.hasNoRoom ?? false
+        let tooLarge = soundSync?.hasTooLarge ?? false
+        if noRoom != cloudSoundsHaveNoRoom { cloudSoundsHaveNoRoom = noRoom }
+        if tooLarge != cloudSoundsTooLarge { cloudSoundsTooLarge = tooLarge }
+    }
+
+    /// Does one piece of work for the sound of a show, unless something is under way for that show
+    /// already: what is left to do comes out again at the next merge. `work` says whether it changed
+    /// anything, and then the sounds are merged again.
+    private func soundWork(for key: String, _ work: @escaping @MainActor () async -> Bool) {
+        guard soundTasks[key] == nil else { return }
+        soundTasks[key] = Task { [weak self] in
+            let changed = await work()
+            guard let self else { return }
+            self.soundTasks[key] = nil
+            if changed {
+                self.syncSounds()
+            }
+        }
+    }
+
+    /// Waits until nothing is under way for the sounds any more: no merge that waits, nothing being
+    /// fetched, sent or deleted. The app never waits for this; tests do.
+    func soundsSettled() async {
+        while let task = soundSyncSoon ?? soundTasks.values.first ?? offerTasks.values.first {
+            await task.value
+            if task == soundSyncSoon {
+                soundSyncSoon = nil
+            }
+        }
+    }
+
+    private func measure(_ unmeasured: [String: ShowSound]) {
+        guard let soundLibrary else { return }
+        soundWork(for: "") { [weak self] in
+            // Off the main thread: a file of a hundred megabytes takes a moment to read.
+            let measured = await Task.detached { unmeasured.compactMapValues { soundLibrary.measured($0) } }.value
+            guard let self else { return false }
+            for (id, sound) in unmeasured where self.sounds[id]?.file == sound.file {
+                if let known = measured[id] {
+                    self.sounds[id]?.sum = known.sum
+                    self.sounds[id]?.size = known.size
+                } else {
+                    self.unmeasurable.insert(sound.file)
+                }
+            }
+            soundLibrary.save(self.sounds)
+            return true
+        }
+    }
+
+    /// Fetches the file the person's devices say a show has. It is kept only if it is that very file;
+    /// a record that does not match yet is asked for again at the next merge.
+    private func fetchRecord(of showID: String, _ wanted: SoundLedger.Sound) {
+        guard let soundCloud, let soundLibrary else { return }
+        soundWork(for: showID) { [weak self] in
+            // The record's sum is asked first, so that a file that is not the one is never downloaded.
+            guard (try? await soundCloud.sum(of: showID)) == wanted.sum,
+                  let staged = try? await soundCloud.file(of: showID) else { return false }
+            let fetched = await Task.detached {
+                soundLibrary.adopt(fetched: staged, named: wanted.name, sum: wanted.sum, for: showID)
+            }.value
+            guard var kept = fetched else { return false }
+            // What the devices say may have moved on while the file was on its way.
+            guard let self, let now = self.soundSync?.sound(for: showID), now.sum == kept.sum, self.takesSound(showID: showID) else {
+                soundLibrary.discard(kept)
+                return false
+            }
+            kept.name = now.name
+            kept.volume = now.volume
+            let before = self.sounds[showID]
+            self.sounds[showID] = kept.clamped
+            self.brokenSounds.remove(showID)
+            soundLibrary.save(self.sounds)
+            // The player moves to the file that arrived; then the copy it replaces can go.
+            self.playbackChanged()
+            if let before, before.file != kept.file {
+                soundLibrary.discard(before)
+            }
+            return true
+        }
+    }
+
+    /// Sends a show's file to iCloud. Its entry is written once the record is there. When iCloud has
+    /// no room, or does not take the file, the sound stays on this device and Settings says so.
+    private func saveRecord(of showID: String, _ wanted: SoundLedger.Sound) {
+        guard let soundCloud, let soundLibrary, let sound = sounds[showID], sound.sum == wanted.sum else { return }
+        soundWork(for: showID) { [weak self] in
+            do {
+                try await soundCloud.save(soundLibrary.url(for: sound), sum: wanted.sum, as: showID)
+                self?.soundSync?.recordSaved(for: showID, sum: wanted.sum)
+                return true
+            } catch SoundCloudError.noRoom {
+                self?.soundSync?.refuse(showID, sum: wanted.sum, .noRoom)
+            } catch SoundCloudError.tooLarge {
+                self?.soundSync?.refuse(showID, sum: wanted.sum, .tooLarge)
+            } catch {
+                // No account, no network: the sound stays on this device and is offered again later.
+            }
+            self?.soundRoomChanged()
+            return false
+        }
+    }
+
+    /// Deletes the record of a sound that was removed here, unless another device has put another
+    /// file there in the meantime.
+    private func deleteRecord(of showID: String, sum: String) {
+        guard let soundCloud else { return }
+        soundWork(for: showID) { [weak self] in
+            do {
+                if try await soundCloud.sum(of: showID) == sum {
+                    try await soundCloud.delete(showID)
+                }
+            } catch {
+                return false
+            }
+            self?.soundSync?.recordDeleted(for: showID)
+            return true
+        }
+    }
+
+    #if DEBUG
+    /// Gives a show a sound as iCloud would have brought it, on a device that cannot be given one by
+    /// hand (Apple TV), or takes it away again with nil. For its pictures and for trying its screens;
+    /// only in demo mode.
+    func soundArrived(from file: URL?, for showID: String) async {
+        guard isDemo, let soundLibrary, takesSound(showID: showID) else { return }
+        guard let file else {
+            dropSound(for: showID, noted: false)
+            return
+        }
+        guard let kept = try? await Task.detached(operation: { try soundLibrary.adopt(file, for: showID) }).value else { return }
+        let before = sounds[showID]
+        sounds[showID] = kept
+        brokenSounds.remove(showID)
+        soundLibrary.save(sounds)
+        playbackChanged()
+        if let before {
+            soundLibrary.discard(before)
+        }
+    }
+    #endif
+
+    // MARK: - The sound of a community show (spec/community-sound.md, section 4)
+
+    /// True where the sound a community show comes with can be fetched: where shows can be given sounds
+    /// and there is something to ask the website with. Not on an Apple TV.
+    var fetchesCommunitySounds: Bool {
+        soundFetcher != nil && soundLibrary != nil && soundOutput != nil && changesSounds
+    }
+
+    /// What became of the sound a community show came with, for as long as it is not the show's sound.
+    enum SoundOfferState: Equatable {
+        /// It is being fetched from the website.
+        case fetching
+        /// It could not be fetched, or was not the file the link named. The person may try again or leave it.
+        case failed
+    }
+
+    func soundOffer(for showID: String) -> SoundOfferState? {
+        guard soundOffers[showID] != nil else { return nil }
+        return fetchingSounds.contains(showID) ? .fetching : .failed
+    }
+
+    /// Fetches the sound a community show came with and makes it the show's sound, as if the person had
+    /// picked the file. Until it is there the offer is remembered on this device, so that the show's
+    /// screen can say what became of it.
+    func fetchSound(_ sound: CommunitySound, for showID: String) {
+        guard fetchesCommunitySounds, takesSound(showID: showID) else { return }
+        soundOffers[showID] = sound
+        soundLibrary?.saveOffers(soundOffers)
+        fetchOfferedSound(for: showID)
+    }
+
+    /// Tries again to fetch the sound a show came with.
+    func fetchOfferedSound(for showID: String) {
+        guard let offer = soundOffers[showID], let soundFetcher, let url = offer.url, offerTasks[showID] == nil else { return }
+        fetchingSounds.insert(showID)
+        offerTasks[showID] = Task { [weak self] in
+            // It stops as soon as more has arrived than the link promised.
+            let data = try? await soundFetcher.fetch(url, limit: offer.size)
+            guard let self else { return }
+            if let data {
+                // When it is kept, the offer is over: the show has its sound. Otherwise the offer stays,
+                // and the show's screen says that the sound could not be fetched.
+                _ = await self.take(data, as: offer, for: showID)
+            }
+            self.fetchingSounds.remove(showID)
+            self.offerTasks[showID] = nil
+        }
+    }
+
+    /// The person does not want the sound a show came with after all.
+    func leaveOfferedSound(for showID: String) {
+        offerTasks[showID]?.cancel()
+        forgetSoundOffer(for: showID)
+    }
+
+    /// Keeps what was fetched only if it is exactly as long as the link said, its SHA-256 is the one
+    /// the link named, and this device can play it. Then it is the show's sound like one that was picked.
+    private func take(_ data: Data, as offer: CommunitySound, for showID: String) async -> Bool {
+        guard data.count == offer.size else { return false }
+        let sum = await Task.detached { SoundSum.of(data) }.value
+        // The person may have left the offer, or picked a file of their own, while this one was on its way.
+        guard sum == offer.sum, soundOffers[showID] == offer else { return false }
+        // Under the file's own name, by which it is shown and by which the system knows its kind.
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("community-sound-" + UUID().uuidString, isDirectory: true)
+        let file = folder.appendingPathComponent(offer.file)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        guard (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)) != nil,
+              (try? data.write(to: file)) != nil else { return false }
+        return await setSound(from: file, for: showID) == .added
+    }
+
+    private func forgetSoundOffer(for showID: String) {
+        guard soundOffers.removeValue(forKey: showID) != nil else { return }
+        soundLibrary?.saveOffers(soundOffers)
     }
 
     // MARK: - Microphone
@@ -1224,13 +1633,14 @@ enum DemoPlace: String, CaseIterable, Sendable {
 enum LinkEntry: Identifiable, Equatable {
     /// "Add from a link" on the home screen: nothing yet, the person pastes a link.
     case paste
-    /// A link that came in from outside the app held this show.
-    case offer(CustomShow)
+    /// A link that came in from outside the app held this show, and named this sound beside it if it
+    /// is a community show that comes with one.
+    case offer(CustomShow, sound: CommunitySound? = nil)
 
     var id: String {
         switch self {
         case .paste: "paste"
-        case .offer(let show): "offer " + ShowLink.json(for: show)
+        case .offer(let show, let sound): "offer " + ShowLink.json(for: show) + (sound?.sum ?? "")
         }
     }
 }

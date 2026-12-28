@@ -4,10 +4,12 @@ import Foundation
 /// in demo mode: this is for taking the store's pictures and for tests, where nobody holds a remote.
 ///
 ///     -demo YES -screen home|show|settings -show aurora -autoplay YES -storeshots YES -sampleshow YES
-///     -place room|kitchen|bedroom -playing kitchen=campfire,bedroom=ocean
+///     -place room|kitchen|bedroom -playing kitchen=campfire,bedroom=ocean -sound tone|<path>|none
 ///
 /// `-place` makes one of demo mode's three places the current one; `-playing` starts shows in demo places
-/// before anything else, in the order given.
+/// before anything else, in the order given. `-sound` gives the show of `-show` a sound as iCloud would
+/// have brought it (`tone` is a short tone the app makes itself), or takes it away with `none`: an Apple
+/// TV has no other way to come by one without an iCloud account.
 enum TVLaunch {
     /// The pictures for the store must not say "demo".
     static var isForStorePictures: Bool {
@@ -60,6 +62,9 @@ enum TVLaunch {
             }
         }
         let show = defaults.string(forKey: "show").flatMap(model.show(id:))
+        if let sound = defaults.string(forKey: "sound"), let show {
+            await give(sound, to: show, in: model)
+        }
         switch defaults.string(forKey: "screen") {
         case "settings":
             model.path = [.settings]
@@ -72,6 +77,21 @@ enum TVLaunch {
         }
         if defaults.bool(forKey: "autoplay"), let show, show.pattern != .sound {
             await model.start(show, announce: false)
+        }
+    }
+
+    @MainActor
+    private static func give(_ sound: String, to show: ShowConfig, in model: AppModel) async {
+        switch sound {
+        case "none":
+            await model.soundArrived(from: nil, for: show.id)
+        case "tone":
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("Test tone.wav")
+            guard (try? SoundLibrary.testTone().write(to: file)) != nil else { return }
+            await model.soundArrived(from: file, for: show.id)
+            try? FileManager.default.removeItem(at: file)
+        default:
+            await model.soundArrived(from: URL(fileURLWithPath: sound), for: show.id)
         }
     }
     #endif

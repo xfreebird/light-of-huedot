@@ -114,7 +114,7 @@ final class WatchLinkTests: XCTestCase {
             TimelineStep(durationMs: 3_000, fadeMs: 1_000, colors: [StepColor(hue: 0.3, saturation: 0.9, brightness: 0.9)]),
         ])
         let text = try XCTUnwrap(ShowLink.webLink(for: sent))
-        guard case .offer(let offered) = model.read(link: text) else { return XCTFail("The link was not read") }
+        guard case .offer(let offered, _) = model.read(link: text) else { return XCTFail("The link was not read") }
         XCTAssertEqual(session.last?.shows.count, ShowCatalog.all.count, "Reading a link adds nothing")
 
         let added = model.add(shared: offered)

@@ -95,14 +95,23 @@ has not reached the app.
 A link is a stranger's data: it goes through one decoder with fixed limits
 (`ios/LightOfDot/Shows/ShowLink.swift`), and the decoder's tests read `spec/show-link-vectors.json`.
 
+A link from the community gallery can name a sound beside its show (`spec/community-sound.md`); what the
+Apple apps do about it is under "A sound for a show". A link the app makes with Share never names one.
+
 ## iCloud (iOS and macOS)
 
 The shows you make are kept in your iCloud as well, so they appear on your other Apple devices that use the
-same iCloud account. Settings has the switch, "Keep my shows in iCloud", and it is on to begin with.
+same iCloud account, and so are the sounds you give to shows. Settings has the switch, "Keep my shows in
+iCloud", and it is on to begin with.
 
 - **What is kept there:** the shows you made or added from a link, that is their names and steps. They go
   into iCloud's key-value store for this app (`NSUbiquitousKeyValueStore`, key `shows.v1`), which belongs
   to your iCloud account. There is no server of ours and no account to make.
+- **The sounds of shows** go the same way, for built-in shows as well as your own (`spec/show-sound.md`,
+  section 4). The key-value store says which shows have a sound (key `sounds.v1`: the name the file had,
+  its volume, its size and its SHA-256), and the audio file itself is a record in your private iCloud
+  database (CloudKit, container `iCloud.com.xfreebird.lightofhuedot`), which only your own devices can
+  read. More under "A sound for a show".
 - **What is not:** the bridge and its key, the room you chose, the speed and brightness you set for a
   show, the appearance and the other settings. Every device pairs with the bridge itself.
 - **When devices differ,** each show is settled by itself and the newer change wins. A show deleted on one
@@ -112,17 +121,34 @@ same iCloud account. Settings has the switch, "Keep my shows in iCloud", and it 
   already in iCloud stays too, so other devices keep their shows. Switched on again, the two are merged.
 - iCloud gives this store one megabyte, room for about two hundred shows of the largest size and far more
   ordinary ones. Shows that no longer fit stay on the device, and Settings says so.
-- A device that is not signed in to iCloud keeps its shows to itself, and Settings says so.
-- The Apple TV app reads the same store and never writes to it; it has no switch. The watch app does not
-  use iCloud: the iPhone app tells it which shows there are, your own included.
+- A device that is not signed in to iCloud keeps its shows and their sounds to itself, and Settings says
+  so.
+- The Apple TV app reads the same store and the same database and never writes to either; it has no
+  switch. The watch app does not use iCloud: the iPhone app tells it which shows there are, your own
+  included.
 
-The merge is `ShowSync` in `ios/LightOfDot/App/ShowSync.swift`; its tests run two devices against one
-stand-in store. Syncing between two real devices has not been seen yet: simulators have no iCloud account.
-The apps carry the entitlement `com.apple.developer.ubiquity-kvstore-identifier`, so the App ID needs the
-iCloud capability. A Debug build of the Mac app, signed to run on this Mac only, leaves the entitlement
-out, because macOS does not start an app that has it and no provisioning profile; such a build keeps its
-shows on the Mac. A Release build of the Mac app has the entitlement and so has to be signed with a team
+The merge is `ShowSync` in `ios/LightOfDot/App/ShowSync.swift`, and for the sounds `SoundSync` beside it;
+their tests run two devices against one stand-in store, and for the sounds against a stand-in for the
+database (`SoundCloud`) as well. Syncing between two real devices has not been seen yet: simulators have
+no iCloud account.
+
+The apps carry the entitlement `com.apple.developer.ubiquity-kvstore-identifier`, and for the sounds
+`com.apple.developer.icloud-container-identifiers` with the container and
+`com.apple.developer.icloud-services` with `CloudKit`, so the App ID needs the iCloud capability with
+CloudKit and that container (`fastlane/SIGNING.md` has the record's type and fields). A Debug build of the
+Mac app, signed to run on this Mac only, leaves all three out, because macOS does not start an app that
+has them and no provisioning profile; such a build keeps its shows and sounds on the Mac. A Release build
+of the Mac app has them and so has to be signed with a team
 (`ios/LightOfDotMac/LightOfDotMac-Release.entitlements`).
+
+CloudKit ends an app that asks for a container it is not entitled to, so the app looks at what it was
+built with before it makes its first CloudKit object (`CloudEntitlement` in
+`ios/LightOfDot/Sound/CloudKitSounds.swift`): a Mac app at its own signature, an app in a simulator at
+the entitlements in its executable, an app on a device at its provisioning profile. A build without the
+entitlement (the Mac Debug build, a simulator build made with `CODE_SIGNING_ALLOWED=NO`, a build signed by
+another team that has no such container) runs as before and keeps every sound on the device it was added
+on. A simulator build signed to run locally, which is what `xcodebuild test` makes, has the entitlements
+and no iCloud account, which to the app is a device that is not signed in.
 
 ## Live Sound
 
@@ -220,8 +246,8 @@ The bookkeeping (which place plays what, and whose record of a light it is) is `
 ## A sound for a show (Apple apps)
 
 A show can have a sound: an audio file that plays in a loop for as long as the show plays. The rules are
-in `spec/show-sound.md`; this is how iPhone, iPad, Mac and Vision Pro do it. Apple TV has no way to pick a
-file and so has no sounds.
+in `spec/show-sound.md`; this is how iPhone, iPad, Mac and Vision Pro do it. An Apple TV has no way to
+pick a file: it plays the sounds that iCloud brings from the other devices.
 
 - **On a show's screen**, under speed and brightness, "Add a sound" opens the system's file picker for
   audio files. The app copies the file into a folder of its own and plays the copy, so the original can be
@@ -240,16 +266,49 @@ file and so has no sounds.
   on with the screen locked (`UIBackgroundModes: audio`). A show without a sound pauses there, as before,
   and so does one whose sound is turned down to nothing, or whose sound another app has taken over. A
   phone call pauses the sound, and it comes back afterwards.
-- **The sound stays on the device.** The copies and what is kept about them (name, volume) are in
-  `Application Support/<bundle id>/Sounds`, which no backup takes along. Nothing of it is in a show link,
-  in iCloud or in the app's settings. Deleting a show deletes its sound.
+- **Where it is kept.** The copies and what is kept about them (name, volume) are in
+  `Application Support/<bundle id>/Sounds`, which no backup takes along. Nothing of it is in a show link
+  or in the app's settings. Deleting a show deletes its sound.
+- **On your other Apple devices.** With "Keep my shows in iCloud" on, a sound follows its show to your
+  other Apple devices (see "iCloud"). The device it is added on sends the file first and writes down
+  that the show has it afterwards, so no device is ever told of a file that is not there. The others
+  fetch it at their next launch, when they come to the front or when iCloud says something changed, and
+  keep it only if it is the very file (its SHA-256 is compared); until then the show's screen says that
+  its sound is on the way, and the show can be played. Changing the volume sends only the new volume.
+  Removing a sound, or deleting its show, removes it everywhere.
+- **When iCloud cannot take it,** the sound stays on the device it was added on and nothing else
+  changes: with the switch off or no iCloud account, without a network (it is sent later), when your
+  iCloud storage has no room, and when the file is larger than 50 MB. For the last two Settings says so
+  under the switch. 50 MB is the one figure Apple has published for the file of a CloudKit record (in
+  the reference of CloudKit's web services); the app's own limit for a sound stays 100 MB.
+- **Apple TV** plays a show's sound through the TV, at the volume it was given, and its show screen
+  names the sound. It keeps the fetched files among its caches, the one place tvOS lets an app keep
+  files, and tvOS may empty that: what is gone is fetched again at the next launch and when its show
+  starts. The show starts at once, and the sound joins when it is there. The sound pauses with its show
+  when the app leaves the screen.
+- **A show from the community gallery** can come with a sound (`spec/community-sound.md`). The sheet
+  that offers the show then says so, with the file's size, and has two buttons: "Add with its sound" and
+  "Add without the sound". Nothing is fetched before that choice. With the sound, the show is added and
+  the file is fetched from `https://xfreebird.github.io/light-of-huedot/community/sounds/`: only the
+  file's name comes from the link, the request carries no cookies and nothing about you or the device,
+  it follows no redirect to another host, and it ends as soon as more bytes arrive than the link
+  promised. The file is kept only if it has exactly the promised size and SHA-256 and the device can
+  play it; from then on it is the show's sound like one you picked, and goes to your other devices the
+  same way. If any of that fails the show stays, and its screen says that the sound could not be
+  fetched, with "Try again" and "Leave it"; that offer stays on the device until you choose. It works in
+  demo mode. This is the only time the app asks the website for anything.
 - **A sound that is gone or damaged** does not stop the show: it plays silently and its screen says that
   the sound is missing.
 
 What decides which sound plays is `SoundDirector`, and what is kept is `SoundLibrary`, both in
 `ios/LightOfDot/Shows/ShowSound.swift` and free of any audio framework; the player is
 `ios/LightOfDot/Sound/ShowSoundPlayer.swift`. The microphone of Live Sound and the player share one audio
-session on iOS, which `AudioSessionDesk` sets up for whichever of them is in use.
+session on iOS, which `AudioSessionDesk` sets up for whichever of them is in use. What goes to iCloud and
+what is fetched from it is decided by `SoundSync` (`ios/LightOfDot/App/SoundSync.swift`), which knows
+neither iCloud nor files; CloudKit is behind the protocol `SoundCloud` (`CloudKitSounds`), and the website
+behind `SoundFetcher` (`WebSoundFetcher`), so the tests replace both and none of them needs an account or
+a network. A link's sound is read by `ShowLink.sound(in:)` into a `CommunitySound`, and its tests read
+`spec/community-sound-vectors.json`.
 
 ## Siri, Shortcuts and the assistant (iOS and macOS)
 
@@ -513,6 +572,8 @@ taken without a hand on the device. They work the same way in the Mac app and th
 | `-place room\|kitchen\|bedroom` | Which of demo mode's three places is the current one. Without it, the demo room. |
 | `-playing kitchen=campfire,bedroom=ocean` | Shows that play in demo places when the app is up, started in the order given, before `-autoplay`. Live Sound is left out here too. |
 | `-sound <path>\|tone\|none` | Gives the show of `-show` the audio file at that path as its sound, as if it had been picked. `tone` is a short tone the app makes itself, for where no file can be reached; `none` takes the show's sound away. With `-autoplay YES` the sound is heard. |
+| `-linksound <path>\|offline\|none` | Stands in for the website, which no start argument ever asks. With `-screen import` the show on offer comes with the audio file at that path as its sound. With `-screen show` the show of `-show` is as if it had just been added with it: a file that is there becomes its sound, and `offline` leaves "Try again" and "Leave it" on its screen. `none` takes such an offer away. |
+| `-soundcloud ok\|full\|large` | Stands in for your iCloud database, in memory: it takes every sound, has no room for any, or takes none for being too large. For the texts of Settings and of a show's sound without an iCloud account. |
 
 For example `-demo YES -storeshots YES -appearance dark -screen show -show ocean -autoplay YES`,
 `-demo YES -screen editor -show custom`, or, for two places playing behind the home screen,
@@ -544,9 +605,9 @@ open "build/DerivedData/Build/Products/Debug/Light of Huedot.app" --args -demo Y
 
 The tests are the same files as the iOS tests, run on the Mac itself, so they need no simulator.
 
-The app is sandboxed. It may make outgoing network connections (to reach the bridge), use the
-microphone (for Live Sound) and read a file the person picks (the audio file for a show's sound, which it
-copies), and nothing else. The first time it looks for a bridge, macOS asks whether it
+The app is sandboxed. It may make outgoing network connections (to reach the bridge, iCloud, and the
+website for the sound of a community show), use the microphone (for Live Sound) and read a file the
+person picks (the audio file for a show's sound, which it copies), and nothing else. The first time it looks for a bridge, macOS asks whether it
 may find devices on the local network. As generated, the target is signed to run on this Mac only; choose
 your team under Signing & Capabilities before giving it to anyone (the App Store build is signed by the
 `mac_release` lane, see `fastlane/SIGNING.md`). A build signed that way gets a new
@@ -572,7 +633,7 @@ hand.
 ## Apple TV
 
 The Apple TV app is the `LightOfDotTV` target and scheme of the same project (tvOS 17 or later). It plays
-shows and changes none.
+shows, with the sounds they were given on your other devices, and changes none.
 
 It is built from the iOS app's own files for the engine, the shows, the bridge, pairing and storage, and
 has its own screens in `ios/LightOfDotTV/`, made for the remote:
@@ -601,7 +662,10 @@ What it does not have:
   Apple TV, so the shows are there at the next launch before iCloud has answered. While there are none,
   "Your shows" says where they come from, or to sign in to iCloud when the Apple TV is not;
 - Live Sound: an Apple TV has no microphone, so the show is not listed;
-- a sound for a show: an Apple TV has no way to pick a file;
+- a way to give a show a sound, to change its volume or to remove it: an Apple TV has no way to pick a
+  file. It plays the sounds that iCloud brings (see "A sound for a show"), and a show's screen says
+  "Plays with a sound" and the file's name, or that the sound is on its way. It takes no links and so
+  fetches nothing from the website;
 - Siri, Shortcuts, a Live Activity or anything outside the app's own screens.
 
 `ios/LightOfDotTV/TVPlatform.swift` stands in for `ios/LightOfDot/App/Platform.swift` and for the `Route`
@@ -609,7 +673,7 @@ type of the iOS app's `RootView.swift`, which are not part of this target. When 
 use something new from either, it needs its Apple TV form there.
 
 The app has the iOS app's bundle identifier, so it is the same record in the App Store, and the iCloud
-key-value store of the iOS app in its entitlements.
+key-value store and the CloudKit container of the iOS app in its entitlements.
 
 ```sh
 cd ios
@@ -628,7 +692,8 @@ The first runs the tests of the shared code that make sense on an Apple TV and t
 Debug builds read launch arguments, for pictures and tests: `-demo YES`, `-appearance light|dark|system`,
 `-screen home|show|settings`, `-show <id>`, `-autoplay YES`, `-place room|kitchen|bedroom` and
 `-playing kitchen=campfire,bedroom=ocean` (as on iOS), `-sampleshow YES` (one show as if it had arrived
-through iCloud) and `-storeshots YES` (the screens as they are with a bridge, without the words "demo
+through iCloud), `-sound tone|<path>|none` (gives the show of `-show` a sound as if iCloud had brought it,
+or takes it away) and `-storeshots YES` (the screens as they are with a bridge, without the words "demo
 mode", and with the demo places named Living room, Kitchen and Bedroom). Never start the app without `-demo YES` on a network where the bridge must be left alone:
 the first screen looks for it.
 
@@ -909,13 +974,15 @@ from there. More in [`windows/README.md`](windows/README.md).
 |---|---|
 | iOS app and Mac app | `com.xfreebird.lightofhuedot` |
 | iOS extension that holds the Live Activity | `com.xfreebird.lightofhuedot.widgets` |
+| iCloud container of the Apple apps, for the sounds of shows | `iCloud.com.xfreebird.lightofhuedot` |
 | Android app | `com.xfreebird.lightofhuedot` |
 
 The iOS and the Mac app share the identifier on purpose, so that they are one record, and one purchase,
 in the App Store. Folders, Xcode targets and the Kotlin package (`com.lightofdot.app`) still say
 `lightofdot` from before the app was renamed; only the name people see and the identifiers the stores see
-were changed. To publish under another account, change `PRODUCT_BUNDLE_IDENTIFIER` in `ios/project.yml`,
-`applicationId` in `android/app/build.gradle.kts`, `targetPackage` in
+were changed. To publish under another account, change `PRODUCT_BUNDLE_IDENTIFIER` and the iCloud
+container in `ios/project.yml` (the container also in `CloudKitSounds` and in the Mac app's Release
+entitlements), `applicationId` in `android/app/build.gradle.kts`, `targetPackage` in
 `android/app/src/main/res/xml/shortcuts.xml` and the constants at the top of `fastlane/Fastfile`. A new
 identifier is a new app as far as a device is concerned, and it has to be paired with the bridge again.
 

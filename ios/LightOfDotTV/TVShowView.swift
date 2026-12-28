@@ -100,6 +100,27 @@ struct TVShowView: View {
                     .foregroundStyle(Theme.warning)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            sound
+        }
+    }
+
+    /// The show's sound, which it was given on another of the person's devices and which iCloud brought
+    /// (spec/show-sound.md, section 4): its name, or that it is still on its way. An Apple TV changes
+    /// nothing about it.
+    @ViewBuilder
+    private var sound: some View {
+        if let sound = model.sound(for: config.id) {
+            Label(L10n.showSoundPlaysWith(sound.name), systemImage: "music.note")
+                .font(.caption)
+                .foregroundStyle(Theme.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("show-sound")
+        } else if model.awaitedSound(for: config.id) != nil {
+            Label(L10n.showSoundAwaited, systemImage: "icloud.and.arrow.down")
+                .font(.caption)
+                .foregroundStyle(Theme.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("show-sound-awaited")
         }
     }
 

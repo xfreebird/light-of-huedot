@@ -11,10 +11,12 @@ struct LightOfDotApp: App {
     #endif
 
     init() {
-        let cloud = ICloudShowStore()
-        let model = AppModel(cloud: cloud, sounds: SoundLibrary())
+        let store = ICloudShowStore()
+        let cloud = AppCloud.forApp(beside: store)
+        let model = AppModel(cloud: cloud.store, cloudAccount: cloud.hasAccount, sounds: cloud.library, soundCloud: cloud.sounds)
         model.soundOutput = ShowSoundPlayer.shared
-        cloud.start { [weak model] in model?.syncShows() }
+        model.soundFetcher = WebSoundFetcher()
+        store.start { [weak model] in model?.syncShows() }
         _model = State(initialValue: model)
         SiriSupport.connect(model)
         #if os(iOS)

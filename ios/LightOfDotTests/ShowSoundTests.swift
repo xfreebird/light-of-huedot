@@ -215,11 +215,70 @@ final class ShowSoundTests: XCTestCase {
         XCTAssertEqual(library.load(), ["aurora": kept])
     }
 
+    // MARK: - No backup takes the sounds along
+
+    /// Notes which folders the app asked to have left out of backups.
+    private final class BackupNotes: @unchecked Sendable {
+        private let lock = NSLock()
+        private var folders: [URL] = []
+
+        func note(_ folder: URL) {
+            lock.withLock { folders.append(folder) }
+        }
+
+        var asked: [String] {
+            lock.withLock { folders.map(\.standardizedFileURL.path) }
+        }
+    }
+
+    /// What the app asks for, whatever the disk of this machine makes of it.
+    func testTheAppAsksForItsSoundsFolderToBeLeftOutOfBackups() throws {
+        let notes = BackupNotes()
+        let directory = folder.appendingPathComponent("Sounds", isDirectory: true)
+        let library = SoundLibrary(directory: directory, leavingOutOfBackups: { folder in
+            XCTAssertTrue(FileManager.default.fileExists(atPath: folder.path), "asked once the folder is there")
+            notes.note(folder)
+        })
+        XCTAssertEqual(library.load(), [:])
+        XCTAssertEqual(notes.asked, [], "reading asks for nothing")
+
+        let kept = try library.adopt(try audioFile(), for: "aurora")
+        XCTAssertEqual(notes.asked, [directory.standardizedFileURL.path], "before the first file is in it")
+        // And again whenever something is written there, should the mark have been lost in between.
+        library.save(["aurora": kept])
+        library.saveSyncState(Data("{}".utf8))
+        library.saveOffers(["aurora": try XCTUnwrap(CommunitySound(file: "a.mp3", size: "1", sum: String(repeating: "0", count: 64)))])
+        XCTAssertEqual(notes.asked.count, 4)
+        XCTAssertEqual(Set(notes.asked), [directory.standardizedFileURL.path], "always this folder, and no other")
+    }
+
     #if canImport(Darwin)
+    /// Whether the disk a folder is on keeps the mark when it is asked to: it is set on a folder made
+    /// for the question and read back.
+    private func diskKeepsTheBackupMark(beside directory: URL) throws -> Bool {
+        let probe = directory.deletingLastPathComponent().appendingPathComponent("probe-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: probe, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: probe) }
+        var marked = probe
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        guard (try? marked.setResourceValues(values)) != nil else { return false }
+        let fresh = URL(fileURLWithPath: probe.path, isDirectory: true)
+        return (try? fresh.resourceValues(forKeys: [.isExcludedFromBackupKey]))?.isExcludedFromBackup == true
+    }
+
+    /// What the system then says about the folder, with the app's own way of asking. Not every disk keeps
+    /// the mark (that of a build machine may not); there this is skipped, and the test above stands.
     func testTheFolderIsLeftOutOfBackups() throws {
         _ = try library.adopt(try audioFile(), for: "aurora")
-        let values = try library.directory.resourceValues(forKeys: [.isExcludedFromBackupKey])
-        XCTAssertEqual(values.isExcludedFromBackup, true, "the sound stays on the device")
+        try XCTSkipUnless(
+            try diskKeepsTheBackupMark(beside: library.directory),
+            "the disk under \(library.directory.deletingLastPathComponent().path) does not keep the mark that leaves a folder out of backups"
+        )
+        // Through a URL of its own: a URL remembers what it was told before.
+        let fresh = URL(fileURLWithPath: library.directory.path, isDirectory: true)
+        let values = try fresh.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        XCTAssertEqual(values.isExcludedFromBackup, true, "no backup takes the sounds along")
     }
     #endif
 
@@ -634,9 +693,9 @@ final class ShowSoundTests: XCTestCase {
         model.stopAll()
     }
 
-    // MARK: - The sound stays on the device
+    // MARK: - The sound is not part of the show
 
-    func testTheSoundIsNotInALinkAndNotInWhatGoesToICloud() async throws {
+    func testTheSoundIsNotInALinkAndNotAmongTheShowsInICloud() async throws {
         final class Cloud: CloudStore {
             var values: [String: Data] = [:]
             func data(forKey key: String) -> Data? { values[key] }
@@ -644,6 +703,7 @@ final class ShowSoundTests: XCTestCase {
         }
         let cloud = Cloud()
         let defaults = UserDefaults(suiteName: "sound-\(UUID().uuidString)")!
+        // An app that has no place for sounds in iCloud: each stays on the device it was added on.
         let model = AppModel(storage: Storage(defaults: defaults), cloud: cloud, cloudAccount: { true }, sounds: library)
         let output = FakeOutput()
         model.soundOutput = output
@@ -652,17 +712,19 @@ final class ShowSoundTests: XCTestCase {
         _ = await model.setSound(from: try audioFile("A very private recording.wav"), for: own.id)
         model.setSoundVolume(0.25, for: own.id)
         model.syncShows()
+        await model.soundsSettled()
         let kept = try XCTUnwrap(model.sound(for: own.id))
 
         let link = try XCTUnwrap(ShowLink.webLink(for: own))
         guard case .already = model.read(link: link) else { return XCTFail("the link no longer holds the show as it is") }
         XCTAssertFalse(ShowLink.json(for: own).contains("private"))
+        XCTAssertNil(ShowLink.sound(in: link), "a link the app makes never names a sound")
+        XCTAssertEqual(Array(cloud.values.keys), [ShowSync.key], "the show itself did go, and nothing else")
         for data in cloud.values.values {
             let text = String(decoding: data, as: UTF8.self)
-            XCTAssertFalse(text.contains("private recording"), "the file's name went to iCloud")
+            XCTAssertFalse(text.contains("private recording"), "the file's name went to iCloud with the show")
             XCTAssertFalse(text.contains(kept.file), "the copy's name went to iCloud")
         }
-        XCTAssertFalse(cloud.values.isEmpty, "the show itself did go")
         // Nor is it among the settings that a backup of the device takes along.
         for (key, value) in defaults.dictionaryRepresentation() {
             let text = (value as? Data).map { String(decoding: $0, as: UTF8.self) } ?? "\(value)"
@@ -677,7 +739,7 @@ final class ShowSoundTests: XCTestCase {
         var theirs = own
         theirs.name = "Evening, shared"
         let link = try XCTUnwrap(ShowLink.webLink(for: theirs))
-        guard case .offer(let offered) = model.read(link: link) else { return XCTFail("the link was not read") }
+        guard case .offer(let offered, _) = model.read(link: link) else { return XCTFail("the link was not read") }
         let added = model.add(shared: offered)
         XCTAssertNil(model.sound(for: added.id))
         XCTAssertNotNil(model.sound(for: own.id))

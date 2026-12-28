@@ -13,45 +13,86 @@ protocol CloudStore: AnyObject {
     func set(_ data: Data, forKey key: String)
 }
 
+/// One line of a ledger: a thing as it last was, with the time it changed, or the time it was removed.
+protocol LedgerEntry: Equatable {
+    /// When the thing was last changed, or when it was removed: milliseconds since 1970.
+    var modified: Double { get }
+    /// This entry says that the thing was removed.
+    var isRemoval: Bool { get }
+    /// Of two different versions of the same moment, neither of them a removal: whether this is the one
+    /// to keep. Any choice will do, as long as every device makes the same one.
+    func outranks(_ other: Self) -> Bool
+}
+
+/// The rules by which what two devices know becomes one (spec/show-link.md, section 6): for each thing
+/// the newer entry wins, on a tie a removal wins, and removals are kept for 90 days. The shows are merged
+/// by them, and so is what is kept about their sounds (spec/show-sound.md, section 4).
+enum Ledger {
+    /// A removal is kept this long, so that a device that was away does not bring the thing back.
+    static let removalsKeptMs: Double = 90 * 24 * 60 * 60 * 1_000
+
+    static func newer<Entry: LedgerEntry>(_ a: Entry, _ b: Entry) -> Entry {
+        if a == b { return a }
+        if a.modified != b.modified { return a.modified > b.modified ? a : b }
+        if a.isRemoval != b.isRemoval { return a.isRemoval ? a : b }
+        return a.outranks(b) ? a : b
+    }
+
+    /// The two as one.
+    static func merged<Entry: LedgerEntry>(_ mine: [String: Entry], with theirs: [String: Entry]) -> [String: Entry] {
+        var result = mine
+        for (id, entry) in theirs {
+            result[id] = result[id].map { newer($0, entry) } ?? entry
+        }
+        return result
+    }
+
+    /// The entries without the removals that are older than they need to be kept.
+    static func pruned<Entry: LedgerEntry>(_ entries: [String: Entry], now: Double) -> [String: Entry] {
+        entries.filter { !$0.value.isRemoval || now - $0.value.modified <= removalsKeptMs }
+    }
+
+    /// True when `mine` knows something that `theirs` does not, or knows it more recently.
+    static func adds<Entry: LedgerEntry>(_ mine: [String: Entry], to theirs: [String: Entry]) -> Bool {
+        mine.contains { id, entry in
+            guard let other = theirs[id] else { return true }
+            return entry != other && newer(entry, other) == entry
+        }
+    }
+}
+
 /// Every show a person made with the time it last changed, and every show they deleted with the time they
 /// did. A device keeps one of these for itself, and iCloud keeps one for all of them.
 struct ShowLedger: Equatable {
-    struct Entry: Equatable {
+    struct Entry: LedgerEntry {
         /// When the show was last changed, or when it was deleted: milliseconds since 1970.
         var modified: Double
         /// The show, or nil when this entry says the show was deleted.
         var show: CustomShow?
 
         var isDeletion: Bool { show == nil }
+        var isRemoval: Bool { isDeletion }
+
+        func outranks(_ other: Entry) -> Bool {
+            guard let mine = show, let theirs = other.show else { return true }
+            return ShowLink.json(for: mine) >= ShowLink.json(for: theirs)
+        }
     }
 
     /// A deletion is kept this long, so that a device that was away does not bring the show back.
-    static let deletionsKeptMs: Double = 90 * 24 * 60 * 60 * 1_000
+    static let deletionsKeptMs = Ledger.removalsKeptMs
 
     var entries: [String: Entry] = [:]
 
     /// The two ledgers as one. For each show the entry that is newer wins; when both are of the same moment
     /// a deletion wins.
     func merged(with other: ShowLedger) -> ShowLedger {
-        var result = self
-        for (id, theirs) in other.entries {
-            result.entries[id] = result.entries[id].map { Self.newer($0, theirs) } ?? theirs
-        }
-        return result
-    }
-
-    private static func newer(_ a: Entry, _ b: Entry) -> Entry {
-        if a == b { return a }
-        if a.modified != b.modified { return a.modified > b.modified ? a : b }
-        if a.isDeletion != b.isDeletion { return a.isDeletion ? a : b }
-        // Two different versions of the same moment. Any choice will do, as long as every device makes the same one.
-        guard let first = a.show, let second = b.show else { return a }
-        return ShowLink.json(for: first) >= ShowLink.json(for: second) ? a : b
+        ShowLedger(entries: Ledger.merged(entries, with: other.entries))
     }
 
     /// This ledger without the deletions that are older than they need to be kept.
     func pruned(now: Double) -> ShowLedger {
-        ShowLedger(entries: entries.filter { !$0.value.isDeletion || now - $0.value.modified <= Self.deletionsKeptMs })
+        ShowLedger(entries: Ledger.pruned(entries, now: now))
     }
 
     /// Brings the ledger in line with the list on the device, which is what the screens changed: a show that
@@ -86,10 +127,7 @@ struct ShowLedger: Equatable {
 
     /// True when this ledger knows something that `other` does not, or knows it more recently.
     func adds(to other: ShowLedger) -> Bool {
-        entries.contains { id, mine in
-            guard let theirs = other.entries[id] else { return true }
-            return mine != theirs && Self.newer(mine, theirs) == mine
-        }
+        Ledger.adds(entries, to: other.entries)
     }
 }
 

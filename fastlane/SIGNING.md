@@ -10,11 +10,40 @@ Everything here is done by fastlane lanes in `fastlane/Fastfile`. Run them from 
 | iOS, Mac, Apple TV and Vision Pro apps (one App Store record) | `com.xfreebird.lightofhuedot` |
 | iOS extension with the Live Activity | `com.xfreebird.lightofhuedot.widgets` |
 | Apple Watch app, which travels inside the iOS app | `com.xfreebird.lightofhuedot.watchkitapp` |
+| iCloud container of the iOS, Mac, Apple TV and Vision Pro apps | `iCloud.com.xfreebird.lightofhuedot` |
 | Windows app | the package identity Partner Center gave it: repository variables `LIGHTOFHUEDOT_MSIX_*` |
 | Android app | `com.xfreebird.lightofhuedot` |
 
 The Kotlin code stays in the package `com.lightofdot.app` and the Xcode targets are still called
 `LightOfDot…`: only the identifiers the stores see were changed.
+
+### iCloud: what the app's identifier needs
+
+The app's identifier has the iCloud capability with two things in it, and the provisioning profiles of
+the four apps carry both:
+
+- **Key-value storage**, for the shows a person made (`spec/show-link.md`, section 6) and for the list of
+  which shows have a sound.
+- **CloudKit with the container `iCloud.com.xfreebird.lightofhuedot`**, for the audio files of those
+  sounds (`spec/show-sound.md`, section 4). The entitlements are
+  `com.apple.developer.icloud-container-identifiers` with that container and
+  `com.apple.developer.icloud-services` with `CloudKit`, in `ios/project.yml` for the iOS, Apple TV and
+  Vision Pro apps and in `ios/LightOfDotMac/LightOfDotMac-Release.entitlements` for the Mac app. A
+  container cannot be deleted once it is registered.
+
+The container holds one record type, used in each person's **private database, default zone**:
+
+| Record type | Field | Type | What it is |
+|---|---|---|---|
+| `ShowSound` | `file` | Asset | the audio file |
+| | `sum` | String | the file's SHA-256, 64 hexadecimal digits in lower case |
+
+A record's name is the id of the show it belongs to. Records are fetched, saved and deleted by name only,
+so the type needs no index, and the container no zone of its own, no subscription and no push. The type has to
+exist in the container's **Production** environment before a build from TestFlight or the App Store can
+keep a sound there: make it in the Development environment in the CloudKit Console (or let a development
+build save one record) and deploy the schema to Production. A build signed for development uses the
+Development environment, one from TestFlight or the store Production.
 
 ## Where the signing material lives
 

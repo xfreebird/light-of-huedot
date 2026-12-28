@@ -52,17 +52,61 @@ enum ShowLink {
 
     // MARK: - Reading a link
 
-    /// The token inside a web link, an app link or a bare token, with whatever text is around it left out.
-    static func token(in text: String) -> String? {
+    /// Each way a link starts, and the character that opens a sound's parameters straight after its token
+    /// (spec/community-sound.md, section 3).
+    private static let forms: [(prefix: String, opener: Unicode.Scalar)] = [
+        (webPrefix, "&"), (appPrefix, "?"), ("/show/#", "&"), ("import/", "?"),
+    ]
+
+    /// What a text holds: the token, the character that would open a sound's parameters after it (nil
+    /// for a bare token, which has none), and the text that follows the token.
+    private static func link(in text: String) -> (token: String, opener: Unicode.Scalar?, rest: Substring)? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        for prefix in [webPrefix, appPrefix, "/show/#", "import/"] {
-            guard let found = text.range(of: prefix) else { continue }
-            let token = String(text[found.upperBound...].prefix(while: isTokenCharacter))
+        for form in forms {
+            guard let found = text.range(of: form.prefix) else { continue }
+            let after = text[found.upperBound...]
+            let token = String(after.prefix(while: isTokenCharacter))
             if isToken(token) {
-                return token
+                return (token, form.opener, after.dropFirst(token.count))
             }
         }
-        return isToken(text) ? text : nil
+        return isToken(text) ? (text, nil, "") : nil
+    }
+
+    /// The token inside a web link, an app link or a bare token, with whatever text is around it left out.
+    static func token(in text: String) -> String? {
+        link(in: text)?.token
+    }
+
+    /// The sound a link names beside its show, or nil. It never makes a show unreadable: a link whose
+    /// sound is incomplete or not as the contract says is a link without a sound, and its show is read as
+    /// before.
+    ///
+    /// The parameters open straight after the token, with "&" in a web link and "?" in an app link. They
+    /// are the characters from there up to the first that is not a small letter, a digit, ".", "-", "="
+    /// or "&", without the full stops at their end (a sentence may end after a link). Nothing is decoded:
+    /// "%2D" is not a hyphen. Each of the three may come once, in any order; any other name is passed over.
+    static func sound(in text: String) -> CommunitySound? {
+        guard let link = link(in: text), let opener = link.opener, link.rest.unicodeScalars.first == opener else { return nil }
+        var written = String.UnicodeScalarView(link.rest.unicodeScalars.dropFirst().prefix(while: isParameterCharacter))
+        while written.last == "." {
+            written.removeLast()
+        }
+        var given: [String: String] = [:]
+        for piece in String(written).split(separator: "&", omittingEmptySubsequences: false) {
+            let parts = piece.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+            guard let name = parts.first.map(String.init), ["sound", "size", "sum"].contains(name) else { continue }
+            guard given[name] == nil else { return nil }
+            given[name] = parts.count > 1 ? String(parts[1]) : ""
+        }
+        return CommunitySound(file: given["sound"], size: given["size"], sum: given["sum"])
+    }
+
+    private static func isParameterCharacter(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar {
+        case "a"..."z", "0"..."9", ".", "-", "=", "&": true
+        default: false
+        }
     }
 
     /// The show a link, an app link or a bare token holds, or nil when there is none that this app can read.

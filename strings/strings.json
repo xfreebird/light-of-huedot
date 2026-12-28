@@ -156,6 +156,7 @@
     "show.is_playing_on": {"en": "{name} is playing on {lights}", "note": "Read aloud by the screen reader. {lights} is a count, such as “3 lights”.", "only": ["android", "windows"]},
     "show.preview_of": {"en": "Preview of {what}", "note": "Read aloud by the screen reader. {what} is a show's name or a count of lights."},
     "show.preview_reduced_motion": {"en": "Preview is off because Reduce Motion is on", "only": "ios"},
+    "show.preview_reduced_motion_linux": {"en": "Preview is off because animations are switched off on this computer", "only": "linux"},
     "show.flashes_note": {"en": "Contains flashes. Skip this show if flashing lights affect you or anyone in the room.", "only": "ios"},
     "show.flashes_title": {"en": "Contains flashes", "only": ["android", "windows", "linux"]},
     "show.flashes_detail": {"en": "This show has sudden changes in light. Skip it if flashing lights affect you or anyone in the room.", "only": ["android", "windows", "linux"]},

@@ -276,7 +276,11 @@ final class PairPage {
                 step = .finishing
                 let confirmed = (try? await api.config())?.id ?? bridge.id
                 let found = DiscoveredBridge(id: confirmed, host: bridge.host, name: bridge.name, modelID: bridge.modelID)
-                await host.model.completePairing(with: found, appKey: key, fingerprint: fingerprint)
+                // What follows is the app's work, not this screen's. Taking the bridge in closes this screen,
+                // which stops this task, and the first reading of the lights would stop with it and leave
+                // Home saying that the bridge cannot be reached.
+                let model = host.model
+                Task { await model.completePairing(with: found, appKey: key, fingerprint: fingerprint) }
                 return
             } catch HueError.linkButtonNotPressed {
                 // Not pressed yet: that is what is being waited for.

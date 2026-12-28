@@ -254,6 +254,8 @@ enum L10n {
     static func showPreviewOf(_ what: String) -> String { text("show.preview_of", ["what": what]) }
     /// Preview is off because Reduce Motion is on
     static var showPreviewReducedMotion: String { text("show.preview_reduced_motion") }
+    /// Preview is off because animations are switched off on this computer
+    static var showPreviewReducedMotionLinux: String { text("show.preview_reduced_motion_linux") }
     /// Contains flashes. Skip this show if flashing lights affect you or anyone in the room.
     static var showFlashesNote: String { text("show.flashes_note") }
     /// Contains flashes
@@ -789,6 +791,7 @@ enum L10n {
             "show.playing_on": "Playing on {lights}",
             "show.preview_of": "Preview of {what}",
             "show.preview_reduced_motion": "Preview is off because Reduce Motion is on",
+            "show.preview_reduced_motion_linux": "Preview is off because animations are switched off on this computer",
             "show.flashes_note": "Contains flashes. Skip this show if flashing lights affect you or anyone in the room.",
             "show.flashes_title": "Contains flashes",
             "show.flashes_detail": "This show has sudden changes in light. Skip it if flashing lights affect you or anyone in the room.",

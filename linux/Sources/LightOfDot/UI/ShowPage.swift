@@ -203,7 +203,7 @@ final class ShowPage {
                 stage.setCaption(L10n.showPlayingOn(lightCount(targets, demo: false)))
             }
         } else {
-            stage.setCaption(animationsEnabled() ? L10n.commonPreview : L10n.showPreviewReducedMotion)
+            stage.setCaption(animationsEnabled() ? L10n.commonPreview : L10n.showPreviewReducedMotionLinux)
         }
         syncPreview()
     }

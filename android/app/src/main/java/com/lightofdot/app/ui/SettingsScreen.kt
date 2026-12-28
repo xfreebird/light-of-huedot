@@ -85,6 +85,8 @@ fun SettingsScreen(vm: AppViewModel) {
                             bridge = bridge,
                             named = named,
                             demo = vm.demo,
+                            // With one bridge the panel says whatever is wrong, as it always did.
+                            problem = if (named) bridge.problem else vm.trouble?.message,
                             onRefresh = { vm.refresh() },
                             onPairAgain = { vm.pairAgain(bridge.id) },
                             onDisconnect = { confirmDisconnect = bridge.id },
@@ -181,6 +183,7 @@ private fun BridgePanel(
     bridge: BridgeStatus,
     named: Boolean,
     demo: Boolean,
+    problem: String?,
     onRefresh: () -> Unit,
     onPairAgain: () -> Unit,
     onDisconnect: () -> Unit,
@@ -240,9 +243,9 @@ private fun BridgePanel(
                 modifier = Modifier.weight(1f),
             ) { Text(L10n.settingsDisconnect, color = DotColors.Danger) }
         }
-        if (bridge.problem != null) {
+        if (problem != null) {
             Spacer(Modifier.height(10.dp))
-            Text(text = bridge.problem, style = MaterialTheme.typography.bodySmall, color = DotColors.Danger)
+            Text(text = problem, style = MaterialTheme.typography.bodySmall, color = DotColors.Danger)
         }
     }
 }

@@ -101,6 +101,10 @@ object L10n {
     val errorNoPlayableLights: String get() = text(R.string.error_no_playable_lights, "There are no lights here that can play a show.")
     /** Demo room */
     val demoRoom: String get() = text(R.string.demo_room, "Demo room")
+    /** Demo kitchen */
+    val demoKitchen: String get() = text(R.string.demo_kitchen, "Demo kitchen")
+    /** Demo bedroom */
+    val demoBedroom: String get() = text(R.string.demo_bedroom, "Demo bedroom")
     /** Light shows for your Philips Hue lights. Start by connecting to your Hue Bridge. */
     val connectIntro: String get() = text(R.string.connect_intro, "Light shows for your Philips Hue lights. Start by connecting to your Hue Bridge.")
     /** Looking for your Hue Bridge… */
@@ -167,6 +171,14 @@ object L10n {
     val homeTrying: String get() = text(R.string.home_trying, "Trying…")
     /** Where should shows play? */
     val homePlacePickerTitle: String get() = text(R.string.home_place_picker_title, "Where should shows play?")
+    /** Playing in {count:d} places */
+    fun playingInPlaces(count: Int): String = plural(R.plurals.playing_in_places, count, "Playing in %1\$d place", "Playing in %1\$d places")
+    /** Stop all */
+    val playingStopAll: String get() = text(R.string.playing_stop_all, "Stop all")
+    /** Stop {name} in {place} */
+    fun playingStopIn(name: String, place: String): String = text(R.string.playing_stop_in, "Stop %1\$s in %2\$s", name, place)
+    /** {place} +{count:d} */
+    fun playingPlaceAndOthers(place: String, count: Int): String = text(R.string.playing_place_and_others, "%1\$s +%2\$d", place, count)
     /** Play */
     val showPlay: String get() = text(R.string.show_play, "Play")
     /** Starting… */
@@ -177,6 +189,34 @@ object L10n {
     fun showIsPlayingOn(name: String, lights: String): String = text(R.string.show_is_playing_on, "%1\$s is playing on %2\$s", name, lights)
     /** Preview of {what} */
     fun showPreviewOf(what: String): String = text(R.string.show_preview_of, "Preview of %1\$s", what)
+    /** Sound */
+    val showSoundTitle: String get() = text(R.string.show_sound_title, "Sound")
+    /** Add a sound */
+    val showSoundAdd: String get() = text(R.string.show_sound_add, "Add a sound")
+    /** An audio file that plays in a loop for as long as the show plays. It stays on this device. */
+    val showSoundHint: String get() = text(R.string.show_sound_hint, "An audio file that plays in a loop for as long as the show plays. It stays on this device.")
+    /** Choose another file */
+    val showSoundReplace: String get() = text(R.string.show_sound_replace, "Choose another file")
+    /** Remove the sound */
+    val showSoundRemove: String get() = text(R.string.show_sound_remove, "Remove the sound")
+    /** Volume */
+    val showSoundVolume: String get() = text(R.string.show_sound_volume, "Volume")
+    /** The sound is missing, so the show plays without it. Choose the file again, or remove the sound. */
+    val showSoundMissing: String get() = text(R.string.show_sound_missing, "The sound is missing, so the show plays without it. Choose the file again, or remove the sound.")
+    /** That file is larger than 100 MB. Choose a smaller one. */
+    val showSoundTooLarge: String get() = text(R.string.show_sound_too_large, "That file is larger than 100 MB. Choose a smaller one.")
+    /** This device cannot play that file. Choose an MP3, AAC or WAV file. */
+    val showSoundUnplayable: String get() = text(R.string.show_sound_unplayable, "This device cannot play that file. Choose an MP3, AAC or WAV file.")
+    /** Choose speakers */
+    val showSoundSpeakers: String get() = text(R.string.show_sound_speakers, "Choose speakers")
+    /** Something else started to play, so the sound stopped. The show carries on without it. */
+    val showSoundTakenOver: String get() = text(R.string.show_sound_taken_over, "Something else started to play, so the sound stopped. The show carries on without it.")
+    /** Play the sound again */
+    val showSoundPlayAgain: String get() = text(R.string.show_sound_play_again, "Play the sound again")
+    /** Carry on */
+    val showCarryOn: String get() = text(R.string.show_carry_on, "Carry on")
+    /** Pause */
+    val showPause: String get() = text(R.string.show_pause, "Pause")
     /** Contains flashes */
     val showFlashesTitle: String get() = text(R.string.show_flashes_title, "Contains flashes")
     /** This show has sudden changes in light. Skip it if flashing lights affect you or anyone in the room. */
@@ -323,6 +363,10 @@ object L10n {
     val settingsGoodToKnow: String get() = text(R.string.settings_good_to_know, "Good to know")
     /** Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes, and Live Sound jumps with sudden sounds. Abr… */
     val settingsFlashingNote: String get() = text(R.string.settings_flashing_note, "Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes, and Live Sound jumps with sudden sounds. Abrupt changes are kept below three per second, but skip those shows if flashing lights affect you or anyone in the room.")
+    /** Stopped {count:d} shows. */
+    fun intentStopStoppedSeveral(count: Int): String = plural(R.plurals.intent_stop_stopped_several, count, "Stopped %1\$d show.", "Stopped %1\$d shows.")
+    /** Your Hue Bridge has no such room or zone. */
+    val intentErrorUnknownPlace: String get() = text(R.string.intent_error_unknown_place, "Your Hue Bridge has no such room or zone.")
     /** Show playing */
     val notificationChannelName: String get() = text(R.string.notification_channel_name, "Show playing")
     /** Says which light show is playing and lets you stop it. */
@@ -485,8 +529,8 @@ object L10n {
     val importInvalid: String get() = text(R.string.import_invalid, "This link does not hold a show that Light of Huedot can read.")
     /** You already have this show. */
     val importAlready: String get() = text(R.string.import_already, "You already have this show.")
-    /** Your shows and settings are part of this device's backup when backup is on. The bridge key is not: pair aga… */
-    val backupNote: String get() = text(R.string.backup_note, "Your shows and settings are part of this device's backup when backup is on. The bridge key is not: pair again after restoring.")
+    /** Your shows and settings are part of this device's backup when backup is on. The bridge key and the sounds y… */
+    val backupNote: String get() = text(R.string.backup_note, "Your shows and settings are part of this device's backup when backup is on. The bridge key and the sounds you added to shows are not: after restoring, pair again and choose the sounds again.")
     /** OK */
     val commonOk: String get() = text(R.string.common_ok, "OK")
 

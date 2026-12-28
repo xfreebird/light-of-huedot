@@ -1,0 +1,10 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Light of Huedot
+Source: https://github.com/xfreebird/light-of-huedot
+Comment: The project has no licence file yet. Replace the stanza below with the
+ real licence before the package is offered anywhere but the project's own page.
+
+Files: *
+Copyright: 2026 Nicolae Ghimbovschi
+License: LicenseRef-proprietary
+ All rights reserved until the project's licence is chosen.

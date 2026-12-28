@@ -1,0 +1,57 @@
+# Light of Huedot as a Flatpak. Build from the repository's root:
+#
+#   flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+#   flatpak-builder --user --install-deps-from=flathub --force-clean --install build-dir linux/flatpak/io.github.xfreebird.LightOfHuedot.yml
+#   flatpak run io.github.xfreebird.LightOfHuedot
+#
+# scripts/package-linux.sh makes the one-file bundle from it.
+#
+# The source is the checkout itself: linux/ takes the engine from ../ios through links, and SwiftPM fetches
+# nothing (there are no packages from elsewhere), so the build needs no network.
+id: io.github.xfreebird.LightOfHuedot
+runtime: org.gnome.Platform
+# GNOME 51 stands on freedesktop-sdk 26.08; change this and the branch of the swift6 extension together.
+runtime-version: '51'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  # Flathub's Swift 6 toolchain, with the Swift libraries to link into the program.
+  - org.freedesktop.Sdk.Extension.swift6
+command: lightofhuedot
+
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # The Hue Bridge is a device on the local network: finding it (mDNS) and talking to it (HTTPS).
+  - --share=network
+  # The bridge's key: libsecret, in GNOME Keyring or any other Secret Service.
+  - --talk-name=org.freedesktop.secrets
+  # The Live Sound show listens to the microphone, through PulseAudio or PipeWire's stand-in for it.
+  - --socket=pulseaudio
+  # Settings and shows are kept under ~/.var/app/io.github.xfreebird.LightOfHuedot (config/ and data/):
+  # no permission for the home folder is needed.
+
+build-options:
+  append-path: /usr/lib/sdk/swift6/bin
+  prepend-ld-library-path: /usr/lib/sdk/swift6/lib
+
+modules:
+  - name: lightofhuedot
+    buildsystem: simple
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - .git
+          - dist
+          - linux/.build
+          - android
+          - windows
+          - docs
+          - fastlane
+          - community
+          - vendor
+    build-commands:
+      - swift build --package-path linux -c release --static-swift-stdlib
+      - linux/packaging/install.sh / /app

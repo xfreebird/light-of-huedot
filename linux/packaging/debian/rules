@@ -1,0 +1,41 @@
+#!/usr/bin/make -f
+# Light of Huedot as a Debian package. Two ways to use it:
+#  * scripts/package-linux.sh builds once, stages into a folder and runs dpkg-buildpackage with
+#    LIGHTOFHUEDOT_STAGE=<folder>: the package is cut from that folder.
+#  * From a checkout: cp -r linux/packaging/debian . && dpkg-buildpackage -us -uc -b -d
+#    (swift on PATH; -d because the swift.org toolchain is not a Debian package).
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+
+override_dh_auto_clean:
+
+# The tests run where the app is built (swift test); a package has nothing to add to them.
+override_dh_auto_test:
+
+override_dh_auto_build:
+ifeq ($(LIGHTOFHUEDOT_STAGE),)
+	cd linux && swift build -c release --static-swift-stdlib
+endif
+
+override_dh_auto_install:
+ifeq ($(LIGHTOFHUEDOT_STAGE),)
+	linux/packaging/install.sh $(CURDIR)/debian/lightofhuedot /usr
+else
+	mkdir -p debian/lightofhuedot
+	cp -a $(LIGHTOFHUEDOT_STAGE)/. debian/lightofhuedot/
+endif
+
+# A Swift program with its own copy of the Swift libraries: no separate symbols package, and dwz has
+# nothing it could do with them.
+override_dh_strip:
+	dh_strip --no-automatic-dbgsym
+
+override_dh_dwz:
+
+# On a machine that is not Debian (the packages are also cut on Fedora) the libraries' own packages are not
+# known; the Depends in debian/control name them.
+override_dh_shlibdeps:
+	dh_shlibdeps -- --ignore-missing-info

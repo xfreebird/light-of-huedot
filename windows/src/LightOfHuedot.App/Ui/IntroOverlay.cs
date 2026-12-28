@@ -43,6 +43,10 @@ internal sealed class IntroOverlay
     private readonly double? _heldAt;
     private readonly Action _finished;
     private readonly Stopwatch _clock = new();
+    // The most of the intro one frame may use up, in seconds, and where the intro is on its own time.
+    private const double LongestStep = 0.1;
+    private double _at;
+    private double _last;
     private readonly List<OrbView> _orbs = [];
     private bool _watching;
     private bool _skipped;
@@ -137,9 +141,14 @@ internal sealed class IntroOverlay
     private void OnFrame(object? sender, object frame)
     {
         if (_over) return;
-        // The intro begins with the first picture the window shows, not with the app's start.
+        // The intro begins with the first picture the window shows, not with the app's start. A frame that
+        // took long (a cold start, a busy computer) counts as one slow frame: the scene is then seen forming
+        // a little slower, instead of being found finished.
         if (!_clock.IsRunning) _clock.Start();
-        var t = _clock.Elapsed.TotalSeconds;
+        var now = _clock.Elapsed.TotalSeconds;
+        _at += Math.Min(now - _last, LongestStep);
+        _last = now;
+        var t = _at;
         if (_leavingSince is not { } since)
         {
             // The first screen is ready from the start: it was built before the window came up.
@@ -252,7 +261,7 @@ internal sealed class IntroOverlay
         _nameTop = _middle.Y + _side * 0.60 - _name.DesiredSize.Height / 2;
         Add(_name, NameLayer);
 
-        Draw(_heldAt ?? _clock.Elapsed.TotalSeconds);
+        Draw(_heldAt ?? _at);
     }
 
     /// <summary>

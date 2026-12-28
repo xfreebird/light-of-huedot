@@ -114,7 +114,7 @@ final class AppModel {
     /// Whether the app is on screen. Only iOS, tvOS and visionOS ever say that it is not.
     @ObservationIgnored private var isInFront = true
     /// Plays the sounds of shows. The app puts its player here when it starts; nil where there is none
-    /// (Apple TV), and then no show has a sound.
+    /// (tests of other things), and then no show is heard.
     @ObservationIgnored var soundOutput: (any ShowSoundOutput)? {
         didSet {
             soundOutput?.onEvent = { [weak self] event in self?.soundEvent(event) }

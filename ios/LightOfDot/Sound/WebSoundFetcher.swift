@@ -12,7 +12,7 @@ import Foundation
 @MainActor
 final class WebSoundFetcher: SoundFetcher {
     /// The host of `CommunitySound.address`.
-    static let host = "xfreebird.github.io"
+    nonisolated static let host = "xfreebird.github.io"
 
     /// How it asks: see above. Tests look at it.
     let configuration: URLSessionConfiguration

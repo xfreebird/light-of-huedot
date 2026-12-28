@@ -2,13 +2,13 @@ using LightOfHuedot.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
 
 namespace LightOfHuedot.App.Ui;
 
 /// <summary>
-/// Home: where shows play (a room, a zone or the whole home), every show as a card with its picture, the
-/// user's own shows with a way to make one or add one from a link, and what is playing right now.
+/// Home: the place the screens act on (a room, a zone or all the lights of a bridge), every show as a card
+/// with its picture, the user's own shows with a way to make one or add one from a link, and what plays right
+/// now: every playing place with its show, each with its own Stop (spec/rooms.md).
 /// </summary>
 internal sealed class HomeScreen : IScreen
 {
@@ -22,9 +22,11 @@ internal sealed class HomeScreen : IScreen
     private readonly CardGrid _shows = new();
     private readonly CardGrid _own = new();
     private readonly Border _playing;
-    private readonly TextBlock _playingName;
+    private readonly StackPanel _playingList = new() { Spacing = 2 };
+    private readonly StackPanel _column;
     private readonly Dictionary<string, Border> _badges = [];
     private string _built = "";
+    private string _listed = "";
     private string? _marked;
 
     public HomeScreen(AppUi ui)
@@ -50,12 +52,12 @@ internal sealed class HomeScreen : IScreen
         };
         _placeArrow.VerticalAlignment = VerticalAlignment.Center;
         Look.Tint(_place, Look.Palette.SurfaceHigh, Look.Palette.Text);
-        _place.Click += (_, _) => ChoosePlace();
+        _place.Click += (_, _) => PlacePicker.Show(ui, _place);
 
         _problemText = Look.Text("", 14, Look.Palette.Danger);
         _problemAction = Look.Tonal("", () =>
         {
-            if (model.NeedsPairing && model.Bridge is { } bridge)
+            if (model.NeedsPairing && model.ProblemBridge is { } bridge)
             {
                 model.BeginPairing(new DiscoveredBridge(bridge.Id, bridge.Host, bridge.Name, null));
             }
@@ -73,27 +75,12 @@ internal sealed class HomeScreen : IScreen
             Look.Tonal(L10n.ImportAction, async () => await ImportDialogs.Paste(ui), Glyph.Link));
         AutomationProperties.SetHeadingLevel((TextBlock)((StackPanel)ownHeading.Children[0]).Children[0], Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
 
-        var column = Look.Column(16, header, _place, _problem, _shows, new Border { Height = 6 }, ownHeading, _own);
-        column.Padding = new Thickness(24, 18, 24, 28);
+        _column = Look.Column(16, header, _place, _problem, _shows, new Border { Height = 6 }, ownHeading, _own);
+        _column.Padding = new Thickness(24, 18, 24, 28);
 
-        _playingName = Look.Text("", 15, bold: true, wrap: false);
-        var playingWords = Look.Column(1, Look.Text(L10n.HomeNowPlaying, 12, Look.Dim(Look.Palette.SurfaceHigh), wrap: false), _playingName);
-        var open = new Button
-        {
-            Content = Look.Row(12, new PulsingDot(30), playingWords),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
-            Padding = new Thickness(6, 4, 6, 4),
-            CornerRadius = new CornerRadius(14),
-        };
-        Look.Tint(open, Look.Palette.SurfaceHigh, Look.Palette.Text, fillAlpha: 0.0);
-        open.Click += (_, _) =>
-        {
-            if (model.ActiveShowId is { } id) model.OpenShow(id);
-        };
         _playing = new Border
         {
-            Child = Look.Split(open, Look.Quiet(L10n.CommonStop, model.StopShow, Glyph.Stop)),
+            Child = new ScrollViewer { Content = _playingList, MaxHeight = 248, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
             Background = Look.Brush(Look.Palette.SurfaceHigh),
             CornerRadius = new CornerRadius(22),
             Padding = new Thickness(10, 8, 12, 8),
@@ -102,9 +89,11 @@ internal sealed class HomeScreen : IScreen
             VerticalAlignment = VerticalAlignment.Bottom,
             Visibility = Visibility.Collapsed,
         };
+        // Room at the end of the list, so the last cards are not hidden under what plays.
+        _playing.SizeChanged += (_, _) => MakeRoom();
 
         var page = new Grid();
-        page.Children.Add(new ScrollViewer { Content = column, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        page.Children.Add(new ScrollViewer { Content = _column, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         page.Children.Add(_playing);
         View = page;
     }
@@ -115,8 +104,8 @@ internal sealed class HomeScreen : IScreen
     {
         var model = _ui.Model;
         _placeText.Text = model.TargetLabel;
-        // In the demo there is one made-up room; with a bridge the place can be chosen once its rooms are known.
-        var canChoose = !model.Demo && model.Groups.Count > 0;
+        // The place can be chosen once there are places: the demo has three, a bridge has them when it has answered.
+        var canChoose = model.Groups.Count > 0;
         _place.IsHitTestVisible = canChoose;
         _place.IsTabStop = canChoose;
         _placeArrow.Visibility = canChoose ? Visibility.Visible : Visibility.Collapsed;
@@ -153,11 +142,72 @@ internal sealed class HomeScreen : IScreen
             if (active is not null && _badges.TryGetValue(active, out var now)) now.Visibility = Visibility.Visible;
             _marked = active;
         }
-        var playing = active is null ? null : model.ShowFor(active);
-        _playing.Visibility = playing is null ? Visibility.Collapsed : Visibility.Visible;
-        if (playing is not null) _playingName.Text = playing.Name;
-        // Room at the end of the list, so the last cards are not hidden under the bar.
-        ((StackPanel)((ScrollViewer)((Grid)View).Children[0]).Content).Padding = new Thickness(24, 18, 24, playing is null ? 28 : 104);
+        ListPlaying();
+    }
+
+    private void MakeRoom()
+    {
+        var shown = _playing.Visibility == Visibility.Visible;
+        _column.Padding = new Thickness(24, 18, 24, shown ? Math.Max(104, _playing.ActualHeight + 44) : 28);
+    }
+
+    /// <summary>What a playing place is doing, in a word or two: playing, paused, or carried on by its bridge.</summary>
+    internal static string StateOf(PlayingPlace playing) =>
+        playing.OnTheBridge ? L10n.CommonOnTheBridge : playing.Engine?.IsPaused == true ? L10n.CommonPaused : L10n.CommonPlaying;
+
+    /// <summary>
+    /// The playing places in the order their shows were started, each with its show, its state and its own
+    /// Stop. With several there is a line above them that counts them, and a button that stops all.
+    /// </summary>
+    private void ListPlaying()
+    {
+        var model = _ui.Model;
+        var playing = model.Playing;
+        var listed = string.Join("|", playing.Select(each => $"{each.Place.Key}:{each.Config.Id}:{each.Config.Name}:{each.PlaceName}:{StateOf(each)}")) + "#" + L10n.LanguageTag;
+        if (listed == _listed) return;
+        _listed = listed;
+        _playingList.Children.Clear();
+        _playing.Visibility = playing.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (playing.Count > 1)
+        {
+            var count = Look.Text(L10n.PlayingInPlaces(playing.Count), 12.5, Look.Dim(Look.Palette.SurfaceHigh), bold: true, wrap: false);
+            count.VerticalAlignment = VerticalAlignment.Center;
+            count.Margin = new Thickness(8, 0, 0, 0);
+            AutomationProperties.SetHeadingLevel(count, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+            _playingList.Children.Add(Look.Split(count, Look.Quiet(L10n.PlayingStopAll, model.StopAll, Glyph.Stop)));
+        }
+        foreach (var each in playing)
+        {
+            var place = each.Place.Key;
+            var show = each.Config;
+            var state = playing.Count == 1 && !each.OnTheBridge && each.Engine?.IsPaused != true ? L10n.HomeNowPlaying : StateOf(each);
+            var words = Look.Column(
+                1,
+                Look.Text(L10n.CommonTwoParts(each.PlaceName, state), 12, Look.Dim(Look.Palette.SurfaceHigh), wrap: false),
+                Look.Text(show.Name, 15, bold: true, wrap: false));
+            // The dot stands still where the app itself is not the one playing.
+            var dot = new PulsingDot(30) { Active = !each.OnTheBridge && each.Engine?.IsPaused != true };
+            var open = new Button
+            {
+                Content = Look.Row(12, dot, words),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+                Padding = new Thickness(6, 4, 6, 4),
+                CornerRadius = new CornerRadius(14),
+            };
+            AutomationProperties.SetName(open, L10n.CommonTwoParts(show.Name, L10n.CommonTwoParts(each.PlaceName, StateOf(each))));
+            Look.Tint(open, Look.Palette.SurfaceHigh, Look.Palette.Text, fillAlpha: 0.0);
+            // Opening what plays in a place makes that place the current one, so that the show's screen is about it.
+            open.Click += (_, _) =>
+            {
+                model.SelectPlace(place);
+                model.OpenShow(show.Id);
+            };
+            var stop = Look.Quiet(L10n.CommonStop, () => model.StopIn(place), Glyph.Stop);
+            AutomationProperties.SetName(stop, L10n.PlayingStopIn(show.Name, each.PlaceName));
+            _playingList.Children.Add(Look.Split(open, stop));
+        }
+        MakeRoom();
     }
 
     private Button ShowCard(ShowConfig show)
@@ -229,46 +279,6 @@ internal sealed class HomeScreen : IScreen
         return Look.Tint(card, Look.Palette.Background, Look.Palette.Text, fillAlpha: 0.0, border: Rgb.Lerp(Look.Palette.Background, Look.Palette.Text, 0.22));
     }
 
-    /// <summary>Where shows play: the whole home, a room or a zone.</summary>
-    private void ChoosePlace()
-    {
-        var model = _ui.Model;
-        var list = Look.Column(4);
-        var flyout = new Flyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft };
-        list.Children.Add(new Border { Child = Look.Text(L10n.HomePlacePickerTitle, 16, bold: true), Padding = new Thickness(12, 4, 12, 8) });
-        foreach (var group in model.Groups)
-        {
-            var kind = group.Kind switch
-            {
-                GroupKind.Home => L10n.PlaceWholeHome,
-                GroupKind.Zone => L10n.PlaceZone,
-                _ => L10n.PlaceRoom,
-            };
-            var chosen = group.Id == model.SelectedGroup?.Id;
-            var detail = L10n.CommonTwoParts(kind, AppModel.LightCount(group.LightIds.Count));
-            var words = Look.Column(1, Look.Text(group.Name, 15, bold: chosen, wrap: false), Look.Text(detail, 12.5, Look.Dim(Look.Palette.Surface), wrap: false));
-            var row = Look.Split(words, chosen ? Look.Icon(Glyph.Check, 14, Look.Palette.Accent) : null);
-            var item = new Button
-            {
-                Content = row,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Padding = new Thickness(12, 8, 12, 8),
-                CornerRadius = new CornerRadius(10),
-                MinWidth = 260,
-            };
-            AutomationProperties.SetName(item, L10n.CommonTwoParts(group.Name, detail));
-            Look.Tint(item, Look.Palette.Surface, Look.Palette.Text, fillAlpha: 0.0);
-            item.Click += (_, _) =>
-            {
-                flyout.Hide();
-                model.SelectGroup(group.Id);
-            };
-            list.Children.Add(item);
-        }
-        flyout.Content = new ScrollViewer { Content = list, MaxHeight = 420, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        flyout.ShowAt(_place);
-    }
 }
 
 /// <summary>A box that is always three wide and two high, like a show's picture, with its child in the middle.</summary>

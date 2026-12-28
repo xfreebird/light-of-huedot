@@ -51,17 +51,30 @@ public sealed class HueApi(IHueTransport transport, string? appKey = null)
         return HueJson.BuildGroups(lights, rooms, zones, home);
     }
 
-    public async Task Put(HueCommand command, CancellationToken cancel = default)
+    public Task Put(HueCommand command, CancellationToken cancel = default) => Send(command, cancel);
+
+    /// <summary>
+    /// Sends a command as it says: changes a light, a room or a scene, makes a scene, or deletes one. Returns
+    /// the id of what a <c>POST</c> made, and null otherwise.
+    /// </summary>
+    public async Task<string?> Send(HueCommand command, CancellationToken cancel = default)
     {
+        var making = command.Method == HueCommand.Post;
         var response = await transport.Request(
-            "PUT",
-            $"/clip/v2/resource/{command.Resource}/{command.Id}",
-            HueJson.Encode(command.Body),
+            command.Method,
+            making ? $"/clip/v2/resource/{command.Resource}" : $"/clip/v2/resource/{command.Resource}/{command.Id}",
+            command.Method == HueCommand.Delete ? null : HueJson.Encode(command.Body),
             KeyHeader(),
             HueTimeouts.CommandReadMs,
             cancel).ConfigureAwait(false);
         RequireSuccess(response);
+        if (!making) return null;
+        return HueJson.ParseCreated(response.Body) ?? throw new HueException.Api(response.Status, L10n.HueErrorNotUnderstood);
     }
+
+    /// <summary>Every scene of the bridge.</summary>
+    public async Task<IReadOnlyList<HueScene>> FetchScenes(CancellationToken cancel = default) =>
+        HueJson.ParseScenes(await Get(HueCommand.Scene, cancel).ConfigureAwait(false));
 
     private async Task<string> Get(string resource, CancellationToken cancel)
     {

@@ -14,6 +14,13 @@ public sealed class RenderedFrame
 public readonly record struct FrameTiming(double RealHoldMs, double Stretch);
 
 /// <summary>
+/// How much a bridge has to do for all the shows that play on it: the lights of every place that is sending,
+/// and how many of those places send room commands. A show paces itself by these and not only by its own
+/// lights, because the bridge's budget is one for all its places (spec/rooms.md, section 2).
+/// </summary>
+public readonly record struct ShowLoad(int Lights, int Groups);
+
+/// <summary>
 /// Runs one show: asks the pattern for frames, paces them, and hands them to the lights and the screen.
 ///
 /// With no <c>output</c> the engine only drives the on-screen dots, which is how previews and demo mode work.
@@ -28,7 +35,6 @@ public sealed class ShowEngine
     /// <summary>Room-wide commands are heavier: at most one a second.</summary>
     public const double GroupIntervalMs = 1_000.0;
 
-    private readonly bool _groupAvailable;
     private readonly Action<RenderedFrame>? _output;
     private readonly IShowPattern _pattern;
     private readonly PatternContext _context;
@@ -55,7 +61,7 @@ public sealed class ShowEngine
     {
         Config = config;
         Count = Math.Max(1, count);
-        _groupAvailable = groupAvailable;
+        GroupAvailable = groupAvailable;
         _output = output;
         _pattern = Patterns.For(config.Pattern);
         _context = new PatternContext(Count, config, random ?? Random.Shared);
@@ -66,6 +72,15 @@ public sealed class ShowEngine
     public ShowConfig Config { get; }
 
     public int Count { get; }
+
+    /// <summary>Whether "every dot at once" goes out as one room command.</summary>
+    public bool GroupAvailable { get; }
+
+    /// <summary>
+    /// What the show's bridge has to do for every show that plays on it, this one included. Null while this
+    /// show is the only one, or plays on the screen only: then it paces itself by its own lights.
+    /// </summary>
+    public ShowLoad? Load { get; set; }
 
     /// <summary>Playback speed, 0.25×–2×. Can be changed while the show runs.</summary>
     public double Speed
@@ -161,7 +176,7 @@ public sealed class ShowEngine
         _context.Sound = SoundSource?.Invoke() ?? SoundReading.Demo(_context.ElapsedMs);
         var frame = _pattern.Next(_context);
         // A show that follows sound has no pace of its own: it answers as fast as the lights allow.
-        var pace = Timing(frame, Count, _groupAvailable, Config.Listens ? 1.0 : _speed);
+        var pace = Timing(frame, Count, GroupAvailable, Config.Listens ? 1.0 : _speed, Load);
 
         DotCommand Render(DotCommand command) => new(
             new DotState(command.State.Color, Math.Clamp(command.State.Brightness * level, 0.0, 1.0)),
@@ -212,19 +227,22 @@ public sealed class ShowEngine
 
     /// <summary>
     /// A frame lasts at least as long as its commands take to send, never less than its own lower bound,
-    /// and otherwise its hold divided by the speed. Transitions are stretched by the same factor.
+    /// and otherwise its hold divided by the speed. Transitions are stretched by the same factor. With
+    /// <paramref name="load"/> the bridge is shared: each light is reached as often as all the driven lights
+    /// allow, and a room command as often as all the places that send one.
     /// </summary>
-    public static FrameTiming Timing(ShowFrame frame, int count, bool groupAvailable, double speed)
+    public static FrameTiming Timing(ShowFrame frame, int count, bool groupAvailable, double speed, ShowLoad? load = null)
     {
         var holdMs = Math.Max(frame.HoldMs, 1.0);
+        var lightMs = LightIntervalMs * Math.Max(load?.Lights ?? count, count) / Math.Max(count, 1);
         double floorMs;
         if (frame.All is not null)
         {
-            floorMs = groupAvailable && count > 1 ? GroupIntervalMs : count * LightIntervalMs;
+            floorMs = groupAvailable && count > 1 ? GroupIntervalMs * Math.Max(load?.Groups ?? 1, 1) : count * lightMs;
         }
         else
         {
-            floorMs = frame.Dots.Count * LightIntervalMs;
+            floorMs = frame.Dots.Count * lightMs;
         }
         var realHoldMs = Math.Max(Math.Max(holdMs / speed, frame.MinHoldMs), floorMs);
         return new FrameTiming(realHoldMs, realHoldMs / holdMs);

@@ -12,6 +12,22 @@ public class ShowEngineTests
     }
 
     [Fact]
+    public void AShowOnASharedBridgePacesItselfByAllTheLightsDrivenThere()
+    {
+        var dots = new ShowFrame { Dots = Dots(2), HoldMs = 10.0 };
+        // Two of its own lights: 250 ms. With eight lights driven on the bridge each of its two waits four times as long.
+        Assert.Equal(250.0, ShowEngine.Timing(dots, count: 2, groupAvailable: true, speed: 1.0).RealHoldMs);
+        Assert.Equal(1_000.0, ShowEngine.Timing(dots, count: 2, groupAvailable: true, speed: 1.0, new ShowLoad(8, 3)).RealHoldMs);
+
+        var all = new ShowFrame { All = Command, HoldMs = 10.0 };
+        // One room command a second for the whole bridge, so three places that send them get one every three seconds each.
+        Assert.Equal(1_000.0, ShowEngine.Timing(all, count: 2, groupAvailable: true, speed: 1.0).RealHoldMs);
+        Assert.Equal(3_000.0, ShowEngine.Timing(all, count: 2, groupAvailable: true, speed: 1.0, new ShowLoad(8, 3)).RealHoldMs);
+        // A load smaller than the show itself never makes it faster than it may be alone.
+        Assert.Equal(250.0, ShowEngine.Timing(dots, count: 2, groupAvailable: true, speed: 1.0, new ShowLoad(1, 0)).RealHoldMs);
+    }
+
+    [Fact]
     public void AFrameLastsItsHoldDividedBySpeed()
     {
         var frame = new ShowFrame { Dots = Dots(1), HoldMs = 300.0 };

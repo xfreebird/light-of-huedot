@@ -38,6 +38,8 @@ public static partial class L10n
     public static string CommonPlaying => Text("common.playing");
     /// <summary>Paused</summary>
     public static string CommonPaused => Text("common.paused");
+    /// <summary>On the bridge</summary>
+    public static string CommonOnTheBridge => Text("common.on_the_bridge");
     /// <summary>Try again</summary>
     public static string CommonTryAgain => Text("common.try_again");
     /// <summary>{value:d} %</summary>
@@ -68,6 +70,16 @@ public static partial class L10n
     public static string PlaceRoom => Text("place.room");
     /// <summary>Zone</summary>
     public static string PlaceZone => Text("place.zone");
+    /// <summary>{place} ({bridge})</summary>
+    public static string PlaceOnBridge(string place, string bridge) => Text("place.on_bridge", place, bridge);
+    /// <summary>{bridge}: {message}</summary>
+    public static string BridgeNamedMessage(string bridge, string message) => Text("bridge.named_message", bridge, message);
+    /// <summary>Connected</summary>
+    public static string BridgeStateReachable => Text("bridge.state.reachable");
+    /// <summary>Cannot be reached</summary>
+    public static string BridgeStateUnreachable => Text("bridge.state.unreachable");
+    /// <summary>Needs to be paired again</summary>
+    public static string BridgeStateNeedsPairing => Text("bridge.state.needs_pairing");
     /// <summary>The button on the Hue Bridge has not been pressed yet.</summary>
     public static string HueErrorButtonNotPressed => Text("hue.error.button_not_pressed");
     /// <summary>The Hue Bridge no longer accepts this app. Pair with it again.</summary>
@@ -92,6 +104,14 @@ public static partial class L10n
     public static string ErrorNoPlayableLights => Text("error.no_playable_lights");
     /// <summary>Demo room</summary>
     public static string DemoRoom => Text("demo.room");
+    /// <summary>Demo kitchen</summary>
+    public static string DemoKitchen => Text("demo.kitchen");
+    /// <summary>Demo bedroom</summary>
+    public static string DemoBedroom => Text("demo.bedroom");
+    /// <summary>Demo bridge 1</summary>
+    public static string DemoBridgeFirst => Text("demo.bridge_first");
+    /// <summary>Demo bridge 2</summary>
+    public static string DemoBridgeSecond => Text("demo.bridge_second");
     /// <summary>Light shows for your Philips Hue lights. Start by connecting to your Hue Bridge.</summary>
     public static string ConnectIntro => Text("connect.intro");
     /// <summary>Looking for your Hue Bridge…</summary>
@@ -114,6 +134,8 @@ public static partial class L10n
     public static string ConnectAddressInvalid => Text("connect.address_invalid");
     /// <summary>Connect</summary>
     public static string ConnectConnect => Text("connect.connect");
+    /// <summary>Paired</summary>
+    public static string ConnectPaired => Text("connect.paired");
     /// <summary>Checking…</summary>
     public static string ConnectChecking => Text("connect.checking");
     /// <summary>No Hue Bridge answered at that address.</summary>
@@ -156,6 +178,16 @@ public static partial class L10n
     public static string HomeTrying => Text("home.trying");
     /// <summary>Where should shows play?</summary>
     public static string HomePlacePickerTitle => Text("home.place_picker_title");
+    /// <summary>Playing in {count:d} places</summary>
+    public static string PlayingInPlaces(int count) => Plural("playing.in_places", count);
+    /// <summary>Stop all</summary>
+    public static string PlayingStopAll => Text("playing.stop_all");
+    /// <summary>Stop {name} in {place}</summary>
+    public static string PlayingStopIn(string name, string place) => Text("playing.stop_in", name, place);
+    /// <summary>{place} +{count:d}</summary>
+    public static string PlayingPlaceAndOthers(string place, int count) => Text("playing.place_and_others", place, count);
+    /// <summary>The Hue Bridge is carrying this show on.</summary>
+    public static string CarriedNote => Text("carried.note");
     /// <summary>Play</summary>
     public static string ShowPlay => Text("show.play");
     /// <summary>Starting…</summary>
@@ -166,6 +198,24 @@ public static partial class L10n
     public static string ShowIsPlayingOn(string name, string lights) => Text("show.is_playing_on", name, lights);
     /// <summary>Preview of {what}</summary>
     public static string ShowPreviewOf(string what) => Text("show.preview_of", what);
+    /// <summary>Sound</summary>
+    public static string ShowSoundTitle => Text("show.sound.title");
+    /// <summary>Add a sound</summary>
+    public static string ShowSoundAdd => Text("show.sound.add");
+    /// <summary>An audio file that plays in a loop for as long as the show plays. It stays on this device.</summary>
+    public static string ShowSoundHint => Text("show.sound.hint");
+    /// <summary>Choose another file</summary>
+    public static string ShowSoundReplace => Text("show.sound.replace");
+    /// <summary>Remove the sound</summary>
+    public static string ShowSoundRemove => Text("show.sound.remove");
+    /// <summary>Volume</summary>
+    public static string ShowSoundVolume => Text("show.sound.volume");
+    /// <summary>The sound is missing, so the show plays without it. Choose the file again, or remove the sound.</summary>
+    public static string ShowSoundMissing => Text("show.sound.missing");
+    /// <summary>That file is larger than 100 MB. Choose a smaller one.</summary>
+    public static string ShowSoundTooLarge => Text("show.sound.too_large");
+    /// <summary>This device cannot play that file. Choose an MP3, AAC or WAV file.</summary>
+    public static string ShowSoundUnplayable => Text("show.sound.unplayable");
     /// <summary>Contains flashes</summary>
     public static string ShowFlashesTitle => Text("show.flashes_title");
     /// <summary>This show has sudden changes in light. Skip it if flashing lights affect you or anyone in the room.</summary>
@@ -292,6 +342,12 @@ public static partial class L10n
     public static string SettingsDisconnectMessage => Text("settings.disconnect_message");
     /// <summary>Disconnect</summary>
     public static string SettingsDisconnect => Text("settings.disconnect");
+    /// <summary>Disconnect {bridge}?</summary>
+    public static string SettingsDisconnectNamedTitle(string bridge) => Text("settings.disconnect_named_title", bridge);
+    /// <summary>The shows playing on its lights stop, and the others play on. To use this bridge again you will need to pre…</summary>
+    public static string SettingsDisconnectNamedMessage => Text("settings.disconnect_named_message");
+    /// <summary>Add a bridge</summary>
+    public static string SettingsAddBridge => Text("settings.add_bridge");
     /// <summary>Appearance</summary>
     public static string SettingsAppearance => Text("settings.appearance");
     /// <summary>System</summary>
@@ -326,8 +382,14 @@ public static partial class L10n
     public static string ShowListeningNoteWindows => Text("show.listening_note_windows");
     /// <summary>This show turns what the microphone hears into colour, so it cannot play without it. Allow microphone acces…</summary>
     public static string ShowMicrophoneNeededTextWindows => Text("show.microphone_needed_text_windows");
-    /// <summary>A show keeps playing while this window is open, also behind other windows. Closing the window stops the show.</summary>
+    /// <summary>A show keeps playing while this window is open, also behind other windows. Closing the window quits the app…</summary>
     public static string SettingsBackgroundNoteWindows => Text("settings.background_note_windows");
+    /// <summary>Shows go on without the app</summary>
+    public static string SettingsCarryOn => Text("settings.carry_on");
+    /// <summary>When the app can't keep playing, the Hue Bridge carries the show on: its colours drift across the lights at…</summary>
+    public static string SettingsCarryOnDetail => Text("settings.carry_on_detail");
+    /// <summary>{bridge} couldn't carry the show on. Shows there pause when the app can't keep playing.</summary>
+    public static string SettingsCarryOnRefused(string bridge) => Text("settings.carry_on_refused", bridge);
     /// <summary>Continue</summary>
     public static string ImportContinue => Text("import.continue");
     /// <summary>The link is on the clipboard.</summary>
@@ -476,6 +538,7 @@ public static partial class L10n
             ["common.preview"] = "Preview",
             ["common.playing"] = "Playing",
             ["common.paused"] = "Paused",
+            ["common.on_the_bridge"] = "On the bridge",
             ["common.try_again"] = "Try again",
             ["common.percent"] = "{0} %",
             ["common.two_parts"] = "{0} · {1}",
@@ -494,6 +557,11 @@ public static partial class L10n
             ["place.whole_home"] = "Whole home",
             ["place.room"] = "Room",
             ["place.zone"] = "Zone",
+            ["place.on_bridge"] = "{0} ({1})",
+            ["bridge.named_message"] = "{0}: {1}",
+            ["bridge.state.reachable"] = "Connected",
+            ["bridge.state.unreachable"] = "Cannot be reached",
+            ["bridge.state.needs_pairing"] = "Needs to be paired again",
             ["hue.error.button_not_pressed"] = "The button on the Hue Bridge has not been pressed yet.",
             ["hue.error.not_accepted"] = "The Hue Bridge no longer accepts this app. Pair with it again.",
             ["hue.error.busy"] = "The Hue Bridge is busy. Try again in a moment.",
@@ -506,6 +574,10 @@ public static partial class L10n
             ["error.bridge_lost"] = "The Hue Bridge stopped answering, so the show was stopped.",
             ["error.no_playable_lights"] = "There are no lights here that can play a show.",
             ["demo.room"] = "Demo room",
+            ["demo.kitchen"] = "Demo kitchen",
+            ["demo.bedroom"] = "Demo bedroom",
+            ["demo.bridge_first"] = "Demo bridge 1",
+            ["demo.bridge_second"] = "Demo bridge 2",
             ["connect.intro"] = "Light shows for your Philips Hue lights. Start by connecting to your Hue Bridge.",
             ["connect.searching"] = "Looking for your Hue Bridge…",
             ["connect.found_title"] = "Choose your Hue Bridge",
@@ -517,6 +589,7 @@ public static partial class L10n
             ["connect.address_hint"] = "You can find the IP address in the Hue app under Settings, then your bridge.",
             ["connect.address_invalid"] = "Enter the bridge's IP address, for example 192.168.1.20.",
             ["connect.connect"] = "Connect",
+            ["connect.paired"] = "Paired",
             ["connect.checking"] = "Checking…",
             ["connect.no_bridge_at_address"] = "No Hue Bridge answered at that address.",
             ["connect.old_bridge"] = "This first-generation (round) bridge is not supported.",
@@ -538,11 +611,26 @@ public static partial class L10n
             ["home.pair_again"] = "Pair again",
             ["home.trying"] = "Trying…",
             ["home.place_picker_title"] = "Where should shows play?",
+            ["playing.in_places/one"] = "Playing in {0} place",
+            ["playing.in_places/other"] = "Playing in {0} places",
+            ["playing.stop_all"] = "Stop all",
+            ["playing.stop_in"] = "Stop {0} in {1}",
+            ["playing.place_and_others"] = "{0} +{1}",
+            ["carried.note"] = "The Hue Bridge is carrying this show on.",
             ["show.play"] = "Play",
             ["show.starting"] = "Starting…",
             ["show.no_lights"] = "No lights to play on",
             ["show.is_playing_on"] = "{0} is playing on {1}",
             ["show.preview_of"] = "Preview of {0}",
+            ["show.sound.title"] = "Sound",
+            ["show.sound.add"] = "Add a sound",
+            ["show.sound.hint"] = "An audio file that plays in a loop for as long as the show plays. It stays on this device.",
+            ["show.sound.replace"] = "Choose another file",
+            ["show.sound.remove"] = "Remove the sound",
+            ["show.sound.volume"] = "Volume",
+            ["show.sound.missing"] = "The sound is missing, so the show plays without it. Choose the file again, or remove the sound.",
+            ["show.sound.too_large"] = "That file is larger than 100 MB. Choose a smaller one.",
+            ["show.sound.unplayable"] = "This device cannot play that file. Choose an MP3, AAC or WAV file.",
             ["show.flashes_title"] = "Contains flashes",
             ["show.flashes_detail"] = "This show has sudden changes in light. Skip it if flashing lights affect you or anyone in the room.",
             ["editor.edit_show"] = "Edit show",
@@ -607,6 +695,9 @@ public static partial class L10n
             ["settings.disconnect_title"] = "Disconnect this bridge?",
             ["settings.disconnect_message"] = "Any running show stops. To use the bridge again you will need to press its button once more.",
             ["settings.disconnect"] = "Disconnect",
+            ["settings.disconnect_named_title"] = "Disconnect {0}?",
+            ["settings.disconnect_named_message"] = "The shows playing on its lights stop, and the others play on. To use this bridge again you will need to press its button once more.",
+            ["settings.add_bridge"] = "Add a bridge",
             ["settings.appearance"] = "Appearance",
             ["settings.appearance_system"] = "System",
             ["settings.appearance_light"] = "Light",
@@ -624,7 +715,10 @@ public static partial class L10n
             ["connect.none_found_help_windows"] = "Check that this PC is on the same network as the bridge and that the bridge is switched on, then search again. You can also type the bridge's IP address.",
             ["show.listening_note_windows"] = "This show listens only while this window is on screen. It pauses when you minimise the window.",
             ["show.microphone_needed_text_windows"] = "This show turns what the microphone hears into colour, so it cannot play without it. Allow microphone access for Light of Huedot in Windows Settings under Privacy & security, then press Play again. Sound is analysed on this PC; nothing is recorded or sent anywhere.",
-            ["settings.background_note_windows"] = "A show keeps playing while this window is open, also behind other windows. Closing the window stops the show.",
+            ["settings.background_note_windows"] = "A show keeps playing while this window is open, also behind other windows. Closing the window quits the app. With “Shows go on without the app” switched on, the Hue Bridge then carries the show on, as it does while the computer sleeps. With it switched off, and for Live Sound, closing the window stops the show.",
+            ["settings.carry_on"] = "Shows go on without the app",
+            ["settings.carry_on_detail"] = "When the app can't keep playing, the Hue Bridge carries the show on: its colours drift across the lights at the show's pace. Steps, flashes and beats come back when the app plays again. For this the app keeps a scene named Light of Huedot in each room it has played in. An assistant linked to your Hue account, such as Alexa, may announce that scene once.",
+            ["settings.carry_on_refused"] = "{0} couldn't carry the show on. Shows there pause when the app can't keep playing.",
             ["import.continue"] = "Continue",
             ["share.copied"] = "The link is on the clipboard.",
             ["catalog.aurora.name"] = "Aurora",

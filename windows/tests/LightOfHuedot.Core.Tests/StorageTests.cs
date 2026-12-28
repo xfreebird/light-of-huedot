@@ -12,8 +12,9 @@ public class StorageTests
     public void NothingStoredMeansTheDefaults()
     {
         var storage = new Storage(new MemorySettings());
-        Assert.Null(storage.LoadBridge());
-        Assert.Null(storage.SelectedGroupId);
+        Assert.Empty(storage.LoadBridges());
+        Assert.Null(storage.FormerBridgeId);
+        Assert.Null(storage.CurrentPlace);
         Assert.False(storage.Demo);
         Assert.True(storage.RestoreOnStop);
         Assert.True(storage.KeepAwake);
@@ -23,24 +24,61 @@ public class StorageTests
     }
 
     [Fact]
-    public void TheBridgeIsKeptUnderTheNamesTheAndroidAppUses()
+    public void TheBridgesAreKeptUnderTheNamesTheAndroidAppUses()
     {
         var settings = new MemorySettings();
         var storage = new Storage(settings);
-        storage.SaveBridge(new PairedBridge("001788fffe1a2b3c", "192.0.2.20", "Upstairs", "ab12"));
-        storage.SelectedGroupId = "r1";
+        var first = new PairedBridge("001788fffe1a2b3c", "192.0.2.20", "Upstairs", "ab12");
+        var second = new PairedBridge("001788fffe4d5e6f", "192.0.2.21", "Garden", "cd34");
+        storage.SaveBridges([first, second]);
+        storage.CurrentPlace = PlaceKey.Of(second.Id, "r1");
 
-        Assert.Equal("001788fffe1a2b3c", settings.Get("bridge.id"));
-        Assert.Equal("192.0.2.20", settings.Get("bridge.host"));
-        Assert.Equal("Upstairs", settings.Get("bridge.name"));
-        Assert.Equal("ab12", settings.Get("bridge.fingerprint"));
-        Assert.Equal("r1", settings.Get("target.group"));
-        Assert.Equal(new PairedBridge("001788fffe1a2b3c", "192.0.2.20", "Upstairs", "ab12"), storage.LoadBridge());
+        Assert.Equal("001788fffe1a2b3c,001788fffe4d5e6f", settings.Get("bridges"));
+        Assert.Equal("192.0.2.20", settings.Get("bridges.001788fffe1a2b3c.host"));
+        Assert.Equal("Upstairs", settings.Get("bridges.001788fffe1a2b3c.name"));
+        Assert.Equal("ab12", settings.Get("bridges.001788fffe1a2b3c.fingerprint"));
+        Assert.Equal("001788fffe4d5e6f/r1", settings.Get("target.place"));
+        // In the order they were paired.
+        Assert.Equal([first, second], new Storage(settings).LoadBridges());
 
-        storage.ClearBridge();
-        Assert.Null(storage.LoadBridge());
+        storage.SaveBridges([second]);
+        Assert.Equal([second], storage.LoadBridges());
+        Assert.Null(settings.Get("bridges.001788fffe1a2b3c.host"));
+        Assert.Null(settings.Get("bridges.001788fffe1a2b3c.fingerprint"));
+
+        storage.SaveBridges([]);
+        Assert.Empty(storage.LoadBridges());
+        Assert.Null(settings.Get("bridges.001788fffe4d5e6f.fingerprint"));
+    }
+
+    [Fact]
+    public void TheOneBridgeOfAnEarlierVersionBecomesTheFirstOfTheListWithItsPlace()
+    {
+        var settings = new MemorySettings();
+        settings.Set([
+            new("bridge.id", "001788fffe1a2b3c"), new("bridge.host", "192.0.2.20"), new("bridge.name", "Upstairs"),
+            new("bridge.fingerprint", "ab12"), new("target.group", "r1"),
+        ]);
+        var storage = new Storage(settings);
+
+        Assert.Equal([new PairedBridge("001788fffe1a2b3c", "192.0.2.20", "Upstairs", "ab12")], storage.LoadBridges());
+        Assert.Equal("001788fffe1a2b3c", storage.FormerBridgeId);
+        // The place that was chosen stays the current place: it is that place on this bridge.
+        Assert.Equal("001788fffe1a2b3c/r1", storage.CurrentPlace);
+        Assert.Null(settings.Get("bridge.id"));
         Assert.Null(settings.Get("bridge.fingerprint"));
-        Assert.Null(storage.SelectedGroupId);
+        Assert.Null(settings.Get("target.group"));
+    }
+
+    [Fact]
+    public void TheChosenPlaceOfAnEarlierVersionIsReadBeforeTheBridgesAre()
+    {
+        var settings = new MemorySettings();
+        settings.Set([
+            new("bridge.id", "001788fffe1a2b3c"), new("bridge.host", "192.0.2.20"),
+            new("bridge.fingerprint", "ab12"), new("target.group", "r1"),
+        ]);
+        Assert.Equal("001788fffe1a2b3c/r1", new Storage(settings).CurrentPlace);
     }
 
     [Fact]
@@ -48,7 +86,7 @@ public class StorageTests
     {
         var settings = new MemorySettings();
         settings.Set([new("bridge.id", "001788fffe1a2b3c"), new("bridge.host", "192.0.2.20")]);
-        Assert.Null(new Storage(settings).LoadBridge());
+        Assert.Empty(new Storage(settings).LoadBridges());
     }
 
     [Fact]

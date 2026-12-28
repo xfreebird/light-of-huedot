@@ -7,6 +7,9 @@ release. If the file cannot be read, the page stays as it is written.
 
 `python3 tools/site.py check` reads `downloads.json` and fails when it does not have the shape below.
 
+For a release the file is not written by hand: `python3 tools/downloads.py write <version> <build>` writes it
+from the packages in `dist/` (their sizes and SHA-256), and `notes` prints the text of the GitHub release.
+
 ## downloads.json
 
 ```json

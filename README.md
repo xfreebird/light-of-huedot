@@ -262,10 +262,11 @@ pick a file: it plays the sounds that iCloud brings from the other devices.
 - **The system's controls** (Control Centre, the Lock Screen, the Mac's Now Playing) show the show's name
   and where it plays, and can pause and stop it. Pausing there pauses the show in that place as well; its
   screen then says "Paused" and has "Carry on".
-- **In the background.** While a sound plays, iOS and visionOS keep the app running, so the lights carry
-  on with the screen locked (`UIBackgroundModes: audio`). A show without a sound pauses there, as before,
-  and so does one whose sound is turned down to nothing, or whose sound another app has taken over. A
-  phone call pauses the sound, and it comes back afterwards.
+- **In the background.** While a sound is heard, iOS and visionOS keep the app running, so the app goes
+  on playing the lights itself with the screen locked (`UIBackgroundModes: audio`). A show without a
+  sound, one whose sound is turned down to nothing, and one whose sound another app or a phone call has
+  taken, is carried on by the Hue Bridge instead (see "A show goes on without the app"). After a phone
+  call the sound comes back when the app is opened.
 - **Where it is kept.** The copies and what is kept about them (name, volume) are in
   `Application Support/<bundle id>/Sounds`, which no backup takes along. Nothing of it is in a show link
   or in the app's settings. Deleting a show deletes its sound.
@@ -310,6 +311,51 @@ behind `SoundFetcher` (`WebSoundFetcher`), so the tests replace both and none of
 a network. A link's sound is read by `ShowLink.sound(in:)` into a `CommunitySound`, and its tests read
 `spec/community-sound-vectors.json`.
 
+## A show goes on without the app (Apple apps)
+
+A show is sent from the device, light by light. An iPhone, an iPad, an Apple TV and a Vision Pro suspend
+an app soon after it leaves the screen, and a Mac app is gone when it quits or the Mac sleeps. So that
+the lights do not stop then, the Hue Bridge carries the show on by itself (`spec/on-the-bridge.md`): the
+show's colours drift across the lights at the show's pace. Its steps, flashes and beats, and its sound,
+are there only while the app plays; they come back when it does.
+
+- **The scene.** In each room or zone it has played in, the app keeps one scene named "Light of Huedot".
+  When a show starts, once its first changes have been sent, the app puts the show into that scene: its
+  colours as the scene's palette, its pace as the speed, and a mark of eleven letters and digits chosen
+  anew for every start. "All lights" has no scene of its own and uses those of the rooms. An assistant
+  linked to the Hue account, such as Alexa, may announce the scene once. Disconnecting the bridge in
+  Settings deletes the app's scenes; nothing else does. The built-in shows' colours and pace are in
+  `spec/bridge-shows.json`; a show from the editor gives the colours of its steps (nine at most) and a
+  pace from how long a step lasts.
+- **Handing over.** When the app cannot keep playing it recalls the scene, one request for each place and
+  one a second for the bridge, and from then on sends those lights nothing. That is: on iPhone, iPad and
+  Vision Pro when the app goes to the background or the device locks, unless a sound that is heard keeps
+  the app running; on Apple TV when the app leaves the screen; on a Mac when the app quits or the Mac
+  goes to sleep (quitting waits for it, three seconds and one more for each place, eight at most; sleep
+  is held for as long). A show you paused is not handed over, and Live Sound never is: it needs the
+  microphone. "All lights" is handed over as its rooms and is its rooms from then on.
+- **While the bridge has it** the place counts as playing. The app's screens, the Live Activity and the
+  watch say "On the bridge" where they would say Playing or Paused, and Stop works everywhere, also from
+  the Lock Screen and from Siri with the app closed: every light is written its colour and brightness
+  again, which is what ends the drift, and a light that was off before is switched off after that.
+- **Taking over.** When the app is on screen again (a Mac: when it starts or wakes) it asks the bridge
+  twice, for the scenes and for the lights, and decides for each place: if nobody touched it, the app
+  plays the show again from its beginning; if someone used the lights since, the show is over there, and
+  the lights that still drift are given what they had before the show without being switched on or off.
+  A bridge that does not answer is asked again, and the place stays "On the bridge" meanwhile.
+- **The switch** "Shows go on without the app" in Settings is on by default. Off, nothing is handed over
+  and no scene is made or written: a show pauses when the app leaves the screen, and quitting the Mac
+  app stops it and puts the lights back, as before. If a bridge refuses the show or does not answer as
+  the app leaves, the show pauses, and Settings says that the bridge could not carry it on.
+- **Demo mode** has no bridge: a show that was playing when the app was left plays again from its
+  beginning when the app is back.
+
+What the app handed over (place, show, mark, when it started, what the lights were before) is kept on the
+device, outside any backup, and is not synced. The pure parts, what the bridge is given for a show and
+the take-over decision, are in `ios/LightOfDot/Shows/OnTheBridge.swift` and are tested with the cases of
+`spec/on-the-bridge-vectors.json`, which `tools/on_the_bridge.py` writes; the scene is in
+`ios/LightOfDot/Hue/HueScenes.swift`.
+
 ## Siri, Shortcuts and the assistant (iOS and macOS)
 
 The iOS app offers its shows to Siri, Spotlight, the Shortcuts app and the Action button through App
@@ -325,8 +371,12 @@ set up; the phrases work once the app has been opened:
 | "Ask Light of Huedot" | Asks what you would like and hands it to the assistant (below) |
 | "Open Yoga in Light of Huedot" | Opens the show's screen without starting it |
 
-Shows made in the editor answer to their own names. Playing opens the app because a show is sent from the
-device and runs only while the app is on screen.
+Shows made in the editor answer to their own names. Playing opens the app where the system lets it,
+because only the app plays a show in full. Where it cannot open (the device is locked, the request came
+from a shortcut that runs by itself), from iOS 26 the show is put on the Hue Bridge, which carries it on
+from the first moment (see "A show goes on without the app"); Live Sound, demo mode and "Shows go on
+without the app" switched off ask you to open the app, and a show the bridge does not take is stopped
+again with its lights put back. Stop and "What is playing" also know a show the bridge carries.
 
 **Shortcuts.** The Shortcuts app has seven actions: Play Light Show, Stop Light Show, Set Light Show
 Brightness, Set Light Show Speed, Get Playing Light Show, Open Light Show and Ask for a Light Show. A show
@@ -356,7 +406,7 @@ macOS 14; newer systems add to them:
 | --- | --- |
 | iOS 17, macOS 14 | App Shortcuts, Siri phrases with show names, Shortcuts actions; the Live Activity (iOS), the menu bar item (macOS) |
 | iOS 18, macOS 15 | Shows listed in Spotlight |
-| iOS 26, macOS 26 | The assistant, on devices with Apple Intelligence; Play declares that it needs the app in front (`supportedModes`) |
+| iOS 26, macOS 26 | The assistant, on devices with Apple Intelligence; Play declares how it runs (`supportedModes`): in front on a Mac, in the background or in front on iOS, where it decides when it runs |
 | iOS 27.1 | Layouts that follow the fold of iPhone Duo |
 
 ## Assistants, shortcuts and links (Android)
@@ -381,10 +431,13 @@ macOS 14; newer systems add to them:
 
 **iOS: Live Activity.** Starting a show starts a Live Activity, on the Lock Screen and in the Dynamic
 Island: the show's name and colours, where it plays, and a Stop button that works without opening the app.
-A show pauses when the app leaves the screen, and the Live Activity then says "Paused. Open the app to
-carry on." A show with a sound is the exception: for as long as its sound plays the app keeps running,
-and every show that plays carries on with the screen locked (see "A sound for a show"). It ends when the
-last show stops. With shows in several places there is still one Live
+When the app leaves the screen the Hue Bridge carries the show on, and the Live Activity then says where
+with "On the bridge" ("Kitchen · On the bridge"), its clock running on; that is written before the app
+is suspended. Its Stop button stops a carried show too. A show the bridge does not carry (Live Sound, or
+with "Shows go on without the app" off) pauses, and the Live Activity says "Paused. Open the app to carry
+on." While the sound of a show is heard the app keeps running and plays every show itself with the
+screen locked (see "A sound for a show"). An activity that outlived the app is kept and brought up to
+date at the next start. It ends when the last show stops. With shows in several places there is still one Live
 Activity: the Lock Screen lists up to three places, the ones started last, each with its own Stop button,
 under "Playing in 2 places" and "Stop all"; the Dynamic Island, which has room for one, shows the place
 started last with the number of the others ("Kitchen +1") and a button that stops all. A tap on a place
@@ -395,7 +448,9 @@ there, also after the window is closed. For as long as a show plays, the menu ba
 show's name, where it plays, Stop Show and Open Light of Huedot. With shows in several places it lists
 each with "Stop in Kitchen", and has Stop All Shows. Stop Show is in the Show menu as well (⌘.), where it
 stops everything that plays. Closing the window quits the app only when nothing is playing. Quitting in
-the middle of a show stops every show first and waits until the lights have been put back. While a show plays the app asks the system not to
+the middle of a show hands the shows over to the Hue Bridge and waits for that; a show the bridge does not
+take, and every show when "Shows go on without the app" is off, is stopped first and its lights are put
+back. Sleep hands over as well, and the app takes the shows over when it starts and when the Mac wakes. While a show plays the app asks the system not to
 slow it down; with "Keep this Mac awake during shows" on, the Mac and its display stay awake too.
 
 **Android: ongoing notification.** A show keeps playing when you leave the app or the device locks. It runs
@@ -489,8 +544,9 @@ would be left out of it. The rules are in `ios/LightOfDot/UI/Layout.swift`, with
 
 ## Things to know
 
-- Shows are sent from the device. On iOS a show runs while the app is on screen and pauses when the app
-  goes to the background, unless it has a sound, which keeps the app running. On Android it carries on in the background for as long as its notification is
+- Shows are sent from the device. On iOS the app plays a show while it is on screen; when it goes to the
+  background the Hue Bridge carries the show's colours on (see "A show goes on without the app"), unless
+  a sound that is heard keeps the app running. On Android it carries on in the background for as long as its notification is
   showing, and on a Mac for as long as the app runs (see "While a show plays"). The screen is kept awake
   during a show unless you switch that off.
 - With many lights a show moves more slowly, because each light gets its turn within the bridge's rate
@@ -571,6 +627,8 @@ taken without a hand on the device. They work the same way in the Mac app and th
 | `-autoplay YES` | The show is playing when the app is up, in the current place. Live Sound is left out, because it would ask for the microphone. |
 | `-place room\|kitchen\|bedroom` | Which of demo mode's three places is the current one. Without it, the demo room. |
 | `-playing kitchen=campfire,bedroom=ocean` | Shows that play in demo places when the app is up, started in the order given, before `-autoplay`. Live Sound is left out here too. |
+| `-carried kitchen=campfire` | Demo places that are shown as carried on by the Hue Bridge ("On the bridge"), in the same form as `-playing`. Demo mode has no bridge that could, so this stands in for one, for that run only. |
+| `-refused YES` | Settings as it is after a bridge could not carry a show on. |
 | `-sound <path>\|tone\|none` | Gives the show of `-show` the audio file at that path as its sound, as if it had been picked. `tone` is a short tone the app makes itself, for where no file can be reached; `none` takes the show's sound away. With `-autoplay YES` the sound is heard. |
 | `-linksound <path>\|offline\|none` | Stands in for the website, which no start argument ever asks. With `-screen import` the show on offer comes with the audio file at that path as its sound. With `-screen show` the show of `-show` is as if it had just been added with it: a file that is there becomes its sound, and `offline` leaves "Try again" and "Leave it" on its screen. `none` takes such an offer away. |
 | `-soundcloud ok\|full\|large` | Stands in for your iCloud database, in memory: it takes every sound, has no room for any, or takes none for being too large. For the texts of Settings and of a show's sound without an iCloud account. |
@@ -651,7 +709,8 @@ screen. Several places can play at once, as on iPhone (see "Several places at on
 in the menu and start a show there. The button at the top of the grid that leads to the show that plays
 becomes a menu then, "Playing in 2 places", with each place's show, a way to stop each, and Stop all. The
 Apple TV stays awake for as long as a show plays; left alone it would start its screen saver and then
-sleep. A show pauses when the app leaves the screen, as on iOS.
+sleep. When the app leaves the screen the Hue Bridge carries the shows on, and the app takes them over
+when it is back, as on iOS; Settings has the switch for it.
 
 What it does not have:
 
@@ -693,7 +752,8 @@ Debug builds read launch arguments, for pictures and tests: `-demo YES`, `-appea
 `-screen home|show|settings`, `-show <id>`, `-autoplay YES`, `-place room|kitchen|bedroom` and
 `-playing kitchen=campfire,bedroom=ocean` (as on iOS), `-sampleshow YES` (one show as if it had arrived
 through iCloud), `-sound tone|<path>|none` (gives the show of `-show` a sound as if iCloud had brought it,
-or takes it away) and `-storeshots YES` (the screens as they are with a bridge, without the words "demo
+or takes it away), `-carried kitchen=campfire` and `-refused YES` (a place shown as carried on by the Hue
+Bridge, and Settings after a bridge could not, as on iOS) and `-storeshots YES` (the screens as they are with a bridge, without the words "demo
 mode", and with the demo places named Living room, Kitchen and Bedroom). Never start the app without `-demo YES` on a network where the bridge must be left alone:
 the first screen looks for it.
 
@@ -702,8 +762,8 @@ the first screen looks for it.
 The Apple Watch app is the `LightOfDotWatch` target (watchOS 10 or later). It is a remote for the shows the
 iPhone app plays, and it travels inside the iOS app: the `LightOfDot` scheme builds it and puts it there.
 
-It is a remote because a show runs on the iPhone only while the app is on screen, and a watch app is
-suspended minutes after the wrist goes down. So the watch does not talk to the bridge. It talks to the
+It is a remote because a show is played by the iPhone app, and a watch app is suspended minutes after
+the wrist goes down. So the watch does not talk to the bridge. It talks to the
 iPhone app, over WatchConnectivity:
 
 - the iPhone app tells the watch which shows there are (the built-in ones and your own, with their
@@ -712,14 +772,21 @@ iPhone app, over WatchConnectivity:
   that plays has Stop, brightness on the Digital Crown, and slower and faster;
 - with shows in several places the list starts with a row for each place, the one started last on top,
   and "Stop all". A row opens that place's show, where Stop ends that place only;
+- a place whose show the Hue Bridge carries on says "On the bridge" where it would say Playing or Paused,
+  and its screen says that the bridge is carrying the show;
 - when a show cannot be started, the first row of the list says why: the iPhone is not reachable, the
-  iPhone app is not on screen ("Open Light of Huedot on your iPhone"), or no bridge is connected.
+  iPhone app is off screen and the bridge could not carry the show from the start ("Open Light of
+  Huedot on your iPhone": demo mode, or "Shows go on without the app" is off), or no bridge is connected.
 
 What the watch sends is a request, and the iPhone app checks each one
-(`ios/LightOfDot/Watch/WatchLink.swift`). A show is started only while the iPhone app is on screen, with a
-bridge or in demo mode, so nothing ever starts to play because a message arrived in the background. A show
-the app does not have is refused, and brightness and speed are brought into range. Stop always works: with
-a place it stops that place, without one it stops every show. The form of the messages is one file
+(`ios/LightOfDot/Watch/WatchLink.swift`). With the iPhone app on screen a show starts there, with a
+bridge or in demo mode. With it off screen a show is started only if the Hue Bridge can carry it on from
+the first moment: it is put into the room's scene and handed over before the answer goes out, so nothing
+is ever left waiting for the app because a message arrived in the background (Live Sound, demo mode and
+the switch off are refused, and a show the bridge does not take is stopped again). A show the app does not have is refused, and brightness and speed are
+brought into range; while the bridge carries a show they are kept for when the app plays again. Stop
+always works, also for a show the bridge carries: with a place it stops that place, without one it stops
+every show, and off screen the lights are put back before the answer goes out. The form of the messages is one file
 compiled into both apps, `ios/Shared/WatchMessage.swift`; a watch app and an iPhone app from before
 several places could play still understand each other, for the one show they know.
 
@@ -763,8 +830,8 @@ and the assistant.
 - **Looking at a button lights it up**, the app's own buttons and cards included.
 - **Left out, because visionOS has no such thing:** the Live Activity, and with it the widget extension,
   which holds nothing else; and the setting that keeps the screen awake (the displays are on for as long
-  as the device is worn). A show pauses when the window is closed or the device is taken off, and Settings
-  says so.
+  as the device is worn). When the window is closed or the device is taken off the Hue Bridge carries
+  the show on, as on iPhone, and Settings says so.
 - **A show's sound** is there as on iPhone, and keeps the app and its shows running when the window is
   closed, for as long as it plays. There is no AirPlay button: visionOS has none for apps, and the
   speakers are chosen in Control Centre.

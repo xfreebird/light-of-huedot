@@ -321,6 +321,8 @@
     <string name="show_sound_missing_own">Your file for this show is missing, so the show plays without a sound. Choose the file again, or go back to the sound that came with the app.</string>
     <!-- Under a show's sound while Play sounds with shows is off in Settings. -->
     <string name="show_sound_all_off">Sounds are switched off in Settings, so the show plays without its sound.</string>
+    <!-- In the system's list of the app's keyboard shortcuts, beside Control and Return. -->
+    <string name="keys_play_or_stop">Play or stop the show on screen</string>
     <!-- The name of a built-in show. -->
     <string name="catalog_aurora_name">Aurora</string>
     <string name="catalog_aurora_tagline">Slow northern lights</string>

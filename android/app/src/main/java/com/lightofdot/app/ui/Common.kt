@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -101,7 +100,8 @@ fun ScreenHeader(
         modifier = modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onBack) {
+        // The first control of a screen: the keyboard is on it when the screen opens.
+        IconButton(onClick = onBack, modifier = Modifier.takesFocusWhenOpened()) {
             Icon(painter = painterResource(R.drawable.ic_back), contentDescription = L10n.commonBack, tint = DotColors.Text)
         }
         Text(
@@ -141,7 +141,8 @@ fun DotSlider(
     Slider(
         state = state,
         onValueChange = onValueChange,
-        modifier = modifier,
+        // The arrow keys move it, and the edge says that the keyboard is on it.
+        modifier = modifier.focusEdge(RoundedCornerShape(14.dp)),
         onValueChangeFinished = onValueChangeFinished,
         colors = colors,
         // No dot at the end of the track and none for the stops: the bar and the thumb say it all.

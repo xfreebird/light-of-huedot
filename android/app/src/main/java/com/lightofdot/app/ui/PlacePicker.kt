@@ -48,6 +48,7 @@ fun PlaceChip(vm: AppViewModel, onChoose: () -> Unit, modifier: Modifier = Modif
         modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(DotColors.Surface)
+            .focusEdge(RoundedCornerShape(50))
             .clickable(
                 enabled = canChoose,
                 onClickLabel = L10n.homeChoosePlaceHint,
@@ -102,7 +103,8 @@ fun PlaceSheet(vm: AppViewModel, onDismiss: () -> Unit) {
             isAppearanceLightNavigationBars = lightBars,
         ),
     ) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        // The sheet's window closes on Back by itself, and on Escape because of this.
+        Column(Modifier.fillMaxWidth().escapeCloses(onDismiss).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Text(
                 text = L10n.homePlacePickerTitle,
                 style = MaterialTheme.typography.titleMedium,
@@ -154,6 +156,7 @@ private fun PlaceRow(vm: AppViewModel, place: HueGroup, several: Boolean, select
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .focusEdge(RoundedCornerShape(14.dp))
             .clickable(
                 role = Role.Button,
                 onClick = {

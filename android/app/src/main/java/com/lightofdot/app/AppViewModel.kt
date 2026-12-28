@@ -21,6 +21,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.lightofdot.app.assistant.ShowShortcuts
 import com.lightofdot.app.core.Appearance
+import com.lightofdot.app.core.OnScreen
+import com.lightofdot.app.core.Shortcut
+import com.lightofdot.app.core.ShortcutRules
 import com.lightofdot.app.data.BridgeKeys
 import com.lightofdot.app.data.KnownBridge
 import com.lightofdot.app.data.SecretStore
@@ -713,6 +716,43 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
             PlaceFound.None -> notice = L10n.intentErrorUnknownPlace
         }
         return false
+    }
+
+    /** The screens that are open, as a shortcut sees them. */
+    private fun onScreen(): List<OnScreen> = stack.map {
+        when (it) {
+            is Screen.Editor -> OnScreen.EDITOR
+            Screen.Settings -> OnScreen.SETTINGS
+            Screen.Pairing, Screen.AddBridge -> OnScreen.BRIDGE
+            is Screen.Show -> OnScreen.SHOWS
+        }
+    }
+
+    /**
+     * Does what a keyboard shortcut stands for (spec/keyboard.md), where the app is now. Returns whether it
+     * did anything. Before a bridge is paired there are no shows, and no shortcut does anything.
+     */
+    fun press(shortcut: Shortcut): Boolean {
+        if (phase != Phase.READY) return false
+        return when (shortcut) {
+            Shortcut.SETTINGS -> ShortcutRules.opensSettings(onScreen()).also { if (it) open(Screen.Settings) }
+            Shortcut.NEW_SHOW -> ShortcutRules.startsNewShow(onScreen()).also { if (it) openEditor(null) }
+            Shortcut.PLAY_OR_STOP -> {
+                val showId = (stack.lastOrNull() as? Screen.Show)?.showId ?: return false
+                val here = currentPlace?.key
+                when {
+                    // It plays here, by the app or carried on by the bridge: the shortcut is Stop.
+                    sessionHere?.config?.id == showId || carriedIn(here)?.showId == showId -> stopShow()
+                    // As if Play had been pressed: the show's screen takes it up and asks what Play asks.
+                    targetCount > 0 && !starting -> {
+                        playRequest = PlayRequest(showId)
+                        true
+                    }
+                    else -> false
+                }
+            }
+            Shortcut.STOP_ALL -> (sessions.isNotEmpty() || carried.isNotEmpty()).also { if (it) stopAll() }
+        }
     }
 
     /** Leaves the top screen. Returns false when there was nothing to leave. */

@@ -445,6 +445,11 @@
     "show.sound.back_to_own": {"en": "Go back to the sound that came with the app", "note": "Button on a built-in show's screen, while a file of the person's own is its sound. It deletes that copy.", "only": "android"},
     "show.sound.missing_own": {"en": "Your file for this show is missing, so the show plays without a sound. Choose the file again, or go back to the sound that came with the app.", "note": "On a built-in show's screen: the file the person picked for it is gone, as after a restore. For a show of the person's own, show.sound.missing stands there.", "only": "android"},
     "show.sound.all_off": {"en": "Sounds are switched off in Settings, so the show plays without its sound.", "note": "Under a show's sound while Play sounds with shows is off in Settings.", "only": "android"},
+    "keys.play_or_stop": {
+      "en": "Play or stop the show on screen",
+      "note": "In the system's list of the app's keyboard shortcuts, beside Control and Return.",
+      "only": "android"
+    },
     "settings.background_note_vision": {"en": "Shows are sent from this device, so they run while Light of Huedot is open and pause when its window is closed or the device is taken off. A show with a sound carries on for as long as its sound plays.", "note": "Settings, under the switches for shows, in the app for Apple Vision Pro. It stands where the iPhone app talks of the Lock Screen.", "only": "ios"},
 
     "connect.none_found_help_windows": {"en": "Check that this PC is on the same network as the bridge and that the bridge is switched on, then search again. You can also type the bridge's IP address.", "only": "windows"},

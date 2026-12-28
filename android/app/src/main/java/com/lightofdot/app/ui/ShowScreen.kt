@@ -28,16 +28,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -242,7 +237,7 @@ private fun ShowHeader(vm: AppViewModel, config: ShowConfig) {
                         tint = DotColors.Accent,
                     )
                 }
-                TextButton(onClick = { vm.openEditor(config.id) }) {
+                TextButton(onClick = { vm.openEditor(config.id) }, modifier = Modifier.keepsFocus("edit")) {
                     Icon(
                         painter = painterResource(R.drawable.ic_edit),
                         contentDescription = null,

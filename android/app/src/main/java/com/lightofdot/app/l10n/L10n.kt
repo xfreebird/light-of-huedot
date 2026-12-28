@@ -469,6 +469,8 @@ object L10n {
     val showSoundMissingOwn: String get() = text(R.string.show_sound_missing_own, "Your file for this show is missing, so the show plays without a sound. Choose the file again, or go back to the sound that came with the app.")
     /** Sounds are switched off in Settings, so the show plays without its sound. */
     val showSoundAllOff: String get() = text(R.string.show_sound_all_off, "Sounds are switched off in Settings, so the show plays without its sound.")
+    /** Play or stop the show on screen */
+    val keysPlayOrStop: String get() = text(R.string.keys_play_or_stop, "Play or stop the show on screen")
     /** Aurora */
     val catalogAuroraName: String get() = text(R.string.catalog_aurora_name, "Aurora")
     /** Slow northern lights */

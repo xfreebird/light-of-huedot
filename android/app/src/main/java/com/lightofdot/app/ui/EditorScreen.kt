@@ -26,12 +26,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -465,6 +462,7 @@ private fun StepBlock(step: TimelineStep, label: String, selected: Boolean, play
     Column(
         modifier = Modifier
             .width(width)
+            .focusEdge(shape)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .semantics { contentDescription = label },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -492,6 +490,7 @@ private fun AddStepBlock(enabled: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .width(56.dp)
             .alpha(if (enabled) 1f else 0.4f)
+            .focusEdge(shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .clearAndSetSemantics { contentDescription = L10n.editorAddStep },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -535,6 +534,7 @@ private fun StepAction(icon: Int, label: String, enabled: Boolean, onClick: () -
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
+            .focusEdge(RoundedCornerShape(12.dp))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .alpha(if (enabled) 1f else 0.4f)
             .heightIn(min = 56.dp)
@@ -640,6 +640,7 @@ private fun ColoursPanel(
                 Box(
                     modifier = Modifier
                         .size(48.dp)
+                        .focusEdge(CircleShape)
                         .selectable(selected = chosen, role = Role.RadioButton, onClick = { onSelect(index) })
                         .semantics { contentDescription = L10n.editorColourOf(index + 1, step.colors.size) },
                     contentAlignment = Alignment.Center,
@@ -697,6 +698,7 @@ private fun ColourEditor(color: StepColor, number: Int, onChange: (StepColor) ->
                         modifier = Modifier
                             .size(48.dp)
                             .clip(CircleShape)
+                            .focusEdge(CircleShape)
                             .clickable(
                                 role = Role.Button,
                                 onClick = {

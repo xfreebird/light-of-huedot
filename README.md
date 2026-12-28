@@ -749,6 +749,11 @@ On an emulator:
   be seen without them (see "Several bridges" below). It lasts for that run of the app, and a device that
   is paired with a bridge ignores it.
 
+**A tile under a pointer.** With a mouse, a trackpad or a pen that hovers (a tablet, a Chromebook, a
+desktop window), a show's tile on the home screen rises a little and lights up, and sinks while it is
+pressed. The rule is `spec/tiles.md`, and `ui/TileLook.kt` is what it comes to. A finger changes nothing,
+keyboard focus shows the same lighter edge, and with "Remove animations" on only the edge changes.
+
 **Several places at once.** A show plays in a place: a room, a zone or the whole home. More than one place
 can play at the same time, each with its own show; the rules are in `spec/rooms.md`. This is how the
 Android app looks with them:

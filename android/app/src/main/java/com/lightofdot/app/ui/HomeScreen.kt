@@ -1,8 +1,16 @@
 package com.lightofdot.app.ui
 
+import androidx.compose.animation.core.EaseOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,11 +44,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -50,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.lightofdot.app.AppViewModel
 import com.lightofdot.app.R
 import com.lightofdot.app.Screen
@@ -229,16 +241,45 @@ private fun ErrorBanner(
     }
 }
 
+/**
+ * A show's tile. Under a mouse, a trackpad or a pen that hovers it rises a little and lights up, and it
+ * sinks while it is pressed there (spec/tiles.md, [TileLook]); a finger changes nothing about it. Hovering
+ * starts nothing.
+ */
 @Composable
 private fun ShowCard(show: ShowConfig, playing: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(20.dp)
+    val interactions = remember { MutableInteractionSource() }
+    val hovered by interactions.collectIsHoveredAsState()
+    val pressed by interactions.collectIsPressedAsState()
+    val focused by interactions.collectIsFocusedAsState()
+    val look = TileLook.of(hovered, pressed, focused, animations = rememberAnimationsEnabled())
+    val change = tween<Float>(TileLook.CHANGE_MS, easing = EaseOut)
+    val scale by animateFloatAsState(look.scale, change, label = "tile size")
+    val light by animateFloatAsState(if (look.lit) TileLook.EDGE_MIX else 0f, change, label = "tile edge")
+    val lift by animateFloatAsState(if (look.raised) 1f else 0f, change, label = "tile shadow")
+    val edge = lerp(if (playing) DotColors.Accent else DotColors.Outline, DotColors.Text, light)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
+            // A tile that has grown lies over its neighbours.
+            .zIndex(if (look.scale > 1f || look.raised) 1f else 0f)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                shadowElevation = RAISED_SHADOW.toPx() * lift
+                this.shape = shape
+                clip = true
+            }
             .background(DotColors.Surface)
-            .border(1.5.dp, if (playing) DotColors.Accent else DotColors.Outline, shape)
-            .clickable(onClickLabel = L10n.homeOpenShow(show.name), role = Role.Button, onClick = onClick),
+            .border(1.5.dp, edge, shape)
+            .clickable(
+                interactionSource = interactions,
+                indication = LocalIndication.current,
+                onClickLabel = L10n.homeOpenShow(show.name),
+                role = Role.Button,
+                onClick = onClick,
+            ),
     ) {
         // The card's own clip rounds the picture's top corners.
         ShowIllustration(show = show, modifier = Modifier.fillMaxWidth())
@@ -250,6 +291,9 @@ private fun ShowCard(show: ShowConfig, playing: Boolean, onClick: () -> Unit) {
         )
     }
 }
+
+/** How deep the shadow of a tile under a pointer is. A tile at rest has none. */
+private val RAISED_SHADOW = 14.dp
 
 /** The name and a two-line second line, the same height on every card so the grid stays even. */
 @Composable

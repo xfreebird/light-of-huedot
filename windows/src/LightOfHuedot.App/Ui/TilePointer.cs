@@ -1,4 +1,5 @@
 using System.Numerics;
+using LightOfHuedot.App.Platform;
 using LightOfHuedot.Core;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
@@ -50,6 +51,19 @@ internal static class TilePointer
         Storyboard? fading = null;
 
         void Show()
+        {
+            try
+            {
+                Change();
+            }
+            catch (Exception error)
+            {
+                // A tile that cannot rise still opens its show.
+                AppLog.Write(error);
+            }
+        }
+
+        void Change()
         {
             var look = TileLook.Of(hovered, tile.IsPressed, tile.FocusState == FocusState.Keyboard, Animations.Enabled);
             if (look == shown) return;

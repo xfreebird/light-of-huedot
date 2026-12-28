@@ -1,3 +1,4 @@
+using LightOfHuedot.App.Platform;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -40,18 +41,26 @@ internal sealed class FocusKeeper
         _busy = busy;
         FocusManager.GotFocus += (_, got) =>
         {
-            if (got.NewFocusedElement is not Control control || !Under(control, _host)) return;
-            // The focus did not walk here: the control that had it went away under it. Its place is still the one to keep.
-            if (_held is not null && !ReferenceEquals(_held, control) && !Usable(_held))
+            try
             {
+                if (got.NewFocusedElement is not Control control || !Under(control, _host)) return;
+                // The focus did not walk here: the control that had it went away under it. Its place is still the one to keep.
+                if (_held is not null && !ReferenceEquals(_held, control) && !Usable(_held))
+                {
+                    _held = control;
+                    _displaced = true;
+                    Look();
+                    return;
+                }
                 _held = control;
-                _displaced = true;
-                Look();
-                return;
+                _last = MarkOf(control);
+                _displaced = false;
             }
-            _held = control;
-            _last = MarkOf(control);
-            _displaced = false;
+            catch (Exception error)
+            {
+                // Keeping the focus is a help; it must never be what stops the app.
+                AppLog.Write(error);
+            }
         };
         FocusManager.LostFocus += (_, _) => Look();
         // The first screen is built before the window is on screen: it gets the focus when it is.
@@ -92,6 +101,18 @@ internal sealed class FocusKeeper
     private void Mend()
     {
         _waiting = false;
+        try
+        {
+            GiveBack();
+        }
+        catch (Exception error)
+        {
+            AppLog.Write(error);
+        }
+    }
+
+    private void GiveBack()
+    {
         if (_busy() || _host.XamlRoot is not { } root) return;
         // A flyout or a dialog has the focus by right, and gives it back itself when it closes.
         foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(root))

@@ -203,9 +203,16 @@ internal sealed class Shell
     private bool SomethingOpen()
     {
         if (_root.XamlRoot is not { } xamlRoot) return false;
-        foreach (var popup in Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(xamlRoot))
+        try
         {
-            if (popup.Child is not ToolTip) return true;
+            foreach (var popup in Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(xamlRoot))
+            {
+                if (popup.Child is not ToolTip) return true;
+            }
+        }
+        catch (Exception error)
+        {
+            AppLog.Write(error);
         }
         return false;
     }

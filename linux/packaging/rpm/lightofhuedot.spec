@@ -57,6 +57,8 @@ cp -a %{huedot_stage}/. %{buildroot}/
 %endif
 
 %files
+# The folder as well as the file in it, so that nothing is left when the package is removed.
+%dir %{_datadir}/licenses/%{name}
 %license %{_datadir}/licenses/%{name}/LICENSE
 %{_bindir}/lightofhuedot
 %{_datadir}/applications/%{app_id}.desktop

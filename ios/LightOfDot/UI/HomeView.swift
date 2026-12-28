@@ -5,8 +5,42 @@ import SwiftUI
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @State private var space = ScreenSpace()
+    /// The tile the keyboard's focus is on, by the id of its show; "new" and "link" for the two tiles
+    /// that lead to a show.
+    @FocusState private var focusedTile: String?
 
     private var width: CGFloat { space.size.width }
+    private var sidePadding: CGFloat { Layout.isWide(width) ? Layout.paneSpacing : 20 }
+
+    private static let newTile = "new"
+    private static let linkTile = "link"
+
+    /// The tiles of the two grids in the order they are read.
+    private var builtInTiles: [String] { ShowCatalog.all.map(\.id) }
+    private var ownTiles: [String] { model.customShows.map(\.config.id) + [Self.newTile, Self.linkTile] }
+
+    /// The tile an arrow key leads to from `id`. Below the last row of the built-in shows are the
+    /// person's own, and above the first row of those the built-in ones.
+    private func tile(from id: String, _ direction: GridKeys.Direction) -> String? {
+        let columns = GridKeys.columns(in: width - 2 * sidePadding, minimum: Layout.cardMinimum(for: width), spacing: 14)
+        let builtIn = builtInTiles
+        let own = ownTiles
+        if let index = builtIn.firstIndex(of: id) {
+            if let next = GridKeys.index(from: index, direction, count: builtIn.count, columns: columns) {
+                return builtIn[next]
+            }
+            return direction == .down ? own[min(index % columns, own.count - 1)] : nil
+        }
+        guard let index = own.firstIndex(of: id) else { return nil }
+        if let next = GridKeys.index(from: index, direction, count: own.count, columns: columns) {
+            return own[next]
+        }
+        guard direction == .up, !builtIn.isEmpty else { return nil }
+        // Straight up: the tile of the same column in the last row that has one.
+        let lastRow = (builtIn.count - 1) / columns
+        let above = lastRow * columns + index % columns
+        return builtIn[above < builtIn.count ? above : above - columns >= 0 ? above - columns : builtIn.count - 1]
+    }
 
     /// As many columns as fit: two on a phone, up to six on a large iPad.
     private var columns: [GridItem] {
@@ -33,7 +67,7 @@ struct HomeView: View {
                 .tileGrid()
                 ownShows
             }
-            .padding(.horizontal, Layout.isWide(width) ? Layout.paneSpacing : 20)
+            .padding(.horizontal, sidePadding)
             #if os(macOS)
             // Room under the window's bar, where iOS has the heading.
             .padding(.top, 16)
@@ -88,6 +122,10 @@ struct HomeView: View {
         #if DEBUG
         .environment(\.tileIsPictured, Tile.picturedUnderPointer == config.id)
         #endif
+        .tileKeys(config.id, focus: $focusedTile, to: { tile(from: config.id, $0) }) {
+            model.path.append(.show(config.id))
+        }
+        .accessibilityIdentifier("show-\(config.id)")
     }
 
     private var ownShows: some View {
@@ -109,6 +147,10 @@ struct HomeView: View {
                     ActionCard(systemImage: "plus", title: L10n.homeNewShow, hint: L10n.homeNewShowHint)
                 }
                 .tileButton()
+                .tileKeys(Self.newTile, focus: $focusedTile, to: { tile(from: Self.newTile, $0) }) {
+                    model.path.append(.editor(nil))
+                }
+                .accessibilityIdentifier("new-show")
                 // A show someone shared comes in here.
                 Button {
                     model.linkEntry = .paste
@@ -116,6 +158,9 @@ struct HomeView: View {
                     ActionCard(systemImage: "link", title: L10n.importAction, hint: L10n.importPrompt)
                 }
                 .tileButton()
+                .tileKeys(Self.linkTile, focus: $focusedTile, to: { tile(from: Self.linkTile, $0) }) {
+                    model.linkEntry = .paste
+                }
             }
             .tileGrid()
         }

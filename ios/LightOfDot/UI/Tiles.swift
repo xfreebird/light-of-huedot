@@ -91,6 +91,21 @@ extension View {
         #endif
     }
 
+    /// A tile with a keyboard (spec/keyboard.md): the focus can be on it, the arrow keys lead from it to
+    /// the tile beside, above or below, and Return or Space presses it. On a Mac a tile is a button and
+    /// has the focus as buttons do; on an iPad or an iPhone a button takes the keyboard's focus only with
+    /// Full Keyboard Access, so there the tile takes it in its own right.
+    func tileKeys(
+        _ id: String, focus: FocusState<String?>.Binding, to neighbour: @escaping (GridKeys.Direction) -> String?,
+        press: @escaping () -> Void
+    ) -> some View {
+        #if os(visionOS)
+        self
+        #else
+        modifier(TileKeys(id: id, focus: focus, neighbour: neighbour, press: press))
+        #endif
+    }
+
     /// What is behind a row of a list that is pressed. On a Mac the row is quietly marked while the
     /// pointer is over it, as the rows of a menu are. Elsewhere the system answers a pointer itself, or
     /// there is none.
@@ -151,6 +166,48 @@ private struct RowHover: ViewModifier {
         content
             .listRowBackground(isHovered ? Theme.surfaceRaised : Theme.surface)
             .onHover { isHovered = $0 }
+    }
+}
+#endif
+
+#if !os(visionOS)
+private struct TileKeys: ViewModifier {
+    let id: String
+    let focus: FocusState<String?>.Binding
+    let neighbour: (GridKeys.Direction) -> String?
+    let press: () -> Void
+
+    func body(content: Content) -> some View {
+        focusable(content)
+            .focused(focus, equals: id)
+            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { key in
+                let direction: GridKeys.Direction =
+                    switch key.key {
+                    case .leftArrow: .left
+                    case .rightArrow: .right
+                    case .upArrow: .up
+                    default: .down
+                    }
+                // At the edge of the grid the key is left to the system, which scrolls the page with it.
+                guard let next = neighbour(direction) else { return .ignored }
+                focus.wrappedValue = next
+                return .handled
+            }
+            .onKeyPress(keys: [.return, .space]) { _ in
+                press()
+                return .handled
+            }
+    }
+
+    @ViewBuilder
+    private func focusable(_ content: Content) -> some View {
+        #if os(macOS)
+        content
+        #else
+        content
+            .focusable()
+            .contentShape(.focusEffect, RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
+        #endif
     }
 }
 #endif

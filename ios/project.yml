@@ -339,6 +339,20 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.xfreebird.lightofhuedot.uitests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: LightOfDotTV
+  # Goes through the iOS app with a hardware keyboard alone, in demo mode (spec/keyboard.md).
+  LightOfDotKeyboardUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - LightOfDotKeyboardUITests
+    dependencies:
+      - target: LightOfDot
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.xfreebird.lightofhuedot.keyboarduitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: LightOfDot
   # The Apple Watch app: a remote for the show the iPhone app plays. It never talks to the bridge; it
   # talks to the iPhone app, and shares with it only the texts and the form of their messages.
   LightOfDotWatch:
@@ -537,6 +551,18 @@ schemes:
       config: Debug
       targets:
         - LightOfDotTVUITests
+  # The iOS app with a hardware keyboard alone, on an iPhone or iPad simulator. Run when asked for.
+  LightOfDotKeyboardUITests:
+    build:
+      targets:
+        LightOfDot: all
+        LightOfDotKeyboardUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - LightOfDotKeyboardUITests
   # Builds the watch app alone, for a watch simulator. The iOS scheme builds it too and puts it inside the iOS app.
   LightOfDotWatch:
     build:

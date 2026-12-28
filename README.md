@@ -523,6 +523,43 @@ To start an app in one appearance without touching the setting: the launch argum
 follow the in-app choice, and from Android 12 on the start-up splash does too. On Android 8 to 11 the
 splash follows the device, because those versions draw it before the app has run.
 
+## With a keyboard alone (iOS and macOS)
+
+`spec/keyboard.md` says what must hold. What the Apple apps do for it:
+
+| Keys | What | Where it is found |
+| --- | --- | --- |
+| Command-, | Settings | The app's menu |
+| Command-N | A new show of one's own | File |
+| Command-Return | Play the show on screen, or stop it if it plays in the current place | Show |
+| Command-. | Stop every show | Show |
+| Command-[ | Back one screen | View |
+
+Command-F is left out: no screen has a search field. On a Mac the commands are in the menus; on an iPad
+with a keyboard they are in the list that holding Command shows and in its menu bar; on an iPhone with a
+keyboard the keys work without being shown anywhere. A command that cannot be used now is greyed and does
+nothing: nothing leaves the editor behind with changes in it, for one (`ios/LightOfDot/UI/Keyboard.swift`,
+with tests of when each can be used).
+
+- **The tiles of the home screen** take the focus, the arrow keys move it to the tile beside, above or
+  below (from the last row of the built-in shows down to your own and back up), and Return or Space opens
+  the tile. At the edge of the grid an arrow key is left to the system, which scrolls with it. The tile
+  that has the focus shows the lighter edge it has under a pointer on a Mac, and the system's focus mark
+  on an iPad or iPhone.
+- **On a Mac** Tab stops at buttons, switches and sliders only with "Keyboard navigation" on in System
+  Settings, which is off until someone turns it on. Within this app it counts as on unless you chose
+  otherwise: the app registers it as a default, and a choice made in System Settings comes before that.
+- **On an iPad or iPhone** the system gives the keyboard's focus to what an app marks for it and to text
+  fields; the tiles are marked. Every other button, switch and slider is reached with the system's Full
+  Keyboard Access (Settings, Accessibility, Keyboards), which is what iOS has for using everything with a
+  keyboard, or with the shortcuts above.
+- **Escape** closes a sheet or a dialog, and in a dialog that asks before deleting it is Cancel.
+- **Moving a step** of a show of your own earlier or later is done with the two buttons of the step, not
+  by dragging, so it works with keys as it is.
+
+`ios/LightOfDotKeyboardUITests/` drives the iOS app with keys only, in demo mode, on an iPhone or iPad
+simulator (scheme `LightOfDotKeyboardUITests`, run when asked for).
+
 ## Screen sizes
 
 The layouts go by the size of the app's window, never by the kind of device, so a tablet in split screen,

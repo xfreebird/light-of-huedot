@@ -130,35 +130,4 @@ enum MainWindow {
         }
     }
 }
-
-/// The menus a Mac app is expected to have: Settings under the app's name, and the show's commands.
-struct MacCommands: Commands {
-    let model: AppModel
-
-    var body: some Commands {
-        // One bridge, and one place the screens act on: there is nothing a second window could add. What
-        // the File menu does have is the way in for a show someone shared.
-        CommandGroup(replacing: .newItem) {
-            Button(L10n.importAction) {
-                model.linkEntry = .paste
-            }
-            .disabled(model.phase != .ready || model.linkEntry != nil)
-        }
-        CommandGroup(replacing: .appSettings) {
-            Button(L10n.macMenuSettings) {
-                guard model.phase == .ready else { return }
-                model.path = [.settings]
-            }
-            .keyboardShortcut(",", modifiers: .command)
-        }
-        CommandMenu(L10n.macMenuShow) {
-            // Stops everything that plays: one show, or with several places all of them.
-            Button(model.sessions.count > 1 ? L10n.macMenuStopAll : L10n.macMenuStop) {
-                model.stopAll()
-            }
-            .keyboardShortcut(".", modifiers: .command)
-            .disabled(!model.isPlaying)
-        }
-    }
-}
 #endif

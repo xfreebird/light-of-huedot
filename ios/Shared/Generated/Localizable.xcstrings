@@ -3109,6 +3109,54 @@
         }
       }
     },
+    "keys.back" : {
+      "comment" : "A command of the keyboard (Command-[), in the Mac's View menu and in the list of shortcuts an iPad shows: goes back one screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
+          }
+        }
+      }
+    },
+    "keys.new_show" : {
+      "comment" : "A command of the keyboard (Command-N), in the Mac's File menu and in the list of shortcuts an iPad shows: opens the editor for a new show.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Show"
+          }
+        }
+      }
+    },
+    "keys.play_this" : {
+      "comment" : "A command of the keyboard (Command-Return), in the Mac's Show menu and in the list of shortcuts an iPad shows: plays the show whose screen is open.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play This Show"
+          }
+        }
+      }
+    },
+    "keys.stop_this" : {
+      "comment" : "The same command while the show whose screen is open plays in the current place: stops it there.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop This Show"
+          }
+        }
+      }
+    },
     "live.paused_open_app" : {
       "extractionState" : "manual",
       "localizations" : {

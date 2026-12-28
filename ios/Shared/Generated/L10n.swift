@@ -512,6 +512,14 @@ enum L10n {
     static var macMenuOpen: String { text("mac.menu.open", "Open Light of Huedot") }
     /// Settings…
     static var macMenuSettings: String { text("mac.menu.settings", "Settings…") }
+    /// New Show
+    static var keysNewShow: String { text("keys.new_show", "New Show") }
+    /// Play This Show
+    static var keysPlayThis: String { text("keys.play_this", "Play This Show") }
+    /// Stop This Show
+    static var keysStopThis: String { text("keys.stop_this", "Stop This Show") }
+    /// Back
+    static var keysBack: String { text("keys.back", "Back") }
     /// {name} is playing
     static func macMenuPlaying(_ name: String) -> String { text("mac.menu.playing", "%@ is playing", name) }
     /// This show needs the microphone to hear the room. Allow the microphone for Light of Huedot in System Setting…

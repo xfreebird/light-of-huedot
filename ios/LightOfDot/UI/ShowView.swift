@@ -289,6 +289,7 @@ struct ShowView: View {
             }
             .buttonStyle(PrimaryButtonStyle(tint: Theme.text, foreground: Theme.onText))
             .keyboardShortcut(.space, modifiers: [])
+            .accessibilityIdentifier("stop-button")
         } else {
             Button {
                 isStarting = true
@@ -301,6 +302,7 @@ struct ShowView: View {
             }
             .buttonStyle(PrimaryButtonStyle())
             .keyboardShortcut(.space, modifiers: [])
+            .accessibilityIdentifier("play-button")
             .disabled(targetCount == 0 || isStarting)
             .opacity(targetCount == 0 ? 0.5 : 1)
         }

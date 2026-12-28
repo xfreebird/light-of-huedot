@@ -174,6 +174,7 @@ struct EditorView: View {
             )
             .nameEntry()
             .submitLabel(.done)
+            .accessibilityIdentifier("editor-name")
             .foregroundStyle(Theme.text)
             .padding(.horizontal, 16)
             .frame(minHeight: 50)

@@ -32,6 +32,8 @@ struct LightOfDotApp: App {
         // The Apple Watch app is a remote for this one (Watch/WatchLink.swift).
         WatchLink.connect(model)
         #else
+        // Tab stops at every control of this app, unless the person chose otherwise in System Settings.
+        KeyboardNavigation.turnOnByDefault()
         MacAppDelegate.model = model
         #endif
     }
@@ -42,6 +44,10 @@ struct LightOfDotApp: App {
             RootView()
                 .environment(model)
         }
+        // With a keyboard on an iPad or an iPhone: the same shortcuts as on a Mac.
+        .commands {
+            AppCommands(model: model)
+        }
         #else
         WindowGroup(id: MainWindow.id) {
             RootView()
@@ -50,7 +56,7 @@ struct LightOfDotApp: App {
         }
         .defaultSize(width: 1080, height: 780)
         .commands {
-            MacCommands(model: model)
+            AppCommands(model: model)
         }
 
         // There for as long as a show plays, as the Live Activity is on an iPhone.

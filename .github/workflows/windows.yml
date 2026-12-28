@@ -1,0 +1,142 @@
+# The Windows app: its tests, the packages for x64 and ARM64, and the package the Microsoft Store takes.
+# Nothing is published from here and no secret is read: the Store upload is done by hand, in Partner Center.
+name: Windows
+
+on:
+  push:
+    branches: [main, windows-app]
+    paths:
+      - 'windows/**'
+      - 'spec/**'
+      - 'strings/**'
+      - 'tools/strings.py'
+      - 'tools/illustrations.py'
+      - '.github/workflows/windows.yml'
+  pull_request:
+    paths:
+      - 'windows/**'
+      - 'spec/**'
+      - 'strings/**'
+      - 'tools/strings.py'
+      - 'tools/illustrations.py'
+      - '.github/workflows/windows.yml'
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: Third part of the package version (1 to 65535). Empty keeps the app's own version.
+        type: string
+        required: false
+
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generated:
+    name: Generated files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      # The texts and the show pictures of the Windows app are written by tools from what every app shares.
+      - run: python3 tools/strings.py check
+      - run: python3 windows/scripts/make-illustrations.py check
+
+  tests:
+    name: Core tests on Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: windows/global.json
+          cache: true
+          cache-dependency-path: |
+            windows/**/*.csproj
+            windows/Directory.Build.props
+            windows/global.json
+      - name: Build and test the portable part
+        working-directory: windows
+        run: dotnet test LightOfHuedot.Portable.slnf -c Release --nologo
+
+  package:
+    name: App for x64 and ARM64 (MSIX)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      # The package identity of the Store listing. It is not a secret, and it is not in the repository:
+      # Package.appxmanifest holds placeholders, and a pull request from a fork builds with those.
+      LIGHTOFHUEDOT_MSIX_IDENTITY: ${{ vars.LIGHTOFHUEDOT_MSIX_IDENTITY }}
+      LIGHTOFHUEDOT_MSIX_PUBLISHER: ${{ vars.LIGHTOFHUEDOT_MSIX_PUBLISHER }}
+      LIGHTOFHUEDOT_MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.LIGHTOFHUEDOT_MSIX_PUBLISHER_DISPLAY_NAME }}
+      MSSTORE_PRODUCT_ID: ${{ vars.MSSTORE_PRODUCT_ID }}
+      BUILD_NUMBER: ${{ inputs.build_number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Keep the package identity out of the log
+        shell: pwsh
+        run: |
+          foreach ($name in 'LIGHTOFHUEDOT_MSIX_IDENTITY', 'LIGHTOFHUEDOT_MSIX_PUBLISHER',
+                            'LIGHTOFHUEDOT_MSIX_PUBLISHER_DISPLAY_NAME', 'MSSTORE_PRODUCT_ID') {
+            $value = [Environment]::GetEnvironmentVariable($name)
+            if ($value) { Write-Output "::add-mask::$value" }
+          }
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: windows/global.json
+          cache: true
+          cache-dependency-path: |
+            windows/**/*.csproj
+            windows/Directory.Build.props
+            windows/global.json
+
+      # The build a developer gets: unpackaged, Debug. It is started once, in demo mode, to see that it comes up.
+      - name: Build the app as a developer does (x64, unpackaged)
+        working-directory: windows
+        run: dotnet build src/LightOfHuedot.App/LightOfHuedot.App.csproj -c Debug -r win-x64 -p:Platform=x64 --nologo -v:minimal
+      - name: Start it in demo mode and close it again
+        shell: pwsh
+        run: windows/scripts/smoke-test.ps1 -Executable (Get-ChildItem windows/src/LightOfHuedot.App/bin -Recurse -Filter LightOfHuedot.exe | Select-Object -First 1).FullName -Pictures "$env:RUNNER_TEMP/smoke"
+
+      - name: Package (MSIX for each architecture, and the bundle for the Store)
+        id: package
+        shell: pwsh
+        run: windows/scripts/package-windows.ps1 -Platforms x64,arm64 -SelfSignForTesting -StoreBundle
+
+      # The package as a user gets it: installed, and opened through a link to a show.
+      - name: Install the x64 package and open a show link with it
+        shell: pwsh
+        run: windows/scripts/smoke-test.ps1 -Package (Get-ChildItem windows/dist/*-x64.msix | Select-Object -First 1).FullName -Certificate windows/dist/LightOfHuedot-test-signing.cer -Pictures "$env:RUNNER_TEMP/smoke"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: light-of-huedot-windows-msix
+          retention-days: 30
+          path: |
+            windows/dist/*.msix
+            windows/dist/*.cer
+            windows/dist/SHA256SUMS.txt
+          if-no-files-found: error
+      # Only a build that carries the Store's identity is worth uploading there.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ github.event_name != 'pull_request' && vars.LIGHTOFHUEDOT_MSIX_IDENTITY != '' }}
+        with:
+          name: light-of-huedot-windows-store-${{ steps.package.outputs.package_version }}
+          retention-days: 30
+          path: |
+            windows/dist/store/*.msixbundle
+            windows/dist/store/*.msixupload
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: light-of-huedot-windows-smoke-${{ github.run_id }}
+          retention-days: 7
+          path: ${{ runner.temp }}/smoke/
+          if-no-files-found: ignore

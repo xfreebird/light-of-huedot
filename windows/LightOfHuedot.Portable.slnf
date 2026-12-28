@@ -1,0 +1,9 @@
+{
+  "solution": {
+    "path": "LightOfHuedot.slnx",
+    "projects": [
+      "src\\LightOfHuedot.Core\\LightOfHuedot.Core.csproj",
+      "tests\\LightOfHuedot.Core.Tests\\LightOfHuedot.Core.Tests.csproj"
+    ]
+  }
+}

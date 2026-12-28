@@ -60,6 +60,11 @@ targets:
           - CFBundleURLName: com.xfreebird.lightofhuedot
             CFBundleURLSchemes:
               - lightofhuedot
+    entitlements:
+      path: LightOfDot/LightOfDot.entitlements
+      properties:
+        # The shows a person made, kept the same on their devices (spec/show-link.md, section 6).
+        com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)com.xfreebird.lightofhuedot
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.xfreebird.lightofhuedot
@@ -92,6 +97,9 @@ targets:
     platform: iOS
     sources:
       - LightOfDotTests
+      # The links every app must read the same way; the file stays where the other apps find it too.
+      - path: ../spec/show-link-vectors.json
+        buildPhase: resources
     dependencies:
       - target: LightOfDot
     settings:
@@ -108,6 +116,7 @@ targets:
         excludes:
           # The iOS app's own.
           - Info.plist
+          - LightOfDot.entitlements
       - Shared
       - LightOfDotMac
     info:
@@ -136,15 +145,16 @@ targets:
           - CFBundleURLName: com.xfreebird.lightofhuedot
             CFBundleURLSchemes:
               - lightofhuedot
-    entitlements:
-      path: LightOfDotMac/LightOfDotMac.entitlements
-      properties:
-        com.apple.security.app-sandbox: true
-        # To reach the bridge.
-        com.apple.security.network.client: true
-        # For the Live Sound show.
-        com.apple.security.device.audio-input: true
     settings:
+      # Two files of entitlements, both kept by hand in LightOfDotMac/: the sandbox, the network (to reach
+      # the bridge) and the microphone (for the Live Sound show) in both, and iCloud's key-value store in
+      # the Release one only. A Debug build is signed to run on this Mac without a team or a profile, and
+      # macOS does not start such an app when it asks for iCloud.
+      configs:
+        Debug:
+          CODE_SIGN_ENTITLEMENTS: LightOfDotMac/LightOfDotMac.entitlements
+        Release:
+          CODE_SIGN_ENTITLEMENTS: LightOfDotMac/LightOfDotMac-Release.entitlements
       base:
         # The same id as the iOS app, so the two can be one purchase in the App Store.
         PRODUCT_BUNDLE_IDENTIFIER: com.xfreebird.lightofhuedot
@@ -161,6 +171,8 @@ targets:
     platform: macOS
     sources:
       - LightOfDotTests
+      - path: ../spec/show-link-vectors.json
+        buildPhase: resources
     dependencies:
       - target: LightOfDotMac
     settings:

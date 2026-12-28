@@ -8,6 +8,7 @@ struct ShowView: View {
     @State private var preview: ShowEngine?
     @State private var isStarting = false
     @State private var space = ScreenSpace()
+    @State private var shared = SharedText()
 
     private var arrangement: PaneArrangement { Layout.arrangement(for: space) }
 
@@ -47,9 +48,21 @@ struct ShowView: View {
             startPreview()
         }
         .toolbar {
-            if config.isCustom {
+            // Only a show the person made can be changed or handed on; everyone has the built-in ones.
+            if let own = model.customShow(id: config.id) {
+                if let text = shared.text(for: own) {
+                    ToolbarItem(placement: .primaryAction) {
+                        ShareLink(item: text) {
+                            Label(L10n.shareAction, systemImage: "square.and.arrow.up")
+                        }
+                    }
+                    .worksInSideBar()
+                }
                 ToolbarItem(placement: .primaryAction) {
-                    NavigationLink(value: Route.editor(config.id)) {
+                    // Said to the list of open screens directly, so it holds whatever way this screen was reached.
+                    Button {
+                        model.path.append(.editor(config.id))
+                    } label: {
                         Label(L10n.commonEdit, systemImage: "pencil")
                     }
                 }
@@ -228,7 +241,9 @@ struct ShowView: View {
 
     private var stageCaption: String {
         if isActive {
-            return model.isDemo ? L10n.showPlayingInDemoMode : L10n.showPlayingOn(lightCount(targetCount, demo: false))
+            guard model.isDemo else { return L10n.showPlayingOn(lightCount(targetCount, demo: false)) }
+            // A space keeps the line, so the stage is as tall as with the caption.
+            return model.hidesDemoCaption ? " " : L10n.showPlayingInDemoMode
         }
         return preview == nil ? L10n.showPreviewReducedMotion : L10n.commonPreview
     }
@@ -295,9 +310,46 @@ struct TuningSlider: View {
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(Theme.secondaryText)
             }
-            Slider(value: $value, in: range, step: step)
+            StepSlider(value: $value, range: range, step: step)
                 .accessibilityLabel(title)
                 .accessibilityValue(valueText)
         }
+    }
+}
+
+/// A slider that moves in steps. A Mac draws a dot on the track for every step of such a slider, and these
+/// have up to two hundred, so there the slider is a plain one and the value is brought to the nearest step.
+struct StepSlider: View {
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let step: Double
+
+    var body: some View {
+        #if os(macOS)
+        Slider(value: Binding(get: { value }, set: { value = Self.nearestStep(to: $0, in: range, step: step) }), in: range)
+        #else
+        Slider(value: $value, in: range, step: step)
+        #endif
+    }
+
+    static func nearestStep(to value: Double, in range: ClosedRange<Double>, step: Double) -> Double {
+        guard step > 0 else { return min(max(value, range.lowerBound), range.upperBound) }
+        let stepped = range.lowerBound + ((value - range.lowerBound) / step).rounded() * step
+        return min(max(stepped, range.lowerBound), range.upperBound)
+    }
+}
+
+/// The text Share hands out for a show, worked out once per version of the show and not on every frame of
+/// a preview.
+final class SharedText {
+    private var show: CustomShow?
+    private var text: String?
+
+    func text(for show: CustomShow) -> String? {
+        if show != self.show {
+            self.show = show
+            text = ShowLink.shareText(for: show)
+        }
+        return text
     }
 }

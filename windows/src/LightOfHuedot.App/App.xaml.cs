@@ -1,0 +1,53 @@
+using LightOfHuedot.App.Platform;
+using LightOfHuedot.Core;
+using Microsoft.UI.Xaml;
+
+namespace LightOfHuedot.App;
+
+/// <summary>
+/// The app: one window over one <see cref="AppModel"/>. Everything the model does runs on the window's
+/// thread; the network and the microphone answer on their own threads and are brought back to it.
+/// </summary>
+public partial class App : Application
+{
+    private readonly LaunchRequest _request;
+    private MainWindow? _window;
+    private AppModel? _model;
+
+    public App(LaunchRequest request)
+    {
+        _request = request;
+        UnhandledException += (_, failure) => AppLog.Write(failure.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, failure) =>
+        {
+            if (failure.ExceptionObject is Exception error) AppLog.Write(error);
+        };
+        InitializeComponent();
+    }
+
+    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    {
+        // The unpackaged app tells Windows itself that lightofhuedot: links are for it; a package says so in its manifest.
+        if (!AppPaths.IsPackaged) Links.Register();
+
+        var scheduler = new ContextScheduler(SynchronizationContext.Current!);
+        var microphone = new WaveInMicrophone();
+        _model = new AppModel(
+            scheduler,
+            new Storage(new JsonFileSettings(AppPaths.SettingsFile)),
+            new VaultSecrets(),
+            new HueDiscovery(),
+            microphone,
+            startInDemo: _request.Demo);
+        _window = new MainWindow(_model, scheduler, microphone);
+        _window.Activate();
+        if (_request.Link is { } link) _model.OpenLink(link);
+    }
+
+    /// <summary>The app was started again while its window is open: the window comes forward and takes the link.</summary>
+    public void Arrived(string? link)
+    {
+        _window?.ComeForward();
+        if (link is not null) _model?.OpenLink(link);
+    }
+}

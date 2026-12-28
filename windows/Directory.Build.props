@@ -1,0 +1,17 @@
+<Project>
+  <!-- Shared settings for every project under windows/. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Company>Nicolae Ghimbovschi</Company>
+    <Product>Light of Huedot</Product>
+    <Copyright>© 2026 Nicolae Ghimbovschi</Copyright>
+    <!-- One version for the app and its packages, the same as the iOS and Android apps.
+         scripts/package-windows.ps1 reads it from here; the MSIX carries <Version>.0. -->
+    <Version>1.0.0</Version>
+    <Deterministic>true</Deterministic>
+    <!-- Repo root (windows/..): spec/ and strings/ live there and are shared with the Swift and Kotlin apps. -->
+    <LightOfHuedotRepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</LightOfHuedotRepoRoot>
+  </PropertyGroup>
+</Project>

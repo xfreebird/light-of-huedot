@@ -36,4 +36,12 @@ enum DeepLink {
         let id = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         return id.isEmpty ? nil : id
     }
+
+    /// What follows "import/" in `url`, or nil when it is not a link that brings a show someone shared
+    /// (`lightofhuedot://import/<token>`, see `ShowLink`). Whether a show can be read from it is for
+    /// `ShowLink` to say.
+    static func sharedShowToken(from url: URL) -> String? {
+        guard url.scheme?.lowercased() == scheme, url.host?.lowercased() == "import" else { return nil }
+        return url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    }
 }

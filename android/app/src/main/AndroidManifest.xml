@@ -28,12 +28,18 @@
         android:name="android.hardware.microphone"
         android:required="false" />
 
-    <!-- The bridge key is encrypted with a key that never leaves this device, so backups could not restore it. -->
+    <!--
+        The device's backup, and the transfer to a new phone, take one file: the shows the person made and
+        the settings (data/Storage.kt). The two rule files say so, for Android 12 and later and for the
+        versions before it. Everything else stays out: the bridge key, which is encrypted with a key that
+        never leaves this device and could not be restored anyway, and everything that names the bridge or
+        its rooms. After a restore the app asks to pair again and the shows are there.
+    -->
     <application
         android:name=".LightOfHuedotApplication"
-        android:allowBackup="false"
+        android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
-        android:fullBackupContent="false"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -45,8 +51,13 @@
             One instance only: the show belongs to this activity's view model, so a link, the notification
             or a shortcut must arrive at the instance that is running, not start a second one.
         -->
+        <!--
+            A change between light and dark, the device's or the one chosen in Settings, reaches the screens
+            as they are: they redraw in the new colours without the activity starting over.
+        -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="uiMode"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
@@ -61,6 +72,18 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:host="show"
+                    android:scheme="lightofhuedot" />
+            </intent-filter>
+            <!--
+                lightofhuedot://import/<token> carries a show someone shared (spec/show-link.md). The app
+                shows what it is and asks whether to add it. It never adds or starts anything by itself.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="import"
                     android:scheme="lightofhuedot" />
             </intent-filter>
             <meta-data

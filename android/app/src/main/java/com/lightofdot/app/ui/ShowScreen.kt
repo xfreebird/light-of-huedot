@@ -27,10 +27,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -195,11 +194,21 @@ fun ShowScreen(vm: AppViewModel, showId: String) {
 
 @Composable
 private fun ShowHeader(vm: AppViewModel, config: ShowConfig) {
+    val context = LocalContext.current
+    // Only a show the user made can be shared and edited; everyone has the built-in ones.
+    val own = vm.customShows.firstOrNull { it.id == config.id }
     ScreenHeader(
         title = config.name,
         onBack = { vm.back() },
-        action = if (config.isCustom) {
+        action = if (own != null) {
             {
+                IconButton(onClick = { shareShow(context, own) }) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_share),
+                        contentDescription = L10n.shareAction,
+                        tint = DotColors.Accent,
+                    )
+                }
                 TextButton(onClick = { vm.openEditor(config.id) }) {
                     Icon(
                         painter = painterResource(R.drawable.ic_edit),
@@ -346,7 +355,7 @@ private fun ShowDetails(
 }
 
 @Composable
-private fun FlashNotice() {
+internal fun FlashNotice() {
     val shape = RoundedCornerShape(14.dp)
     Row(
         modifier = Modifier
@@ -425,17 +434,12 @@ private fun LabeledSlider(
             )
             Text(text = valueText, style = MaterialTheme.typography.labelLarge, color = DotColors.TextDim)
         }
-        Slider(
+        DotSlider(
             value = value.coerceIn(range.start, range.endInclusive),
             onValueChange = onChange,
-            valueRange = range,
+            range = range,
             onValueChangeFinished = onFinished,
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
-            colors = SliderDefaults.colors(
-                thumbColor = DotColors.Accent,
-                activeTrackColor = DotColors.Accent,
-                inactiveTrackColor = DotColors.SurfaceHigh,
-            ),
         )
     }
 }

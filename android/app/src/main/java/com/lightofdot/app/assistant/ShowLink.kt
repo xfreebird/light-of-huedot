@@ -13,7 +13,17 @@ object ShowLink {
     const val SCHEME = "lightofhuedot"
     const val HOST = "show"
 
+    /** `lightofhuedot://import/<token>` carries a show someone shared. What is in it is read by `ShareLink`. */
+    const val IMPORT_HOST = "import"
+
     fun forShow(showId: String): String = URI(SCHEME, HOST, "/$showId", null).toASCIIString()
+
+    /** Whether [link] is one that carries a shared show. It says nothing about whether the show can be read. */
+    fun carriesShow(link: String?): Boolean {
+        val scheme = link?.substringBefore("://", "") ?: return false
+        val host = link.substringAfter("://", "").substringBefore('/')
+        return SCHEME.equals(scheme, ignoreCase = true) && IMPORT_HOST.equals(host, ignoreCase = true)
+    }
 
     /** The show id in [link], or null when it is not a link to a show. */
     fun showId(link: String?): String? {

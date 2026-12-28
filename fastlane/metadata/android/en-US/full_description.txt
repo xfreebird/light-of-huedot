@@ -19,6 +19,9 @@ Sing, talk, whistle or play music near the device. The note sets the colour and 
 MAKE YOUR OWN
 Build a show step by step: up to 24 steps, each with its length, its fade and one to six colours. Shift the colours from step to step and they travel along your lights. The editor plays your show on screen before any light is touched.
 
+SHARE YOUR SHOWS
+Send a show you made as a link. Whoever opens it sees it in the browser and can add it to their own Light of Huedot. Your shows and settings are part of your device's backup; the key to your bridge is not.
+
 WHILE A SHOW PLAYS
 A show keeps playing when you leave the app or lock the phone. A notification says what is playing and where, and has a Stop button.
 

@@ -15,17 +15,23 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
+import androidx.core.graphics.drawable.toDrawable
 import com.lightofdot.app.assistant.ShowLink
 import com.lightofdot.app.playback.ShowRemote
 import com.lightofdot.app.ui.ConnectScreen
 import com.lightofdot.app.ui.DotColors
 import com.lightofdot.app.ui.EditorScreen
 import com.lightofdot.app.ui.HomeScreen
+import com.lightofdot.app.ui.IncomingShowDialog
 import com.lightofdot.app.ui.LightOfDotTheme
+import com.lightofdot.app.ui.NoticeDialog
 import com.lightofdot.app.ui.PairScreen
 import com.lightofdot.app.ui.SettingsScreen
 import com.lightofdot.app.ui.ShowScreen
@@ -35,27 +41,33 @@ class MainActivity : ComponentActivity() {
     private val viewModel: AppViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Before the first frame the bars follow the device; the app's own choice is applied just below.
+        // Before the first frame the bars follow the window's own appearance, which from Android 12 on is the
+        // one chosen in Settings (see SystemAppearance) and before that the device's. The app's choice is
+        // applied just below, whatever the version.
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
         // Only for a fresh start: after a rotation the screen it opened is already there.
-        if (savedInstanceState == null) openLinkedShow(intent)
+        if (savedInstanceState == null) followLink(intent)
         setContent {
             val dark = viewModel.appearance.isDark(deviceIsDark = isSystemInDarkTheme())
-            // The clock and the icons in the system bars have to be readable on the page behind them.
-            DisposableEffect(dark) {
-                val bars = if (dark) {
-                    SystemBarStyle.dark(Color.TRANSPARENT)
-                } else {
-                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-                }
-                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
-                onDispose {}
-            }
             LightOfDotTheme(dark = dark) {
+                // The clock and the icons in the system bars have to be readable on the page behind them:
+                // dark on the light page, light on the dark one, also when the device itself is the other
+                // way round. What is behind the screens while they move takes the page's colour too.
+                val page = DotColors.Background
+                DisposableEffect(dark, page) {
+                    val bars = if (dark) {
+                        SystemBarStyle.dark(Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    }
+                    enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+                    window.setBackgroundDrawable(page.toArgb().toDrawable())
+                    onDispose {}
+                }
                 AppRoot(viewModel)
             }
         }
@@ -65,7 +77,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        openLinkedShow(intent)
+        followLink(intent)
     }
 
     override fun onStart() {
@@ -86,14 +98,21 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Opens the screen of the show a link names (`lightofhuedot://show/<id>`). That is all a link does: it
-     * can come from any app or web page, so it never starts the show.
+     * Follows a link the app was opened with. `lightofhuedot://show/<id>` opens that show's screen.
+     * `lightofhuedot://import/<token>` carries a show someone shared: the app shows what it is and asks
+     * whether to add it. That is all a link does. It can come from any app or web page, so it never starts a
+     * show and never adds one by itself, and what it carries is read by the link reader and nothing else.
      */
-    private fun openLinkedShow(intent: Intent?) {
+    private fun followLink(intent: Intent?) {
         if (intent?.action != Intent.ACTION_VIEW) return
         // Reopened from the recent apps: the link was followed the first time.
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        ShowLink.showId(intent.dataString)?.let { viewModel.openShow(it) }
+        val link = intent.dataString ?: return
+        val showId = ShowLink.showId(link)
+        when {
+            showId != null -> viewModel.openShow(showId)
+            ShowLink.carriesShow(link) -> viewModel.receiveLink(link)
+        }
     }
 }
 
@@ -109,6 +128,11 @@ fun AppRoot(vm: AppViewModel) {
 
     BackHandler(enabled = vm.stack.isNotEmpty()) { vm.back() }
 
+    // Home is not drawn while another screen is on top of it. How far its cards are scrolled is kept here,
+    // so that coming back from a show finds them where they were. Another bridge, or demo mode, starts at
+    // the top again.
+    val homeGrid = rememberSaveable(vm.demo, vm.bridge?.id, saver = LazyGridState.Saver) { LazyGridState() }
+
     Box(Modifier.fillMaxSize().background(DotColors.Background).safeDrawingPadding()) {
         val top = vm.stack.lastOrNull()
         when {
@@ -117,7 +141,11 @@ fun AppRoot(vm: AppViewModel) {
             top is Screen.Editor -> EditorScreen(vm)
             top is Screen.Show -> ShowScreen(vm, top.showId)
             top is Screen.Settings -> SettingsScreen(vm)
-            else -> HomeScreen(vm)
+            else -> HomeScreen(vm, homeGrid)
         }
     }
+
+    // A show that arrived in a link, and what there is to say about a link, lie over whichever screen is up.
+    IncomingShowDialog(vm)
+    NoticeDialog(vm)
 }

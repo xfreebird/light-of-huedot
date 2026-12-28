@@ -1,0 +1,19 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="ARM64" />
+  </Configurations>
+  <Folder Name="/src/">
+    <!-- WinUI 3 app: x64/ARM64 only, Windows only. Use LightOfHuedot.Portable.slnf on macOS/Linux. -->
+    <Project Path="src/LightOfHuedot.App/LightOfHuedot.App.csproj">
+      <Platform Solution="*|Any CPU" Project="x64" />
+      <Platform Solution="*|x64" Project="x64" />
+      <Platform Solution="*|ARM64" Project="ARM64" />
+    </Project>
+    <Project Path="src/LightOfHuedot.Core/LightOfHuedot.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LightOfHuedot.Core.Tests/LightOfHuedot.Core.Tests.csproj" />
+  </Folder>
+</Solution>

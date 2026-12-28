@@ -142,6 +142,8 @@ fun SettingsScreen(vm: AppViewModel) {
                 }
                 Spacer(Modifier.height(10.dp))
                 Note(L10n.settingsFlashingNote)
+                Spacer(Modifier.height(10.dp))
+                Note(L10n.backupNote)
             }
             Spacer(Modifier.height(12.dp))
         }

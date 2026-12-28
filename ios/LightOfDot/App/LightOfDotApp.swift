@@ -11,7 +11,9 @@ struct LightOfDotApp: App {
     #endif
 
     init() {
-        let model = AppModel()
+        let cloud = ICloudShowStore()
+        let model = AppModel(cloud: cloud)
+        cloud.start { [weak model] in model?.syncShows() }
         _model = State(initialValue: model)
         SiriSupport.connect(model)
         #if os(iOS)

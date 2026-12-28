@@ -68,8 +68,59 @@ repeat. Each step has:
 
 The editor shows the selected step on a row of dots and can preview the whole show on screen before any
 light is touched. Saved shows appear under "Your shows", play like the built-in ones, and are stored on the
-device only. A step that is too short for the number of lights plays as fast as the bridge allows, and the
+device (on iOS and macOS in your iCloud as well, see "iCloud" below). A step that is too short for the number of lights plays as fast as the bridge allows, and the
 editor says so. A show with quick jumps gets the same flash notice as the built-in ones.
+
+## Sharing a show (iOS and macOS)
+
+A show made in the editor has a Share button on its screen and in the editor; the editor shares the show
+as it stands there, saved or not. It hands the system's share sheet, on a Mac the share menu, two lines of
+text: the show's name and a link. The link holds the show itself, its name and its steps and nothing else,
+so no server and no account is involved. `spec/show-link.md` describes the format. It is the same on
+Android, so a link made on one kind of phone opens on the other.
+
+To take a show in, "Add from a link" on the home screen (on a Mac also in the File menu) takes a pasted
+link, or the whole pasted message, and a `lightofhuedot://import/<token>` link opens the app by itself.
+Either way the app shows the name, the length and a preview, and asks before it adds anything:
+
+- adding makes a new show; it never replaces one;
+- nothing plays because a link arrived;
+- a show you already have (the same name and the same steps) is opened and not added twice;
+- a link that cannot be read gives one message and changes nothing.
+
+The first time a link opens the app from somewhere else, iOS itself asks "Open in "Light of Huedot"?".
+That also happens with `xcrun simctl openurl` on a simulator, and until the question is answered the link
+has not reached the app.
+
+A link is a stranger's data: it goes through one decoder with fixed limits
+(`ios/LightOfDot/Shows/ShowLink.swift`), and the decoder's tests read `spec/show-link-vectors.json`.
+
+## iCloud (iOS and macOS)
+
+The shows you make are kept in your iCloud as well, so they appear on your other Apple devices that use the
+same iCloud account. Settings has the switch, "Keep my shows in iCloud", and it is on to begin with.
+
+- **What is kept there:** the shows you made or added from a link, that is their names and steps. They go
+  into iCloud's key-value store for this app (`NSUbiquitousKeyValueStore`, key `shows.v1`), which belongs
+  to your iCloud account. There is no server of ours and no account to make.
+- **What is not:** the bridge and its key, the room you chose, the speed and brightness you set for a
+  show, the appearance and the other settings. Every device pairs with the bridge itself.
+- **When devices differ,** each show is settled by itself and the newer change wins. A show deleted on one
+  device is deleted on the others; the deletion is remembered for 90 days, so that a device that was away
+  for a while does not bring the show back.
+- **Switched off,** the app neither reads nor writes iCloud, and the shows on the device stay. What is
+  already in iCloud stays too, so other devices keep their shows. Switched on again, the two are merged.
+- iCloud gives this store one megabyte, room for about two hundred shows of the largest size and far more
+  ordinary ones. Shows that no longer fit stay on the device, and Settings says so.
+- A device that is not signed in to iCloud keeps its shows to itself, and Settings says so.
+
+The merge is `ShowSync` in `ios/LightOfDot/App/ShowSync.swift`; its tests run two devices against one
+stand-in store. Syncing between two real devices has not been seen yet: simulators have no iCloud account.
+The apps carry the entitlement `com.apple.developer.ubiquity-kvstore-identifier`, so the App ID needs the
+iCloud capability. A Debug build of the Mac app, signed to run on this Mac only, leaves the entitlement
+out, because macOS does not start an app that has it and no provisioning profile; such a build keeps its
+shows on the Mac. A Release build of the Mac app has the entitlement and so has to be signed with a team
+(`ios/LightOfDotMac/LightOfDotMac-Release.entitlements`).
 
 ## Live Sound
 
@@ -185,6 +236,8 @@ macOS 14; newer systems add to them:
 - **Launcher shortcuts.** Press and hold the app's icon: "Stop the show" and the three shows played most
   recently.
 - **Links.** `lightofhuedot://show/<id>` opens a show's screen, on iOS as well. A link never starts a show.
+  `lightofhuedot://import/<token>` carries a show somebody shared: the app shows it and asks before adding
+  it (see "Android", below).
 
 ## While a show plays
 
@@ -216,8 +269,9 @@ because lights glow on dark.
 
 To start an app in one appearance without touching the setting: the launch argument `-appearance light`
 (or `dark`, `system`) on iOS and macOS; on Android the app follows the device while System is chosen, so
-`adb shell cmd uimode night yes` (or `no`) switches it. On Android the start-up splash follows the device,
-not the in-app choice.
+`adb shell cmd uimode night yes` (or `no`) switches it. On Android the status and navigation bar icons
+follow the in-app choice, and from Android 12 on the start-up splash does too. On Android 8 to 11 the
+splash follows the device, because those versions draw it before the app has run.
 
 ## Screen sizes
 
@@ -326,6 +380,10 @@ xcodebuild -project LightOfDot.xcodeproj -scheme LightOfDot \
 
 The project file is generated by [XcodeGen](https://github.com/yonaskolb/XcodeGen) from `ios/project.yml`.
 After adding or removing source files, run `xcodegen generate` in `ios/`.
+
+Two launch arguments help with pictures: `-demo YES` starts the app in demo mode, and in a Debug build
+`-storeshots YES` leaves out the caption "Playing in demo mode" under the stage. People always see the
+caption.
 
 ## macOS
 
@@ -490,10 +548,76 @@ On an emulator:
 - The notification does not become a Live Update and assistants do not call AppFunctions on the images
   tried so far; both need a device.
 
+**Sharing a show.** A show made in the editor has a Share button on its screen and in the editor. It hands
+the system's share sheet two lines of text: the show's name and a link. The link holds the show itself, its
+name and its steps and nothing else, so no server is involved; `spec/show-link.md` describes the format.
+"Add from a link" on the home screen takes a pasted link or the whole pasted message, and a
+`lightofhuedot://import/<token>` link opens the app. Either way the app shows the show with a preview and
+asks before adding it. Nothing plays because a link arrived, and a show that is already there is opened and
+not added twice. A link is a stranger's data: it goes through one decoder with fixed limits
+(`android/.../shows/ShareLink.kt`), and the decoder's tests read `spec/show-link-vectors.json`.
+
+**The device's backup.** The shows made in the editor, each show's speed and brightness, and the settings
+are in one file of preferences, `light_of_dot_shows_and_settings`. That file is part of the device's backup,
+both Google's cloud backup and the transfer to a new phone: `allowBackup` is on, and
+`res/xml/data_extraction_rules.xml` (Android 12 and later) and `res/xml/backup_rules.xml` (earlier) include
+that one file and nothing else. The bridge key, the bridge's id, address and certificate, the chosen room,
+demo mode and the recently played shows are in other files and stay on the device. After a restore the app
+therefore has the shows and the settings and no bridge: it opens on the Connect screen, and after pairing
+again everything is as before. Settings says so under "Good to know". This is a backup that comes back
+when the app is installed on a device. It does not keep two devices in step while both are in use.
+
+To see what the backup takes, on an emulator: `adb shell bmgr enable true`, `adb shell bmgr transport
+com.android.localtransport/.LocalTransport`, `adb shell bmgr backupnow com.xfreebird.lightofhuedot`, then
+`adb shell pm clear com.xfreebird.lightofhuedot` and `adb shell bmgr restore 1 com.xfreebird.lightofhuedot`.
+Put the transport and `bmgr enable` back afterwards.
+
 Before publishing on Google Play, the Play Console asks for a declaration of the `connectedDevice`
 foreground service (the show is sent to lights on the local network while the app is in the background), and
 the Data safety form has to say that the microphone is used on the device only and that no audio is
 collected.
+
+## Windows
+
+`windows/` holds the Windows app: C# and WinUI 3, for Windows 10 version 2004 or later, on x64 and ARM64.
+It behaves as the Android app does: the same seventeen shows and pictures, the editor, shows shared as links
+and added from a link, demo mode, the same texts from `strings/strings.json`, and the light and the dark
+appearance with the same tint. The part that knows about colours, shows and the bridge
+(`windows/src/LightOfHuedot.Core`) is a port of the Kotlin code and has no Windows API in it, so it builds
+and its tests run on any system:
+
+```sh
+cd windows && dotnet test LightOfHuedot.Portable.slnf
+```
+
+The app itself builds on Windows:
+
+```powershell
+cd windows
+dotnet build src\LightOfHuedot.App\LightOfHuedot.App.csproj -c Debug -p:Platform=x64     # or ARM64
+```
+
+Start `LightOfHuedot.exe --demo` to see it without a bridge.
+
+What Windows does its own way:
+
+- A show plays for as long as the window is open, also behind other windows and while minimised. Closing
+  the window stops the show and puts the lights back first. There is no notification for the show that is
+  playing.
+- Live Sound is there. It listens while the window is open and waits while it is minimised. The microphone
+  is allowed in the settings of Windows (Privacy & security > Microphone).
+- `lightofhuedot:` links open the app, so the button on a shared show's web page works.
+- The bridge key is in the Windows credential store. The other settings are in a file under
+  `%LOCALAPPDATA%`.
+- Not there: launcher shortcuts, the functions Android offers to an assistant, and keeping shows in step
+  between devices.
+
+`windows/scripts/package-windows.ps1` builds an MSIX for each architecture and the package for the Microsoft
+Store. The package identity is not in the repository: the manifest holds placeholders, and the real values
+come from the repository variables `LIGHTOFHUEDOT_MSIX_IDENTITY`, `LIGHTOFHUEDOT_MSIX_PUBLISHER` and
+`LIGHTOFHUEDOT_MSIX_PUBLISHER_DISPLAY_NAME` while a package is built. `.github/workflows/windows.yml` runs
+the tests on Windows, builds the packages and keeps them with the run; nothing is uploaded to the Store
+from there. More in [`windows/README.md`](windows/README.md).
 
 ## Identifiers
 

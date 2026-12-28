@@ -36,3 +36,4 @@ fastlane/Preview.html
 *.p12
 *.mobileprovision
 *.provisionprofile
+__pycache__/

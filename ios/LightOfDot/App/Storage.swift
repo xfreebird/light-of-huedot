@@ -11,13 +11,16 @@ final class Storage {
         static let keepAwake = "keepAwake"
         static let customShows = "customShows"
         static let appearance = "appearance"
+        static let showLedger = "showLedger"
+        static let showsInCloud = "showsInCloud"
+        static let storeShots = "storeshots"
     }
 
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        defaults.register(defaults: [Key.restoreOnStop: true, Key.keepAwake: true])
+        defaults.register(defaults: [Key.restoreOnStop: true, Key.keepAwake: true, Key.showsInCloud: true])
     }
 
     var bridge: PairedBridge? {
@@ -79,6 +82,30 @@ final class Storage {
     var keepAwake: Bool {
         get { defaults.bool(forKey: Key.keepAwake) }
         set { defaults.set(newValue, forKey: Key.keepAwake) }
+    }
+
+    /// When each show was last changed or deleted on this device, for keeping the shows the same on the
+    /// person's other devices (see `ShowSync`).
+    var showLedger: ShowLedger {
+        get { defaults.data(forKey: Key.showLedger).flatMap(ShowLedger.init(data:)) ?? ShowLedger() }
+        set { defaults.set(newValue.data, forKey: Key.showLedger) }
+    }
+
+    /// The switch "Keep my shows in iCloud". On until the person turns it off.
+    var showsInCloud: Bool {
+        get { defaults.bool(forKey: Key.showsInCloud) }
+        set { defaults.set(newValue, forKey: Key.showsInCloud) }
+    }
+
+    /// True when the app was started with `-storeshots YES` to have its pictures taken for the stores: the
+    /// stage then does not say that the show plays in demo mode. Only builds made for development listen
+    /// to it; in the app people get, the caption is always there.
+    var isTakingStorePictures: Bool {
+        #if DEBUG
+        defaults.bool(forKey: Key.storeShots)
+        #else
+        false
+        #endif
     }
 
     /// Kept as the plain word (`system`, `light`, `dark`), so `-appearance dark` on the command line sets it

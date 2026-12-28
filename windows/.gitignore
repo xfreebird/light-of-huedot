@@ -1,0 +1,13 @@
+bin/
+obj/
+.vs/
+*.user
+AppPackages/
+BundleArtifacts/
+# Packaging output (scripts/package-windows.ps1)
+/dist/
+/artifacts/
+*.orig
+# A certificate made for a test never belongs in the repository
+*.pfx
+*.cer

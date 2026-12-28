@@ -15,6 +15,7 @@ import androidx.lifecycle.viewModelScope
 import com.lightofdot.app.assistant.ShowShortcuts
 import com.lightofdot.app.core.Appearance
 import com.lightofdot.app.data.SecretStore
+import com.lightofdot.app.data.StartState
 import com.lightofdot.app.data.Storage
 import com.lightofdot.app.hue.BridgeTrust
 import com.lightofdot.app.hue.CommandQueue
@@ -38,6 +39,8 @@ import com.lightofdot.app.playback.ShowService
 import com.lightofdot.app.playback.showMayRun
 import com.lightofdot.app.shows.CustomShow
 import com.lightofdot.app.shows.HueShowOutput
+import com.lightofdot.app.shows.ShareLink
+import com.lightofdot.app.shows.SharedShow
 import com.lightofdot.app.shows.ShowCatalog
 import com.lightofdot.app.shows.ShowConfig
 import com.lightofdot.app.shows.ShowEngine
@@ -168,6 +171,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         private set
     private var editorOriginal: CustomShow? = null
 
+    /**
+     * A show that arrived in a link and waits for the user's answer: add it, or not. It is shown, never
+     * played, and nothing is kept until the user says so.
+     */
+    var incomingShow by mutableStateOf<SharedShow?>(null)
+        private set
+
+    /** One plain message to show once, such as that a link could not be read. */
+    var notice by mutableStateOf<String?>(null)
+        private set
+
     private var appKey: String? = null
     private var api: HueApi? = null
     private var queue: CommandQueue? = null
@@ -206,26 +220,28 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         restoreOnStop = storage.restoreOnStop
         keepAwake = storage.keepAwake
         appearance = storage.appearance
+        // The system keeps its own note of the choice, and loses it when the app's data is restored.
+        SystemAppearance.tell(application, appearance)
         customShows.addAll(storage.loadCustomShows())
         for (id in ShowCatalog.all.map { it.id } + customShows.map { it.id }) {
             storage.loadTuning(id)?.let { tunings[id] = it }
         }
         val saved = storage.loadBridge()
-        val key = if (saved != null) secrets.get(APP_KEY) else null
-        when {
-            storage.demo -> {
+        when (val start = StartState.from(storage.demo, saved, if (saved != null) secrets.get(APP_KEY) else null)) {
+            StartState.Demo -> {
                 demo = true
                 phase = Phase.READY
             }
-            saved != null && key != null -> {
-                bridge = saved
-                appKey = key
+            is StartState.Ready -> {
+                bridge = start.bridge
+                appKey = start.key
                 selectedGroupId = storage.selectedGroupId
-                openSession(saved, key)
+                openSession(start.bridge, start.key)
                 phase = Phase.READY
                 refresh()
             }
-            else -> {
+            // Also where a restored backup lands: the shows and settings are there, the bridge key is not.
+            StartState.Connect -> {
                 phase = Phase.CONNECT
                 startScan()
             }
@@ -577,6 +593,55 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         ShowShortcuts.forget(app, id)
     }
 
+    // region Shows from a link
+
+    /**
+     * A link arrived, from another app or pasted in by the user. What it holds is shown for the user to add
+     * or leave; it is never played and nothing is kept yet. A show the user already has is opened instead.
+     * Returns false, and says so in [notice], when [text] holds no show the app can read.
+     */
+    fun receiveLink(text: String?): Boolean {
+        val shared = ShareLink.read(text)
+        if (shared == null) {
+            notice = L10n.importInvalid
+            return false
+        }
+        val arriving = incomingAsShow(shared)
+        val existing = customShows.firstOrNull { ShareLink.same(it, arriving) }
+        if (existing != null) {
+            incomingShow = null
+            openShow(existing.id)
+            notice = L10n.importAlready
+        } else {
+            incomingShow = shared
+        }
+        return true
+    }
+
+    /** The show waiting in [incomingShow] as it would be kept, for its preview. */
+    fun incomingAsShow(shared: SharedShow): CustomShow =
+        shared.toCustomShow(CustomShow.ID_PREFIX + "incoming", CustomShow.DEFAULT_NAME)
+
+    /** Keeps the show that arrived as a new show of the user's own, and opens its screen. It does not play. */
+    fun addIncomingShow() {
+        val shared = incomingShow ?: return
+        incomingShow = null
+        // A new id made here: a link never replaces a show.
+        val added = shared.toCustomShow(CustomShow.ID_PREFIX + UUID.randomUUID(), CustomShow.DEFAULT_NAME)
+        saveCustomShow(added)
+        openShow(added.id)
+    }
+
+    fun dismissIncomingShow() {
+        incomingShow = null
+    }
+
+    fun dismissNotice() {
+        notice = null
+    }
+
+    // endregion
+
     /** Opens the editor on the user's show [showId], or on a new show when it is null or unknown. */
     fun openEditor(showId: String?) {
         val existing = customShows.firstOrNull { it.id == showId }
@@ -873,6 +938,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
     fun updateAppearance(value: Appearance) {
         appearance = value
         storage.appearance = value
+        SystemAppearance.tell(app, value)
     }
 
     /**

@@ -1,0 +1,175 @@
+# Light of Huedot for Windows
+
+The Windows app of Light of Huedot: C# and WinUI 3, for Windows 10 version 2004 (build 19041) or later, on
+x64 and ARM64. It behaves as the Android app does. The part that knows about colours, shows and the Hue
+Bridge is a port of the Kotlin code, and the tests that cover that part were ported with it.
+
+## Project map
+
+```
+windows/
+  LightOfHuedot.slnx              all projects (the app builds for x64 and ARM64)
+  LightOfHuedot.Portable.slnf     Core and its tests: builds and tests on any system
+  Directory.Build.props           shared settings; Version is the one place the version is written
+  global.json                     .NET SDK 10
+  src/LightOfHuedot.Core/         class library (net10.0, no Windows API), namespace LightOfHuedot.Core
+    Colour/     colour sums, the two palettes, the outlines and movement of the show pictures, window sizes
+    Shows/      the show engine and its patterns, the seventeen shows, shows made in the editor,
+                what is sent to the lights, and show links (spec/show-link.md)
+    Sound/      the analyser of Live Sound
+    Hue/        the Hue API v2 client and its certificate check, finding a bridge (mDNS, the cloud lookup,
+                a typed address), pairing, and the queue that keeps to the bridge's rate limit
+    Playback/   the clock everything runs on, and when a show may play
+    Data/       what the app remembers (a JSON file; the bridge key is not in it)
+    App/        AppModel: the state of the whole app, the same as Android's view model
+    Text/, Generated/   the texts and the show pictures, written by tools (see below)
+  src/LightOfHuedot.App/          LightOfHuedot.exe: the WinUI 3 app (net10.0-windows10.0.19041.0)
+    Program.cs                    one window per user: a second start hands its link to the first
+    App.xaml(.cs), MainWindow.xaml(.cs)
+    Ui/         the screens, written in C#: Connect, Pair, Home, a show, the editor, Settings
+    Platform/   the Windows credential store, the microphone, sharing, links, where settings are kept
+    Assets/     the icon and the logos of the package (written by scripts/make-icons.py)
+    Package.appxmanifest          the package, with placeholders for its identity
+  tests/LightOfHuedot.Core.Tests/ xUnit tests of Core
+  scripts/
+    package-windows.ps1           the MSIX for each architecture and the package for the Store
+    smoke-test.ps1                starts a build and closes it again
+    make-icons.py                 writes Assets/ from the app icon
+    make-illustrations.py         writes the show pictures from tools/illustrations.py
+  store/screenshots/              the pictures for the Store listing
+```
+
+## Build, test, run
+
+The Core library and its tests build on any system with the .NET SDK 10:
+
+```sh
+cd windows
+dotnet test LightOfHuedot.Portable.slnf
+```
+
+The app builds on Windows only (the XAML compiler is a Windows tool):
+
+```powershell
+cd windows
+dotnet build src\LightOfHuedot.App\LightOfHuedot.App.csproj -c Debug -p:Platform=x64      # or ARM64
+src\LightOfHuedot.App\bin\x64\Debug\net10.0-windows10.0.19041.0\win-x64\LightOfHuedot.exe --demo
+```
+
+That is the unpackaged app: a plain folder that runs where it lies.
+
+| Argument | What it does |
+| --- | --- |
+| `--demo` | Starts in demo mode: six lights on screen, no bridge, nothing remembered from it |
+| `--link <text>` | Opens a show link, as if it had been pressed in a browser |
+| `--unregister` | Takes the unpackaged app off the list of apps for `lightofhuedot:` links, and ends |
+
+## What is in it, next to Android
+
+The same: finding a bridge (mDNS, the cloud lookup, an address typed in), pairing, the seventeen shows with
+their pictures, speed and brightness for each show, the room, zone or whole home to play in, the editor,
+shows shared as links and added from a link, the settings, the light and the dark appearance with the same
+indigo tint, and demo mode. Texts come from `strings/strings.json`.
+
+Different, because Windows is:
+
+- **A show plays for as long as the window is open**, also behind other windows and while it is minimised.
+  Closing the window stops the show and puts the lights back before the app ends. There is no notification
+  for the show that is playing, and nothing runs once the window is closed.
+- **Live Sound** listens while the window is open and waits while it is minimised. Windows asks for the
+  microphone in its own settings (Privacy & security > Microphone), not in a dialog of the app; when it is
+  switched off there, the show says so and offers to open that page.
+- **Links.** `lightofhuedot:` links open the app: the package registers them, and the unpackaged app
+  registers itself for the signed-in user when it starts. The web page of a shared show has a button that
+  uses such a link.
+- **Sharing** opens the Share window of Windows. Where that is not available the link is copied to the
+  clipboard, and the app says so.
+- **The bridge key** is kept in the Windows credential store (Credential Manager > Web Credentials,
+  "LightOfHuedot"), never in a file. The other settings are in `%LOCALAPPDATA%\LightOfHuedot\settings.json`,
+  or in the package's own folder when the app was installed from a package.
+
+Not on Windows: launcher shortcuts, the functions Android offers to an assistant, and anything that keeps
+shows in step between devices.
+
+## Texts and show pictures
+
+Both come from what every app shares, through tools; do not edit the two generated files by hand.
+
+```sh
+python3 tools/strings.py                        # writes src/LightOfHuedot.Core/Generated/L10n.cs (and the other apps' files)
+python3 windows/scripts/make-illustrations.py   # writes src/LightOfHuedot.Core/Generated/IllustrationData.cs
+python3 windows/scripts/make-icons.py           # writes src/LightOfHuedot.App/Assets/ (needs a Mac, or ImageMagick)
+```
+
+A text that only Windows shows has `"only": "windows"` in `strings/strings.json`; `"only"` may also be a
+list, such as `["android", "windows"]`. `python3 tools/strings.py check` fails when a generated file is out
+of date, and when a Windows-only text is not used by the Windows app.
+
+## Packages
+
+```powershell
+pwsh windows/scripts/package-windows.ps1 -SelfSignForTesting -StoreBundle
+```
+
+writes into `windows/dist/`:
+
+| File | What it is |
+| --- | --- |
+| `LightOfHuedot-<version>-x64.msix`, `-arm64.msix` | The package for each architecture, self-contained |
+| `LightOfHuedot-test-signing.cer` | With `-SelfSignForTesting`: the public part of the certificate the two packages were signed with |
+| `store/LightOfHuedot-<version>.0.msixbundle`, `.msixupload` | With `-StoreBundle`: both architectures in one unsigned package, for Partner Center |
+| `SHA256SUMS.txt` | The SHA-256 of every file above |
+
+**The package identity is not in the repository.** `src/LightOfHuedot.App/Package.appxmanifest` holds
+placeholders (`Placeholder.LightOfHuedot`, `CN=Light of Huedot placeholder publisher`, `Placeholder
+publisher`). The script reads the real values from three environment variables while it builds, and puts
+the manifest back afterwards:
+
+| Variable | Goes to |
+| --- | --- |
+| `LIGHTOFHUEDOT_MSIX_IDENTITY` | `Package/Identity/@Name` |
+| `LIGHTOFHUEDOT_MSIX_PUBLISHER` | `Package/Identity/@Publisher` |
+| `LIGHTOFHUEDOT_MSIX_PUBLISHER_DISPLAY_NAME` | `Package/Properties/PublisherDisplayName` |
+
+On GitHub they are repository variables of the same names; the workflow passes them on and keeps them out
+of its log. Without them a package carries the placeholders: it installs and runs for testing, and the
+Store refuses it.
+
+**Signing.** The Store signs what is uploaded to it, so the Store package is unsigned. A package that is
+installed by hand must be signed: `-SelfSignForTesting` makes a certificate on the spot (30 days, removed
+from the certificate store again when the script ends) and signs the two packages with it. To install one
+on a test computer, import the `.cer` into Local Machine > Trusted People first, as an administrator:
+
+```powershell
+Import-Certificate -FilePath LightOfHuedot-test-signing.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+Add-AppxPackage LightOfHuedot-1.0.0-x64.msix
+```
+
+**Version.** `Directory.Build.props` holds the version (1.0.0); the package gets `1.0.0.0`. The Store wants
+every upload to be higher than the last: set `BUILD_NUMBER` (1 to 65535) and the package version becomes
+`1.0.<BUILD_NUMBER>.0`.
+
+Nothing is uploaded to the Store from here.
+
+## Pictures for the Store
+
+`store/screenshots/` holds five pictures of 2720 × 1604 pixels: Home in the dark appearance, a show playing,
+the editor, Home in the light appearance, and Settings. They were taken from the ARM64 Debug build in demo
+mode, in a maximised window on a desktop of 2720 × 1700 pixels at 200 %, and cut to the window, so no
+taskbar and no pointer is in them. To take them again: start `LightOfHuedot.exe --demo`, maximise the
+window, and capture each screen.
+
+## The workflow
+
+`.github/workflows/windows.yml` runs for pushes and pull requests that touch the Windows app or what it is
+generated from, and by hand:
+
+- **Generated files** (Ubuntu): the texts and the show pictures are up to date.
+- **Core tests on Windows.**
+- **App for x64 and ARM64**: builds the unpackaged app for x64 and starts it once in demo mode
+  (`scripts/smoke-test.ps1`), builds the packages for both architectures, installs the x64 package on the
+  runner and opens a show link with it, then removes it again. The run keeps the packages
+  (`light-of-huedot-windows-msix`) and, when the repository variables are set, the Store package
+  (`light-of-huedot-windows-store-<package version>`).
+
+The smoke test sees that a build starts, shows its window and closes cleanly. It presses nothing.

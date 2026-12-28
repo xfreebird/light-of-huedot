@@ -1,0 +1,304 @@
+using System.Globalization;
+using LightOfHuedot.Core;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+
+namespace LightOfHuedot.App.Ui;
+
+/// <summary>
+/// One show: a live picture of the lights, its two controls, and play/stop. While the show is not playing the
+/// dots run a silent preview, so the user sees what it does before it reaches the lights. The preview of the
+/// show that follows sound plays a made-up tune: the microphone is opened only when the show itself plays.
+/// </summary>
+internal sealed class ShowScreen : IScreen
+{
+    private const double PaneWidth = 400;
+    private const double StageHeightWhenStacked = 300;
+
+    private readonly AppUi _ui;
+    private readonly string _showId;
+    private readonly Grid _page = new();
+    private readonly Grid _body = new();
+    private readonly DotStage _stage = new();
+    private readonly ScrollViewer _details;
+    private readonly StackPanel _column;
+    private readonly Slider _speed;
+    private readonly TextBlock _speedValue;
+    private readonly FrameworkElement _speedBlock;
+    private readonly Slider _brightness;
+    private readonly TextBlock _brightnessValue;
+    private readonly Button _play;
+    private readonly Button _stop;
+    private readonly TextBlock _target;
+    private readonly TextBlock _problem;
+    private readonly Border _microphone;
+    private ShowConfig? _config;
+    private CustomShow? _custom;
+    private ShowEngine? _preview;
+    private int _previewCount;
+    private bool _previewGroup;
+    private bool _wide;
+    private bool _laidOut;
+
+    public ShowScreen(AppUi ui, string showId)
+    {
+        _ui = ui;
+        _showId = showId;
+        var model = ui.Model;
+        var config = model.ShowFor(showId) ?? ShowCatalog.All[0];
+
+        var actions = new List<UIElement>();
+        if (config.IsCustom)
+        {
+            actions.Add(Look.Symbol(Glyph.Share, L10n.ShareAction, () => ui.Share(model.ShareTextFor(showId))));
+            actions.Add(Look.Symbol(Glyph.Edit, L10n.EditorEditShow, () => model.OpenEditor(showId)));
+        }
+
+        // What the show is: its picture, its name and what it does.
+        var picture = new ShowPicture(config) { Width = 132 };
+        var name = Look.Text(config.Name, 22, bold: true);
+        AutomationProperties.SetHeadingLevel(name, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
+        var about = Look.Column(4, name, Look.Text(config.Tagline, 14, Look.Dim()));
+        about.VerticalAlignment = VerticalAlignment.Center;
+        var head = new Grid { ColumnSpacing = 16 };
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.Children.Add(picture);
+        Grid.SetColumn(about, 1);
+        head.Children.Add(about);
+
+        _column = Look.Column(18, head, Look.Text(config.Description, 14, Look.Dim()));
+
+        if (config.Intense)
+        {
+            // A caution, in the caution colour: it must not look like a link or a button.
+            var words = Look.Column(
+                3,
+                Look.Text(L10n.ShowFlashesTitle, 14, Look.Palette.Warning, bold: true),
+                Look.Text(L10n.ShowFlashesDetail, 13, Look.Palette.Text));
+            var icon = Look.Icon(Glyph.Warning, 18, Look.Palette.Warning);
+            icon.VerticalAlignment = VerticalAlignment.Top;
+            icon.Margin = new Thickness(0, 2, 0, 0);
+            var caution = new Grid { ColumnSpacing = 12 };
+            caution.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            caution.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            caution.Children.Add(icon);
+            Grid.SetColumn(words, 1);
+            caution.Children.Add(words);
+            _column.Children.Add(new Border
+            {
+                Child = caution,
+                Background = Look.Brush(Look.Palette.Warning, 0.14),
+                CornerRadius = new CornerRadius(16),
+                Padding = new Thickness(16, 14, 16, 14),
+            });
+        }
+
+        if (config.Listens)
+        {
+            var listening = Look.Row(10, Look.Icon(Glyph.Microphone, 16, Look.Dim()), Look.Text(L10n.ShowListeningNoteWindows, 13, Look.Dim()));
+            ((TextBlock)listening.Children[1]).MaxWidth = 320;
+            _column.Children.Add(listening);
+        }
+        var openSettings = Look.Tonal(L10n.ShowMicrophoneOpenSettings, OpenMicrophoneSettings);
+        openSettings.HorizontalAlignment = HorizontalAlignment.Left;
+        _microphone = Look.Card(
+            Look.Column(
+                8,
+                Look.Text(L10n.ShowMicrophoneNeededTitle, 15, bold: true),
+                Look.Text(L10n.ShowMicrophoneNeededTextWindows, 13, Look.Dim(Look.Palette.Surface)),
+                openSettings),
+            padding: 16,
+            radius: 16);
+        AutomationProperties.SetLiveSetting(_microphone, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
+        _column.Children.Add(_microphone);
+
+        var tuning = model.TuningFor(showId);
+        _speedValue = Look.Text("", 14, Look.Dim(), wrap: false);
+        _speed = Look.Slide(
+            ShowTuning.MinSpeed, ShowTuning.MaxSpeed, tuning.Speed, 0.05, L10n.CommonSpeed,
+            value => model.SetSpeed(showId, value),
+            () => model.SaveTuning(showId));
+        _speedBlock = Look.Column(2, Look.Split(Look.Text(L10n.CommonSpeed, 14, bold: true, wrap: false), _speedValue), _speed);
+        // A show that follows sound has no pace of its own to set.
+        if (!config.Listens) _column.Children.Add(_speedBlock);
+
+        _brightnessValue = Look.Text("", 14, Look.Dim(), wrap: false);
+        _brightness = Look.Slide(
+            ShowTuning.MinBrightness, ShowTuning.MaxBrightness, tuning.Brightness, 0.01, L10n.CommonBrightness,
+            value => model.SetBrightness(showId, value),
+            () => model.SaveTuning(showId));
+        _column.Children.Add(Look.Column(2, Look.Split(Look.Text(L10n.CommonBrightness, 14, bold: true, wrap: false), _brightnessValue), _brightness));
+
+        _play = Look.Primary(L10n.ShowPlay, () =>
+        {
+            if (model.ShowFor(showId) is { } show) model.StartShow(show);
+        }, Glyph.Play, height: 58);
+        _stop = Look.Quiet(L10n.CommonStop, model.StopShow, Glyph.Stop, height: 58);
+        _play.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _stop.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _target = Look.Text("", 13, Look.Dim(), wrap: false);
+        _target.HorizontalAlignment = HorizontalAlignment.Center;
+        _problem = Look.Text("", 14, Look.Palette.Danger);
+        _problem.TextAlignment = TextAlignment.Center;
+        AutomationProperties.SetLiveSetting(_problem, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
+        _column.Children.Add(Look.Column(10, _play, _stop, _target, _problem));
+
+        _column.Padding = new Thickness(24, 8, 24, 28);
+        _details = new ScrollViewer { Content = _column, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+
+        _body.Children.Add(_stage);
+        _body.Children.Add(_details);
+        _page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        _page.Children.Add(Look.TopBar("", () => model.Back(), [.. actions]));
+        Grid.SetRow(_body, 1);
+        _page.Children.Add(_body);
+        // The layout follows the window, so a narrow or snapped window gets the stacked one.
+        _page.SizeChanged += (_, size) => Arrange(size.NewSize.Width, size.NewSize.Height);
+        Arrange(WindowLayout.ExpandedWidth, 720);
+    }
+
+    public FrameworkElement View => _page;
+
+    private void Arrange(double width, double height)
+    {
+        var wide = WindowLayout.WidthClassFor(width) == WidthClass.Expanded;
+        if (_laidOut && wide == _wide)
+        {
+            SizeDots(width, height);
+            return;
+        }
+        _laidOut = true;
+        _wide = wide;
+        _body.ColumnDefinitions.Clear();
+        _body.RowDefinitions.Clear();
+        if (wide)
+        {
+            // Wide window: the lights fill the left side, everything to read and set sits in a column beside them.
+            _body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            _body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(PaneWidth) });
+            Grid.SetRow(_details, 0);
+            Grid.SetColumn(_details, 1);
+            _stage.Margin = new Thickness(24, 0, 0, 24);
+            _stage.Height = double.NaN;
+        }
+        else
+        {
+            _body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            _body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            Grid.SetRow(_details, 1);
+            Grid.SetColumn(_details, 0);
+            _stage.Margin = new Thickness(20, 0, 20, 8);
+            _stage.Height = StageHeightWhenStacked;
+        }
+        _column.MaxWidth = wide ? double.PositiveInfinity : WindowLayout.ContentMaxWidth;
+        SizeDots(width, height);
+    }
+
+    /// <summary>Larger dots only where the stage has the room for them in both directions.</summary>
+    private void SizeDots(double width, double height)
+    {
+        var stageWidth = _wide ? width - PaneWidth - 24 : width - 40;
+        var stageHeight = _wide ? height - 60 - 24 : StageHeightWhenStacked;
+        _stage.DotScale = _wide && stageWidth >= WindowLayout.RoomyPaneWidth && stageHeight >= WindowLayout.ShortWindowHeight ? 1.5 : 1.0;
+    }
+
+    public void Update()
+    {
+        var model = _ui.Model;
+        var config = model.ShowFor(_showId);
+        if (config is null) return;
+        var playing = model.ActiveShowId == _showId;
+        var count = model.TargetCount;
+        var group = model.GroupAvailable;
+        var tuning = model.TuningFor(_showId);
+
+        // Keyed on the whole show, so a show changed in the editor gets a fresh preview. A built-in show is
+        // always the same object; one of the user's is compared by what is in it.
+        var custom = model.CustomShowFor(_showId);
+        var sameShow = custom is not null ? custom.Equals(_custom) : ReferenceEquals(config, _config);
+        if (_preview is null || !sameShow || count != _previewCount || group != _previewGroup)
+        {
+            _preview?.Stop();
+            _config = config;
+            _custom = custom;
+            _previewCount = count;
+            _previewGroup = group;
+            _preview = count > 0 ? new ShowEngine(config, count, group) : null;
+        }
+        if (_preview is { } preview)
+        {
+            preview.Speed = tuning.Speed;
+            preview.Brightness = tuning.Brightness;
+        }
+
+        if (playing && model.ActiveEngine is { } live)
+        {
+            _preview?.Stop();
+            _stage.Follow(live);
+            _stage.Description = L10n.ShowIsPlayingOn(config.Name, AppModel.LightCount(count));
+        }
+        else if (_preview is not null && Animations.Enabled)
+        {
+            _stage.Follow(_preview);
+            if (!_preview.IsRunning) _preview.Start(_ui.Scheduler);
+            _stage.Description = L10n.ShowPreviewOf(config.Name);
+        }
+        else
+        {
+            // Animations are switched off in Windows, or there are no lights: a still picture of the colours.
+            _preview?.Stop();
+            _stage.Follow(null);
+            _stage.Set(Still(config, count), glide: false);
+            _stage.Description = L10n.ShowPreviewOf(config.Name);
+        }
+
+        _speed.Value = tuning.Speed;
+        _speedValue.Text = tuning.Speed.ToString("0.00", CultureInfo.CurrentCulture) + "×";
+        _brightness.Value = tuning.Brightness;
+        _brightnessValue.Text = L10n.CommonPercent(Numbers.RoundToInt(tuning.Brightness * 100));
+
+        _play.Visibility = playing ? Visibility.Collapsed : Visibility.Visible;
+        _stop.Visibility = playing ? Visibility.Visible : Visibility.Collapsed;
+        Look.Relabel(_play, model.Starting ? L10n.ShowStarting : L10n.ShowPlay);
+        _play.IsEnabled = !model.Starting && count > 0;
+        _target.Text = count > 0 ? model.TargetLabel : L10n.ShowNoLights;
+
+        _microphone.Visibility = config.Listens && model.MicrophoneBlocked ? Visibility.Visible : Visibility.Collapsed;
+        var problem = model.Demo && !config.Listens ? null : model.ErrorMessage;
+        _problem.Text = problem ?? "";
+        _problem.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    public void Leave()
+    {
+        _preview?.Stop();
+        _preview = null;
+        _stage.Follow(null);
+    }
+
+    /// <summary>The dots as a still picture of the show's colours.</summary>
+    internal static IReadOnlyList<DotVisual> Still(ShowConfig config, int count)
+    {
+        var dots = new DotVisual[Math.Max(0, count)];
+        for (var index = 0; index < dots.Length; index++)
+        {
+            dots[index] = new DotVisual(new DotState(DotColor.SamplePalette(config.Palette, index / (double)dots.Length), 0.8), 0);
+        }
+        return dots;
+    }
+
+    private static async void OpenMicrophoneSettings()
+    {
+        try
+        {
+            await Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:privacy-microphone"));
+        }
+        catch (Exception error)
+        {
+            Platform.AppLog.Write(error);
+        }
+    }
+}

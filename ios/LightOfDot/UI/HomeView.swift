@@ -99,7 +99,15 @@ struct HomeView: View {
                     card(for: config)
                 }
                 NavigationLink(value: Route.editor(nil)) {
-                    NewShowCard()
+                    ActionCard(systemImage: "plus", title: L10n.homeNewShow, hint: L10n.homeNewShowHint)
+                }
+                .buttonStyle(.plain)
+                .cardHover()
+                // A show someone shared comes in here.
+                Button {
+                    model.linkEntry = .paste
+                } label: {
+                    ActionCard(systemImage: "link", title: L10n.importAction, hint: L10n.importPrompt)
                 }
                 .buttonStyle(.plain)
                 .cardHover()
@@ -218,22 +226,29 @@ private struct ShowCard: View {
     }
 }
 
-/// The card that opens the editor for a new show. It is as tall as a show card so the grid stays even.
-private struct NewShowCard: View {
+/// A card that is not a show but a way to get one: the editor for a new show, or a link someone shared.
+/// It is as tall as a show card so the grid stays even.
+private struct ActionCard: View {
+    let systemImage: String
+    let title: String
+    let hint: String
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Color.clear
                 .aspectRatio(ShowIllustration.canvasWidth / ShowIllustration.canvasHeight, contentMode: .fit)
                 .overlay {
-                    Image(systemName: "plus")
+                    Image(systemName: systemImage)
                         .font(.system(size: 34, weight: .semibold))
                         .foregroundStyle(Theme.accent)
                 }
             VStack(alignment: .leading, spacing: 4) {
-                Text(L10n.homeNewShow)
+                Text(title)
                     .font(.headline)
                     .foregroundStyle(Theme.text)
-                Text(L10n.homeNewShowHint)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                Text(hint)
                     .font(.subheadline)
                     .foregroundStyle(Theme.secondaryText)
                     .lineLimit(2, reservesSpace: true)
@@ -247,7 +262,7 @@ private struct NewShowCard: View {
         )
         .contentShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L10n.homeCardLabel(name: L10n.homeNewShow, tagline: L10n.homeNewShowHint))
+        .accessibilityLabel(L10n.homeCardLabel(name: title, tagline: hint))
         .accessibilityAddTraits(.isButton)
     }
 }

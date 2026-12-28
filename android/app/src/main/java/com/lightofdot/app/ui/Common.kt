@@ -15,8 +15,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -111,6 +115,40 @@ fun ScreenHeader(
         )
         action?.invoke()
     }
+}
+
+/**
+ * The app's slider: a plain track in the app's colours, with no dots in it. With [steps] the thumb still
+ * moves from stop to stop.
+ */
+@Composable
+fun DotSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    range: ClosedFloatingPointRange<Float> = 0f..1f,
+    steps: Int = 0,
+    onValueChangeFinished: (() -> Unit)? = null,
+) {
+    val colors = SliderDefaults.colors(
+        thumbColor = DotColors.Accent,
+        activeTrackColor = DotColors.Accent,
+        inactiveTrackColor = DotColors.SurfaceHigh,
+    )
+    // The value belongs to whoever shows the slider; the state only carries it there and back.
+    val state = remember(steps, range) { SliderState(value, steps, range) }
+    state.value = value
+    Slider(
+        state = state,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        onValueChangeFinished = onValueChangeFinished,
+        colors = colors,
+        // No dot at the end of the track and none for the stops: the bar and the thumb say it all.
+        track = {
+            SliderDefaults.Track(sliderState = it, colors = colors, drawStopIndicator = null, drawTick = { _, _ -> })
+        },
+    )
 }
 
 /** A rounded panel on the surface colour. */

@@ -1,0 +1,195 @@
+package com.lightofdot.app
+
+import com.lightofdot.app.core.Appearance
+import com.lightofdot.app.data.StartState
+import com.lightofdot.app.data.Storage
+import com.lightofdot.app.hue.PairedBridge
+import com.lightofdot.app.shows.CustomShow
+import com.lightofdot.app.shows.ShowTuning
+import com.lightofdot.app.shows.StepColor
+import com.lightofdot.app.shows.TimelineStep
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.w3c.dom.Element
+import javax.xml.parsers.DocumentBuilderFactory
+
+/**
+ * What the device's backup takes and what it leaves, and how the app starts from what a backup brings back:
+ * the shows and the settings, and no bridge.
+ */
+class BackupTest {
+
+    private val bridge = PairedBridge(
+        id = "001788fffe1a2b3c",
+        host = "192.0.2.10",
+        name = "Bridge in the hall",
+        fingerprint = "ab:cd:ef:01:23:45",
+    )
+    private val room = "5f1c2d3e-room"
+    private val glow = CustomShow(
+        id = "custom-glow",
+        name = "Evening glow",
+        steps = listOf(
+            TimelineStep(4_000.0, 2_000.0, listOf(StepColor(0.09, 0.75, 0.9), StepColor(0.95, 0.6, 0.9))),
+            TimelineStep(2_000.0, 0.0, listOf(StepColor(0.75, 0.7, 0.8))),
+        ),
+    )
+
+    /** Uses the app the way a person with a bridge does, so every kind of value is stored. */
+    private fun useTheApp(storage: Storage) {
+        storage.saveBridge(bridge)
+        storage.selectedGroupId = room
+        storage.demo = true
+        storage.askedToNotify = true
+        storage.recentShowIds = listOf("aurora", glow.id)
+        storage.saveCustomShows(listOf(glow))
+        storage.saveTuning(glow.id, ShowTuning(speed = 1.5, brightness = 0.4))
+        storage.appearance = Appearance.DARK
+        storage.restoreOnStop = false
+        storage.keepAwake = false
+    }
+
+    // region What is in the file the backup takes
+
+    @Test
+    fun theKeptFileHoldsTheShowsAndTheSettingsAndNothingAboutTheBridge() {
+        val kept = FakePreferences()
+        val device = FakePreferences()
+        useTheApp(Storage(kept, device))
+
+        assertEquals(
+            setOf(
+                "customShows",
+                "settings.appearance",
+                "settings.restoreOnStop",
+                "settings.keepAwake",
+                "tuning.speed.${glow.id}",
+                "tuning.brightness.${glow.id}",
+            ),
+            kept.values.keys,
+        )
+        val everythingKept = kept.values.entries.joinToString("\n") { "${it.key}=${it.value}" }
+        for (secret in listOf(bridge.id, bridge.host, bridge.name, bridge.fingerprint, room)) {
+            assertFalse("$secret is in the file the backup takes", everythingKept.contains(secret))
+        }
+        assertEquals(
+            setOf(
+                "bridge.id", "bridge.host", "bridge.name", "bridge.fingerprint", "target.group",
+                "demo", "asked.notifications", "recentShows",
+            ),
+            device.values.keys,
+        )
+    }
+
+    @Test
+    fun whatAnEarlierVersionStoredInOneFileIsMovedApart() {
+        // Up to now everything was in the device's file.
+        val old = FakePreferences()
+        useTheApp(Storage(old, old))
+        val kept = FakePreferences()
+        val device = FakePreferences(old.values)
+
+        val storage = Storage(kept, device)
+
+        assertEquals(listOf(glow), storage.loadCustomShows())
+        assertEquals(Appearance.DARK, storage.appearance)
+        assertFalse(storage.restoreOnStop)
+        assertFalse(storage.keepAwake)
+        assertEquals(1.5, storage.loadTuning(glow.id)!!.speed, 1e-6)
+        assertEquals(bridge, storage.loadBridge())
+        assertEquals(room, storage.selectedGroupId)
+        assertTrue(storage.demo)
+        assertTrue(storage.askedToNotify)
+        assertEquals(listOf("aurora", glow.id), storage.recentShowIds)
+        assertTrue(device.values.keys.none { it == "customShows" || it.startsWith("settings.") || it.startsWith("tuning.") })
+        assertTrue(kept.values.keys.none { it.startsWith("bridge.") || it == "target.group" })
+
+        // Starting again changes nothing, and what the kept file holds is not overwritten by a leftover.
+        device.values["customShows"] = "[]"
+        assertEquals(listOf(glow), Storage(kept, device).loadCustomShows())
+        assertFalse(device.values.containsKey("customShows"))
+    }
+
+    // endregion
+
+    // region After a restore
+
+    @Test
+    fun afterARestoreTheShowsAndSettingsAreThereAndTheAppAsksForABridge() {
+        val before = FakePreferences()
+        useTheApp(Storage(before, FakePreferences()))
+
+        // The backup brought back the kept file. The device's file and the bridge key stayed behind.
+        val storage = Storage(kept = FakePreferences(before.values), device = FakePreferences())
+
+        assertEquals(listOf(glow), storage.loadCustomShows())
+        assertEquals(Appearance.DARK, storage.appearance)
+        assertFalse(storage.restoreOnStop)
+        assertFalse(storage.keepAwake)
+        val tuning = storage.loadTuning(glow.id)!!
+        assertEquals(1.5, tuning.speed, 1e-6)
+        assertEquals(0.4, tuning.brightness, 1e-6)
+
+        assertNull(storage.loadBridge())
+        assertNull(storage.selectedGroupId)
+        assertFalse(storage.demo)
+        assertFalse("the new device asks about notifications itself", storage.askedToNotify)
+        assertEquals(emptyList<String>(), storage.recentShowIds)
+        assertEquals(StartState.Connect, StartState.from(storage.demo, storage.loadBridge(), key = null))
+    }
+
+    @Test
+    fun aBridgeIsOnlyUsedWithItsKey() {
+        assertEquals(StartState.Connect, StartState.from(demo = false, bridge = null, key = null))
+        // A transfer that copied more than it should: the bridge is remembered, its key cannot be read.
+        assertEquals(StartState.Connect, StartState.from(demo = false, bridge = bridge, key = null))
+        assertEquals(StartState.Connect, StartState.from(demo = false, bridge = null, key = "left-over"))
+        assertEquals(StartState.Ready(bridge, "key"), StartState.from(demo = false, bridge = bridge, key = "key"))
+        assertEquals(StartState.Demo, StartState.from(demo = true, bridge = null, key = null))
+        assertEquals(StartState.Demo, StartState.from(demo = true, bridge = bridge, key = "key"))
+    }
+
+    // endregion
+
+    // region The rules the system reads
+
+    private fun elements(file: String, tag: String): List<Element> {
+        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(RepoFiles.androidMain(file))
+        val nodes = document.getElementsByTagName(tag)
+        return List(nodes.length) { nodes.item(it) as Element }
+    }
+
+    private fun assertTakesOnlyTheKeptFile(file: String, section: String) {
+        val sections = elements(file, section)
+        assertEquals("$file: one <$section>", 1, sections.size)
+        val children = sections.single().childNodes
+        val rules = List(children.length) { children.item(it) }.filterIsInstance<Element>()
+        assertEquals("$file <$section>: one rule", 1, rules.size)
+        val rule = rules.single()
+        // One file is named to be included, which leaves every other file out.
+        assertEquals("$file <$section>", "include", rule.tagName)
+        assertEquals("$file <$section>", "sharedpref", rule.getAttribute("domain"))
+        assertEquals("$file <$section>", Storage.KEPT_FILE + ".xml", rule.getAttribute("path"))
+    }
+
+    @Test
+    fun theBackupTakesTheKeptFileAndNothingElse() {
+        assertTakesOnlyTheKeptFile("res/xml/data_extraction_rules.xml", "cloud-backup")
+        assertTakesOnlyTheKeptFile("res/xml/data_extraction_rules.xml", "device-transfer")
+        assertTakesOnlyTheKeptFile("res/xml/backup_rules.xml", "full-backup-content")
+        assertTrue(Storage.KEPT_FILE != Storage.DEVICE_FILE)
+    }
+
+    @Test
+    fun theManifestPointsAtBothSetsOfRules() {
+        val application = elements("AndroidManifest.xml", "application").single()
+        assertEquals("true", application.getAttribute("android:allowBackup"))
+        assertEquals("@xml/data_extraction_rules", application.getAttribute("android:dataExtractionRules"))
+        assertEquals("@xml/backup_rules", application.getAttribute("android:fullBackupContent"))
+    }
+
+    // endregion
+}

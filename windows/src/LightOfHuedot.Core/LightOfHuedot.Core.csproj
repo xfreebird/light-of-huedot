@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    LightOfHuedot.Core: the C# port of what the Android app keeps in core/, shows/, hue/, sound/, playback/
+    and data/, plus the app's state (AppModel) and the show-link codec of spec/show-link.md.
+    Cross-platform on purpose: it uses no Windows API, so it builds and its tests run on macOS and Linux too.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>LightOfHuedot.Core</RootNamespace>
+    <AssemblyName>LightOfHuedot.Core</AssemblyName>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="LightOfHuedot.Core.Tests" />
+  </ItemGroup>
+
+</Project>

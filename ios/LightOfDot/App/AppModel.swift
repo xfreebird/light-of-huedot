@@ -49,6 +49,14 @@ final class AppModel {
     /// The microphone was refused when the show that follows sound was last asked for, so it did not start.
     /// Its screen says what to do about it.
     private(set) var microphoneDenied = false
+    /// The switch "Keep my shows in iCloud".
+    private(set) var keepsShowsInCloud: Bool
+    /// The shows no longer fit in iCloud, so they are kept on this device only.
+    private(set) var cloudIsFull = false
+    /// The sheet that adds a show from a link, while it is up.
+    var linkEntry: LinkEntry?
+    /// A short message about a link that came in, shown once.
+    var linkNotice: String?
 
     @ObservationIgnored private let storage: Storage
     @ObservationIgnored private var api: HueAPI?
@@ -69,15 +77,36 @@ final class AppModel {
     /// The Live Activity is kept up to date from here.
     @ObservationIgnored var onPlaybackChanged: ((PlaybackStatus?) -> Void)?
     @ObservationIgnored private var playingSince: Date?
+    /// Keeps the shows the same on the person's other devices. Nil where there is no store for that (tests).
+    @ObservationIgnored private let sync: ShowSync?
+    @ObservationIgnored private let cloudAccount: () -> Bool
+    /// A message that waits for the sheet to close, because two things cannot come up at once.
+    @ObservationIgnored private var noticeAfterSheet: String?
 
-    init(storage: Storage = Storage()) {
+    /// `cloud` is where the shows are kept between the person's devices; with nil they stay on this one.
+    init(
+        storage: Storage = Storage(),
+        cloud: CloudStore? = nil,
+        cloudAccount: @escaping () -> Bool = { ICloudShowStore.isAccountAvailable },
+        now: @escaping () -> Date = Date.init
+    ) {
         self.storage = storage
+        self.cloudAccount = cloudAccount
         tunings = storage.tunings
         customShows = storage.customShows
         restoreOnStop = storage.restoreOnStop
         keepAwake = storage.keepAwake
         appearance = storage.appearance
         selectedGroupID = storage.selectedGroupID
+        keepsShowsInCloud = storage.showsInCloud
+        if let cloud {
+            let sync = ShowSync(cloud: cloud, ledger: storage.showLedger, isOn: storage.showsInCloud, now: now)
+            sync.onLedgerChanged = { [storage] ledger in storage.showLedger = ledger }
+            self.sync = sync
+        } else {
+            sync = nil
+        }
+        syncShows()
     }
 
     // MARK: - Derived state
@@ -123,6 +152,12 @@ final class AppModel {
     func tuning(for showID: String) -> ShowTuning {
         tunings[showID] ?? ShowTuning()
     }
+
+    /// False when this device is not signed in to iCloud, so the shows cannot travel.
+    var cloudAccountAvailable: Bool { cloudAccount() }
+
+    /// True when the stage should not say that a show plays in demo mode (see `Storage.isTakingStorePictures`).
+    var hidesDemoCaption: Bool { storage.isTakingStorePictures }
 
     // MARK: - Launch and connection
 
@@ -330,6 +365,15 @@ final class AppModel {
 
     /// A fresh show for the editor to start from. Nothing is stored until it is saved.
     func newCustomShow() -> CustomShow {
+        CustomShow(id: Self.newShowID(), name: unusedName(), steps: CustomShow.starterSteps)
+    }
+
+    private static func newShowID() -> String {
+        CustomShow.idPrefix + UUID().uuidString.lowercased()
+    }
+
+    /// "My show", or "My show 2" and so on when that is taken.
+    private func unusedName() -> String {
         let taken = Set(customShows.map(\.name))
         var name = CustomShow.defaultName
         var number = 2
@@ -337,7 +381,7 @@ final class AppModel {
             name = L10n.customNumberedName(name: CustomShow.defaultName, number: number)
             number += 1
         }
-        return CustomShow(id: CustomShow.idPrefix + UUID().uuidString.lowercased(), name: name, steps: CustomShow.starterSteps)
+        return name
     }
 
     /// Stores a new or changed show and returns it as stored. A changed show stops if it was playing,
@@ -355,6 +399,7 @@ final class AppModel {
         }
         storage.customShows = customShows
         onShowsChanged?()
+        syncShows()
         return clean
     }
 
@@ -368,6 +413,123 @@ final class AppModel {
             storage.tunings = tunings
         }
         onShowsChanged?()
+        syncShows()
+    }
+
+    // MARK: - The same shows on the person's other devices
+
+    /// Takes in what the person's other devices did to the shows, and hands on what was done here. Called at
+    /// launch, when the app comes to the front, when iCloud says something changed, and after a save or delete.
+    func syncShows() {
+        guard let sync else { return }
+        let merged = sync.merge(customShows)
+        if cloudIsFull != sync.isFull {
+            cloudIsFull = sync.isFull
+        }
+        guard merged != customShows else { return }
+        // A show that was changed or deleted elsewhere while it plays here stops, as it does when it is edited here.
+        if let playing = activeShowID, let before = customShow(id: playing), merged.first(where: { $0.id == playing }) != before {
+            stopShow()
+        }
+        customShows = merged
+        storage.customShows = merged
+        let ids = Set(merged.map(\.id))
+        let orphaned = tunings.keys.filter { $0.hasPrefix(CustomShow.idPrefix) && !ids.contains($0) }
+        if !orphaned.isEmpty {
+            orphaned.forEach { tunings.removeValue(forKey: $0) }
+            storage.tunings = tunings
+        }
+        // The screen of a show that is gone has nothing left to show.
+        path.removeAll { route in
+            guard case .show(let id) = route else { return false }
+            return id.hasPrefix(CustomShow.idPrefix) && !ids.contains(id)
+        }
+        onShowsChanged?()
+    }
+
+    func setKeepsShowsInCloud(_ value: Bool) {
+        keepsShowsInCloud = value
+        storage.showsInCloud = value
+        sync?.isOn = value
+        syncShows()
+    }
+
+    // MARK: - Shows that arrive in a link
+
+    /// What a link holds, set against the shows that are here.
+    enum LinkContent: Equatable {
+        /// A show this device does not have yet, ready to be added. It has no id until it is.
+        case offer(CustomShow)
+        /// The person already has this very show, under this id.
+        case already(id: String)
+        case unreadable
+    }
+
+    /// Reads a web link, an app link or a bare token, with or without other text around it. Changes nothing.
+    func read(link text: String) -> LinkContent {
+        guard var show = ShowLink.show(from: text) else { return .unreadable }
+        let unnamed = show.name.isEmpty
+        show = show.sanitized
+        // The same name and the same steps, as far as a link can tell them apart.
+        let wanted = ShowLink.json(for: show)
+        if let twin = customShows.first(where: { ShowLink.json(for: $0) == wanted }) {
+            return .already(id: twin.id)
+        }
+        if unnamed {
+            show.name = unusedName()
+        }
+        return .offer(show)
+    }
+
+    /// A link came in from outside the app. The person is asked whether to add its show; nothing plays and
+    /// nothing is stored until they say so.
+    func receive(link text: String) async {
+        await bootstrap()
+        switch read(link: text) {
+        case .offer(let show):
+            linkEntry = .offer(show)
+        case .already(let id):
+            openExisting(showID: id)
+        case .unreadable:
+            tell(L10n.importInvalid)
+        }
+    }
+
+    /// Adds a show that came in a link as a new show of this device, and opens its screen. It does not play.
+    @discardableResult
+    func add(shared show: CustomShow) -> CustomShow {
+        var copy = show
+        copy.id = Self.newShowID()
+        let saved = save(copy)
+        linkEntry = nil
+        if phase == .ready {
+            path = [.show(saved.id)]
+        }
+        return saved
+    }
+
+    /// The link held a show the person already has: its screen opens and a message says so.
+    func openExisting(showID: String) {
+        if phase == .ready {
+            path = [.show(showID)]
+        }
+        tell(L10n.importAlready)
+    }
+
+    /// Call when the sheet for a link has closed.
+    func linkSheetClosed() {
+        guard let notice = noticeAfterSheet else { return }
+        noticeAfterSheet = nil
+        linkNotice = notice
+    }
+
+    private func tell(_ notice: String) {
+        if linkEntry == nil {
+            linkNotice = notice
+        } else {
+            noticeAfterSheet = notice
+            linkEntry = nil
+        }
     }
 
     // MARK: - Shows
@@ -587,6 +749,21 @@ final class AppModel {
             microphone.start()
         } else {
             microphone.stop()
+        }
+    }
+}
+
+/// What the sheet that adds a show from a link starts with.
+enum LinkEntry: Identifiable, Equatable {
+    /// "Add from a link" on the home screen: nothing yet, the person pastes a link.
+    case paste
+    /// A link that came in from outside the app held this show.
+    case offer(CustomShow)
+
+    var id: String {
+        switch self {
+        case .paste: "paste"
+        case .offer(let show): "offer " + ShowLink.json(for: show)
         }
     }
 }

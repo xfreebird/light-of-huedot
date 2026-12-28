@@ -1,5 +1,6 @@
 package com.lightofdot.app.playback
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
@@ -35,6 +36,13 @@ import com.lightofdot.app.l10n.L10n
  */
 object ShowNotification {
     const val ID = 1
+
+    /**
+     * The notification for shows that only their bridges play (spec/on-the-bridge.md): the app keeps no
+     * service running for them, so it is a notification of its own. It says what goes on and where, and its
+     * Stop button ends it, whether or not the app is running.
+     */
+    const val CARRIED_ID = 2
     private const val CHANNEL_ID = "show"
     private const val OPEN_REQUEST = 0
     private const val STOP_REQUEST = 1
@@ -76,6 +84,20 @@ object ShowNotification {
         return if (content.media && session != null) media(context, content, session) else plain(context, content)
     }
 
+    /**
+     * Shows, or takes down, the notification for what the bridges carry on by themselves. [carried] is null
+     * or empty when nothing is, or when the notification of the playing shows already lists it.
+     */
+    @SuppressLint("MissingPermission") // Asked just before: it is only posted while the app may notify.
+    fun showCarried(context: Context, carried: PlayingStatus?) {
+        val manager = NotificationManagerCompat.from(context)
+        if (carried == null || carried.places.isEmpty() || !canShow(context)) {
+            manager.cancel(CARRIED_ID)
+            return
+        }
+        manager.notify(CARRIED_ID, plain(context, NotificationContent.of(carried)))
+    }
+
     private fun plain(context: Context, content: NotificationContent): Notification {
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
@@ -99,8 +121,11 @@ object ShowNotification {
 
         // Opened, the notification has a line for each place. A text of several lines is one of the styles a
         // Live Update may have; a list of lines is not.
-        if (content.lines.isNotEmpty()) {
-            builder.setStyle(NotificationCompat.BigTextStyle().bigText(content.lines.joinToString("\n")))
+        val opened = content.lines + listOfNotNull(content.note)
+        if (opened.isNotEmpty()) {
+            // With one place there is no list, and the line under the title stays the first when it is opened.
+            val text = if (content.lines.isEmpty()) listOf(content.text) + opened else opened
+            builder.setStyle(NotificationCompat.BigTextStyle().bigText(text.joinToString("\n")))
         }
         val since = content.countingFromMs
         if (since == null) {

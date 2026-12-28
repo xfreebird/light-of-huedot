@@ -4,6 +4,7 @@ import com.lightofdot.app.data.Storage
 import com.lightofdot.app.hue.PairedBridge
 import com.lightofdot.app.hue.PlaceKey
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -112,6 +113,40 @@ class BridgeStorageTest {
         storage.saveBridges(listOf(hall))
 
         assertNull(storage.formerBridgeId)
+    }
+
+    @Test
+    fun thatABridgeCouldNotCarryAShowIsKeptWithTheBridgeAndGoesWithIt() {
+        val device = FakePreferences()
+        val storage = Storage(FakePreferences(), device)
+        storage.saveBridges(listOf(hall, garden))
+        assertFalse(storage.couldNotCarry(garden.id))
+
+        storage.setCouldNotCarry(garden.id, true)
+        assertTrue(Storage(FakePreferences(), device).couldNotCarry(garden.id))
+        assertFalse(storage.couldNotCarry(hall.id))
+
+        // The bridge took a show: nothing is kept any more.
+        storage.setCouldNotCarry(garden.id, false)
+        assertFalse(storage.couldNotCarry(garden.id))
+        assertTrue(device.values.keys.none { it.endsWith("couldNotCarry") })
+
+        // A bridge that is disconnected takes it along.
+        storage.setCouldNotCarry(garden.id, true)
+        storage.saveBridges(listOf(hall))
+        assertTrue(device.values.keys.none { it.contains(garden.id) })
+        storage.saveBridges(listOf(hall, garden))
+        assertFalse(storage.couldNotCarry(garden.id))
+    }
+
+    @Test
+    fun showsGoOnWithoutTheAppUnlessSwitchedOff() {
+        val kept = FakePreferences()
+        assertTrue(Storage(kept, FakePreferences()).showsGoOn)
+
+        Storage(kept, FakePreferences()).showsGoOn = false
+
+        assertFalse(Storage(kept, FakePreferences()).showsGoOn)
     }
 
     @Test

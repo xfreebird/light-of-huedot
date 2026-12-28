@@ -132,14 +132,15 @@ class ShowAssistant(private val player: ShowPlayer) {
     fun stop(place: String? = null): StopAnswer {
         val named = place?.trim()?.takeIf { it.isNotEmpty() }
         if (named != null) {
-            val where = when (val found = player.places.find(named)) {
-                is PlaceFound.One -> found.place
+            val (id, name) = when (val found = player.places.find(named)) {
+                is PlaceFound.One -> found.place.id to found.place.nameAlone
                 PlaceFound.OnSeveralBridges -> throw ambiguousPlace(named)
-                PlaceFound.None -> throw unknownPlace(named)
+                // A place the app does not list, because it has no screen or cannot reach the bridge, can
+                // still be one whose show its bridge carries on.
+                PlaceFound.None -> carriedIn(named) ?: throw unknownPlace(named)
             }
             // By its id, so that the place that was found is the one that stops.
-            val stopped = player.stop(where.id) ?: throw unknownPlace(named)
-            val name = where.nameAlone
+            val stopped = player.stop(id) ?: throw unknownPlace(named)
             return if (stopped > 0) {
                 StopAnswer(stopped = true, message = "The show in $name was stopped.")
             } else {
@@ -152,6 +153,19 @@ class ShowAssistant(private val player: ShowPlayer) {
             1 -> StopAnswer(stopped = true, message = "The show was stopped.")
             else -> StopAnswer(stopped = true, message = "$stopped shows were stopped, in every place that was playing.")
         }
+    }
+
+    /**
+     * The place a bridge carries a show on in that is meant by [named], its id or its name: its id and what
+     * it is called. Null when there is none, and refused when several are called that.
+     */
+    private fun carriedIn(named: String): Pair<String, String>? {
+        val carried = player.playing.filter { it.onBridge }
+        val meant = carried.filter { it.placeId == named }.ifEmpty {
+            carried.filter { it.placeName.equals(named, ignoreCase = true) }
+        }
+        if (meant.size > 1) throw ambiguousPlace(named)
+        return meant.firstOrNull()?.let { it.placeId to it.placeName }
     }
 
     private fun unknownPlace(place: String) = UnknownPlaceException(

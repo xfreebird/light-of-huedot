@@ -129,7 +129,7 @@ fun HomeScreen(vm: AppViewModel, grid: LazyGridState) {
                 }
             }
 
-            if (vm.sessions.isNotEmpty()) {
+            if (vm.anythingPlays) {
                 // Across a wide window the bar would be a long empty strip, so it stays compact and centred.
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     NowPlayingPanel(vm = vm, modifier = Modifier.widthIn(max = ContentMaxWidth))
@@ -332,8 +332,14 @@ private fun ActionCard(icon: Int, title: String, line: String, clickLabel: Strin
  */
 @Composable
 private fun NowPlayingPanel(vm: AppViewModel, modifier: Modifier = Modifier) {
-    val sessions = vm.sessions
-    val plain = sessions.size == 1 && sessions[0].place.key == vm.currentPlace?.key
+    // What the app plays and what a bridge carries on by itself, in the order the shows were started.
+    val rows = (
+        vm.sessions.map { PlayingRow(it.place.key, vm.nameOf(it.place), it.config, it.startedAtMs, paused = it.pausedByUser) } +
+            vm.carried.mapNotNull { place ->
+                vm.showFor(place.showId)?.let { PlayingRow(place.key, place.placeName, it, place.startedAtMs, onBridge = true) }
+            }
+        ).sortedBy { it.startedAtMs }
+    val plain = rows.size == 1 && rows[0].placeKey == vm.currentPlace?.key
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -341,13 +347,13 @@ private fun NowPlayingPanel(vm: AppViewModel, modifier: Modifier = Modifier) {
             .clip(RoundedCornerShape(20.dp))
             .background(DotColors.SurfaceHigh),
     ) {
-        if (sessions.size > 1) {
+        if (rows.size > 1) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = L10n.playingInPlaces(sessions.size),
+                    text = L10n.playingInPlaces(rows.size),
                     style = MaterialTheme.typography.labelLarge,
                     color = DotColors.TextDim,
                     modifier = Modifier.weight(1f).semantics { heading() },
@@ -357,30 +363,45 @@ private fun NowPlayingPanel(vm: AppViewModel, modifier: Modifier = Modifier) {
         }
         // More places than fit scroll inside the panel, so the cards above keep their room.
         Column(Modifier.heightIn(max = 190.dp).verticalScroll(rememberScrollState())) {
-            for (session in sessions) {
-                key(session.place.key) {
-                    val place = vm.nameOf(session.place)
+            for (row in rows) {
+                key(row.placeKey) {
+                    // Where Playing or Paused would stand, a place its bridge carries on says so.
+                    val state = when {
+                        row.onBridge -> L10n.commonOnTheBridge
+                        row.paused -> L10n.commonPaused
+                        else -> null
+                    }
                     NowPlayingRow(
-                        show = session.config,
+                        show = row.show,
                         label = when {
-                            plain -> if (session.pausedByUser) L10n.commonPaused else L10n.homeNowPlaying
-                            session.pausedByUser -> L10n.commonTwoParts(place, L10n.commonPaused)
-                            else -> place
+                            plain -> state ?: L10n.homeNowPlaying
+                            state != null -> L10n.commonTwoParts(row.place, state)
+                            else -> row.place
                         },
-                        paused = session.pausedByUser,
-                        stopLabel = L10n.playingStopIn(session.config.name, place),
+                        paused = row.paused,
+                        stopLabel = L10n.playingStopIn(row.show.name, row.place),
                         onOpen = {
                             // The show's screen acts on the current place, so the place it plays in becomes that.
-                            vm.choosePlace(session.place.key)
-                            vm.open(Screen.Show(session.config.id))
+                            vm.choosePlace(row.placeKey)
+                            vm.open(Screen.Show(row.show.id))
                         },
-                        onStop = { vm.stopShow(session.place.key) },
+                        onStop = { vm.stopShow(row.placeKey) },
                     )
                 }
             }
         }
     }
 }
+
+/** One place with a show: played by the app, paused by the person, or carried on by its bridge. */
+private class PlayingRow(
+    val placeKey: String,
+    val place: String,
+    val show: ShowConfig,
+    val startedAtMs: Long,
+    val paused: Boolean = false,
+    val onBridge: Boolean = false,
+)
 
 @Composable
 private fun NowPlayingRow(

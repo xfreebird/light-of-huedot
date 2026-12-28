@@ -4,6 +4,7 @@ import com.lightofdot.app.hue.CommandQueue
 import com.lightofdot.app.hue.HueCommand
 import com.lightofdot.app.hue.HueException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -226,4 +227,136 @@ class CommandQueueTest {
 
         assertEquals(listOf("first", "b", "a"), sent)
     }
+
+    // region What a show that goes on without the app needs of the queue (spec/on-the-bridge.md)
+
+    private fun recall(sceneId: String) =
+        HueCommand(HueCommand.SCENE, sceneId, mapOf("recall" to mapOf("action" to "dynamic_palette")), slot = "recall")
+
+    @Test
+    fun requestsAboutScenesShareTheSecondWithRoomCommands() = runTest {
+        val sent = ArrayList<Pair<Long, String>>()
+        val queue = CommandQueue(this, send = { sent += currentTime to it.key })
+
+        queue.submit(group("g1"))
+        queue.submit(HueCommand(HueCommand.SCENE, "", mapOf("speed" to 0.5), method = HueCommand.POST, slot = "make/room-1"))
+        queue.submit(recall("s1"))
+        queue.submit(HueCommand(HueCommand.SCENE, "s2", emptyMap(), method = HueCommand.DELETE, slot = "delete"))
+        queue.submit(light("a", 1.0))
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                0L to "grouped_light/g1",
+                125L to "light/a",
+                1_000L to "scene/#make/room-1",
+                2_000L to "scene/s1#recall",
+                3_000L to "scene/s2#delete",
+            ),
+            sent,
+        )
+    }
+
+    @Test
+    fun writingIntoASceneAndRecallingItStayTwoRequests() = runTest {
+        val sent = ArrayList<HueCommand>()
+        val queue = CommandQueue(this, send = { sent += it })
+
+        queue.submit(group("g1"))
+        // Both wait for their second. The bridge refuses a recall that comes with anything else.
+        queue.submit(HueCommand(HueCommand.SCENE, "s1", mapOf("speed" to 0.5), slot = "write"))
+        queue.submit(recall("s1"))
+        assertEquals(2, queue.pendingCount)
+        advanceUntilIdle()
+
+        assertEquals(listOf("grouped_light/g1", "scene/s1#write", "scene/s1#recall"), sent.map { it.key })
+        assertEquals(setOf("speed"), sent[1].body.keys)
+        assertEquals(setOf("recall"), sent[2].body.keys)
+    }
+
+    @Test
+    fun aDeliveredCommandIsWaitedForUntilItHasGoneOut() = runTest {
+        val sent = ArrayList<Pair<Long, String>>()
+        val queue = CommandQueue(this, send = { delay(40); sent += currentTime to it.key })
+        queue.submit(group("g1"))
+
+        val took = queue.deliver(recall("s1"))
+
+        // It waited its second, and then for the bridge's answer.
+        assertTrue(took)
+        assertEquals(1_040L, currentTime)
+        assertEquals(listOf(40L to "grouped_light/g1", 1_040L to "scene/s1#recall"), sent)
+    }
+
+    @Test
+    fun aDeliveredCommandThatIsTakenOutOfTheLineWasNotSent() = runTest {
+        val sent = ArrayList<String>()
+        val queue = CommandQueue(this, send = { sent += it.key })
+        queue.submit(group("g1"))
+
+        val dropped = async { queue.deliver(recall("s1")) }
+        val cleared = async { queue.deliver(recall("s2")) }
+        runCurrent()
+        queue.drop(listOf("scene/s1#recall"))
+        assertFalse(dropped.await())
+        queue.clear()
+        assertFalse(cleared.await())
+        advanceUntilIdle()
+
+        assertEquals(listOf("grouped_light/g1"), sent)
+    }
+
+    @Test
+    fun aDeliveredCommandTheBridgeRefusesThrowsWhatWentWrong() = runTest {
+        val failures = ArrayList<String>()
+        val queue = CommandQueue(
+            scope = this,
+            send = { if (it.id == "s1") throw HueException.Api(400, "No") else throw HueException.Unreachable() },
+            onFailure = { command, _ -> failures += command.key },
+        )
+
+        val refused = runCatching { queue.deliver(recall("s1")) }.exceptionOrNull()
+        val unanswered = runCatching { queue.deliver(recall("s2")) }.exceptionOrNull()
+
+        assertTrue(refused is HueException.Api)
+        assertTrue(unanswered is HueException.Unreachable)
+        // The queue's owner hears of it as of any other failure.
+        assertEquals(listOf("scene/s1#recall", "scene/s2#recall"), failures)
+    }
+
+    @Test
+    fun landedWaitsForWhatIsOnItsWayAndNotForWhatStillWaits() = runTest {
+        val arrived = ArrayList<Pair<Long, String>>()
+        val queue = CommandQueue(this, send = { delay(100); arrived += currentTime to it.id })
+
+        // Nothing is on its way: there is nothing to wait for.
+        queue.landed(listOf("light/a"))
+        assertEquals(0L, currentTime)
+
+        queue.submit(light("a", 1.0))
+        queue.submit(light("b", 2.0))
+        queue.submit(light("c", 3.0))
+        runCurrent()
+        // "a" left and is not answered yet. A light of another place is no reason to wait.
+        queue.landed(listOf("light/elsewhere"))
+        assertEquals(0L, currentTime)
+
+        queue.landed(listOf("light/a", "light/c"))
+        // "a" has arrived. "c" was still waiting in line, which the caller takes out itself.
+        assertEquals(100L, currentTime)
+        assertEquals(listOf(100L to "a"), arrived)
+    }
+
+    @Test
+    fun landedAlsoReturnsWhenTheRequestFailed() = runTest {
+        val queue = CommandQueue(this, send = { delay(300); throw HueException.Unreachable() })
+        queue.submit(light("a", 1.0))
+        runCurrent()
+
+        queue.landed(listOf("light/a"))
+
+        assertEquals(300L, currentTime)
+    }
+
+    // endregion
 }

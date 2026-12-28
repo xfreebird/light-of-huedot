@@ -1,6 +1,7 @@
 package com.lightofdot.app.playback
 
 import android.media.session.MediaSession
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -26,6 +27,30 @@ object ShowRemote {
      * lights back. The service keeps the app alive until they are out. Written by the view model.
      */
     val sending = MutableStateFlow(false)
+
+    /**
+     * How many things are under way besides, that the app has to stay alive for: a place being handed over to
+     * its bridge, a Stop for a show a bridge carries, the app's scenes being deleted on a bridge that was
+     * disconnected (spec/on-the-bridge.md). The service waits for them as it waits for [sending].
+     */
+    val working = MutableStateFlow(0)
+
+    /** Runs [work] and counts it in [working] for as long as it takes. */
+    suspend fun <T> whileWorking(work: suspend () -> T): T {
+        working.value += 1
+        try {
+            return work()
+        } finally {
+            working.value -= 1
+        }
+    }
+
+    /**
+     * The app's screens were closed while shows played, and the places are being handed over to their
+     * bridges: this ends when that is done. Screens that open in the meantime wait for it before they ask the
+     * bridges what plays. Written by the view model.
+     */
+    var leaving: Job? = null
 
     /**
      * True while the service keeps the app running behind other apps, with its notification up. Written by the
@@ -91,4 +116,12 @@ interface LivePlayer : ShowPlayer {
 
     /** The service started or stopped keeping the app alive, or the user changed whether it may notify. */
     fun onKeepAliveChanged()
+
+    /**
+     * The app is about to stop playing without Stop having been pressed: it was swiped away from the recent
+     * apps, its last screen was closed, or the device is shutting down. Every place that can be is handed
+     * over to its bridge, which carries the show on (spec/on-the-bridge.md, section 4); the others end as
+     * they always did. [ShowRemote.leaving] ends when that is done.
+     */
+    fun leave()
 }

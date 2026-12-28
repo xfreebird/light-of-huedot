@@ -52,6 +52,7 @@ class Storage(private val kept: SharedPreferences, private val device: SharedPre
         val edit = device.edit()
         for (gone in bridgeIds() - bridges.map { it.id }.toSet()) {
             edit.remove(bridgeValue(gone, HOST)).remove(bridgeValue(gone, NAME)).remove(bridgeValue(gone, FINGERPRINT))
+                .remove(bridgeValue(gone, COULD_NOT_CARRY))
         }
         for (bridge in bridges) {
             edit.putString(bridgeValue(bridge.id, HOST), bridge.host)
@@ -95,6 +96,29 @@ class Storage(private val kept: SharedPreferences, private val device: SharedPre
         set(value) {
             kept.edit().putBoolean(KEEP_AWAKE, value).apply()
         }
+
+    /**
+     * "Shows go on without the app" (spec/on-the-bridge.md, section 6): when the app cannot keep playing, the
+     * bridge carries the show on. On unless the person switched it off.
+     */
+    var showsGoOn: Boolean
+        get() = kept.getBoolean(SHOWS_GO_ON, true)
+        set(value) {
+            kept.edit().putBoolean(SHOWS_GO_ON, value).apply()
+        }
+
+    /**
+     * Whether a bridge could not take a show the last time one was to go on there: it refused the app's
+     * scene or its recall, or did not answer. Settings says so until the bridge takes one.
+     */
+    fun couldNotCarry(bridgeId: String): Boolean = device.getBoolean(bridgeValue(bridgeId, COULD_NOT_CARRY), false)
+
+    fun setCouldNotCarry(bridgeId: String, value: Boolean) {
+        if (value == couldNotCarry(bridgeId)) return
+        val edit = device.edit()
+        if (value) edit.putBoolean(bridgeValue(bridgeId, COULD_NOT_CARRY), true) else edit.remove(bridgeValue(bridgeId, COULD_NOT_CARRY))
+        edit.apply()
+    }
 
     /** Light, dark, or as the device is. Kept as the plain word. */
     var appearance: Appearance
@@ -235,6 +259,7 @@ class Storage(private val kept: SharedPreferences, private val device: SharedPre
         private const val RESTORE_ON_STOP = SETTINGS + "restoreOnStop"
         private const val KEEP_AWAKE = SETTINGS + "keepAwake"
         private const val APPEARANCE = SETTINGS + "appearance"
+        private const val SHOWS_GO_ON = SETTINGS + "showsGoOn"
         private const val TUNING = "tuning."
         private const val SPEED = TUNING + "speed."
         private const val BRIGHTNESS = TUNING + "brightness."
@@ -246,6 +271,7 @@ class Storage(private val kept: SharedPreferences, private val device: SharedPre
         private const val HOST = "host"
         private const val NAME = "name"
         private const val FINGERPRINT = "fingerprint"
+        private const val COULD_NOT_CARRY = "couldNotCarry"
         private const val CURRENT_PLACE = "target.place"
 
         /** What is kept about one bridge of the list: `bridges.<id>.host` and so on. */

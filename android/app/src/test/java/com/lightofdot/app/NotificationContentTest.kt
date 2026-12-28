@@ -21,6 +21,7 @@ class NotificationContentTest {
         listens: Boolean = false,
         demo: Boolean = false,
         startedAtMs: Long = 1_000,
+        onBridge: Boolean = false,
     ) = NowPlaying(
         showId = show.lowercase(),
         showName = show,
@@ -31,6 +32,7 @@ class NotificationContentTest {
         paused = paused,
         listens = listens,
         startedAtMs = startedAtMs,
+        onBridge = onBridge,
     )
 
     private fun content(vararg places: NowPlaying, sound: SoundStatus? = null) =
@@ -103,6 +105,41 @@ class NotificationContentTest {
     }
 
     @Test
+    fun aShowTheBridgeCarriesOnSaysSoAndItsClockKeepsCounting() {
+        // The app stopped sending and the bridge carries the show on (spec/on-the-bridge.md): it is playing.
+        val carried = content(playing("Aurora", "Kitchen", onBridge = true, startedAtMs = 7_000))
+
+        assertEquals("Aurora", carried.title)
+        assertEquals("On the bridge · Kitchen", carried.text)
+        assertEquals("Aurora", carried.chip)
+        assertEquals("Stop", carried.stopLabel)
+        assertEquals(7_000L, carried.countingFromMs)
+        assertEquals("The Hue Bridge is carrying this show on.", carried.note)
+        // A show the app plays has no such line.
+        assertNull(content(playing("Aurora", "Kitchen")).note)
+    }
+
+    @Test
+    fun amongSeveralAPlaceTheBridgeCarriesIsMarked() {
+        val several = content(
+            playing("Aurora", "Kitchen", onBridge = true, startedAtMs = 1_000),
+            playing("Lava Lamp", "Bedroom", startedAtMs = 2_000),
+        )
+        assertEquals("Bedroom +1", several.text)
+        assertEquals(listOf("Aurora · Kitchen · On the bridge", "Lava Lamp · Bedroom"), several.lines)
+        assertEquals("Stop all", several.stopLabel)
+        assertNull(several.note)
+
+        val latest = content(
+            playing("Lava Lamp", "Bedroom", startedAtMs = 1_000),
+            playing("Aurora", "Kitchen", onBridge = true, startedAtMs = 2_000),
+        )
+        assertEquals("Kitchen · On the bridge +1", latest.text)
+        assertEquals("Aurora", latest.chip)
+        assertEquals(2_000L, latest.countingFromMs)
+    }
+
+    @Test
     fun whileASoundIsHeardItIsAMediaNotificationForThatShow() {
         val heard = content(
             playing("Aurora", "Kitchen", startedAtMs = 1_000),
@@ -130,6 +167,15 @@ class NotificationContentTest {
         assertFalse(waiting.sounding)
         assertEquals("Paused · Kitchen", waiting.text)
         assertEquals("Stop", waiting.stopLabel)
+    }
+
+    @Test
+    fun whatABridgeCarriesNeedsNothingFromTheApp() {
+        // Nothing is being sent, so the device need not be kept awake for it.
+        assertTrue(PlayingStatus(listOf(playing("Aurora", "Kitchen", onBridge = true))).allPaused)
+        assertFalse(
+            PlayingStatus(listOf(playing("Aurora", "Kitchen", onBridge = true), playing("Lava Lamp", "Bedroom"))).allPaused,
+        )
     }
 
     @Test

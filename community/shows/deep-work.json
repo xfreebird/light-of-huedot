@@ -1,0 +1,28 @@
+{
+  "name": "Deep work",
+  "by": "Light of Huedot",
+  "about": "Cool daylight that barely moves, to keep a desk awake.",
+  "steps": [
+    {
+      "seconds": 30,
+      "fade": 20,
+      "colours": [
+        {"hue": 210, "saturation": 14, "brightness": 100}
+      ]
+    },
+    {
+      "seconds": 30,
+      "fade": 20,
+      "colours": [
+        {"hue": 200, "saturation": 22, "brightness": 92}
+      ]
+    },
+    {
+      "seconds": 30,
+      "fade": 20,
+      "colours": [
+        {"hue": 220, "saturation": 18, "brightness": 96}
+      ]
+    }
+  ]
+}

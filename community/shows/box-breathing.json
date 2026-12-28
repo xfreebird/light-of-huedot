@@ -1,0 +1,35 @@
+{
+  "name": "Box breathing",
+  "by": "Light of Huedot",
+  "about": "In for four seconds, hold for four, out for four, hold for four.",
+  "steps": [
+    {
+      "seconds": 4,
+      "fade": 4,
+      "colours": [
+        {"hue": 205, "saturation": 45, "brightness": 95}
+      ]
+    },
+    {
+      "seconds": 4,
+      "fade": 2,
+      "colours": [
+        {"hue": 195, "saturation": 30, "brightness": 100}
+      ]
+    },
+    {
+      "seconds": 4,
+      "fade": 4,
+      "colours": [
+        {"hue": 225, "saturation": 60, "brightness": 22}
+      ]
+    },
+    {
+      "seconds": 4,
+      "fade": 2,
+      "colours": [
+        {"hue": 235, "saturation": 65, "brightness": 14}
+      ]
+    }
+  ]
+}

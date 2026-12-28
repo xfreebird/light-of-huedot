@@ -1,0 +1,41 @@
+{
+  "name": "Winter lights",
+  "by": "Light of Huedot",
+  "about": "Red, green and warm gold changing places.",
+  "steps": [
+    {
+      "seconds": 5,
+      "fade": 3,
+      "colours": [
+        {"hue": 355, "saturation": 90, "brightness": 85},
+        {"hue": 135, "saturation": 85, "brightness": 70}
+      ]
+    },
+    {
+      "seconds": 5,
+      "fade": 3,
+      "colours": [
+        {"hue": 42, "saturation": 80, "brightness": 95},
+        {"hue": 355, "saturation": 90, "brightness": 85},
+        {"hue": 135, "saturation": 85, "brightness": 70}
+      ]
+    },
+    {
+      "seconds": 5,
+      "fade": 3,
+      "colours": [
+        {"hue": 135, "saturation": 85, "brightness": 70},
+        {"hue": 355, "saturation": 90, "brightness": 85}
+      ]
+    },
+    {
+      "seconds": 5,
+      "fade": 3,
+      "colours": [
+        {"hue": 135, "saturation": 85, "brightness": 70},
+        {"hue": 42, "saturation": 80, "brightness": 95},
+        {"hue": 355, "saturation": 90, "brightness": 85}
+      ]
+    }
+  ]
+}

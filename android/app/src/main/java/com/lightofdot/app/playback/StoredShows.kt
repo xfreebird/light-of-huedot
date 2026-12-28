@@ -18,7 +18,10 @@ class StoredShows(context: Context) : ShowPlayer {
     override val shows: List<ShowConfig>
         get() = ShowCatalog.all + storage.loadCustomShows().map { it.toConfig() }
 
-    override val nowPlaying: NowPlaying? get() = null
+    /** Which rooms the bridge has is only known once the app has asked it, with a screen up. */
+    override val places: List<PlaceInfo> get() = emptyList()
+
+    override val playing: List<NowPlaying> get() = emptyList()
 
     override fun brightnessOf(showId: String): Double =
         storage.loadTuning(showId)?.brightness ?: ShowTuning.DEFAULT_BRIGHTNESS
@@ -31,8 +34,9 @@ class StoredShows(context: Context) : ShowPlayer {
         )
     }
 
-    override suspend fun play(showId: String): PlayOutcome =
+    override suspend fun play(showId: String, place: String?): PlayOutcome =
         if (storage.demo || storage.loadBridge() != null) PlayOutcome.NeedsAppOnScreen else PlayOutcome.NotSetUp
 
-    override fun stop(): Boolean = false
+    /** Nothing plays while the app has no screen, so there is nothing to stop, whichever place is named. */
+    override fun stop(place: String?): Int = 0
 }

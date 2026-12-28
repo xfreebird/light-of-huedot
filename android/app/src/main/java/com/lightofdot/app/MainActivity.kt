@@ -151,7 +151,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AppRoot(vm: AppViewModel) {
     val view = LocalView.current
-    val stayAwake = vm.keepAwake && vm.activeShowId != null
+    val stayAwake = vm.keepAwake && vm.sessions.isNotEmpty()
     DisposableEffect(view, stayAwake) {
         view.keepScreenOn = stayAwake
         onDispose { view.keepScreenOn = false }

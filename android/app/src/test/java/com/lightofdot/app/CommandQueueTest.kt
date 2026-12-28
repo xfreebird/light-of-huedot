@@ -173,4 +173,57 @@ class CommandQueueTest {
         assertEquals(listOf("a"), sent)
         assertTrue(queue.pendingCount == 0)
     }
+
+    @Test
+    fun droppingTakesOnlyTheNamedCommandsOutOfTheLine() = runTest {
+        val sent = ArrayList<String>()
+        val queue = CommandQueue(this, send = { sent += it.key })
+
+        // Two places wait in line, turn and turn about, each with its lights and its room.
+        queue.submit(light("first", 1.0))
+        queue.submit(light("kitchen-1", 1.0))
+        queue.submit(light("bedroom-1", 1.0))
+        queue.submit(group("kitchen"))
+        queue.submit(light("kitchen-2", 1.0))
+        queue.submit(group("bedroom"))
+        queue.submit(light("bedroom-2", 1.0))
+
+        // The kitchen's show stops. A key nothing waits under is no trouble.
+        queue.drop(listOf("light/kitchen-1", "light/kitchen-2", "grouped_light/kitchen", "light/kitchen-3"))
+        assertEquals(3, queue.pendingCount)
+        advanceUntilIdle()
+
+        // The bedroom's commands went out, in the order they were in.
+        assertEquals(listOf("light/first", "light/bedroom-1", "grouped_light/bedroom", "light/bedroom-2"), sent)
+    }
+
+    @Test
+    fun aLightAndARoomWithTheSameIdAreDroppedApart() = runTest {
+        val sent = ArrayList<String>()
+        val queue = CommandQueue(this, send = { sent += it.key })
+
+        queue.submit(light("first", 1.0))
+        queue.submit(light("same", 1.0))
+        queue.submit(group("same"))
+        queue.drop(listOf("grouped_light/same"))
+        advanceUntilIdle()
+
+        assertEquals(listOf("light/first", "light/same"), sent)
+    }
+
+    @Test
+    fun aCommandSubmittedAfterADropWaitsAtTheEndOfTheLine() = runTest {
+        val sent = ArrayList<String>()
+        val queue = CommandQueue(this, send = { sent += it.id })
+
+        queue.submit(light("first", 1.0))
+        queue.submit(light("a", 1.0))
+        queue.submit(light("b", 1.0))
+        queue.drop(listOf("light/a"))
+        // The command that puts the light back: it does not jump ahead of the other place.
+        queue.submit(light("a", 30.0))
+        advanceUntilIdle()
+
+        assertEquals(listOf("first", "b", "a"), sent)
+    }
 }

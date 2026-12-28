@@ -2,6 +2,7 @@
 
 A show plays in a place: a room, a zone, or the whole home. More than one place can play at the same time,
 each with its own show. This is what every app does about it; how it looks is for each platform to decide.
+An app paired with several bridges follows this for each bridge: [`bridges.md`](bridges.md) says how.
 
 ## 1. Places and their shows
 
@@ -15,8 +16,8 @@ each with its own show. This is what every app does about it; how it looks is fo
   in section 3.
 - The place the screens act on (the one chosen in the place picker) is the *current place*. Play starts the
   show there. Choosing another place never stops anything.
-- Stop ends the show of one place. "Stop all" ends every show. Leaving demo mode, forgetting the bridge and
-  quitting stop all.
+- Stop ends the show of one place. "Stop all" ends every show. Leaving demo mode and quitting stop all;
+  disconnecting a bridge stops the shows of its places.
 - A show that follows sound (Live Sound) may play in several places; they all follow the same microphone.
 
 ## 2. One bridge, one budget
@@ -24,7 +25,8 @@ each with its own show. This is what every app does about it; how it looks is fo
 The bridge passes on about ten light commands a second however many places play. There is still one
 command queue for the bridge, with the limits it had: one command every 125 ms at most, one group command
 a second at most, three in flight at most, and a later command for the same light folded into the waiting
-one, which keeps its place in line.
+one, which keeps its place in line. Several bridges have a queue each, and this section holds for each
+bridge by itself (`bridges.md`, section 3).
 
 - Because a waiting command keeps its place and every light has at most one, the lights of all places take
   turns: no place can starve another.
@@ -33,7 +35,7 @@ one, which keeps its place in line.
   half as often, and its fades are twice as long.
 - Starting or stopping a show in one place drops only the waiting commands for that place's lights and its
   group. The commands of the other places stay in line.
-- When the bridge cannot be reached (eight commands in a row fail), every show stops.
+- When the bridge cannot be reached (eight commands in a row fail), every show on that bridge stops.
 
 ## 3. Putting the lights back
 
@@ -52,7 +54,7 @@ one, which keeps its place in line.
   button that stops all.
 - Requests from outside (Siri, Shortcuts, assistants, launcher shortcuts, links, the watch) act on the
   current place unless they name one. "Stop" without a place stops all.
-- A request that names a place the bridge does not have is refused; it never falls back to another place.
+- A request that names a place no bridge has is refused; it never falls back to another place.
 
 ## 5. Demo mode
 

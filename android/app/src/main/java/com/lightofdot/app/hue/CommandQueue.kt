@@ -15,6 +15,9 @@ import kotlinx.coroutines.launch
  *   stale states; the waiting command keeps its place in the line.
  * - A failed command is reported and dropped; "too many requests" also pauses sending for [backoffMs].
  *
+ * There is one queue for the bridge however many places play. Every light has at most one command waiting and
+ * a waiting command keeps its place, so the lights of all places take turns and no place starves another.
+ *
  * Pacing uses coroutine delays only (never the wall clock), so tests can drive it with virtual time. All
  * calls and callbacks happen on [scope]'s dispatcher, which must be single-threaded (the main thread in the
  * app).
@@ -51,6 +54,14 @@ class CommandQueue(
     /** Drops everything that has not been sent yet. Requests already on their way are left to finish. */
     fun clear() {
         pending.clear()
+    }
+
+    /**
+     * Drops the waiting commands with these [keys] ([HueCommand.key]) and no others. It is how a show that
+     * starts or stops in one place leaves the commands of the other places in line (spec/rooms.md).
+     */
+    fun drop(keys: Collection<String>) {
+        for (key in keys) pending.remove(key)
     }
 
     private fun pump() {

@@ -41,7 +41,7 @@ def keychain_args
 end
 
 # Runs the block with manual signing written into the project, and puts the project file back afterwards.
-def with_manual_signing(settings)
+def with_manual_signing(settings, identity: "Apple Distribution")
   pbxproj = File.join(PROJECT, "project.pbxproj")
   original = File.read(pbxproj)
   begin
@@ -49,7 +49,7 @@ def with_manual_signing(settings)
       # Per target: overrides on the command line would reach every target of the scheme.
       update_code_signing_settings(path: PROJECT, use_automatic_signing: false, targets: [target],
                                    build_configurations: ["Release"], team_id: team, profile_name: profile,
-                                   code_sign_identity: "Apple Distribution")
+                                   code_sign_identity: identity)
     end
     yield
   ensure
@@ -95,6 +95,9 @@ lane :certs do |options|
   match(type: "appstore", platform: "macos", app_identifier: APP_ID, api_key: key, readonly: false, force: refresh,
         additional_cert_types: ["mac_installer_distribution"])
   match(type: "appstore", platform: "tvos", app_identifier: APP_ID, api_key: key, readonly: false, force: refresh)
+  # The Mac app that is downloaded from the website. Its certificate (Developer ID Application) cannot be made
+  # with an API key: it has to be in the storage already; only the profile is made here.
+  match(type: "developer_id", platform: "macos", app_identifier: APP_ID, api_key: key, readonly: false, force: refresh)
 end
 
 desc "iOS: archive, export the App Store IPA into dist/ios, upload to TestFlight in CI (upload:true|false)"
@@ -158,6 +161,46 @@ lane :mac_release do |options|
       upload_to_testflight(api_key: key, pkg: package, app_identifier: APP_ID, app_platform: "osx",
                            skip_waiting_for_build_processing: true, skip_submission: true)
     end
+  end
+end
+
+desc "macOS download: the Mac app signed with Developer ID, notarized, as a disk image in dist/macos. Uploads nothing but the notarization request"
+lane :mac_download do
+  setup_ci if is_ci
+  key = asc_key
+  match(type: "developer_id", platform: "macos", app_identifier: APP_ID, api_key: key, readonly: true)
+  team = ENV.fetch("sigh_#{APP_ID}_developer_id_macos_team-id")
+  profile = ENV.fetch("sigh_#{APP_ID}_developer_id_macos_profile-name")
+  out = File.join(ROOT, "dist", "macos")
+  stage = File.join(out, "download")
+  with_manual_signing({ "LightOfDotMac" => [team, profile] }, identity: "Developer ID Application") do
+    version = get_version_number(xcodeproj: PROJECT, target: "LightOfDotMac", configuration: "Release")
+    FileUtils.rm_rf(stage)
+    build_mac_app(project: PROJECT, scheme: "LightOfDotMac", configuration: "Release",
+                  destination: "generic/platform=macOS", output_directory: stage,
+                  archive_path: File.join(out, "LightOfHuedot-macOS-download.xcarchive"),
+                  clean: true, skip_package_pkg: true,
+                  export_method: "developer-id", export_team_id: team,
+                  export_options: { signingStyle: "manual", provisioningProfiles: { APP_ID => profile },
+                                    signingCertificate: "Developer ID Application" },
+                  xcargs: "CURRENT_PROJECT_VERSION=#{integer_build_number}#{keychain_args}")
+    app = Dir[File.join(stage, "*.app")].first
+    UI.user_error!("No app was exported into #{stage}") unless app
+    sh("codesign", "--verify", "--deep", "--strict", app)
+    # The disk image holds the app and a way to the Applications folder, and nothing else.
+    Dir[File.join(stage, "*")].each { |entry| FileUtils.rm_rf(entry) unless entry == app }
+    File.symlink("/Applications", File.join(stage, "Applications"))
+    image = File.join(out, "LightOfHuedot-#{version}-#{integer_build_number}.dmg")
+    FileUtils.rm_f(image)
+    sh("hdiutil", "create", "-volname", "Light of Huedot", "-srcfolder", stage, "-ov", "-format", "UDZO", image)
+    sign = ["codesign", "--sign", "Developer ID Application", "--timestamp"]
+    sign += ["--keychain", ENV.fetch("SIGNING_KEYCHAIN")] unless ENV["SIGNING_KEYCHAIN"].to_s.empty?
+    sh(*sign, image)
+    # Apple checks the image and what is inside it; the ticket is then attached to the image.
+    notarize(package: image, api_key: key, print_log: true)
+    sh("spctl", "--assess", "--type", "open", "--context", "context:primary-signature", "--verbose=2", image)
+    FileUtils.rm_rf(stage)
+    UI.success("The Mac download is #{image}")
   end
 end
 

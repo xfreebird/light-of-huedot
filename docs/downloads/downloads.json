@@ -1,0 +1,15 @@
+{
+  "version": null,
+  "date": null,
+  "release": null,
+  "platforms": {
+    "ios": {"store": "soon", "files": []},
+    "mac": {"store": "soon", "files": []},
+    "tv": {"store": "soon", "files": []},
+    "vision": {"store": "soon", "files": []},
+    "watch": {"store": "soon", "files": []},
+    "android": {"store": "soon", "files": []},
+    "windows": {"store": "soon", "files": []},
+    "linux": {"store": "soon", "files": []}
+  }
+}

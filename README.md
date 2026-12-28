@@ -302,12 +302,15 @@ macOS 14; newer systems add to them:
 
 ## Assistants, shortcuts and links (Android)
 
-- **AppFunctions.** The app describes five functions to the system with `androidx.appfunctions`:
-  `listShows`, `getPlayingShow`, `playShow`, `stopShow` and `setShowBrightness`. An assistant on the device
-  that supports AppFunctions (Android 16 and later) can call them for the user. Whether and when it does
-  is up to that assistant. The code is in `android/.../assistant/ShowAppFunctions.kt`.
-- **Launcher shortcuts.** Press and hold the app's icon: "Stop the show" and the three shows played most
-  recently.
+- **AppFunctions.** The app describes six functions to the system with `androidx.appfunctions`:
+  `listShows`, `listPlaces`, `getPlayingShows`, `playShow`, `stopShow` and `setShowBrightness`. An assistant
+  on the device that supports AppFunctions (Android 16 and later) can call them for the user. Whether and
+  when it does is up to that assistant. `playShow` and `stopShow` take an optional place, by the name
+  `listPlaces` gives: without one, a show starts in the place chosen in the app and Stop stops every show;
+  a name the bridge does not have is refused. `getPlayingShows` answers with every place that plays. The
+  code is in `android/.../assistant/ShowAppFunctions.kt`.
+- **Launcher shortcuts.** Press and hold the app's icon: "Stop the show", which stops every show, and the
+  three shows played most recently, which start in the place chosen in the app.
 - **Links.** `lightofhuedot://show/<id>` opens a show's screen, on iOS as well. A link never starts a show.
   `lightofhuedot://import/<token>` carries a show somebody shared: the app shows it and asks before adding
   it (see "Android", below).
@@ -338,7 +341,10 @@ in a foreground service of the type `connectedDevice`, with a notification that 
 where and has a Stop button. On Android 16 and later the notification asks to be shown as a Live Update;
 the system decides whether it is. If notifications are not allowed, the show pauses in the background, as
 on iOS. Closing the app from the recent apps stops the show. Live Sound always pauses in the background,
-because it listens only while the app is on screen.
+because it listens only while the app is on screen. With shows in several places there is still one
+notification: it names the show started last and its place with the number of the others ("Kitchen +1"),
+lists every place with its show when it is opened out, and its one button is "Stop all". While a show's
+sound plays the notification is a media notification instead (see "Android", below).
 
 ## The intro
 
@@ -729,6 +735,58 @@ On an emulator:
   microphone froze and ended the emulator here once.
 - The notification does not become a Live Update and assistants do not call AppFunctions on the images
   tried so far; both need a device.
+- With `-no-audio` a show's sound still plays as far as the app and the system can tell, into an output
+  nobody hears. `adb shell dumpsys media_session` shows the session and its state, and `adb shell dumpsys
+  audio` the player and who has the audio focus.
+
+**Several places at once.** A show plays in a place: a room, a zone or the whole home. More than one place
+can play at the same time, each with its own show; the rules are in `spec/rooms.md`. This is how the
+Android app looks with them:
+
+- The chip at the top of the home screen names the place the screens act on, and Play starts a show there.
+  The list behind the chip says what plays in each place. Choosing another place stops nothing. A show's
+  screen has the same chip under Play.
+- With a show in one place the bar at the bottom of the home screen is what it was: the show and Stop.
+  With shows in several places it lists them in the order they were started, each with its own Stop, under
+  "Playing in 2 places" and "Stop all". Tapping a row makes its place the chosen one and opens its show.
+- A zone and its room, or the whole home and any room, share lights, and a light is driven by one show at
+  most. Starting a show in a place stops the shows of the places that share a light with it. The lights the
+  new place did not take are put back; the ones it took go back to what they were before any show when the
+  new place stops.
+- There is still one queue of commands for the bridge. Every show paces its fades by all the lights of all
+  playing places, and starting or stopping one place drops only what waited for that place's lights.
+- Demo mode has three places that share no dot: "Demo room" with six dots, "Demo kitchen" with four and
+  "Demo bedroom" with three.
+
+Which place plays what, and whose record of a light it is, is `PlayingPlaces` with `LightRecords` in
+`android/.../playback/`; the view model keeps one engine for each playing place.
+
+**A sound for a show.** A show's screen has "Add a sound" (`spec/show-sound.md`). The system's file picker
+chooses an audio file, so the app asks for no access to storage; the app copies the file into its own
+storage and plays the copy in a loop for as long as the show plays, with its own volume. A show that has
+a sound shows the file's name, a volume slider and two small buttons, one to choose another file and one
+to remove the sound; they are kept to one row so that Play stays on the screen under them.
+
+- The player is ExoPlayer from AndroidX Media3, the one library added for this. It decodes what the device
+  decodes (MP3, AAC/M4A, WAV, Ogg, FLAC and more). A file it cannot play, or one over 100 MB, is refused
+  when it is picked.
+- While a sound plays, the foreground service has the type `mediaPlayback` beside `connectedDevice`, and
+  the notification is a media notification with a media session: the notification shade and the lock
+  screen show the show's name with Pause and Stop, and the system's chooser of speakers and headphones is
+  on it. On Android 14 and later a third small button beside the sound, "Choose speakers", opens the same
+  chooser from the show's screen while the sound plays. A media notification cannot be a Live Update.
+- Pause there pauses the show together with its sound, and the show's screen then offers "Carry on".
+- The chooser has the device's speaker and wired and Bluetooth outputs. There is no Cast: a Cast device
+  fetches what it plays over the network, and the sound is a file that stays on the device.
+- Another app that starts to play stops the sound, and so does unplugging the headphones; the show
+  carries on, and its screen has "Play the sound again". A phone call pauses the sound, and it comes back
+  when the call is over.
+- One sound at a time: with several places playing it is that of the show started last among those that
+  have one, and the media notification names that show, because its buttons act on it.
+- The copies are in the app's `no_backup` folder (`noBackupFilesDir/sounds/`), which no backup and no
+  transfer to a new phone takes. The name of the file and the volume are kept with the show's other
+  settings, so after a restore the show's screen says that the sound is missing and offers to choose the
+  file again; until then the show plays without it.
 
 **Sharing a show.** A show made in the editor has a Share button on its screen and in the editor. It hands
 the system's share sheet two lines of text: the show's name and a link. The link holds the show itself, its
@@ -744,9 +802,10 @@ are in one file of preferences, `light_of_dot_shows_and_settings`. That file is 
 both Google's cloud backup and the transfer to a new phone: `allowBackup` is on, and
 `res/xml/data_extraction_rules.xml` (Android 12 and later) and `res/xml/backup_rules.xml` (earlier) include
 that one file and nothing else. The bridge key, the bridge's id, address and certificate, the chosen room,
-demo mode and the recently played shows are in other files and stay on the device. After a restore the app
-therefore has the shows and the settings and no bridge: it opens on the Connect screen, and after pairing
-again everything is as before. Settings says so under "Good to know". This is a backup that comes back
+demo mode and the recently played shows are in other files and stay on the device, and so do the sounds
+added to shows. After a restore the app therefore has the shows and the settings and no bridge: it opens on
+the Connect screen, and after pairing again everything is as before, except that the sounds have to be
+chosen again. Settings says so under "Good to know". This is a backup that comes back
 when the app is installed on a device. It does not keep two devices in step while both are in use.
 
 To see what the backup takes, on an emulator: `adb shell bmgr enable true`, `adb shell bmgr transport
@@ -754,10 +813,12 @@ com.android.localtransport/.LocalTransport`, `adb shell bmgr backupnow com.xfree
 `adb shell pm clear com.xfreebird.lightofhuedot` and `adb shell bmgr restore 1 com.xfreebird.lightofhuedot`.
 Put the transport and `bmgr enable` back afterwards.
 
-Before publishing on Google Play, the Play Console asks for a declaration of the `connectedDevice`
-foreground service (the show is sent to lights on the local network while the app is in the background), and
-the Data safety form has to say that the microphone is used on the device only and that no audio is
-collected.
+Before publishing on Google Play, the Play Console asks for a declaration of each foreground service type
+the app has: `connectedDevice` (the show is sent to lights on the local network while the app is in the
+background) and, since a show can have a sound, `mediaPlayback` (the sound of a show goes on playing while
+the app is in the background or the device is locked). The Data safety form has to say that the microphone
+is used on the device only and that no audio is collected; the audio file picked for a show is copied into
+the app's own storage and never leaves the device.
 
 ## Windows
 
@@ -827,6 +888,12 @@ identifier is a new app as far as a device is concerned, and it has to be paired
   [`fastlane/SIGNING.md`](fastlane/SIGNING.md). The store texts are in `fastlane/metadata`, the store
   pictures in `fastlane/screenshots` and `fastlane/metadata/android/en-US/images`.
 - **The website** is the `docs/` folder, served by GitHub Pages from `main`.
+
+## Licence
+
+The code, the pictures drawn for the app and the shows in `community/` are under the MIT licence: see
+[`LICENSE`](LICENSE). You may use, change and pass on all of it, as long as the copyright line and the
+licence text stay with it. The licence gives no right to the name Philips Hue.
 
 Light of Huedot is an independent app. It is not affiliated with, endorsed by or sponsored by Signify or
 Philips. Philips Hue is a trademark of its owner.

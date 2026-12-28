@@ -244,6 +244,8 @@ $Thumbprint = if ($SelfSignForTesting) { New-TestSigningCertificate $Publisher }
 
 $unsigned = @{}
 $backup = "$Manifest.orig"
+# A run that was stopped half way left the manifest with the identity in it: the original comes back first.
+if (Test-Path $backup) { Move-Item $backup $Manifest -Force }
 Copy-Item $Manifest $backup -Force
 try {
     Set-MsixIdentity -Name $IdentityName -Publisher $IdentityPublisher -Version $PackageVersion `

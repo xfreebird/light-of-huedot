@@ -55,6 +55,7 @@
     "hue.error.refused_to_pair": {"en": "The Hue Bridge refused to pair.", "only": "ios"},
     "hue.error.refused_request": {"en": "The Hue Bridge refused the request.", "only": ["android", "windows"]},
     "hue.error.address_invalid": {"en": "The bridge address is not valid.", "only": "ios"},
+    "hue.error.no_answer": {"en": "It did not answer in time.", "note": "Goes into “Can't reach the Hue Bridge. {reason}” as the reason.", "only": "linux"},
 
     "error.bridge_lost": {"en": "The Hue Bridge stopped answering, so the show was stopped."},
     "error.no_playable_lights": {"en": "There are no lights here that can play a show.", "only": ["android", "windows"]},

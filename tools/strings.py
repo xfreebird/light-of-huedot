@@ -2,7 +2,7 @@
 """Every text of the apps lives in strings/strings.json. This writes it out in each platform's own form.
 
     python3 tools/strings.py          write the files below
-    python3 tools/strings.py ios      write only the iOS ones (or: android, windows)
+    python3 tools/strings.py ios      write only the iOS ones (or: android, windows, linux)
     python3 tools/strings.py check    change nothing; fail if a file is out of date, if a text is shown by
                                       no app, or if the Siri wording in the code and the source
                                       disagree (run it before a release)
@@ -20,6 +20,12 @@ Written for Windows:
     windows/src/LightOfHuedot.Core/Generated/L10n.cs     the names again, as C# writes them (L10n.HomeYourShows,
                                                          L10n.CountLights(3)), with the texts of every language
 
+Written for Linux:
+    linux/Sources/LightOfDot/Generated/L10n.swift        the names as the iOS app has them, with the texts of every
+                                                         language. The Linux app is built from the iOS app's
+                                                         Swift code, so it gets every text iOS has a name for,
+                                                         and those marked for Linux.
+
 The source, strings/strings.json:
 
     "home.your_shows":  { "en": "Your shows" }
@@ -27,6 +33,7 @@ The source, strings/strings.json:
     "count.lights":     { "en": { "one": "{count:d} light", "other": "{count:d} lights" } }
     "android.only":     { "en": "…", "only": "android" }
     "windows.only":     { "en": "…", "only": "windows" }
+    "linux.only":       { "en": "…", "only": "linux" }
     "not.on.ios":       { "en": "…", "only": ["android", "windows"] }
     "app.name":         { "en": "…", "ios": { "table": "InfoPlist", "key": "CFBundleDisplayName" } }
     "intent.summary":   { "en": "Play ${show}", "only": "ios", "ios": { "key": "Play ${show}" } }
@@ -56,8 +63,10 @@ ANDROID_CODE = ROOT / "android/app/src/main/java"
 ANDROID_L10N = ANDROID_CODE / "com/lightofdot/app/l10n/L10n.kt"
 WINDOWS_CODE = ROOT / "windows/src"
 WINDOWS_L10N = WINDOWS_CODE / "LightOfHuedot.Core/Generated/L10n.cs"
+LINUX_CODE = ROOT / "linux/Sources"
+LINUX_L10N = LINUX_CODE / "LightOfDot/Generated/L10n.swift"
 
-PLATFORMS = ["ios", "android", "windows"]
+PLATFORMS = ["ios", "android", "windows", "linux"]
 
 PLURAL_FORMS = ["zero", "one", "two", "few", "many", "other"]
 KEY = re.compile(r"[a-z][a-z0-9]*(?:[._][a-z0-9]+)*")
@@ -148,6 +157,11 @@ class Entry:
     @property
     def on_windows(self):
         return "windows" in self.platforms and not self.verbatim
+
+    @property
+    def on_linux(self):
+        """The Linux app compiles the iOS app's Swift code, which names texts that are marked for iOS alone."""
+        return ("linux" in self.platforms or "ios" in self.platforms) and not self.verbatim
 
     @property
     def named(self):
@@ -525,6 +539,68 @@ def csharp_accessors(entries, source_language, languages):
 
 
 # ---------------------------------------------------------------------------------------------------------
+# Linux
+
+
+def linux_accessors(entries, source_language, languages):
+    """The names of L10n.swift again, for the Swift code the Linux app shares with the iOS app. There is no
+    string catalog on Linux, so the texts of every language are in the file, with {name} left where a value
+    goes; how they are looked up and filled in is in linux/Sources/LightOfDot/Linux/L10n+Lookup.swift."""
+    lines = [
+        f"// {NOTICE}",
+        "",
+        "/// Every text the app shows, by name. The words are in strings/strings.json, which every app shares.",
+        "enum L10n {",
+    ]
+    shown = [entry for entry in entries if entry.on_linux]
+    for entry in shown:
+        key = swift_literal(entry.key)
+        lines.append(f"    /// {entry.summary(source_language)}")
+        if not entry.params:
+            lines.append(f"    static var {entry.code_name}: String {{ text({key}) }}")
+            continue
+        if entry.plural:
+            name = entry.params[0][0]
+            lines.append(f"    static func {entry.code_name}(_ {name}: Int) -> String {{ plural({key}, {swift_literal(name)}, {name}) }}")
+            continue
+        alone = len(entry.params) == 1
+        declared = ", ".join(
+            f"{'_ ' if alone else ''}{name}: {'Int' if kind == 'int' else 'String'}" for name, kind in entry.params
+        )
+        passed = ", ".join(
+            f"{swift_literal(name)}: {'String(' + name + ')' if kind == 'int' else name}" for name, kind in entry.params
+        )
+        lines.append(f"    static func {entry.code_name}({declared}) -> String {{ text({key}, [{passed}]) }}")
+    lines += [
+        "",
+        f"    static let sourceLanguage = {swift_literal(source_language)}",
+        "",
+        "    /// Language, then key, then the text. A text with plural forms has one entry per form, as key/form.",
+        "    static let tables: [String: [String: String]] = [",
+    ]
+    for language in languages:
+        lines.append(f"        {swift_literal(language)}: [")
+        for entry in shown:
+            text = entry.texts.get(language)
+            if text is None:
+                continue
+            if entry.plural:
+                for form in PLURAL_FORMS:
+                    if form in text:
+                        lines.append(f"            {swift_literal(entry.key + '/' + form)}: {swift_literal(linux_format(text[form]))},")
+            else:
+                lines.append(f"            {swift_literal(entry.key)}: {swift_literal(linux_format(text))},")
+        lines.append("        ],")
+    lines += ["    ]", "}", ""]
+    return "\n".join(lines)
+
+
+def linux_format(text):
+    """`text` with {count:d} written as {count}: the code hands every value over as text."""
+    return PLACEHOLDER.sub(lambda match: "{" + match.group(1) + "}", text)
+
+
+# ---------------------------------------------------------------------------------------------------------
 # Does the code agree with the source?
 
 
@@ -605,6 +681,16 @@ def code_problems(entries, source_language):
             if entry.only is not None and entry.on_windows and not re.search(rf"\bL10n\.{entry.csharp_name}\b", csharp):
                 problems.append(f"{entry.key} is not used by the Windows app: use it, or take \"windows\" out of its \"only\"")
 
+    # The same for Linux: it gets the texts iOS names without asking, but one marked for it must be shown by it.
+    if LINUX_CODE.exists():
+        linux_swift = "\n".join(
+            path.read_text(encoding="utf-8") for path in sorted(LINUX_CODE.rglob("*.swift"))
+            if path != LINUX_L10N and not path.is_symlink()
+        )
+        for entry in entries:
+            if entry.only is not None and "linux" in entry.platforms and not re.search(rf"\bL10n\.{entry.code_name}\b", linux_swift):
+                problems.append(f"{entry.key} is not used by the Linux app: use it, or take \"linux\" out of its \"only\"")
+
     # The values in the project file are what iOS shows before it has read the catalog; keep them the same.
     project = IOS_PROJECT.read_text(encoding="utf-8") if IOS_PROJECT.exists() else ""
     for entry in entries:
@@ -633,6 +719,8 @@ def outputs(entries, source_language, languages, platforms):
             files[ANDROID_RES / folder / "strings.xml"] = android_xml(entries, language, source_language)
     if "windows" in platforms:
         files[WINDOWS_L10N] = csharp_accessors(entries, source_language, languages)
+    if "linux" in platforms:
+        files[LINUX_L10N] = linux_accessors(entries, source_language, languages)
     return files
 
 
@@ -670,7 +758,8 @@ def main():
     print(
         f"strings: {len(entries)} texts ({both} shared, {sum(1 for e in entries if e.platforms == {'ios'})} iOS only, "
         f"{sum(1 for e in entries if e.platforms == {'android'})} Android only, "
-        f"{sum(1 for e in entries if e.platforms == {'windows'})} Windows only), {len(languages)} language(s), "
+        f"{sum(1 for e in entries if e.platforms == {'windows'})} Windows only, "
+        f"{sum(1 for e in entries if e.platforms == {'linux'})} Linux only), {len(languages)} language(s), "
         f"{changed} file(s) written"
     )
 

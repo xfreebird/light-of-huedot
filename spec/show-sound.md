@@ -39,8 +39,13 @@ every app does about it.
 - **iPhone, iPad, Vision Pro:** while a show's sound plays, the system lets the app keep running with the
   screen locked, so the lights carry on too. A show without a sound still pauses when the app leaves the
   screen, as before, and the Live Activity says so.
-- **Android:** the sound belongs to the show's ongoing notification, as media: the system's output chooser
-  (Bluetooth, Cast, speakers) is used; there is no AirPlay on Android.
+- **Android:** the sound belongs to the show's ongoing notification, as media, so the notification and
+  the lock screen show the show's name and can pause and stop it. The system's output chooser is used, from
+  the notification and from the show's screen: the device's speaker, and wired and Bluetooth headphones and
+  speakers. There is no AirPlay on Android, and no Cast: a Cast device fetches what it plays over the
+  network, and the sound is a file that stays on the device. With several places playing, the notification
+  names the show that is heard rather than the one started last (spec/rooms.md, section 4), because its
+  pause button acts on that show.
 - **Windows, Linux:** the sound plays on the default output, and the system's volume mixer has it under
   the app's name.
 - Another app that starts to play does what the platform expects: the sound stops and the show carries on.

@@ -186,6 +186,8 @@ room, with requests as written above.
 - `recall` with `static` ends the drift and makes the scene `static`.
 - A service linked to the Hue account (Alexa) announced every scene that was made, within a minute.
 
-Not checked on a real bridge: how the drift looks and how fast each speed is; a palette of fewer than
+Seen in the room by its owner during that check: the colours drift smoothly.
+
+Not checked on a real bridge: how fast each speed is; a palette of fewer than
 five or of nine colours; writing `metadata` into an existing scene; lights without colour, and lights
 that cannot drift; a zone; more than one bridge.

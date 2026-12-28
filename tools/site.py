@@ -142,7 +142,8 @@ def footer(page, options):
         '<nav aria-labelledby="foot-help"><h2 id="foot-help">Help</h2>'
         f'<a href="{root}support/">Support</a><a href="{root}privacy/">Privacy</a></nav>',
         '<nav aria-labelledby="foot-project"><h2 id="foot-project">The project</h2>'
-        f'<a href="{REPOSITORY}">Source on GitHub</a><a href="{REPOSITORY}/issues">Report a problem</a>'
+        f'<a href="{REPOSITORY}">Source on GitHub</a><a href="{REPOSITORY}/blob/main/LICENSE">MIT licence</a>'
+        f'<a href="{REPOSITORY}/issues">Report a problem</a>'
         f'<a href="{SHARE_FORM}">Share a show</a></nav>',
         '</div>',
         '<p class="legal">Light of Huedot is an independent app. It is not affiliated with, endorsed by or sponsored by '

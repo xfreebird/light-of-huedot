@@ -720,5 +720,11 @@ identifier is a new app as far as a device is concerned, and it has to be paired
   pictures in `fastlane/screenshots` and `fastlane/metadata/android/en-US/images`.
 - **The website** is the `docs/` folder, served by GitHub Pages from `main`.
 
+## Licence
+
+The code, the pictures drawn for the app and the shows in `community/` are under the MIT licence: see
+[`LICENSE`](LICENSE). You may use, change and pass on all of it, as long as the copyright line and the
+licence text stay with it. The licence gives no right to the name Philips Hue.
+
 Light of Huedot is an independent app. It is not affiliated with, endorsed by or sponsored by Signify or
 Philips. Philips Hue is a trademark of its owner.

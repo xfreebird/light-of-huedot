@@ -78,7 +78,7 @@ fun ConnectScreen(vm: AppViewModel) {
                     item(key = "status") { ScanStatus(vm) }
                 }
                 items(vm.discovered, key = { it.id }) { found ->
-                    BridgeRow(found = found, onClick = { vm.beginPairing(found) })
+                    BridgeRow(found = found, paired = vm.isPaired(found.id), onClick = { vm.beginPairing(found) })
                 }
                 if (vm.discovered.isEmpty() && !vm.scanning) {
                     item(key = "hint") {
@@ -103,6 +103,52 @@ fun ConnectScreen(vm: AppViewModel) {
         }
     }
 
+    if (askAddress) {
+        AddressDialog(vm = vm, onDismiss = { askAddress = false })
+    }
+}
+
+/**
+ * One more bridge, from Settings: the same search as at the start, and the same way to enter an address
+ * (spec/bridges.md, section 1). A bridge the device is paired with already is shown as paired and cannot be
+ * chosen.
+ */
+@Composable
+fun AddBridgeScreen(vm: AppViewModel) {
+    var askAddress by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        ScreenHeader(title = L10n.settingsAddBridge, onBack = { vm.back() })
+        Column(
+            Modifier
+                .widthIn(max = ContentMaxWidth)
+                .fillMaxSize()
+                .padding(horizontal = 24.dp, vertical = 8.dp),
+        ) {
+            ScanStatus(vm)
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(vertical = 4.dp),
+            ) {
+                items(vm.discovered, key = { it.id }) { found ->
+                    BridgeRow(found = found, paired = vm.isPaired(found.id), onClick = { vm.beginPairing(found) })
+                }
+                if (vm.discovered.isEmpty() && !vm.scanning) {
+                    item(key = "hint") {
+                        Text(
+                            text = L10n.connectNoneFoundHelpAndroid,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = DotColors.TextDim,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(onClick = { askAddress = true }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Text(L10n.connectEnterAddress)
+            }
+        }
+    }
     if (askAddress) {
         AddressDialog(vm = vm, onDismiss = { askAddress = false })
     }
@@ -164,18 +210,19 @@ private fun ConnectActions(onAddress: () -> Unit, onDemo: () -> Unit) {
     }
 }
 
+/** A bridge that was found. One the device is [paired] with already says so and cannot be chosen. */
 @Composable
-private fun BridgeRow(found: DiscoveredBridge, onClick: () -> Unit) {
+private fun BridgeRow(found: DiscoveredBridge, paired: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .background(DotColors.Surface)
-            .clickable(onClick = onClick)
+            .clickable(enabled = !paired, onClick = onClick)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Dot(diameter = 28.dp, color = DotColors.Accent, level = 0.9f)
+        Dot(diameter = 28.dp, color = DotColors.Accent, level = if (paired) 0.35f else 0.9f)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -184,13 +231,19 @@ private fun BridgeRow(found: DiscoveredBridge, onClick: () -> Unit) {
                 fontWeight = FontWeight.SemiBold,
                 color = DotColors.Text,
             )
+            // A bridge of demo mode is not there, so it has no address to show.
+            val tail = found.id.takeLast(6).uppercase()
             Text(
-                text = L10n.commonTwoParts(found.host, found.id.takeLast(6).uppercase()),
+                text = if (found.host.isEmpty()) tail else L10n.commonTwoParts(found.host, tail),
                 style = MaterialTheme.typography.bodySmall,
                 color = DotColors.TextDim,
             )
         }
-        Text(text = L10n.connectConnect, style = MaterialTheme.typography.labelLarge, color = DotColors.Accent)
+        Text(
+            text = if (paired) L10n.connectPaired else L10n.connectConnect,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (paired) DotColors.TextDim else DotColors.Accent,
+        )
     }
 }
 

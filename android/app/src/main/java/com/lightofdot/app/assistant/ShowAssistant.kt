@@ -1,9 +1,11 @@
 package com.lightofdot.app.assistant
 
 import com.lightofdot.app.playback.NowPlaying
+import com.lightofdot.app.playback.PlaceFound
 import com.lightofdot.app.playback.PlaceInfo
 import com.lightofdot.app.playback.PlayOutcome
 import com.lightofdot.app.playback.ShowPlayer
+import com.lightofdot.app.playback.find
 import com.lightofdot.app.playback.named
 import com.lightofdot.app.shows.ShowConfig
 import com.lightofdot.app.shows.ShowTuning
@@ -12,8 +14,14 @@ import kotlin.math.roundToInt
 /** An assistant named a show that does not exist. */
 class UnknownShowException(message: String) : Exception(message)
 
-/** An assistant named a room or zone the bridge does not have. Nothing is done in another place instead. */
+/** An assistant named a room or zone no bridge has. Nothing is done in another place instead. */
 class UnknownPlaceException(message: String) : Exception(message)
+
+/**
+ * An assistant named a place by a name that several bridges have, and the bridge of the place chosen in the
+ * app is not one of them, so it cannot be told which is meant (spec/bridges.md, section 5). Nothing is done.
+ */
+class AmbiguousPlaceException(message: String) : Exception(message)
 
 /**
  * What an assistant can ask of the app, answered in plain values. [BaseShowAppFunctionService] hands these to
@@ -21,6 +29,9 @@ class UnknownPlaceException(message: String) : Exception(message)
  *
  * A request acts on the place chosen in the app unless it names one, and "stop" without a place stops every
  * show (spec/rooms.md). A place that is named and does not exist is refused; it never falls back to another.
+ * With several bridges a place is named by its id, which says which bridge it is on, or by its name: a name
+ * several bridges have means the one on the bridge of the place chosen in the app, and is refused when that
+ * bridge has none of that name (spec/bridges.md, section 5).
  *
  * The sentences are written for the assistant's model, which puts them in its own words for the user. They say
  * plainly when nothing happened, so the model never reports lights that are not on.
@@ -89,6 +100,7 @@ class ShowAssistant(private val player: ShowPlayer) {
                 needsApp = false,
             )
             PlayOutcome.NoSuchPlace -> throw unknownPlace(named.orEmpty())
+            PlayOutcome.PlaceOnSeveralBridges -> throw ambiguousPlace(named.orEmpty())
             is PlayOutcome.Failed -> PlayAnswer(
                 started = false,
                 message = "${show.name} was not started. " + (outcome.reason ?: "The app could not start it."),
@@ -119,15 +131,22 @@ class ShowAssistant(private val player: ShowPlayer) {
     /** Stops the show of the place an assistant names, or every show when it names none. */
     fun stop(place: String? = null): StopAnswer {
         val named = place?.trim()?.takeIf { it.isNotEmpty() }
-        val stopped = player.stop(named) ?: throw unknownPlace(named.orEmpty())
         if (named != null) {
-            val name = player.places.named(named)?.name ?: named
+            val where = when (val found = player.places.find(named)) {
+                is PlaceFound.One -> found.place
+                PlaceFound.OnSeveralBridges -> throw ambiguousPlace(named)
+                PlaceFound.None -> throw unknownPlace(named)
+            }
+            // By its id, so that the place that was found is the one that stops.
+            val stopped = player.stop(where.id) ?: throw unknownPlace(named)
+            val name = where.nameAlone
             return if (stopped > 0) {
                 StopAnswer(stopped = true, message = "The show in $name was stopped.")
             } else {
                 StopAnswer(stopped = false, message = "No show was playing in $name.")
             }
         }
+        val stopped = player.stop(null) ?: 0
         return when (stopped) {
             0 -> StopAnswer(stopped = false, message = "No show was playing.")
             1 -> StopAnswer(stopped = true, message = "The show was stopped.")
@@ -137,6 +156,12 @@ class ShowAssistant(private val player: ShowPlayer) {
 
     private fun unknownPlace(place: String) = UnknownPlaceException(
         "There is no room or zone called \"$place\". listPlaces returns the places. Nothing was done in any other place.",
+    )
+
+    private fun ambiguousPlace(place: String) = AmbiguousPlaceException(
+        "More than one Hue Bridge has a place called \"$place\", so it is not clear which one is meant. " +
+            "Nothing was done. listPlaces returns every place with its id and the name of its bridge: pass " +
+            "the id of the place that is meant as place, or ask the user which bridge they mean.",
     )
 
     /**

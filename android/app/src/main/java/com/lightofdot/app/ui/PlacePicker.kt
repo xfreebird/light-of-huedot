@@ -24,12 +24,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lightofdot.app.AppViewModel
+import com.lightofdot.app.BridgeState
+import com.lightofdot.app.BridgeStatus
 import com.lightofdot.app.R
 import com.lightofdot.app.hue.GroupKind
+import com.lightofdot.app.hue.HueGroup
 import com.lightofdot.app.l10n.L10n
 
 /**
@@ -75,11 +80,17 @@ fun PlaceChip(vm: AppViewModel, onChoose: () -> Unit, modifier: Modifier = Modif
 /**
  * The place picker: every room, zone and the whole home, with the show that plays there if one does. Picking
  * a place makes it the current one and stops nothing; shows keep playing where they are.
+ *
+ * With several bridges the places are listed bridge by bridge, in the order the bridges were paired, each
+ * under its name (spec/bridges.md). A bridge that cannot be reached has no places for as long as that lasts,
+ * and says so under its name. With one bridge the list is what it always was.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlaceSheet(vm: AppViewModel, onDismiss: () -> Unit) {
-    val selectedId = vm.currentPlace?.id
+    val selectedKey = vm.currentPlace?.key
+    val list = vm.placeList
+    val bridges = if (list.several) vm.bridges.associateBy { it.id } else emptyMap()
     // The sheet lies over the page in a window of its own, and that window decides how the system bars are
     // drawn while it is up: dark icons on a light page, light ones on a dark page.
     val lightBars = !DotColors.IsDark
@@ -99,57 +110,92 @@ fun PlaceSheet(vm: AppViewModel, onDismiss: () -> Unit) {
                 color = DotColors.Text,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
             )
-            for (place in vm.allPlaces) {
-                val selected = place.id == selectedId
-                val playing = vm.sessionIn(place.id)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(
-                            role = Role.Button,
-                            onClick = {
-                                vm.choosePlace(place.id)
-                                onDismiss()
-                            },
-                        )
-                        .padding(horizontal = 24.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = place.name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = if (selected) DotColors.Accent else DotColors.Text,
-                        )
-                        Text(
-                            text = L10n.commonTwoParts(
-                                kindName(place.kind),
-                                if (vm.demo) L10n.countDots(place.lightIds.size) else AppViewModel.lightCount(place.lightIds.size),
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = DotColors.TextDim,
-                        )
-                        if (playing != null) {
-                            Text(
-                                text = L10n.commonTwoParts(
-                                    if (playing.pausedByUser) L10n.commonPaused else L10n.commonPlaying,
-                                    playing.config.name,
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = DotColors.Accent,
-                            )
-                        }
-                    }
-                    if (selected) Dot(diameter = 22.dp, color = DotColors.Accent, level = 1f)
+            for (section in list.sections) {
+                if (list.several) BridgeHeading(name = section.name, status = bridges[section.bridgeId])
+                for (place in section.places) {
+                    PlaceRow(vm, place, several = list.several, selected = place.key == selectedKey, onDismiss = onDismiss)
                 }
             }
         }
     }
 }
 
-private fun kindName(kind: GroupKind): String = when (kind) {
-    GroupKind.HOME -> L10n.placeWholeHome
+/** The name of a bridge over its places, and what is wrong with it when its places cannot be listed. */
+@Composable
+private fun BridgeHeading(name: String, status: BridgeStatus?) {
+    Column(Modifier.fillMaxWidth().padding(start = 24.dp, top = 14.dp, end = 24.dp, bottom = 2.dp)) {
+        Text(
+            text = name,
+            style = MaterialTheme.typography.labelLarge,
+            color = DotColors.TextDim,
+            modifier = Modifier.semantics { heading() },
+        )
+        val wrong = when (status?.state) {
+            BridgeState.UNREACHABLE -> L10n.bridgeStateUnreachable
+            BridgeState.NEEDS_PAIRING -> L10n.bridgeStateNeedsPairing
+            BridgeState.ASKING -> L10n.homeLoadingLights
+            else -> null
+        }
+        if (wrong != null) {
+            Text(
+                text = wrong,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (status?.state == BridgeState.ASKING) DotColors.TextDim else DotColors.Danger,
+            )
+        }
+    }
+}
+
+/** One place: what it is, how many lights it has, and the show that plays there if one does. */
+@Composable
+private fun PlaceRow(vm: AppViewModel, place: HueGroup, several: Boolean, selected: Boolean, onDismiss: () -> Unit) {
+    val playing = vm.sessionIn(place.key)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                role = Role.Button,
+                onClick = {
+                    vm.choosePlace(place.key)
+                    onDismiss()
+                },
+            )
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = place.name,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (selected) DotColors.Accent else DotColors.Text,
+            )
+            Text(
+                text = L10n.commonTwoParts(
+                    kindName(place.kind, several),
+                    if (vm.demo) L10n.countDots(place.lightIds.size) else AppViewModel.lightCount(place.lightIds.size),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = DotColors.TextDim,
+            )
+            if (playing != null) {
+                Text(
+                    text = L10n.commonTwoParts(
+                        if (playing.pausedByUser) L10n.commonPaused else L10n.commonPlaying,
+                        playing.config.name,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = DotColors.Accent,
+                )
+            }
+        }
+        if (selected) Dot(diameter = 22.dp, color = DotColors.Accent, level = 1f)
+    }
+}
+
+/** What kind of place it is. With several bridges no one of them is the whole home: it has all its own lights. */
+private fun kindName(kind: GroupKind, several: Boolean): String = when (kind) {
+    GroupKind.HOME -> if (several) L10n.hueAllLights else L10n.placeWholeHome
     GroupKind.ROOM -> L10n.placeRoom
     GroupKind.ZONE -> L10n.placeZone
 }

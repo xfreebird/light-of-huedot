@@ -11,7 +11,7 @@ import com.lightofdot.app.shows.ShowTuning
 import com.lightofdot.app.sound.SoundReading
 import kotlinx.coroutines.CoroutineScope
 
-/** A show playing in one place: a room, a zone or the whole home. */
+/** A show playing in one place: a room or a zone of a bridge, or all the lights of one. */
 class PlaceSession internal constructor(
     val place: HueGroup,
     val config: ShowConfig,
@@ -30,8 +30,9 @@ class PlaceSession internal constructor(
 }
 
 /**
- * The shows that are playing, one for each place at most (spec/rooms.md). It decides which show has to stop
- * when one starts, what happens to the lights of a show that stops, and how the shows share the bridge.
+ * The shows that are playing, one for each place at most (spec/rooms.md), on however many bridges the places
+ * are (spec/bridges.md). It decides which show has to stop when one starts, what happens to the lights of a
+ * show that stops, and how the shows of a bridge share that bridge.
  *
  * The rules it keeps:
  * - a light is driven by one show at most, so starting a show in a place first stops the show of every other
@@ -39,16 +40,18 @@ class PlaceSession internal constructor(
  * - the lights of a stopped place that the new place did not take are put back; the ones it took keep the
  *   record of how they were before any show, and are put back when the new place stops;
  * - starting or stopping in one place drops only the waiting commands of that place;
- * - every show paces itself by all the lights that are being driven, not only its own.
+ * - every show paces itself by all the lights that are being driven on its own bridge, not only its own;
+ * - each bridge is by itself: places of different bridges share no light, no queue and no budget, and what
+ *   is kept about a light is kept for its bridge.
  *
- * [submit] hands a command to the bridge's one queue and [drop] takes waiting commands out of it by their
- * keys. [onChange] is called whenever the list of playing places has changed, and before a new show sends
- * its first frame. Everything here runs on one thread, the app's main thread.
+ * [submit] hands a command to the queue of the bridge it names and [drop] takes waiting commands out of that
+ * queue by their keys. [onChange] is called whenever the list of playing places has changed, and before a new
+ * show sends its first frame. Everything here runs on one thread, the app's main thread.
  */
 class PlayingPlaces(
     private val scope: CoroutineScope,
-    private val submit: (HueCommand) -> Unit = {},
-    private val drop: (Collection<String>) -> Unit = {},
+    private val submit: (bridgeId: String, HueCommand) -> Unit = { _, _ -> },
+    private val drop: (bridgeId: String, Collection<String>) -> Unit = { _, _ -> },
     private val clock: () -> Long = System::currentTimeMillis,
     private val onChange: () -> Unit = {},
 ) {
@@ -76,16 +79,20 @@ class PlayingPlaces(
     /** A place whose show is waiting for the bridge to say how its lights are. */
     private var waiting: Waiting? = null
 
-    val records = LightRecords()
+    private val recordsByBridge = HashMap<String, LightRecords>()
+
+    /** How the lights of one bridge were before any show, for as long as a show has them. */
+    fun records(bridgeId: String = ""): LightRecords = recordsByBridge.getOrPut(bridgeId) { LightRecords() }
 
     /** The playing places in the order their shows were started. */
     val sessions: List<PlaceSession> get() = playing.toList()
 
-    fun sessionIn(placeId: String?): PlaceSession? = playing.firstOrNull { it.place.id == placeId }
+    /** The show of a place, which is named by its key ([HueGroup.key]). */
+    fun sessionIn(placeKey: String?): PlaceSession? = playing.firstOrNull { it.place.key == placeKey }
 
     /** The places whose shows stop when one starts in [place]: every other place that shares a light with it. */
     fun inTheWayOf(place: HueGroup): List<PlaceSession> =
-        playing.filter { it.place.id != place.id && it.place.sharesLightsWith(place) }
+        playing.filter { it.place.key != place.key && it.place.sharesLightsWith(place) }
 
     /**
      * Starts a show in a place, in place of the show that plays there and of every show that shares a light
@@ -106,6 +113,7 @@ class PlayingPlaces(
 
         val lights = request.lights
         if (lights != null) {
+            val records = records(place.bridgeId)
             val ids = lights.map { it.id }
             var fresh = emptyList<HueLight>()
             if (records.missing(ids).isNotEmpty()) {
@@ -123,7 +131,7 @@ class PlayingPlaces(
         }
         waiting = null
 
-        val output = lights?.let { HueShowOutput(it, place.groupedLightId, submit) }
+        val output = lights?.let { HueShowOutput(it, place.groupedLightId) { command -> submit(place.bridgeId, command) } }
         val engine = ShowEngine(
             config = request.config,
             count = lights?.size ?: place.lightIds.size,
@@ -144,14 +152,14 @@ class PlayingPlaces(
     }
 
     /** Stops the show of one place and, when [restore], puts its lights back. Returns false when none played. */
-    fun stop(placeId: String, restore: Boolean): Boolean {
+    fun stop(placeKey: String, restore: Boolean): Boolean {
         var stopped = false
         val pending = waiting
-        if (pending != null && pending.place.id == placeId) {
+        if (pending != null && pending.place.key == placeKey) {
             giveUp(pending, restore)
             stopped = true
         }
-        val session = sessionIn(placeId)
+        val session = sessionIn(placeKey)
         if (session != null) {
             end(session, restore)
             stopped = true
@@ -178,9 +186,27 @@ class PlayingPlaces(
         return stopped
     }
 
+    /**
+     * Stops the shows of one bridge's places, and only those: the bridge was disconnected, or it stopped
+     * answering. The shows on the other bridges play on. Returns how many places were playing or about to.
+     */
+    fun stopBridge(bridgeId: String, restore: Boolean): Int {
+        var stopped = 0
+        waiting?.takeIf { it.place.bridgeId == bridgeId }?.let {
+            giveUp(it, restore)
+            stopped += 1
+        }
+        for (session in playing.filter { it.place.bridgeId == bridgeId }) {
+            end(session, restore)
+            stopped += 1
+        }
+        if (stopped > 0) onChange()
+        return stopped
+    }
+
     /** The person paused the show of a place, or lets it carry on. Whoever listens to [onChange] acts on it. */
-    fun pauseByUser(placeId: String, paused: Boolean): Boolean {
-        val index = playing.indexOfFirst { it.place.id == placeId }
+    fun pauseByUser(placeKey: String, paused: Boolean): Boolean {
+        val index = playing.indexOfFirst { it.place.key == placeKey }
         if (index < 0 || playing[index].pausedByUser == paused) return false
         playing[index] = playing[index].paused(paused)
         onChange()
@@ -188,28 +214,36 @@ class PlayingPlaces(
     }
 
     /**
-     * Tells every show how much the bridge has to do: all the lights of all the places that are sending, and
-     * how many of them send room commands. Call it after a show was paused or carried on.
+     * Tells every show how much its bridge has to do: all the lights of the places of that bridge that are
+     * sending, and how many of them send room commands. The bridges do not share a budget, so what plays on
+     * another bridge does not count. Call it after a show was paused or carried on.
      */
     fun shareTheBudget() {
-        val sending = playing.filter { !it.engine.isPaused }
-        val load = ShowLoad(
-            lights = sending.sumOf { it.engine.count },
-            groups = sending.count { it.engine.groupAvailable && it.engine.count > 1 },
-        )
-        for (session in playing) session.engine.load = load
+        for ((_, onBridge) in playing.groupBy { it.place.bridgeId }) {
+            val sending = onBridge.filter { !it.engine.isPaused }
+            val load = ShowLoad(
+                lights = sending.sumOf { it.engine.count },
+                groups = sending.count { it.engine.groupAvailable && it.engine.count > 1 },
+            )
+            for (session in onBridge) session.engine.load = load
+        }
     }
 
-    /** A command reached the bridge. */
-    fun commandSent(command: HueCommand) {
-        records.settled(command)
+    /** A command reached the bridge [bridgeId]. */
+    fun commandSent(command: HueCommand, bridgeId: String = "") {
+        records(bridgeId).settled(command)
     }
 
-    /** A command did not reach the bridge: the show that sent it sends those lights their whole state next time. */
-    fun commandFailed(command: HueCommand) {
-        records.settled(command)
+    /**
+     * A command did not reach the bridge [bridgeId]: the show that sent it sends those lights their whole
+     * state next time.
+     */
+    fun commandFailed(command: HueCommand, bridgeId: String = "") {
+        records(bridgeId).settled(command)
         val owner = playing.firstOrNull { session ->
-            if (command.isGroup) session.place.groupedLightId == command.id else command.id in session.place.lightIds
+            val place = session.place
+            place.bridgeId == bridgeId &&
+                if (command.isGroup) place.groupedLightId == command.id else command.id in place.lightIds
         }
         owner?.output?.forget(command)
     }
@@ -223,33 +257,38 @@ class PlayingPlaces(
         val taken = place.lightIds.toSet()
         var stopped = false
         for (session in playing.toList()) {
-            if (session.place.id != place.id && !session.place.sharesLightsWith(place)) continue
+            if (session.place.key != place.key && !session.place.sharesLightsWith(place)) continue
             session.engine.stop()
             playing.remove(session)
-            drop(session.place.commandKeys)
+            drop(session.place.bridgeId, session.place.commandKeys)
             // What the new place does not take goes back to how it was. What it takes keeps its record.
-            putBack(session.place.lightIds.filter { it !in taken }, restore)
+            putBack(session.place.bridgeId, session.place.lightIds.filter { it !in taken }, restore)
             stopped = true
         }
         // Whatever still waits for these lights is out of date, a command that was putting one back included.
-        drop(place.commandKeys)
+        drop(place.bridgeId, place.commandKeys)
         return stopped
     }
 
     private fun end(session: PlaceSession, restore: Boolean) {
         session.engine.stop()
         playing.remove(session)
-        drop(session.place.commandKeys)
-        putBack(session.place.lightIds, restore)
+        drop(session.place.bridgeId, session.place.commandKeys)
+        putBack(session.place.bridgeId, session.place.lightIds, restore)
     }
 
     /** A place that was about to play does not: its lights go back, those it took from other places included. */
     private fun giveUp(pending: Waiting, restore: Boolean) {
         if (waiting === pending) waiting = null
-        putBack(pending.place.lightIds, restore)
+        putBack(pending.place.bridgeId, pending.place.lightIds, restore)
     }
 
-    private fun putBack(lightIds: List<String>, restore: Boolean) {
-        if (restore) records.release(lightIds).forEach(submit) else records.forget(lightIds)
+    private fun putBack(bridgeId: String, lightIds: List<String>, restore: Boolean) {
+        val records = records(bridgeId)
+        if (restore) {
+            for (command in records.release(lightIds)) submit(bridgeId, command)
+        } else {
+            records.forget(lightIds)
+        }
     }
 }

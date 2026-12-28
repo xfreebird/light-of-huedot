@@ -25,24 +25,51 @@ data class HueLight(
 
 enum class GroupKind { HOME, ROOM, ZONE }
 
-/** A set of lights a show can run on. [groupedLightId] lets one command reach all of them at once. */
+/**
+ * A set of lights a show can run on: a place. [groupedLightId] lets one command reach all of them at once.
+ * A place belongs to one bridge, [bridgeId]; the bridge's answer does not say which, so whoever asked the
+ * bridge fills it in.
+ */
 data class HueGroup(
     val id: String,
     val name: String,
     val kind: GroupKind,
     val lightIds: List<String>,
     val groupedLightId: String?,
+    val bridgeId: String = "",
 ) {
+    /** What identifies the place among the places of every paired bridge. */
+    val key: String get() = PlaceKey.of(bridgeId, id)
+
     /** The keys ([HueCommand.key]) of every command a show here can send: one per light, one for the group. */
     val commandKeys: List<String>
         get() = lightIds.map { "${HueCommand.LIGHT}/$it" } +
             listOfNotNull(groupedLightId?.let { "${HueCommand.GROUPED_LIGHT}/$it" })
 
-    /** Whether a light belongs to both places, as with a zone inside a room, or the whole home and any room. */
+    /**
+     * Whether a light belongs to both places, as with a zone inside a room, or the whole home and any room.
+     * Places of different bridges never share one.
+     */
     fun sharesLightsWith(other: HueGroup): Boolean {
+        if (bridgeId != other.bridgeId) return false
         val theirs = other.lightIds.toSet()
         return lightIds.any { it in theirs }
     }
+}
+
+/**
+ * What identifies a place (spec/bridges.md, section 2): the bridge's id together with the id the place has
+ * on that bridge, written `<bridge>/<place>`. An identifier without a bridge is one kept from before the
+ * app knew several bridges; it means that place on the bridge the app was paired with then.
+ */
+object PlaceKey {
+    private const val SEPARATOR = '/'
+
+    fun of(bridgeId: String, placeId: String): String =
+        if (bridgeId.isEmpty()) placeId else "$bridgeId$SEPARATOR$placeId"
+
+    /** The bridge a key names, or null when it names none. */
+    fun bridgeOf(key: String): String? = key.substringBefore(SEPARATOR, "").takeIf { it.isNotEmpty() }
 }
 
 /** What a bridge says about itself without being asked for a key. [bridgeId] is lowercase. */

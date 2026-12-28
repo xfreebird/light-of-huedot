@@ -35,7 +35,7 @@ class StoredShows(context: Context) : ShowPlayer {
     }
 
     override suspend fun play(showId: String, place: String?): PlayOutcome =
-        if (storage.demo || storage.loadBridge() != null) PlayOutcome.NeedsAppOnScreen else PlayOutcome.NotSetUp
+        if (storage.demo || storage.loadBridges().isNotEmpty()) PlayOutcome.NeedsAppOnScreen else PlayOutcome.NotSetUp
 
     /** Nothing plays while the app has no screen, so there is nothing to stop, whichever place is named. */
     override fun stop(place: String?): Int = 0

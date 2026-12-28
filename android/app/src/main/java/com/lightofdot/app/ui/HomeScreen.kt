@@ -181,17 +181,19 @@ private fun HomeTop(vm: AppViewModel, onChoose: () -> Unit, edge: Dp) {
             modifier = Modifier.padding(start = edge + 4.dp, top = 8.dp, end = edge + 4.dp),
         )
 
-        val problem = vm.errorMessage
-        if (problem != null) {
+        // What is wrong, and the way out. With several bridges the message names the one it is about.
+        val trouble = vm.trouble
+        if (trouble != null) {
+            val bridgeToPair = trouble.bridgeId?.takeIf { trouble.pairAgain }
             ErrorBanner(
-                message = problem,
+                message = trouble.message,
                 action = when {
-                    vm.needsPairing -> L10n.homePairAgain
+                    bridgeToPair != null -> L10n.homePairAgain
                     vm.refreshing -> L10n.homeTrying
                     else -> L10n.commonTryAgain
                 },
-                enabled = vm.needsPairing || !vm.refreshing,
-                onAction = { if (vm.needsPairing) vm.disconnectBridge() else vm.refresh() },
+                enabled = bridgeToPair != null || !vm.refreshing,
+                onAction = { if (bridgeToPair != null) vm.pairAgain(bridgeToPair) else vm.refresh() },
                 modifier = Modifier.padding(start = edge, top = 12.dp, end = edge),
             )
         }
@@ -331,7 +333,7 @@ private fun ActionCard(icon: Int, title: String, line: String, clickLabel: Strin
 @Composable
 private fun NowPlayingPanel(vm: AppViewModel, modifier: Modifier = Modifier) {
     val sessions = vm.sessions
-    val plain = sessions.size == 1 && sessions[0].place.id == vm.currentPlace?.id
+    val plain = sessions.size == 1 && sessions[0].place.key == vm.currentPlace?.key
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -356,8 +358,8 @@ private fun NowPlayingPanel(vm: AppViewModel, modifier: Modifier = Modifier) {
         // More places than fit scroll inside the panel, so the cards above keep their room.
         Column(Modifier.heightIn(max = 190.dp).verticalScroll(rememberScrollState())) {
             for (session in sessions) {
-                key(session.place.id) {
-                    val place = session.place.name
+                key(session.place.key) {
+                    val place = vm.nameOf(session.place)
                     NowPlayingRow(
                         show = session.config,
                         label = when {
@@ -369,10 +371,10 @@ private fun NowPlayingPanel(vm: AppViewModel, modifier: Modifier = Modifier) {
                         stopLabel = L10n.playingStopIn(session.config.name, place),
                         onOpen = {
                             // The show's screen acts on the current place, so the place it plays in becomes that.
-                            vm.choosePlace(session.place.id)
+                            vm.choosePlace(session.place.key)
                             vm.open(Screen.Show(session.config.id))
                         },
-                        onStop = { vm.stopShow(session.place.id) },
+                        onStop = { vm.stopShow(session.place.key) },
                     )
                 }
             }

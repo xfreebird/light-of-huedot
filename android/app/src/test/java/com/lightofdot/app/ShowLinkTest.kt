@@ -28,7 +28,12 @@ class ShowLinkTest {
         assertEquals("lightofhuedot://show/aurora", ShowLink.forPlaying("aurora", "  "))
         assertNull(ShowLink.place(ShowLink.forPlaying("aurora", null)))
 
-        for (place in listOf("Kitchen", "Living room", "Bed & bath", "Küche", "a=b?c#d", "5f1c2d3e-0000-4000-8000-0123456789ab")) {
+        // A place is named by its name or by its id, which has its bridge's id before it (spec/bridges.md).
+        val places = listOf(
+            "Kitchen", "Living room", "Bed & bath", "Küche", "a=b?c#d", "5f1c2d3e-0000-4000-8000-0123456789ab",
+            "001788fffe1a2b3c/5f1c2d3e-0000-4000-8000-0123456789ab", "001788fffe1a2b3c/home", "Kitchen (Garden house)",
+        )
+        for (place in places) {
             val link = ShowLink.forPlaying("aurora", place)
             assertEquals(place, ShowLink.place(link))
             // The show is still read from it, whatever the place is called.

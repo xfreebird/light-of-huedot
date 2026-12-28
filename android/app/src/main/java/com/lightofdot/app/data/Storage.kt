@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.lightofdot.app.core.Appearance
 import com.lightofdot.app.hue.PairedBridge
+import com.lightofdot.app.hue.PlaceKey
 import com.lightofdot.app.l10n.L10n
 import com.lightofdot.app.playback.ShowSoundInfo
 import com.lightofdot.app.shows.CustomShow
@@ -18,9 +19,9 @@ import com.lightofdot.app.shows.ShowTuning
  * backup takes (`res/xml/data_extraction_rules.xml` and `backup_rules.xml` name it), so it comes back after
  * a restore and moves to a new phone.
  *
- * [device] holds what belongs to this device and its network: which bridge it is paired with, where shows
- * run, demo mode, and what has been asked or played here. It is never backed up. Neither is the bridge key,
- * which lives in [SecretStore].
+ * [device] holds what belongs to this device and its network: which bridges it is paired with, where shows
+ * run, demo mode, and what has been asked or played here. It is never backed up. Neither are the bridges'
+ * keys, which live in [SecretStore].
  */
 class Storage(private val kept: SharedPreferences, private val device: SharedPreferences) {
 
@@ -31,43 +32,50 @@ class Storage(private val kept: SharedPreferences, private val device: SharedPre
 
     init {
         moveKeptValuesToTheirFile()
+        listTheOneBridge()
     }
 
-    fun loadBridge(): PairedBridge? {
-        val id = device.getString(BRIDGE_ID, null) ?: return null
-        val host = device.getString(BRIDGE_HOST, null) ?: return null
-        val fingerprint = device.getString(BRIDGE_FINGERPRINT, null) ?: return null
-        return PairedBridge(
+    /** The bridges this device is paired with, in the order they were paired (spec/bridges.md, section 1). */
+    fun loadBridges(): List<PairedBridge> = bridgeIds().mapNotNull { id ->
+        val host = device.getString(bridgeValue(id, HOST), null) ?: return@mapNotNull null
+        val fingerprint = device.getString(bridgeValue(id, FINGERPRINT), null) ?: return@mapNotNull null
+        PairedBridge(
             id = id,
             host = host,
-            name = device.getString(BRIDGE_NAME, null) ?: L10n.hueBridge,
+            name = device.getString(bridgeValue(id, NAME), null) ?: L10n.hueBridge,
             fingerprint = fingerprint,
         )
     }
 
-    fun saveBridge(bridge: PairedBridge) {
-        device.edit()
-            .putString(BRIDGE_ID, bridge.id)
-            .putString(BRIDGE_HOST, bridge.host)
-            .putString(BRIDGE_NAME, bridge.name)
-            .putString(BRIDGE_FINGERPRINT, bridge.fingerprint)
-            .apply()
+    /** Keeps the bridges as they are now, in this order, and forgets what was kept about any other. */
+    fun saveBridges(bridges: List<PairedBridge>) {
+        val edit = device.edit()
+        for (gone in bridgeIds() - bridges.map { it.id }.toSet()) {
+            edit.remove(bridgeValue(gone, HOST)).remove(bridgeValue(gone, NAME)).remove(bridgeValue(gone, FINGERPRINT))
+        }
+        for (bridge in bridges) {
+            edit.putString(bridgeValue(bridge.id, HOST), bridge.host)
+                .putString(bridgeValue(bridge.id, NAME), bridge.name)
+                .putString(bridgeValue(bridge.id, FINGERPRINT), bridge.fingerprint)
+        }
+        edit.putString(BRIDGES, bridges.joinToString(SEPARATOR) { it.id }).apply()
     }
 
-    fun clearBridge() {
-        device.edit()
-            .remove(BRIDGE_ID)
-            .remove(BRIDGE_HOST)
-            .remove(BRIDGE_NAME)
-            .remove(BRIDGE_FINGERPRINT)
-            .remove(SELECTED_GROUP)
-            .apply()
-    }
+    private fun bridgeIds(): List<String> =
+        device.getString(BRIDGES, null)?.split(SEPARATOR)?.filter { it.isNotEmpty() }?.distinct() ?: emptyList()
 
-    var selectedGroupId: String?
-        get() = device.getString(SELECTED_GROUP, null)
+    /**
+     * The bridge this device was paired with while the app knew one bridge only, or null when it never was.
+     * What was kept then without naming a bridge, a place or the bridge's key, belongs to this one.
+     */
+    val formerBridgeId: String?
+        get() = device.getString(FORMER_BRIDGE, null)
+
+    /** The current place, as its key: the bridge's id with the place's id on that bridge. */
+    var currentPlace: String?
+        get() = device.getString(CURRENT_PLACE, null)
         set(value) {
-            device.edit().putString(SELECTED_GROUP, value).apply()
+            device.edit().putString(CURRENT_PLACE, value).apply()
         }
 
     var demo: Boolean
@@ -188,6 +196,33 @@ class Storage(private val kept: SharedPreferences, private val device: SharedPre
         from.apply()
     }
 
+    /**
+     * Earlier versions knew one bridge, kept under names of its own. It becomes the first of the list, and
+     * the place that was chosen on it stays the current place, so nobody pairs or chooses again because of
+     * the update (spec/bridges.md, section 1). The bridge's key is moved by [BridgeKeys].
+     */
+    private fun listTheOneBridge() {
+        val id = device.getString(ONE_ID, null) ?: return
+        val edit = device.edit()
+        val host = device.getString(ONE_HOST, null)
+        val fingerprint = device.getString(ONE_FINGERPRINT, null)
+        // A list that is already there was written by this version: the old values are only left over.
+        if (!device.contains(BRIDGES) && host != null && fingerprint != null) {
+            edit.putString(BRIDGES, id)
+                .putString(bridgeValue(id, HOST), host)
+                .putString(bridgeValue(id, FINGERPRINT), fingerprint)
+                .putString(FORMER_BRIDGE, id)
+            device.getString(ONE_NAME, null)?.let { edit.putString(bridgeValue(id, NAME), it) }
+            // A place kept without a bridge is that place on this bridge.
+            device.getString(ONE_PLACE, null)?.let { edit.putString(CURRENT_PLACE, PlaceKey.of(id, it)) }
+        }
+        // Only once the list is safely written do the old values go.
+        if (!edit.commit()) return
+        device.edit()
+            .remove(ONE_ID).remove(ONE_HOST).remove(ONE_NAME).remove(ONE_FINGERPRINT).remove(ONE_PLACE)
+            .apply()
+    }
+
     companion object {
         /** The file the backup takes. The backup rules in `res/xml` name it; a test keeps the two in step. */
         const val KEPT_FILE = "light_of_dot_shows_and_settings"
@@ -206,11 +241,22 @@ class Storage(private val kept: SharedPreferences, private val device: SharedPre
         private const val SOUND_NAME = TUNING + "soundName."
         private const val SOUND_VOLUME = TUNING + "soundVolume."
 
-        private const val BRIDGE_ID = "bridge.id"
-        private const val BRIDGE_HOST = "bridge.host"
-        private const val BRIDGE_NAME = "bridge.name"
-        private const val BRIDGE_FINGERPRINT = "bridge.fingerprint"
-        private const val SELECTED_GROUP = "target.group"
+        private const val BRIDGES = "bridges"
+        private const val FORMER_BRIDGE = "bridges.former"
+        private const val HOST = "host"
+        private const val NAME = "name"
+        private const val FINGERPRINT = "fingerprint"
+        private const val CURRENT_PLACE = "target.place"
+
+        /** What is kept about one bridge of the list: `bridges.<id>.host` and so on. */
+        private fun bridgeValue(bridgeId: String, what: String): String = "$BRIDGES.$bridgeId.$what"
+
+        // The names the one bridge of earlier versions was kept under.
+        private const val ONE_ID = "bridge.id"
+        private const val ONE_HOST = "bridge.host"
+        private const val ONE_NAME = "bridge.name"
+        private const val ONE_FINGERPRINT = "bridge.fingerprint"
+        private const val ONE_PLACE = "target.group"
         private const val DEMO = "demo"
         private const val ASKED_TO_NOTIFY = "asked.notifications"
         private const val RECENT_SHOWS = "recentShows"

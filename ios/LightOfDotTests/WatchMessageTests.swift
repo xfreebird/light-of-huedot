@@ -213,6 +213,42 @@ final class WatchMessageTests: XCTestCase {
         XCTAssertTrue(demo.canPlay)
     }
 
+    // MARK: - A show the Hue Bridge carries on (spec/on-the-bridge.md)
+
+    func testAStateSaysWhatTheBridgeCarriesAndWhetherAShowCanStartOffScreen() {
+        var carried = state
+        carried.isOnScreen = false
+        carried.startsOffScreen = true
+        carried.isOnBridge = true
+        carried.sessions[1].isOnBridge = true
+        let read = WatchState(dictionary: carried.dictionary)
+        XCTAssertEqual(read, carried)
+        XCTAssertEqual(read?.sessions.map(\.isOnBridge), [false, true])
+        XCTAssertEqual(read?.canPlay, true, "the bridge carries a show from the start, so one can be asked for")
+        XCTAssertTrue(PropertyListSerialization.propertyList(carried.dictionary, isValidFor: .binary))
+
+        var bare = carried
+        bare.link = .noBridge
+        XCTAssertFalse(bare.canPlay)
+    }
+
+    func testAnIPhoneAppFromBeforeSaysNothingOfTheBridge() {
+        var raw = state.dictionary
+        raw["offScreen"] = nil
+        raw["bridge"] = nil
+        raw["onScreen"] = false
+        raw["places"] = (raw["places"] as? [[String: Any]])?.map { place in
+            var old = place
+            old["bridge"] = nil
+            return old
+        }
+        let read = WatchState(dictionary: raw)
+        XCTAssertEqual(read?.startsOffScreen, false)
+        XCTAssertEqual(read?.isOnBridge, false)
+        XCTAssertEqual(read?.sessions.map(\.isOnBridge), [false, false])
+        XCTAssertEqual(read?.canPlay, false, "as it was: only with the app on the iPhone's screen")
+    }
+
     func testTheRangesAreTheAppsOwn() {
         XCTAssertEqual(Double(WatchWire.brightnessRange.lowerBound) / 100, ShowTuning.brightnessRange.lowerBound)
         XCTAssertEqual(Double(WatchWire.brightnessRange.upperBound) / 100, ShowTuning.brightnessRange.upperBound)

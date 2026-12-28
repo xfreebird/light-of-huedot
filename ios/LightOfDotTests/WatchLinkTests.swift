@@ -138,6 +138,87 @@ final class WatchLinkTests: XCTestCase {
         XCTAssertNil(model.activeShowID)
     }
 
+    // MARK: - While the iPhone app is off screen (spec/on-the-bridge.md, section 4)
+
+    /// A model on a bridge that is not there, off screen as the app is when the watch wakes it.
+    private func offScreenModel(on bridge: CarryOnTests.Bridge) async -> AppModel {
+        let model = AppModel(
+            storage: Storage(defaults: UserDefaults(suiteName: "watch-\(UUID().uuidString)")!), transport: { _ in bridge }
+        )
+        model.groupInterval = 0.03
+        model.beginsOffScreen()
+        await model.adopt(PairedBridge(id: "test-bridge", host: "bridge.invalid", name: "Test", fingerprint: ""))
+        model.select(groupID: "kitchen")
+        return model
+    }
+
+    func testOffScreenTheWatchStartsAShowThatTheBridgeCarriesFromTheStart() async {
+        let bridge = CarryOnTests.Bridge()
+        let model = await offScreenModel(on: bridge)
+        let link = WatchLink(model: model, session: nil) { false }
+        XCTAssertFalse(link.state.isOnScreen)
+        XCTAssertTrue(link.state.startsOffScreen)
+        XCTAssertTrue(link.state.canPlay)
+
+        let reply = await link.handle(.play("campfire"))
+        guard case .done(let state) = reply else { return XCTFail("\(reply)") }
+        XCTAssertEqual(state.sessions.map(\.showID), ["campfire"])
+        XCTAssertEqual(state.sessions.map(\.isOnBridge), [true], "the answer says that the bridge has it")
+        XCTAssertEqual(state.sessions.map(\.isPaused), [false])
+        XCTAssertTrue(state.isOnBridge)
+        XCTAssertEqual(bridge.recalls.count, 1, "handed over before the answer went out")
+        XCTAssertEqual(bridge.lightCommands, 0)
+
+        // The show that listens needs the app on screen.
+        let listening = await link.handle(.play("sound"))
+        guard case .refused(.notOnScreen, _) = listening else { return XCTFail("\(listening)") }
+
+        // Stop from the watch ends it and puts the lights back before the answer goes out.
+        let stopped = await link.handle(.stop(place: "kitchen"))
+        guard case .done(let after) = stopped else { return XCTFail("\(stopped)") }
+        XCTAssertEqual(after.sessions.count, 0)
+        XCTAssertEqual(bridge.now.lamps.values.filter(\.drifts).count, 0)
+        XCTAssertGreaterThanOrEqual(bridge.lightCommands, 3)
+    }
+
+    func testOffScreenAShowTheBridgeDoesNotTakeIsStoppedAgain() async {
+        let bridge = CarryOnTests.Bridge()
+        let model = await offScreenModel(on: bridge)
+        bridge.change { $0.refusesScenes = true }
+        let link = WatchLink(model: model, session: nil) { false }
+        let reply = await link.handle(.play("campfire"))
+        guard case .refused(.unreachable, let state) = reply else { return XCTFail("\(reply)") }
+        XCTAssertEqual(state.sessions.count, 0, "nothing is left waiting, unseen, for the app to be opened")
+        XCTAssertEqual(bridge.recalls.count, 0)
+        XCTAssertEqual(bridge.now.lamps.values.filter(\.drifts).count, 0)
+        let back = bridge.commands(to: "l4").last
+        XCTAssertEqual((back?["dimming"] as? [String: Double])?["brightness"], 40, "the lights are as they were")
+    }
+
+    func testOffScreenWithTheSwitchOffTheWatchIsToldToOpenTheApp() async {
+        let bridge = CarryOnTests.Bridge()
+        let model = await offScreenModel(on: bridge)
+        model.setCarriesOn(false)
+        let link = WatchLink(model: model, session: nil) { false }
+        XCTAssertFalse(link.state.startsOffScreen)
+        XCTAssertFalse(link.state.canPlay)
+        let reply = await link.handle(.play("campfire"))
+        guard case .refused(.notOnScreen, _) = reply else { return XCTFail("\(reply)") }
+        XCTAssertEqual(model.sessions.count, 0, "nothing is left waiting for the app")
+        XCTAssertEqual(bridge.sceneRequests.count, 0)
+    }
+
+    func testTheWatchIsToldWhichPlaceTheBridgeCarries() async {
+        let model = model()
+        await model.start(ShowCatalog.show(id: "aurora")!, announce: false)
+        model.showAsCarried(showID: "campfire", in: DemoPlace.kitchen.groupID)
+        let state = link(model).state
+        XCTAssertEqual(state.sessions.map(\.isOnBridge), [false, true])
+        XCTAssertFalse(state.startsOffScreen, "demo mode has no bridge that could carry a show")
+        XCTAssertEqual(WatchState(dictionary: state.dictionary), state)
+        model.stopAll()
+    }
+
     func testWithoutABridgeTheStateSaysSo() {
         let state = link(model(demo: false)).state
         XCTAssertEqual(state.link, .noBridge)

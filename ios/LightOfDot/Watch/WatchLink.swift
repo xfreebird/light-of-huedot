@@ -151,7 +151,14 @@ final class WatchLink {
                 return .refused(.notOnScreen, state)
             }
             guard model.show(id: id) != nil else { return .refused(.unknownShow, state) }
-            switch await model.play(showID: id) {
+            let outcome = await model.play(showID: id)
+            // The show was to go on without the app, and the bridge did not take it. Nothing is left
+            // waiting, unseen, for the app to be opened: the lights are put back.
+            if case .started = outcome, let placeID = model.selectedGroup?.id, model.waitsForTheApp(placeID: placeID) {
+                await model.stopAndSettle(placeID: placeID)
+                return .refused(.unreachable, state)
+            }
+            switch outcome {
             case .started: return .done(state)
             case .notConnected: return .refused(.notConnected, state)
             case .unreachable: return .refused(.unreachable, state)

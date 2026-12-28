@@ -98,8 +98,10 @@ struct PlayShowIntent: AppIntent {
         }
         try await comeForward()
         let outcome = await model.play(showID: show.id, placeID: place?.id)
-        // The show was to go on without the app, and the bridge did not take it.
+        // The show was to go on without the app, and the bridge did not take it. Nothing is left
+        // waiting, unseen, for the app to be opened: the lights are put back.
         if case .started = outcome, let placeID = place?.id ?? model.selectedGroup?.id, model.waitsForTheApp(placeID: placeID) {
+            await model.stopAndSettle(placeID: placeID)
             throw ShowIntentError.unreachable
         }
         switch outcome {

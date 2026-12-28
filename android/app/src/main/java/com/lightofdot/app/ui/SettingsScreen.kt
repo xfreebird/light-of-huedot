@@ -144,7 +144,14 @@ fun SettingsScreen(vm: AppViewModel) {
                 // on the bridge. Demo mode has no bridge.
                 val goesOn = vm.showsGoOn && !vm.demo
                 if (vm.canNotify) {
-                    Note(if (goesOn) L10n.settingsBackgroundNoteCarried else L10n.settingsBackgroundNote)
+                    Note(
+                        when {
+                            goesOn -> L10n.settingsBackgroundNoteCarried
+                            // Nothing carries a show on there. It plays again when the app is back.
+                            vm.showsGoOn -> L10n.settingsBackgroundNoteDemo
+                            else -> L10n.settingsBackgroundNote
+                        },
+                    )
                 } else {
                     // Without its notification a show has no Stop button outside the app, so the app does not
                     // play there.

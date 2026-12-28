@@ -443,6 +443,8 @@ object L10n {
     val settingsBackgroundNoteCarried: String get() = text(R.string.settings_background_note_carried, "A show keeps playing when you leave the app or the device locks. A notification says what is playing and has a Stop button. When you close the app from the recent apps, the Hue Bridge carries the show on, and the notification stays so that you can stop it.")
     /** Notifications are off for Light of Huedot, so the app stops playing when you leave it. The Hue Bridge carri… */
     val settingsNotificationsOffNoteCarried: String get() = text(R.string.settings_notifications_off_note_carried, "Notifications are off for Light of Huedot, so the app stops playing when you leave it. The Hue Bridge carries the show on until you come back.")
+    /** A show keeps playing when you leave the app or the device locks. A notification says what is playing and ha… */
+    val settingsBackgroundNoteDemo: String get() = text(R.string.settings_background_note_demo, "A show keeps playing when you leave the app or the device locks. A notification says what is playing and has a Stop button. A show that was playing when you closed the app from the recent apps plays again when you open the app.")
     /** Aurora */
     val catalogAuroraName: String get() = text(R.string.catalog_aurora_name, "Aurora")
     /** Slow northern lights */

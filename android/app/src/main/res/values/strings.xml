@@ -295,6 +295,8 @@
     <string name="settings_background_note_carried">A show keeps playing when you leave the app or the device locks. A notification says what is playing and has a Stop button. When you close the app from the recent apps, the Hue Bridge carries the show on, and the notification stays so that you can stop it.</string>
     <!-- Settings, Good to know, while notifications are off and Shows go on without the app is switched on. With the switch off, settings.notifications_off_note stands there. -->
     <string name="settings_notifications_off_note_carried">Notifications are off for Light of Huedot, so the app stops playing when you leave it. The Hue Bridge carries the show on until you come back.</string>
+    <!-- Settings, Good to know, in demo mode while Shows go on without the app is switched on. Demo mode has no bridge to carry a show on. -->
+    <string name="settings_background_note_demo">A show keeps playing when you leave the app or the device locks. A notification says what is playing and has a Stop button. A show that was playing when you closed the app from the recent apps plays again when you open the app.</string>
     <!-- The name of a built-in show. -->
     <string name="catalog_aurora_name">Aurora</string>
     <string name="catalog_aurora_tagline">Slow northern lights</string>

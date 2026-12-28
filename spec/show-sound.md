@@ -8,6 +8,7 @@ every app does about it.
 - Any show can have one sound, a built-in show as well as one made in the editor. The person picks an audio
   file; the app **copies** it into its own storage and plays that copy, so the original can be moved or
   deleted. Removing the sound deletes the copy. Deleting a show deletes its sound.
+- A built-in show comes with a sound of its own, and sounds can be switched off altogether: section 5.
 - What can be picked is what the platform plays without extra software (at least MP3, AAC/M4A and WAV). A
   file the platform cannot play, or one larger than 100 MB, is refused with a message, and nothing changes.
 - The show keeps, next to its speed and brightness: whether it has a sound, the name the file had (shown on
@@ -99,3 +100,27 @@ it was added on, as before.
   TV app and the Vision Pro app.
 - A sound fetched for a community show is synced like one that was picked.
 - Android, Windows and Linux have nothing like this: there a sound stays on the device.
+
+## 5. The sounds that come with the app, and silence
+
+- **Every built-in show except Live Sound comes with a sound**, made for it and carried inside the app:
+  `sounds/builtin/<show id>.mp3`, listed in `sounds/builtin/sounds.json`. It is the show's sound unless the
+  person changes that, and it plays like any other sound (section 2), at volume 1.
+- For a built-in show the person can:
+  - switch its sound off, and on again;
+  - pick a file of their own in its place (section 1), and go back to the sound that came with the app,
+    which deletes their copy.
+- A show made in the editor, from a link or from the community has no sound until it is given one, as
+  before.
+- **Sounds can be switched off for the whole app.** Settings has "Play sounds with shows", on by default.
+  Off: no show makes a sound, whichever it has, and every show's sound is left as it is for when the
+  switch is on again. The switch belongs to the device: it is not synced.
+- Where a show's sound keeps an app running with the screen locked (section 3), only a sound that is
+  really heard does: with sounds switched off, or a show's sound off or at volume 0, the app is not kept
+  running, and the bridge carries the show on instead ([`on-the-bridge.md`](on-the-bridge.md)).
+- A sound that came with the app is never sent anywhere: every device has it. In iCloud (section 4) a
+  built-in show has an entry only when the person changed something: `"x": true` when its sound is
+  switched off, a full entry when they picked a file of their own (then there is a record, as for any
+  show), and `{"m": …, "b": true}` when they went back to the sound that came with the app, which also
+  deletes the record. Without an entry, a built-in show has the sound that came with the app.
+- Apple TV has these sounds too, and the switch in its settings.

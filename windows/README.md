@@ -115,7 +115,8 @@ Different, because Windows is:
 - **Where a show's sound is heard.** On the default output of Windows; the volume mixer has it under the
   app's name, and that is also where another output can be chosen for this app. Windows gives an app no
   button for choosing speakers, so the show's screen has none. The sound is kept out of the media keys and
-  the media overlay of Windows: they would pause the sound and leave the lights running.
+  the media overlay of Windows: they would pause the sound and leave the lights running. On a computer with
+  nothing to play on the show is simply silent.
 - **Live Sound** listens while the window is open and waits while it is minimised. Windows asks for the
   microphone in its own settings (Privacy & security > Microphone), not in a dialog of the app; when it is
   switched off there, the show says so and offers to open that page.

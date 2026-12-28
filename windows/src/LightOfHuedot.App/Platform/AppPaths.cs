@@ -60,6 +60,21 @@ internal static partial class AppPaths
 /// <summary>What went wrong last, for the person who has to find out why. No light, key or address is written.</summary>
 internal static class AppLog
 {
+    /// <summary>Something that went wrong without an exception, such as a sound Windows would not play.</summary>
+    public static void Write(string what)
+    {
+        try
+        {
+            Directory.CreateDirectory(AppPaths.DataFolder);
+            File.WriteAllText(AppPaths.LogFile, $"{DateTime.UtcNow:O}\n{what}\n");
+        }
+        catch (Exception)
+        {
+            // There is nowhere left to say so.
+        }
+    }
+
+
     public static void Write(Exception error)
     {
         try

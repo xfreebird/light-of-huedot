@@ -89,13 +89,21 @@ internal sealed class MediaSoundPlayer(IScheduler scheduler) : ISoundPlayer
             // pause the sound alone and leave the lights running, so the sound is kept out of them.
             player.CommandManager.IsEnabled = false;
             voice = new Voice(player, source, file);
-            player.MediaFailed += (_, _) => scheduler.Post(() =>
+            player.MediaFailed += (_, failure) =>
             {
-                if (!ReferenceEquals(_voice, voice)) return;
-                _voice = null;
-                voice.LetGo();
-                failed();
-            });
+                var kind = failure.Error;
+                var code = failure.ExtendedErrorCode?.HResult ?? 0;
+                scheduler.Post(() =>
+                {
+                    AppLog.Write($"sound: {kind} 0x{code:X8}");
+                    if (!ReferenceEquals(_voice, voice)) return;
+                    _voice = null;
+                    voice.LetGo();
+                    // A computer with nothing to play on is silent, and nothing is wrong with the file: the
+                    // show's screen must not say that its sound is missing.
+                    if (!NoOutput(code)) failed();
+                });
+            };
             player.Source = source;
             player.Play();
         }
@@ -199,6 +207,15 @@ internal sealed class MediaSoundPlayer(IScheduler scheduler) : ISoundPlayer
             AppLog.Write(error);
         }
     }
+
+    /// <summary>Whether Windows said that there is no output to play on, as opposed to a file it cannot play.</summary>
+    private static bool NoOutput(int code) => unchecked((uint)code) is
+        0xC00D36FA      // MF_E_NO_AUDIO_PLAYBACK_DEVICE
+        or 0xC00D36FB   // MF_E_AUDIO_PLAYBACK_DEVICE_INVALIDATED
+        or 0xC00D36FC   // MF_E_AUDIO_SERVICE_NOT_RUNNING
+        or 0x88890004   // AUDCLNT_E_DEVICE_INVALIDATED
+        or 0x88890010   // AUDCLNT_E_SERVICE_NOT_RUNNING
+        or 0x80070490;  // no such element: there is no default output
 
     private static FileStream Open(string path) =>
         new(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 64 * 1024, FileOptions.Asynchronous);

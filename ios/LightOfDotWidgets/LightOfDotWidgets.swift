@@ -10,10 +10,11 @@ struct LightOfDotWidgets: WidgetBundle {
     }
 }
 
-/// The shows that are playing, on the Lock Screen and in the Dynamic Island. A show is sent from the app
-/// and pauses when the app is not in front, unless its sound keeps the app running; so what this says is
-/// either "paused, tap to carry on" or what plays where, with buttons that stop a show and put the lights
-/// back without opening the app.
+/// The shows that are playing, on the Lock Screen and in the Dynamic Island. When the app is not in front
+/// the Hue Bridge carries a show on, unless a sound that is heard keeps the app playing; a show the bridge
+/// cannot carry pauses. So what this says is what plays where, that the bridge has it ("On the bridge"),
+/// or "paused, open the app to carry on", with buttons that stop a show and put the lights back without
+/// opening the app.
 ///
 /// With one place it shows that place. With several, the Lock Screen lists them, each with its own Stop
 /// button, and the Dynamic Island, which has room for one, shows the place started last with the number
@@ -46,7 +47,7 @@ struct ShowLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack {
-                        Text(ShowActivityStyle.statusLine(for: state))
+                        Text(state.statusLine)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
@@ -66,7 +67,7 @@ struct ShowLiveActivity: Widget {
                 } else {
                     Image(systemName: state.isPaused ? "pause.fill" : "play.fill")
                         .foregroundStyle(ShowActivityStyle.color(colors.first))
-                        .accessibilityLabel(state.isPaused ? L10n.commonPaused : L10n.commonPlaying)
+                        .accessibilityLabel(state.stateWord)
                 }
             } minimal: {
                 Circle()
@@ -99,7 +100,7 @@ private struct LockScreenShowView: View {
                     .font(.headline)
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                Text(ShowActivityStyle.statusLine(for: state))
+                Text(state.statusLine)
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.7))
                     .lineLimit(2)
@@ -119,7 +120,7 @@ private struct LockScreenShowView: View {
     private var places: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Text(state.isPaused ? L10n.livePausedOpenApp : L10n.playingInPlaces(state.placeCount))
+                Text(state.headline)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.white)
                     .lineLimit(2)
@@ -169,7 +170,8 @@ private struct LockScreenShowView: View {
     }
 }
 
-/// How long the show has been playing. Nothing while it is paused, because the time would not be true.
+/// How long the show has been playing, also while the Hue Bridge carries it on. Nothing while it is
+/// paused, because the time would not be true.
 private struct ShowClock: View {
     let place: ShowActivityAttributes.ContentState.Place
 
@@ -235,22 +237,6 @@ enum ShowActivityStyle {
             green: Double((hex >> 8) & 0xFF) / 255,
             blue: Double(hex & 0xFF) / 255
         )
-    }
-
-    /// The line under the show's name where there is room for one place: that everything is paused, or
-    /// where the show started last plays, with the number of the other places when there are any.
-    static func statusLine(for state: ShowActivityAttributes.ContentState) -> String {
-        if state.isPaused {
-            return L10n.livePausedOpenApp
-        }
-        guard let latest = state.latest else { return "" }
-        if state.others > 0 {
-            return L10n.playingPlaceAndOthers(place: latest.place, count: state.others)
-        }
-        if latest.isOnScreenOnly {
-            return L10n.livePlayingOnScreen
-        }
-        return L10n.commonTwoParts(first: latest.place, second: L10n.countLights(latest.lightCount))
     }
 
     /// Opens the show's screen in the app, with the place it plays in as the current one. Has to match

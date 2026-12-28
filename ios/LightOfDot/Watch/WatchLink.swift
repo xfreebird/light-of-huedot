@@ -21,8 +21,9 @@ extension WCSession: WatchSession {
 ///
 /// It tells the watch which shows there are and what is playing in which place, and it answers what the
 /// watch asks for.
-/// What the watch sends is a request. The link checks each one: a show is started only while this app is
-/// on screen, so nothing ever starts to play because a message arrived in the background; a show the app
+/// What the watch sends is a request. The link checks each one: with this app off screen a show is started
+/// only if the Hue Bridge can carry it on from the first moment (spec/on-the-bridge.md, section 4), so
+/// nothing is ever left waiting for the app because a message arrived in the background; a show the app
 /// does not have is refused; brightness and speed are brought into range.
 @MainActor
 final class WatchLink {
@@ -78,8 +79,10 @@ final class WatchLink {
             },
             link: !ready ? .noBridge : model.isDemo ? .demo : .ready,
             isOnScreen: isOnScreen,
+            startsOffScreen: model.startsWithoutTheApp,
             playingID: playing,
             isPaused: lead?.isPaused ?? false,
+            isOnBridge: lead?.isOnBridge ?? false,
             brightness: Int((tuning.clamped.brightness * 100).rounded()),
             speed: Int((tuning.clamped.speed * 100).rounded()),
             place: model.isDemo ? nil : model.selectedGroup?.name,
@@ -91,6 +94,7 @@ final class WatchLink {
                     place: session.place.name,
                     showID: session.show.id,
                     isPaused: session.isPaused,
+                    isOnBridge: session.isOnBridge,
                     brightness: Int((tuning.brightness * 100).rounded()),
                     speed: Int((tuning.speed * 100).rounded())
                 )
@@ -126,6 +130,9 @@ final class WatchLink {
 
     /// Answers one message from the watch. Always with a reply in the form of `WatchReply`.
     func answer(_ message: [String: Any]) async -> [String: Any] {
+        // The message may be what started the app: what it remembered, the places the Hue Bridge
+        // carries among it, is looked at first.
+        model.beginBootstrap()
         let reply = await handle(WatchCommand(dictionary: message))
         publish()
         return reply.dictionary
@@ -138,8 +145,11 @@ final class WatchLink {
             return .done(state)
 
         case .play(let id):
-            // First of all: never from the background.
-            guard isOnScreen, isActive() else { return .refused(.notOnScreen, state) }
+            // First of all: from the background only what the Hue Bridge carries on from the start.
+            // Anything else would wait, unseen, for the app to come on screen.
+            guard (isOnScreen && isActive()) || model.startsWithoutTheApp(showID: id) else {
+                return .refused(.notOnScreen, state)
+            }
             guard model.show(id: id) != nil else { return .refused(.unknownShow, state) }
             switch await model.play(showID: id) {
             case .started: return .done(state)
@@ -154,11 +164,17 @@ final class WatchLink {
 
         case .stop(let place):
             // Stopping is always allowed: it ends what this app is doing and starts nothing. Without a
-            // place it ends every show; a place where nothing plays ends nothing.
-            if let place {
-                model.stop(placeID: place)
+            // place it ends every show; a place where nothing plays ends nothing. Off screen the system
+            // may suspend the app as soon as it has answered, so the lights are put back first, also
+            // those of a show the Hue Bridge carries on.
+            if isOnScreen {
+                if let place {
+                    model.stop(placeID: place)
+                } else {
+                    model.stopAll()
+                }
             } else {
-                model.stopAll()
+                await model.stopAndSettle(placeID: place)
             }
             return .done(state)
 
@@ -250,7 +266,11 @@ final class WatchLink {
                     replyHandler([:])
                     return
                 }
-                replyHandler(await link.answer(message))
+                // Off screen a show is handed over to the Hue Bridge, or its lights are put back,
+                // before the answer goes out: the system is asked for the time that takes.
+                BackgroundTime.run {
+                    replyHandler(await link.answer(message))
+                }
             }
         }
 
@@ -258,7 +278,9 @@ final class WatchLink {
         func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
             nonisolated(unsafe) let message = message
             Task { @MainActor [link] in
-                _ = await link?.answer(message)
+                BackgroundTime.run {
+                    _ = await link?.answer(message)
+                }
             }
         }
     }

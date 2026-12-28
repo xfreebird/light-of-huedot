@@ -18,6 +18,8 @@ struct GetPlayingShowIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<ShowEntity?> & ProvidesDialog {
+        // What the Hue Bridge carried on while the app was not running counts as playing.
+        model.beginBootstrap()
         if let place {
             await model.bootstrap()
             guard model.knows(placeID: place.id) else { throw ShowIntentError.unknownPlace }
@@ -93,7 +95,7 @@ enum AssistantIntentError: Error, CustomLocalizedStringResourceConvertible {
 
 /// "Ask Light of Huedot". Takes a wish in plain words ("something calm and blue for reading") and lets the
 /// assistant on this device pick a show, or make a new one, and play it. The app comes to the front,
-/// because a show runs only while the app is on screen.
+/// where the assistant's answer is to be read and the show is played in full.
 struct AskAssistantIntent: AppIntent {
     static let title: LocalizedStringResource = "Ask for a Light Show"
     static let description = IntentDescription(

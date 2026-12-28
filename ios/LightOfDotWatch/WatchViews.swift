@@ -124,11 +124,12 @@ private struct WatchShowsView: View {
         .foregroundStyle(canPlay ? .primary : .secondary)
     }
 
-    /// What stands over a playing show's name: that it plays, or with several places where it plays.
+    /// What stands over a playing show's name: that it plays, is held, or is carried on by the Hue
+    /// Bridge, and with several places where.
     private func heading(_ session: WatchState.Playing, among count: Int) -> String {
-        let status = session.isPaused ? L10n.commonPaused : L10n.watchNowPlaying
-        guard count > 1, !session.place.isEmpty else { return status }
-        return session.isPaused ? L10n.commonTwoParts(first: session.place, second: L10n.commonPaused) : session.place
+        let held = session.isPaused ? L10n.commonPaused : session.isOnBridge ? L10n.commonOnTheBridge : nil
+        guard count > 1, !session.place.isEmpty else { return held ?? L10n.watchNowPlaying }
+        return held.map { L10n.commonTwoParts(first: session.place, second: $0) } ?? session.place
     }
 
     private func row(_ show: WatchState.Show, state: WatchState) -> some View {
@@ -163,7 +164,7 @@ private struct WatchShowsView: View {
         if !remote.isReachable {
             return ("iphone.slash", L10n.watchNotReachable, L10n.watchNotReachableNote)
         }
-        if !state.isOnScreen {
+        if !state.isOnScreen, !state.startsOffScreen {
             return ("iphone", L10n.watchOpenOnIphone, L10n.watchOpenOnIphoneNote)
         }
         if state.link == .noBridge {
@@ -272,6 +273,7 @@ private struct WatchPlayerView: View {
         let brightness = shown?.brightness ?? 100
         let speed = shown?.speed ?? 100
         let isPaused = shown?.isPaused == true
+        let isOnBridge = !isPaused && shown?.isOnBridge == true
         VStack(spacing: 5) {
             WatchDots(colors: show?.colors ?? [], size: 12, glow: true)
                 .frame(height: 16)
@@ -315,6 +317,17 @@ private struct WatchPlayerView: View {
                     .minimumScaleFactor(0.8)
                     .frame(height: WatchPill.height)
                     .accessibilityIdentifier("paused-note")
+            } else if isOnBridge {
+                // The bridge drifts through the show's colours at the pace it was given; the speed is
+                // the app's to change again when it plays.
+                Text(L10n.carriedNote)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.8)
+                    .frame(height: WatchPill.height)
+                    .accessibilityIdentifier("carried-note")
             } else {
                 HStack(spacing: 6) {
                     Button {
@@ -364,7 +377,7 @@ private struct WatchPlayerView: View {
             isContinuous: false,
             isHapticFeedbackEnabled: true
         )
-        .navigationTitle(isPaused ? L10n.commonPaused : L10n.commonPlaying)
+        .navigationTitle(isPaused ? L10n.commonPaused : isOnBridge ? L10n.commonOnTheBridge : L10n.commonPlaying)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             crown = Double(brightness)

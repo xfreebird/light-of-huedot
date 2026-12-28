@@ -53,6 +53,9 @@ struct WatchState: Equatable, Sendable {
         var showID: String
         /// The show is held: nothing is sent to the lights until the iPhone app carries on.
         var isPaused = false
+        /// The Hue Bridge carries the show on by itself, because the iPhone app cannot play
+        /// (spec/on-the-bridge.md). It plays; it is not held.
+        var isOnBridge = false
         /// Brightness and speed of the show, in percent.
         var brightness = 100
         var speed = 100
@@ -62,13 +65,18 @@ struct WatchState: Equatable, Sendable {
 
     var shows: [Show] = []
     var link: Link = .noBridge
-    /// Whether the iPhone app is on screen. Only then can it play a show.
+    /// Whether the iPhone app is on screen. Only then does it play a show itself.
     var isOnScreen = false
+    /// A show can be started although the iPhone app is off screen: the Hue Bridge carries it on from
+    /// the first moment. Not in demo mode, and not with "Shows go on without the app" switched off.
+    var startsOffScreen = false
     /// The show of the current place, or else the one started last. A watch app from before several
     /// places could play reads only this one.
     var playingID: String?
     /// That show is held because the iPhone app left the screen.
     var isPaused = false
+    /// The Hue Bridge carries that show on.
+    var isOnBridge = false
     /// Brightness and speed of that show, in percent.
     var brightness = 100
     var speed = 100
@@ -89,7 +97,7 @@ struct WatchState: Equatable, Sendable {
 
     /// Whether asking for a show can lead anywhere.
     var canPlay: Bool {
-        isOnScreen && link != .noBridge
+        (isOnScreen || startsOffScreen) && link != .noBridge
     }
 
     /// The state cut to what travels: a list, names and colours no longer than the limits. What is sent
@@ -122,14 +130,17 @@ struct WatchState: Equatable, Sendable {
             },
             "link": link.rawValue,
             "onScreen": isOnScreen,
+            "offScreen": startsOffScreen,
             "paused": isPaused,
+            "bridge": isOnBridge,
             "brightness": brightness,
             "speed": speed,
             "lights": lights,
             "places": state.sessions.map { session -> [String: Any] in
                 [
                     "id": session.placeID, "name": session.place, "show": session.showID,
-                    "paused": session.isPaused, "brightness": session.brightness, "speed": session.speed,
+                    "paused": session.isPaused, "bridge": session.isOnBridge,
+                    "brightness": session.brightness, "speed": session.speed,
                 ]
             },
         ]
@@ -139,15 +150,17 @@ struct WatchState: Equatable, Sendable {
     }
 
     init(
-        shows: [Show] = [], link: Link = .noBridge, isOnScreen: Bool = false, playingID: String? = nil,
-        isPaused: Bool = false, brightness: Int = 100, speed: Int = 100, place: String? = nil, lights: Int = 0,
-        sessions: [Playing] = []
+        shows: [Show] = [], link: Link = .noBridge, isOnScreen: Bool = false, startsOffScreen: Bool = false,
+        playingID: String? = nil, isPaused: Bool = false, isOnBridge: Bool = false, brightness: Int = 100,
+        speed: Int = 100, place: String? = nil, lights: Int = 0, sessions: [Playing] = []
     ) {
         self.shows = shows
         self.link = link
         self.isOnScreen = isOnScreen
+        self.startsOffScreen = startsOffScreen
         self.playingID = playingID
         self.isPaused = isPaused
+        self.isOnBridge = isOnBridge
         self.brightness = brightness
         self.speed = speed
         self.place = place
@@ -172,6 +185,9 @@ struct WatchState: Equatable, Sendable {
         }
         self.link = link
         isOnScreen = dictionary["onScreen"] as? Bool ?? false
+        // An iPhone app from before shows went on without the app says nothing of either.
+        startsOffScreen = dictionary["offScreen"] as? Bool ?? false
+        isOnBridge = dictionary["bridge"] as? Bool ?? false
         // A show that is not in the list cannot be the one that plays.
         playingID = (dictionary["playing"] as? String).flatMap { id in seen.contains(id) ? id : nil }
         isPaused = dictionary["paused"] as? Bool ?? false
@@ -191,13 +207,17 @@ struct WatchState: Equatable, Sendable {
                     place: String((raw["name"] as? String ?? "").prefix(WatchWire.nameLimit)),
                     showID: show,
                     isPaused: raw["paused"] as? Bool ?? false,
+                    isOnBridge: raw["bridge"] as? Bool ?? false,
                     brightness: WatchWire.clamp(raw["brightness"] as? Int ?? 100, to: WatchWire.brightnessRange),
                     speed: WatchWire.clamp(raw["speed"] as? Int ?? 100, to: WatchWire.speedRange)
                 )
             }
         } else if let playingID {
             // An iPhone app from before several places could play: what it plays is the one session.
-            sessions = [Playing(placeID: "", place: place ?? "", showID: playingID, isPaused: isPaused, brightness: brightness, speed: speed)]
+            sessions = [Playing(
+                placeID: "", place: place ?? "", showID: playingID, isPaused: isPaused, isOnBridge: isOnBridge,
+                brightness: brightness, speed: speed
+            )]
         }
     }
 }
@@ -276,7 +296,8 @@ enum WatchCommand: Equatable, Sendable {
 /// The iPhone app's answer. Either way it says how things stand now.
 enum WatchReply: Equatable, Sendable {
     enum Refusal: String, Sendable {
-        /// The iPhone app is not on screen, and a show plays only there.
+        /// The iPhone app is not on screen and the Hue Bridge cannot carry this show on from the start:
+        /// it has to be started on the iPhone.
         case notOnScreen
         /// No bridge is connected, or the bridge no longer accepts the app.
         case notConnected

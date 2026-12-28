@@ -5,7 +5,7 @@ import UIKit
 
 /// Keeps the Live Activity in step with the shows: one activity from the moment the first show starts
 /// until the last one is stopped, updated when a show starts, changes, pauses, carries on or stops in any
-/// place.
+/// place, and when the Hue Bridge takes a show because the app leaves the screen.
 @MainActor
 final class ShowActivityController {
     private var activity: Activity<ShowActivityAttributes>?
@@ -21,7 +21,14 @@ final class ShowActivityController {
         StopShowActivityIntent.stop = { [weak model] placeID in
             _ = await model?.stopAndSettle(placeID: placeID)
         }
-        controller.endLeftovers()
+        controller.adoptLeftover()
+        // What the bridge carried on while the app was not running is on the model as soon as it has
+        // looked at what it remembered; an activity that is left with nothing playing is taken down.
+        Task { @MainActor [weak model, weak controller] in
+            guard let model else { return }
+            model.beginBootstrap()
+            controller?.show(model.playback)
+        }
         return controller
     }
 
@@ -49,13 +56,16 @@ final class ShowActivityController {
         enqueue { await activity.end(nil, dismissalPolicy: .immediate) }
     }
 
-    /// An activity outlives the app when the system closes the app while a show is paused. Nothing is
-    /// playing after a fresh start, so whatever is left is taken down.
-    private func endLeftovers() {
+    /// An activity outlives the app when the system closes the app in the background. The Hue Bridge
+    /// may well be carrying the show on that it tells of, so it is kept and brought up to date; were
+    /// there several, the others are taken down.
+    private func adoptLeftover() {
         let leftovers = Activity<ShowActivityAttributes>.activities
-        guard !leftovers.isEmpty else { return }
+        activity = leftovers.first
+        let others = Array(leftovers.dropFirst())
+        guard !others.isEmpty else { return }
         enqueue {
-            for activity in leftovers {
+            for activity in others {
                 await activity.end(nil, dismissalPolicy: .immediate)
             }
         }
@@ -94,6 +104,7 @@ final class ShowActivityController {
                     isOnScreenOnly: status.isOnScreenOnly,
                     lightCount: status.lightCount,
                     isPaused: status.isPaused,
+                    isOnBridge: status.isOnBridge,
                     startedAt: status.startedAt
                 )
             },

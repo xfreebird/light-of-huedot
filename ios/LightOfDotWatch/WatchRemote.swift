@@ -193,7 +193,7 @@ final class WatchRemote {
         take(reply.state, keepBrightness: keepBrightness)
         guard case .refused(let why, let state) = reply else { return }
         switch why {
-        case .notOnScreen where !state.isOnScreen, .notConnected where state.link == .noBridge:
+        case .notOnScreen where !state.isOnScreen && !state.startsOffScreen, .notConnected where state.link == .noBridge:
             // The list's first row says this already.
             break
         case .notOnScreen: notice = L10n.watchOpenOnIphone

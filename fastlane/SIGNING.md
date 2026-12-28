@@ -7,8 +7,10 @@ Everything here is done by fastlane lanes in `fastlane/Fastfile`. Run them from 
 
 | What | Identifier |
 |---|---|
-| iOS app and Mac app (one App Store record) | `com.xfreebird.lightofhuedot` |
+| iOS, Mac, Apple TV and Vision Pro apps (one App Store record) | `com.xfreebird.lightofhuedot` |
 | iOS extension with the Live Activity | `com.xfreebird.lightofhuedot.widgets` |
+| Apple Watch app, which travels inside the iOS app | `com.xfreebird.lightofhuedot.watchkitapp` |
+| Windows app | the package identity Partner Center gave it: repository variables `LIGHTOFHUEDOT_MSIX_*` |
 | Android app | `com.xfreebird.lightofhuedot` |
 
 The Kotlin code stays in the package `com.lightofdot.app` and the Xcode targets are still called
@@ -30,7 +32,7 @@ The Kotlin code stays in the package `com.lightofdot.app` and the Xcode targets 
 |---|---|---|
 | `ASC_KEY_ID`, `ASC_ISSUER_ID` | every Apple lane | App Store Connect API key id and issuer id |
 | `ASC_KEY_P8` or `ASC_KEY_PATH` | every Apple lane | the key itself: its text (CI) or the path of the `.p8` file (a Mac) |
-| `MATCH_PASSWORD` | `certs`, `ios_release`, `mac_release` | password of the match storage |
+| `MATCH_PASSWORD` | `certs` and the four Apple release lanes | password of the match storage |
 | `APPLE_TEAM_ID` | Apple lanes | the developer team |
 | `MATCH_GIT_URL` | `certs` | the storage repository over SSH, for writing |
 | `BUILD_NUMBER` | release lanes, Gradle | whole number, higher than every build already in the store |
@@ -48,11 +50,13 @@ file, base64) in place of `ANDROID_KEYSTORE_PATH`.
 
 | Lane | What it does |
 |---|---|
-| `register_ids` | Registers the two App IDs. Does nothing when they exist. |
+| `register_ids` | Registers the three App IDs and switches iCloud (key-value storage) on for the app. Does nothing when that is done. |
 | `certs` | Owner only, on a Mac: creates missing certificates and profiles and stores them. `force:true` renews the profiles. |
-| `ios_release` | Archives the iOS app and exports the App Store `.ipa` into `dist/ios`. Uploads to TestFlight in CI, or with `upload:true`. |
+| `ios_release` | Archives the iOS app, with the watch app inside it, and exports the App Store `.ipa` into `dist/ios`. Uploads to TestFlight in CI, or with `upload:true`. |
 | `mac_release` | The same for the Mac app: a signed `.pkg` in `dist/macos`. |
-| `apple_metadata` | Sends `fastlane/metadata/apple` and `fastlane/screenshots/{ios,mac}` to App Store Connect. `platform:ios` or `platform:osx`; `screenshots:false` sends texts only. |
+| `tv_release` | The same for the Apple TV app: an `.ipa` in `dist/tvos`. |
+| `vision_release` | The same for the Vision Pro app: an `.ipa` in `dist/visionos`. It is signed with the iOS profile, which covers visionOS. |
+| `apple_metadata` | Sends texts and pictures to App Store Connect. `platform:ios`, `osx`, `appletvos` or `xros`; `screenshots:false` sends texts only. The Apple TV has its own texts in `fastlane/metadata/apple-tv`; the others share `fastlane/metadata/apple`. |
 | `android_upload` | Uploads the bundle at `AAB_PATH` to a Play track as a draft. `track:internal` by default. |
 | `android_metadata` | Sends `fastlane/metadata/android` (texts, icon, feature graphic, screenshots) to the Play listing. `images:false` sends texts only. |
 
@@ -63,11 +67,12 @@ decisions made in App Store Connect and in Play Console.
 
 | Workflow | Starts | Does |
 |---|---|---|
-| `CI` (`ci.yml`) | every pull request, every push to `main` | shared texts check; Android build, unit tests and lint; iOS and macOS build and unit tests. Uses no secrets. |
-| `Apple TestFlight` (`apple-testflight.yml`) | by hand, from `main` | `ios_release` and/or `mac_release` with the build number you give, uploaded to TestFlight. |
+| `CI` (`ci.yml`) | every pull request, every push to `main` | shared texts check; Android build, unit tests and lint; iOS, macOS and Apple TV build and unit tests; Apple Watch and Vision Pro builds. Uses no secrets. |
+| `Apple TestFlight` (`apple-testflight.yml`) | by hand, from `main` | the release lane of every Apple platform, or of the one you choose, with the build number you give, uploaded to TestFlight. |
+| `Windows` (`windows.yml`) | pull requests and pushes that touch the Windows app | tests of the shared core, the app for x64 and ARM64, and the packages as artifacts. Uploads nothing to the Store. |
 | `Google Play` (`android-play.yml`) | by hand, from `main` | signed bundle with the build number you give as version code, uploaded to a testing track as a draft. |
 
-Both release workflows have an `upload` switch. Off, they build and sign, keep the result as an artifact of
+The two release workflows have an `upload` switch. Off, they build and sign, keep the result as an artifact of
 the run and upload nothing: a way to try the signing without touching a store.
 
 ## A release, step by step
@@ -77,15 +82,19 @@ the run and upload nothing: a way to try the signing without touching a store.
 2. Run **Apple TestFlight** and **Google Play** with a build number higher than the last one.
 3. Try the builds: TestFlight on a device, the internal track on Android.
 4. Send the texts and pictures if they changed: `apple_metadata`, `android_metadata`.
-5. In App Store Connect choose the build and submit for review; in Play Console roll the draft out.
+5. In App Store Connect choose the build and submit for review; in Play Console roll the draft out; in
+   Partner Center put the Store package of the `Windows` run into a submission (`windows/README.md`).
 
 ## Store pictures
 
 They are taken from the apps running in demo mode (`-demo YES`, and `-appearance dark` or `light` on iOS
 and macOS), so no picture shows a real bridge or room.
 
-- App Store: `fastlane/screenshots/ios/en-US` holds the iPhone 6.9-inch and the iPad 13-inch set (App
-  Store Connect tells them apart by their pixel size), `fastlane/screenshots/mac/en-US` the Mac set.
+- App Store: `fastlane/screenshots/ios/en-US` holds the iPhone 6.9-inch, the iPad 13-inch and the Apple
+  Watch sets (App Store Connect tells them apart by their pixel size), `fastlane/screenshots/mac/en-US`
+  the Mac set, `fastlane/screenshots/tv/en-US` the Apple TV set and `fastlane/screenshots/vision/en-US`
+  the Vision Pro set.
+- Microsoft Store: `windows/store/screenshots`.
 - Google Play: `fastlane/metadata/android/en-US/images` holds `icon.png` (512 x 512),
   `featureGraphic.png` (1024 x 500, drawn by `tools/feature_graphic.swift`) and the folders
   `phoneScreenshots`, `sevenInchScreenshots` and `tenInchScreenshots`. Play refuses a picture whose long

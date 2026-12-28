@@ -105,15 +105,19 @@ lane :ios_release do |options|
   team = ENV.fetch("sigh_#{APP_ID}_appstore_team-id")
   profile = ENV.fetch("sigh_#{APP_ID}_appstore_profile-name")
   widgets_profile = ENV.fetch("sigh_#{WIDGETS_ID}_appstore_profile-name")
+  watch_profile = ENV.fetch("sigh_#{WATCH_ID}_appstore_profile-name")
   out = File.join(ROOT, "dist", "ios")
-  with_manual_signing("LightOfDot" => [team, profile], "LightOfDotWidgets" => [team, widgets_profile]) do
+  # The watch app travels inside the iOS app and is signed with it.
+  with_manual_signing("LightOfDot" => [team, profile], "LightOfDotWidgets" => [team, widgets_profile],
+                      "LightOfDotWatch" => [team, watch_profile]) do
     version = get_version_number(xcodeproj: PROJECT, target: "LightOfDot", configuration: "Release")
     # The project also has a Mac app: name the platform, or the export takes the Mac method.
     build_app(project: PROJECT, scheme: "LightOfDot", configuration: "Release", destination: "generic/platform=iOS",
               sdk: "iphoneos", export_team_id: team, output_directory: out,
               archive_path: File.join(out, "LightOfHuedot-iOS.xcarchive"),
               export_method: "app-store",
-              export_options: { provisioningProfiles: { APP_ID => profile, WIDGETS_ID => widgets_profile } },
+              export_options: { provisioningProfiles: { APP_ID => profile, WIDGETS_ID => widgets_profile,
+                                                        WATCH_ID => watch_profile } },
               output_name: "LightOfHuedot-#{version}.ipa", clean: true,
               xcargs: "CURRENT_PROJECT_VERSION=#{integer_build_number}#{keychain_args}")
     upload = options.key?(:upload) ? options[:upload].to_s != "false" : is_ci
@@ -156,11 +160,57 @@ lane :mac_release do |options|
   end
 end
 
-desc "App Store: send the texts, categories, age rating and screenshots in fastlane/metadata/apple and fastlane/screenshots (platform:ios|osx, screenshots:false). No binary, nothing submitted"
+# One lane body for the two platforms that are archived like the iOS app but uploaded as their own platform.
+def release_single_target(options, target:, folder:, destination:, sdk:, profile_platform:, store_platform:)
+  setup_ci if is_ci
+  key = asc_key
+  match(type: "appstore", platform: profile_platform, app_identifier: APP_ID, api_key: key, readonly: true)
+  suffix = profile_platform == "ios" ? "appstore" : "appstore_#{profile_platform}"
+  team = ENV.fetch("sigh_#{APP_ID}_#{suffix}_team-id")
+  profile = ENV.fetch("sigh_#{APP_ID}_#{suffix}_profile-name")
+  out = File.join(ROOT, "dist", folder)
+  with_manual_signing(target => [team, profile]) do
+    version = get_version_number(xcodeproj: PROJECT, target: target, configuration: "Release")
+    name = "LightOfHuedot-#{folder}-#{version}.ipa"
+    build_app(project: PROJECT, scheme: target, configuration: "Release", destination: destination, sdk: sdk,
+              export_team_id: team, output_directory: out, archive_path: File.join(out, "LightOfHuedot-#{folder}.xcarchive"),
+              export_method: "app-store", export_options: { provisioningProfiles: { APP_ID => profile } },
+              output_name: name, clean: true,
+              xcargs: "CURRENT_PROJECT_VERSION=#{integer_build_number}#{keychain_args}")
+    upload = options.key?(:upload) ? options[:upload].to_s != "false" : is_ci
+    if upload
+      # Nothing is sent to review.
+      upload_to_testflight(api_key: key, ipa: File.join(out, name), app_identifier: APP_ID, app_platform: store_platform,
+                           skip_waiting_for_build_processing: true, skip_submission: true)
+    end
+  end
+end
+
+desc "Apple TV: archive, export into dist/tvos, upload to TestFlight in CI (upload:true|false)"
+lane :tv_release do |options|
+  release_single_target(options, target: "LightOfDotTV", folder: "tvos", destination: "generic/platform=tvOS",
+                        sdk: "appletvos", profile_platform: "tvos", store_platform: "appletvos")
+end
+
+desc "Vision Pro: archive, export into dist/visionos, upload to TestFlight in CI (upload:true|false)"
+lane :vision_release do |options|
+  # An iOS profile also signs the Vision Pro app.
+  release_single_target(options, target: "LightOfDotVision", folder: "visionos", destination: "generic/platform=visionOS",
+                        sdk: "xros", profile_platform: "ios", store_platform: "xros")
+end
+
+desc "App Store: send the texts, categories, age rating and screenshots in fastlane/metadata and fastlane/screenshots (platform:ios|osx|appletvos|xros, screenshots:false). No binary, nothing submitted"
 lane :apple_metadata do |options|
   platform = (options[:platform] || "ios").to_s
-  version = get_version_number(xcodeproj: PROJECT, target: platform == "osx" ? "LightOfDotMac" : "LightOfDot",
-                               configuration: "Release")
+  # Per platform: the target that carries its version, the folder of its pictures, and its texts.
+  # The Apple TV app does less than the others, so it has its own description; the rest share one.
+  target, pictures, texts = {
+    "ios" => ["LightOfDot", "ios", APPLE_METADATA],
+    "osx" => ["LightOfDotMac", "mac", APPLE_METADATA],
+    "appletvos" => ["LightOfDotTV", "tv", File.join(FASTLANE_DIR, "metadata", "apple-tv")],
+    "xros" => ["LightOfDotVision", "vision", APPLE_METADATA]
+  }.fetch(platform) { UI.user_error!("platform is ios, osx, appletvos or xros") }
+  version = get_version_number(xcodeproj: PROJECT, target: target, configuration: "Release")
   # Who App Review may call is personal and this repository is public, so it comes from the environment.
   # App Store Connect refuses the notes alone while the contact is empty; without the four values the
   # review information is left as it is there.
@@ -173,8 +223,8 @@ lane :apple_metadata do |options|
     UI.important("APP_REVIEW_FIRST_NAME, _LAST_NAME, _PHONE and _EMAIL are not all set: review notes and contact are not sent")
   end
   upload_to_app_store(api_key: asc_key, app_identifier: APP_ID, platform: platform, app_version: version,
-                      metadata_path: APPLE_METADATA, app_review_information: review,
-                      screenshots_path: File.join(FASTLANE_DIR, "screenshots", platform == "osx" ? "mac" : "ios"),
+                      metadata_path: texts, app_review_information: review,
+                      screenshots_path: File.join(FASTLANE_DIR, "screenshots", pictures),
                       app_rating_config_path: File.join(APPLE_METADATA, "app_rating.json"),
                       price_tier: 0,   # free
                       skip_binary_upload: true, skip_screenshots: options[:screenshots].to_s == "false",

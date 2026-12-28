@@ -1,0 +1,25 @@
+Light of Huedot turns the Philips Hue lights in a room, a zone or your whole home into a light show, chosen from the couch.
+
+Find your Hue Bridge, press its button once, and pick a show with the remote. No account, no cloud service, no subscription: the Apple TV talks straight to the bridge on your own network.
+
+SIXTEEN SHOWS
+• Aurora, Sunset Drift, Ocean Tide and Rainbow Wheel: slow colours that travel from light to light
+• Campfire and Lava Lamp: warm, wandering, never quite the same twice
+• Starlight and Gratitude: a quiet room where single lights twinkle and bloom
+• Zen Breath, Yoga and Meditation: calm colours and a breathing rhythm for the mat
+• Thunderstorm, Fireworks, Disco Pulse and Rock: strikes, bursts and a beat
+• Running Dot: one bright dot bouncing from end to end
+
+Every show has its own speed and brightness, and a small moving picture so you can tell them apart at a glance.
+
+YOUR OWN SHOWS
+Shows you build in Light of Huedot on iPhone, iPad, Mac or Apple Vision Pro appear on the Apple TV through iCloud, ready to play. Building and changing them happens on those devices.
+
+GOOD TO KNOW
+• The Play/Pause button on the remote starts and stops the show.
+• Your lights go back to how they were when you stop a show.
+• Demo mode plays every show on screen, so you can try the app without a bridge.
+• Needs a Philips Hue Bridge (the square one, or Bridge Pro) and Hue lights that can dim, on the same network as the Apple TV.
+• Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes. Abrupt changes are kept below three per second, but skip those shows if flashing lights affect you or anyone in the room.
+
+Light of Huedot is an independent app. It is not affiliated with, endorsed by or sponsored by Signify or Philips. Philips Hue is a trademark of its owner.

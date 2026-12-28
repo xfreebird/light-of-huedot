@@ -28,6 +28,7 @@ SIRI AND SHORTCUTS
 WHILE A SHOW PLAYS
 • iPhone and iPad: a Live Activity on the Lock Screen and in the Dynamic Island, with a Stop button
 • Mac: the show keeps playing behind your other windows, with a menu bar item to stop it
+• Apple Watch: start and stop a show and set its brightness from your wrist, while the app is open on your iPhone
 
 GOOD TO KNOW
 • Your lights go back to how they were when you stop a show.

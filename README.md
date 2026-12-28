@@ -493,11 +493,29 @@ button for the place beside them (which float over the page on a phone), the chi
 two buttons of the home screen's heading, and the buttons of a show's sound, the AirPlay button among
 them. A sheet that leaves part of the screen free, such as the list of places, is left as the pane of
 glass the system makes it. On Apple TV the buttons of the home screen's bar and of a show's screen are
-glass. Cards, the stage and the pictures are what the page is about and stay as they were. Earlier systems
-(iOS 17 to 18, macOS 14 and 15, tvOS 17 and 18) look exactly as before, and a Vision Pro has a glass of its
-own. With Reduce Transparency on, the system makes its glass solid and the strip behind the play button
-is back. The few helpers are at the end of `ios/LightOfDot/UI/Theme.swift`, each behind
-`#available(iOS 26.0, macOS 26.0, tvOS 26.0, *)`.
+glass. The cards of the other screens, the stage and the pictures are what their page is about and stay
+as they were. Earlier systems (iOS 17 to 18, macOS 14 and 15, tvOS 17 and 18) look exactly as before, and
+a Vision Pro has a glass of its own. With Reduce Transparency on, the system makes its glass solid and the
+strip behind the play button is back. The few helpers are at the end of `ios/LightOfDot/UI/Theme.swift`,
+each behind `#available(iOS 26.0, macOS 26.0, tvOS 26.0, *)`.
+
+**The tiles of the home screen** are glass too on iPhone, iPad and Mac from iOS 26 and macOS 26
+(`ios/LightOfDot/UI/Tiles.swift`): each tile is one piece of glass with a little of the tile's own colour
+in it, the picture stands in from its edge with corners that follow the glass's, and the name is written
+on the glass. The tiles of a grid are drawn together in one glass container. A touch is answered by the
+glass itself. Glass over a flat page is a grey card, so the page behind the tiles has three soft fields
+of colour: the colours of the show that plays, or the app's own while nothing does. The fields stay in
+place while the tiles pass over them, are plain gradients drawn once, and are weak enough that a tile's
+name and line keep 4.5:1 over any colour a show has (a test measures it). The pictures move as before.
+On the Mac the app itself uses no measurable processor time on the home screen with the glass, as
+without it.
+
+**Under a pointer** a tile answers as `spec/tiles.md` says. On a Mac it grows to 1.03 of its size, its
+edge gets lighter and its shadow deeper, within 150 ms, and it sinks to 0.98 while it is pressed; with
+Reduce Motion only the edge changes, and the keyboard's focus shows the same edge. On an iPad with a
+trackpad or mouse the system's pointer effect lifts the tile, on a Vision Pro it lights up when it is
+looked at, and an Apple TV has its focus. Hovering starts nothing. The rows of the list of places are
+quietly marked under a Mac's pointer.
 
 To start an app in one appearance without touching the setting: the launch argument `-appearance light`
 (or `dark`, `system`) on iOS and macOS; on Android the app follows the device while System is chosen, so
@@ -629,6 +647,7 @@ taken without a hand on the device. They work the same way in the Mac app and th
 | `-playing kitchen=campfire,bedroom=ocean` | Shows that play in demo places when the app is up, started in the order given, before `-autoplay`. Live Sound is left out here too. |
 | `-carried kitchen=campfire` | Demo places that are shown as carried on by the Hue Bridge ("On the bridge"), in the same form as `-playing`. Demo mode has no bridge that could, so this stands in for one, for that run only. |
 | `-refused YES` | Settings as it is after a bridge could not carry a show on. |
+| `-hover <id>` | The tile of that show is drawn as if a pointer were over it (Mac), since no picture can be taken of a real pointer. |
 | `-sound <path>\|tone\|none` | Gives the show of `-show` the audio file at that path as its sound, as if it had been picked. `tone` is a short tone the app makes itself, for where no file can be reached; `none` takes the show's sound away. With `-autoplay YES` the sound is heard. |
 | `-linksound <path>\|offline\|none` | Stands in for the website, which no start argument ever asks. With `-screen import` the show on offer comes with the audio file at that path as its sound. With `-screen show` the show of `-show` is as if it had just been added with it: a file that is there becomes its sound, and `offline` leaves "Try again" and "Leave it" on its screen. `none` takes such an offer away. |
 | `-soundcloud ok\|full\|large` | Stands in for your iCloud database, in memory: it takes every sound, has no room for any, or takes none for being too large. For the texts of Settings and of a show's sound without an iCloud account. |

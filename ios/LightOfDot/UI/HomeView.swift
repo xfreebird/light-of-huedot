@@ -30,6 +30,7 @@ struct HomeView: View {
                         card(for: config)
                     }
                 }
+                .tileGrid()
                 ownShows
             }
             .padding(.horizontal, Layout.isWide(width) ? Layout.paneSpacing : 20)
@@ -39,7 +40,8 @@ struct HomeView: View {
             #endif
             .padding(.bottom, 24)
         }
-        .pageBackground()
+        // Where the tiles are glass, the colours of the show that plays lie softly behind them.
+        .tilePage(palette: model.leadingSession?.show.palette ?? [])
         .measuringScreenSpace($space)
         .withoutNavigationBar()
         #if os(macOS) || os(visionOS)
@@ -82,8 +84,10 @@ struct HomeView: View {
             // A show is marked wherever it plays; the bar at the bottom says in which place.
             ShowCard(config: config, state: model.playingWord(showID: config.id))
         }
-        .buttonStyle(.plain)
-        .cardHover()
+        .tileButton()
+        #if DEBUG
+        .environment(\.tileIsPictured, Tile.picturedUnderPointer == config.id)
+        #endif
     }
 
     private var ownShows: some View {
@@ -104,17 +108,16 @@ struct HomeView: View {
                 NavigationLink(value: Route.editor(nil)) {
                     ActionCard(systemImage: "plus", title: L10n.homeNewShow, hint: L10n.homeNewShowHint)
                 }
-                .buttonStyle(.plain)
-                .cardHover()
+                .tileButton()
                 // A show someone shared comes in here.
                 Button {
                     model.linkEntry = .paste
                 } label: {
                     ActionCard(systemImage: "link", title: L10n.importAction, hint: L10n.importPrompt)
                 }
-                .buttonStyle(.plain)
-                .cardHover()
+                .tileButton()
             }
+            .tileGrid()
         }
         .padding(.top, 8)
     }
@@ -205,6 +208,7 @@ private struct ShowCard: View {
                             .padding(8)
                     }
                 }
+                .tilePicture()
             VStack(alignment: .leading, spacing: 4) {
                 Text(config.name)
                     .font(.headline)
@@ -218,13 +222,7 @@ private struct ShowCard: View {
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Theme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.cornerRadius)
-                .stroke(isPlaying ? Theme.accent : Theme.hairline, lineWidth: isPlaying ? 2 : 1)
-        )
-        .contentShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
+        .tileSurface(isPlaying: isPlaying)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(isPlaying ? L10n.homeCardLabelPlaying(name: config.name, tagline: config.tagline) : L10n.homeCardLabel(name: config.name, tagline: config.tagline))
         .accessibilityAddTraits(.isButton)
@@ -261,11 +259,12 @@ private struct ActionCard: View {
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        // A way to a show is a tile like a show's, of glass where they are, and keeps its dashed edge.
+        .tileSurface(outlined: false)
         .overlay(
             RoundedRectangle(cornerRadius: Theme.cornerRadius)
-                .stroke(Theme.accent.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [7, 6]))
+                .strokeBorder(Theme.accent.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [7, 6]))
         )
-        .contentShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L10n.homeCardLabel(name: title, tagline: hint))
         .accessibilityAddTraits(.isButton)

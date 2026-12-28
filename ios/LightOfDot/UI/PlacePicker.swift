@@ -17,7 +17,7 @@ struct PlacePicker: View {
                 }
                 ForEach(model.groups) { group in
                     row(for: group)
-                        .listRowBackground(Theme.surface)
+                        .pressableRow()
                 }
             }
             .scrollContentBackground(.hidden)

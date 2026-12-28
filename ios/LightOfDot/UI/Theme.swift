@@ -238,9 +238,10 @@ extension View {
 /// Liquid Glass is what iOS 26, macOS 26 and tvOS 26 make their bars and controls of. The app has it where
 /// the system has it: the bars and their buttons, which the system draws, and what the app draws to lie
 /// over the page or to be pressed: the bar that says what plays, the play button, the way to another
-/// place, the buttons of a show's sound, and a sheet that leaves part of the screen free. A card and the
-/// stage are what the page is about, and stay as they were. Earlier systems draw everything as before, and
-/// a Vision Pro has a glass of its own. With Reduce Transparency the system makes its glass solid.
+/// place, the buttons of a show's sound, a sheet that leaves part of the screen free, and the tiles of
+/// the home screen (UI/Tiles.swift). The cards of the other screens and the stage are what their page is
+/// about, and stay as they were. Earlier systems draw everything as before, and a Vision Pro has a glass
+/// of its own. With Reduce Transparency the system makes its glass solid.
 enum LiquidGlass {
     static var isAvailable: Bool {
         #if os(visionOS)

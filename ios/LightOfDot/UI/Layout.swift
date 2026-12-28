@@ -193,20 +193,6 @@ extension View {
         modifier(ScreenSpaceReader(space: space))
     }
 
-    /// The lift a card gets under a trackpad or mouse pointer on iPad. On a Vision Pro a card lights up
-    /// when it is looked at, as every button there does; this gives that light the card's round corners.
-    /// A Mac shows no such effect.
-    func cardHover() -> some View {
-        #if os(iOS)
-        contentShape(.hoverEffect, RoundedRectangle(cornerRadius: Theme.cornerRadius))
-            .hoverEffect(.lift)
-        #elseif os(visionOS)
-        buttonBorderShape(.roundedRectangle(radius: Theme.cornerRadius))
-            .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: Theme.cornerRadius))
-        #else
-        self
-        #endif
-    }
 }
 
 extension ToolbarContent {

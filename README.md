@@ -780,12 +780,23 @@ identifier is a new app as far as a device is concerned, and it has to be paired
   [`fastlane/SIGNING.md`](fastlane/SIGNING.md). The store texts are in `fastlane/metadata`, the store
   pictures in `fastlane/screenshots` and `fastlane/metadata/android/en-US/images`.
 - **The website** is the `docs/` folder, served by GitHub Pages from `main`.
+- **Community shows** are the files in `community/shows/`, one for each show, and the sounds some of them
+  come with are in `community/sounds/` ([`spec/community-sound.md`](spec/community-sound.md)).
+  `python3 tools/community.py build` writes the list the website reads and copies the sounds to
+  `docs/community/sounds/`, where the apps fetch them; `check` fails when the two do not match.
+  `tools/show_link.py` is the reference for a show's link and for the sound a link names beside the show,
+  and writes the vectors every app tests against (`spec/show-link-vectors.json`,
+  `spec/community-sound-vectors.json`). The sounds of the twelve starter shows are made by
+  `tools/starter_sounds.py`. [`CONTRIBUTING.md`](CONTRIBUTING.md) says how to add a show or a sound.
 
 ## Licence
 
 The code, the pictures drawn for the app and the shows in `community/` are under the MIT licence: see
 [`LICENSE`](LICENSE). You may use, change and pass on all of it, as long as the copyright line and the
 licence text stay with it. The licence gives no right to the name Philips Hue.
+
+A sound in `community/sounds/` is under the licence its show's file names for it: MIT like the rest, unless
+that file says CC0-1.0 or CC-BY-4.0, and then with the credit given there.
 
 Light of Huedot is an independent app. It is not affiliated with, endorsed by or sponsored by Signify or
 Philips. Philips Hue is a trademark of its owner.

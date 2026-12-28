@@ -61,6 +61,48 @@ python3 tools/community.py check
 when the list is out of date. The same check runs on a pull request. `python3 tools/community.py --help`
 describes the file in full.
 
+### A sound for a show
+
+A show can come with a sound: an audio file that plays, in a loop, for as long as the show plays. The show's
+card in the gallery says whose sound it is and has a button to hear it, and the app asks whoever adds the
+show whether they want the sound with it ([spec/community-sound.md](spec/community-sound.md)).
+
+A sound comes by pull request only, with its show or for a show that is already listed. The form is for
+shows without one.
+
+1. Put the audio file in `community/sounds/`, named after the show's file: the sound of
+   `community/shows/evening-walk.json` is `community/sounds/evening-walk.mp3` or `evening-walk.m4a`.
+2. Name it in the show's file, after `"about"`:
+
+   ```json
+   "sound": {"file": "evening-walk.mp3", "by": "your name", "licence": "CC0-1.0"},
+   ```
+
+   | Key | What it is |
+   |---|---|
+   | `file` | The name of the audio file. Needed. |
+   | `by` | Who made the sound: a name or handle, one line, at most 40 characters. Left out, it is the show's `by`. |
+   | `licence` | `MIT`, `CC0-1.0` or `CC-BY-4.0`. Left out, it is `MIT`, the licence of this repository. |
+   | `source` | An `https://` address where the sound comes from, when it was not made for this show. May be left out. |
+
+3. Run `python3 tools/community.py build` and then `python3 tools/community.py check`. `build` copies the
+   sound to `docs/community/sounds/`, where the website serves it from, and writes its size and its SHA-256
+   into the list. Commit all four: the show's file, the sound, its copy and `docs/community/shows.json`.
+
+The limits:
+
+- One sound for a show.
+- An MP3, or AAC in an M4A file. These are what every app plays.
+- 5 MiB (5 242 880 bytes) at most. Smaller is better: the app downloads the file when someone adds the show
+  with its sound.
+- It plays in a loop, so it is worth making its end lead into its beginning.
+
+`check` fails when a show names a file that is not there, when a file is not the kind its name says, is too
+large or belongs to no show, or when the copy the website serves differs from the file.
+
+The sounds of the twelve starter shows are made by `python3 tools/starter_sounds.py`, which is the record of
+how each was made. A sound of yours needs no such record.
+
 To see the show in the gallery before you send it:
 
 ```sh
@@ -84,6 +126,8 @@ A person reads every show before it is listed.
   that out from the steps.
 - **One of each.** A show that is already listed, or that differs from a listed one only in its name, is not
   added again.
+- **Sounds.** A person listens to a sound before it is listed, and reads its credit as a show's credit is
+  read. Whether it may be published under the licence it names is for whoever sends it to know: see below.
 
 A maintainer may shorten the line of text or ask for another name.
 
@@ -93,6 +137,11 @@ By sending a show in, with the form or with a pull request, you say that you mad
 published in this repository and on the website, for anyone to add to their app, change and share, under the
 MIT licence of this repository ([`LICENSE`](LICENSE)).
 
+By sending a sound in, you say that you may publish it under the licence you name for it: that you made it
+yourself, or that whoever made it allows it. You answer for that yourself; nobody here checks it for you.
+You agree that it is published in this repository and on the website under that licence, with the credit you
+give, and that the apps download it from the website for anyone who adds the show with its sound.
+
 ### For maintainers: adding a show from the form
 
 ```sh
@@ -100,7 +149,11 @@ python3 tools/community.py add "<the link from the issue>" --by "<the credit>" -
 ```
 
 Look at the show in the gallery as described above, commit `community/shows/<name>.json` together with
-`docs/community/shows.json`, and close the issue. To take a show out, delete its file and run
+`docs/community/shows.json`, and close the issue. To take a show out, delete its file, and its sound in
+`community/sounds/` if it has one, and run `python3 tools/community.py build`.
+
+A show with a sound arrives as a pull request. Listen to the sound on the show's card, see that the check
+passed, and merge. To take only a sound out, delete its file and the `"sound"` line of its show, and run
 `python3 tools/community.py build`.
 
 ## The website

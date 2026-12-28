@@ -5,10 +5,8 @@ using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Animation;
 
 namespace LightOfHuedot.App.Ui;
 
@@ -48,7 +46,32 @@ internal static class TilePointer
 
         var hovered = false;
         var shown = TileLook.AtRest;
-        Storyboard? fading = null;
+        Microsoft.UI.Dispatching.DispatcherQueueTimer? fading = null;
+
+        // The edge's colour is moved by hand, a frame at a time: a brush that a template took from the
+        // button's resources is not one a storyboard finds.
+        void Fade(Windows.UI.Color to)
+        {
+            fading?.Stop();
+            var from = line.Color;
+            var began = Environment.TickCount64;
+            fading = tile.DispatcherQueue.CreateTimer();
+            fading.Interval = TimeSpan.FromMilliseconds(16);
+            var timer = fading;
+            timer.Tick += (_, _) =>
+            {
+                var part = Math.Clamp((Environment.TickCount64 - began) / (double)TileLook.ChangeMs, 0.0, 1.0);
+                // Easing out: fast at first, settling at the end.
+                var eased = 1.0 - Math.Pow(1.0 - part, 3.0);
+                line.Color = Windows.UI.Color.FromArgb(
+                    (byte)Math.Round(from.A + (to.A - from.A) * eased),
+                    (byte)Math.Round(from.R + (to.R - from.R) * eased),
+                    (byte)Math.Round(from.G + (to.G - from.G) * eased),
+                    (byte)Math.Round(from.B + (to.B - from.B) * eased));
+                if (part >= 1.0) timer.Stop();
+            };
+            timer.Start();
+        }
 
         void Show()
         {
@@ -70,25 +93,14 @@ internal static class TilePointer
             var moves = Animations.Enabled;
             if (look.Lit != shown.Lit)
             {
-                fading?.Stop();
-                fading = null;
                 var to = look.Lit ? lit : rest;
                 if (moves)
                 {
-                    var change = new ColorAnimation
-                    {
-                        To = to,
-                        Duration = TimeSpan.FromMilliseconds(TileLook.ChangeMs),
-                        EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-                    };
-                    Storyboard.SetTarget(change, line);
-                    Storyboard.SetTargetProperty(change, "Color");
-                    fading = new Storyboard();
-                    fading.Children.Add(change);
-                    fading.Begin();
+                    Fade(to);
                 }
                 else
                 {
+                    fading?.Stop();
                     line.Color = to;
                 }
             }
@@ -134,7 +146,8 @@ internal static class TilePointer
 
     private static void Move(UIElement tile, string what, Vector3 to)
     {
-        var compositor = ElementCompositionPreview.GetElementVisual(tile).Compositor;
+        // The window's own compositor: a tile that uses Scale and Translation does not hand out its visual.
+        var compositor = CompositionTarget.GetCompositorForCurrentThread();
         var change = compositor.CreateVector3KeyFrameAnimation();
         // Easing out: fast at first, settling at the end.
         change.InsertKeyFrame(1f, to, compositor.CreateCubicBezierEasingFunction(new Vector2(0f, 0f), new Vector2(0.2f, 1f)));

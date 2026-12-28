@@ -27,7 +27,9 @@ jobs:
       - run: python3 tools/strings.py check
       # The intro's moments every app's tests read are written from tools/intro.py and must match it.
       - run: python3 tools/intro.py check
-      # A community show must be one the apps take as it stands, and the website must load nothing from elsewhere.
+      # The links every app's tests read, with and without a sound beside the show, are written from tools/show_link.py and must match it.
+      - run: python3 tools/show_link.py check
+      # A community show must be one the apps take as it stands, its sound the file the list says it is, and the website must load nothing from elsewhere.
       - run: python3 tools/community.py check
       - run: python3 tools/site.py check
 

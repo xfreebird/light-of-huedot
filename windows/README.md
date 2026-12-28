@@ -159,6 +159,11 @@ mode, in a maximised window on a desktop of 2720 × 1700 pixels at 200 %, and cu
 taskbar and no pointer is in them. To take them again: start `LightOfHuedot.exe --demo`, maximise the
 window, and capture each screen.
 
+The app writes numbers in the regional format of Windows, and the listing is in English. The picture of the
+playing show has the speed in it, so for that picture the app was started with
+`DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` in its own environment: .NET then writes `1.00×` whatever the
+regional format is, and nothing in Windows is changed. Do the same on a desktop that is not set to English.
+
 ## The Store listing
 
 `store/listing/en-us/` holds the texts of the Store listing: the description, the short description, the

@@ -49,7 +49,7 @@ IOS_GENERATED = ROOT / "ios/Shared/Generated"
 IOS_PROJECT = ROOT / "ios/project.yml"
 IOS_CODE = [
     ROOT / "ios/LightOfDot", ROOT / "ios/Shared", ROOT / "ios/LightOfDotWidgets", ROOT / "ios/LightOfDotMac",
-    ROOT / "ios/LightOfDotTV", ROOT / "ios/LightOfDotWatch",
+    ROOT / "ios/LightOfDotTV", ROOT / "ios/LightOfDotWatch", ROOT / "ios/LightOfDotVision",
 ]
 ANDROID_RES = ROOT / "android/app/src/main/res"
 ANDROID_CODE = ROOT / "android/app/src/main/java"

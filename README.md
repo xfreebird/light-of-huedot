@@ -387,6 +387,19 @@ Two launch arguments help with pictures: `-demo YES` starts the app in demo mode
 `-storeshots YES` leaves out the caption "Playing in demo mode" under the stage. People always see the
 caption.
 
+In a Debug build and in demo mode, three more open the app on one screen, so that a picture of it can be
+taken without a hand on the device. They work the same way in the Mac app and the Vision Pro app:
+
+| Argument | What it does |
+| --- | --- |
+| `-screen home\|show\|editor\|settings\|import` | The screen the app opens on. `import` is the sheet that offers a show which came in a link. |
+| `-show <id>` | The show for that screen: a built-in one by its id (`aurora`, `ocean`, …), or `custom` for a sample show of the kind people make. The sample is on the screens for that run only; it is not stored and does not go to iCloud. |
+| `-autoplay YES` | The show is playing when the app is up. Live Sound is left out, because it would ask for the microphone. |
+
+For example `-demo YES -storeshots YES -appearance dark -screen show -show ocean -autoplay YES`, or
+`-demo YES -screen editor -show custom`. Outside demo mode and in the app people get they do nothing, so
+no argument can start a show on real lights. They are in `ios/LightOfDot/App/PictureArguments.swift`.
+
 ## macOS
 
 The Mac app is the `LightOfDotMac` target and scheme of the same project, `ios/LightOfDot.xcodeproj`. It
@@ -530,6 +543,38 @@ crown; they run it with `-demo YES`, which in debug builds gives it an iPhone th
 (`-screen list|playing` chooses the screen). `PairedPhoneTests` in the same folder is for a watch
 simulator paired with an iPhone simulator that has Light of Huedot on screen; it is skipped unless asked
 for, see the comment above it.
+
+## Apple Vision Pro
+
+The Vision Pro app is the `LightOfDotVision` target and scheme of the same project. It is a native
+visionOS app, built from the same files as the iOS app, and it is the whole app: connecting and pairing,
+the shows, the editor, sharing a show and adding one from a link, iCloud, Live Sound, Siri and Shortcuts,
+and the assistant.
+
+- **One window of glass.** The window opens at 1280 × 940 points with the two panes of the iPad app and
+  can be made any size down to 480 × 600, where it has the single column of the iPhone app. In the dark
+  look, which is the device's own, the page lets the window's glass through and the cards are a darker veil
+  on it; in the light look the page is frosted nearly white. The stage and the show pictures are dark
+  panels in both.
+- **Looking at a button lights it up**, the app's own buttons and cards included.
+- **Left out, because visionOS has no such thing:** the Live Activity, and with it the widget extension,
+  which holds nothing else; and the setting that keeps the screen awake (the displays are on for as long
+  as the device is worn). A show pauses when the window is closed or the device is taken off, and Settings
+  says so.
+- **visionOS 26 or later**, which every Apple Vision Pro runs. It is the first visionOS with everything
+  the shared code asks of iOS 26, so that code needs no conditions of its own for a Vision Pro.
+
+```sh
+cd ios
+xcodebuild -project LightOfDot.xcodeproj -scheme LightOfDotVision \
+  -destination 'platform=visionOS Simulator,name=Apple Vision Pro' test
+```
+
+What only this app needs is in `ios/LightOfDotVision/`: the app's entry point with the window's sizes, and
+the icon, which on a Vision Pro is made of three layers.
+
+A picture taken from the Vision Pro simulator has an alpha channel, which App Store Connect refuses.
+`xcrun swift tools/opaque_png.swift fastlane/screenshots/vision/en-US/*.png` takes it out.
 
 ## Android
 

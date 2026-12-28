@@ -38,11 +38,12 @@ struct HomeView: View {
             #endif
             .padding(.bottom, 24)
         }
-        .background(Theme.background.ignoresSafeArea())
+        .pageBackground()
         .measuringScreenSpace($space)
         .withoutNavigationBar()
-        #if os(macOS)
-        // A Mac window has a bar of its own for the app's name and the two buttons of the iOS heading.
+        #if os(macOS) || os(visionOS)
+        // A Mac window has a bar of its own for the app's name and the two buttons of the iOS heading, and
+        // so has a window on a Vision Pro.
         .navigationTitle(L10n.appName)
         .toolbar {
             if ShowAssistantSupport.availability != .unsupported {
@@ -299,12 +300,12 @@ private struct NowPlayingBar: View {
                     .frame(width: 48, height: 48)
                     .background(Theme.accent, in: Circle())
             }
+            .drawnByTheApp(in: .circle)
             .accessibilityLabel(L10n.homeStopNamed(config.name))
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: 28))
-        .overlay(RoundedRectangle(cornerRadius: 28).stroke(Theme.hairline, lineWidth: 1))
+        .floatingPanel(cornerRadius: 28)
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
     }
@@ -323,11 +324,13 @@ private struct ConnectionBanner: View {
                 Button(L10n.homePairAgain) {
                     model.beginPairingAgain()
                 }
+                .wordsOnly()
                 .font(.subheadline.weight(.semibold))
             } else {
                 Button(model.isRefreshing ? L10n.homeTrying : L10n.commonTryAgain) {
                     Task { await model.refresh() }
                 }
+                .wordsOnly()
                 .font(.subheadline.weight(.semibold))
                 .disabled(model.isRefreshing)
             }

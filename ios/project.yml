@@ -331,6 +331,87 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.xfreebird.lightofhuedot.watchkitapp.uitests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: LightOfDotWatch
+  # The Apple Vision Pro app. It is built from the same code as the iOS app: what a Vision Pro has no use for
+  # is inside "#if os(iOS)", what it does its own way is inside "#if os(visionOS)", and LightOfDotVision/
+  # holds the app's entry point and its icon.
+  LightOfDotVision:
+    type: application
+    platform: visionOS
+    # The first visionOS with everything the shared code asks of iOS 26 and macOS 26, the assistant on the
+    # device among it, so that code needs no conditions of its own for a Vision Pro. Every Apple Vision Pro
+    # runs it.
+    deploymentTarget: "26.0"
+    sources:
+      - path: LightOfDot
+        excludes:
+          # The iOS app's own.
+          - Info.plist
+          - LightOfDot.entitlements
+          - App/LightOfDotApp.swift
+          # The icon of a Vision Pro app is made of layers; it is in LightOfDotVision/Resources.
+          - Resources/Assets.xcassets
+      - Shared
+      - LightOfDotVision
+    info:
+      path: LightOfDotVision/Info.plist
+      properties:
+        CFBundleDisplayName: Light of Huedot
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIApplicationSceneManifest:
+          UIApplicationPreferredDefaultSceneSessionRole: UIWindowSceneSessionRoleApplication
+          # One window, as on iPad: the app has one show playing and one place on its screens.
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations: {}
+        INAlternativeAppNames:
+          - INAlternativeAppName: Huedot
+            INAlternativeAppNamePronunciationHint: hue dot
+          - INAlternativeAppName: Light of Hue Dot
+        NSLocalNetworkUsageDescription: Light of Huedot looks for your Hue Bridge on this network and sends light shows to it.
+        NSMicrophoneUsageDescription: Light of Huedot listens to sound around this device to set the colours of the Live Sound show. Nothing is recorded or sent anywhere.
+        NSBonjourServices:
+          - _hue._tcp
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        ITSAppUsesNonExemptEncryption: false
+        NSUserActivityTypes:
+          - com.xfreebird.lightofhuedot.show
+        CFBundleURLTypes:
+          - CFBundleURLName: com.xfreebird.lightofhuedot
+            CFBundleURLSchemes:
+              - lightofhuedot
+    entitlements:
+      path: LightOfDotVision/LightOfDotVision.entitlements
+      properties:
+        # The shows a person made, kept the same on their devices (spec/show-link.md, section 6).
+        com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)com.xfreebird.lightofhuedot
+    settings:
+      base:
+        # The same id as the iOS app: one App Store record.
+        PRODUCT_BUNDLE_IDENTIFIER: com.xfreebird.lightofhuedot
+        PRODUCT_NAME: LightOfDotVision
+        PRODUCT_MODULE_NAME: LightOfDot
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "7"
+        CODE_SIGN_STYLE: Automatic
+  LightOfDotVisionTests:
+    type: bundle.unit-test
+    platform: visionOS
+    deploymentTarget: "26.0"
+    sources:
+      - LightOfDotTests
+      - path: ../spec/show-link-vectors.json
+        buildPhase: resources
+    dependencies:
+      - target: LightOfDotVision
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.xfreebird.lightofhuedot.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/LightOfDotVision.app/LightOfDotVision
+        BUNDLE_LOADER: $(TEST_HOST)
+
 schemes:
   LightOfDot:
     build:
@@ -403,3 +484,16 @@ schemes:
       config: Debug
       targets:
         - LightOfDotWatchUITests
+  LightOfDotVision:
+    build:
+      targets:
+        LightOfDotVision: all
+        LightOfDotVisionTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - LightOfDotVisionTests
+    archive:
+      config: Release

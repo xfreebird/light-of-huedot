@@ -55,7 +55,7 @@ struct EditorView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.background.ignoresSafeArea())
+        .pageBackground()
         .measuringScreenSpace($space)
         .navigationTitle(isNew ? L10n.homeNewShow : L10n.editorEditShow)
         .inlineTitle()
@@ -112,7 +112,7 @@ struct EditorView: View {
             .frame(maxWidth: Layout.columnWidth)
             .frame(maxWidth: .infinity)
         }
-        .scrollDismissesKeyboard(.interactively)
+        .keyboardGoesWithScrolling()
     }
 
     /// Two panes for iPad, the open iPhone Duo and other wide windows, so the dots and the timeline stay
@@ -128,7 +128,7 @@ struct EditorView: View {
                 }
                 .padding(.bottom, Layout.paneSpacing)
             }
-            .scrollDismissesKeyboard(.interactively)
+            .keyboardGoesWithScrolling()
         } secondary: {
             ScrollView {
                 VStack(spacing: 20) {
@@ -149,6 +149,7 @@ struct EditorView: View {
             Button(L10n.editorDeleteShow, role: .destructive) {
                 confirmingDelete = true
             }
+            .wordsOnly()
             .font(.headline)
             // The question belongs to this button: where iOS shows it as a bubble, it points here.
             .confirmationDialog(L10n.editorDeleteTitle, isPresented: $confirmingDelete, titleVisibility: .visible) {

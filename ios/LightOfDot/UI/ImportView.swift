@@ -49,8 +49,8 @@ struct ImportShowView: View {
                 .frame(maxWidth: Layout.columnWidth)
                 .frame(maxWidth: .infinity)
             }
-            .scrollDismissesKeyboard(.interactively)
-            .background(Theme.background.ignoresSafeArea())
+            .keyboardGoesWithScrolling()
+            .pageBackground()
             // The button that adds the show stays in view however much there is above it.
             .safeAreaInset(edge: .bottom) {
                 if let show = offered {
@@ -63,7 +63,7 @@ struct ImportShowView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 12)
-                    .background(Theme.background.opacity(0.94))
+                    .background(Theme.bar)
                 }
             }
             .navigationTitle(offered == nil ? L10n.importAction : L10n.importTitle)
@@ -224,7 +224,7 @@ struct ImportShowView: View {
 private extension View {
     /// A field for a link: taken as it is typed or pasted, with no capitals put in and no words corrected.
     func linkEntry() -> some View {
-        #if os(iOS)
+        #if os(iOS) || os(visionOS)
         textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .keyboardType(.URL)

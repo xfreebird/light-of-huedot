@@ -25,7 +25,7 @@ struct ShowView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.background.ignoresSafeArea())
+        .pageBackground()
         .measuringScreenSpace($space)
         .navigationTitle(config.name)
         .onScreenShow(config)
@@ -89,7 +89,7 @@ struct ShowView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
-                .background(Theme.background.opacity(0.94))
+                .background(Theme.bar)
         }
     }
 
@@ -214,7 +214,7 @@ struct ShowView: View {
             } label: {
                 Label(L10n.commonStop, systemImage: "stop.fill")
             }
-            .buttonStyle(PrimaryButtonStyle(tint: Theme.text, foreground: Theme.background))
+            .buttonStyle(PrimaryButtonStyle(tint: Theme.text, foreground: Theme.onText))
             .keyboardShortcut(.space, modifiers: [])
         } else {
             Button {

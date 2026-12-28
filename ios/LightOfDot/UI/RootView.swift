@@ -43,13 +43,15 @@ struct RootView: View {
             }
         }
         .tint(Theme.accent)
-        #if os(iOS)
+        #if os(iOS) || os(visionOS)
         // For the first frame; the windows themselves are set right after (see Platform.apply).
         .preferredColorScheme(model.appearance.colorScheme)
         .onAppear { Platform.apply(model.appearance) }
         #endif
         .task {
             await model.bootstrap()
+            // Does something only when the app was started for its pictures (see PictureArguments).
+            await PictureArguments.apply(to: model)
         }
         .onOpenURL { url in
             // A tap on the Live Activity (iOS), or a link from elsewhere: it opens a show or offers to add

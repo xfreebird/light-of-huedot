@@ -27,7 +27,7 @@ struct PairView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .background(Theme.background.ignoresSafeArea())
+        .pageBackground()
         .navigationTitle(bridge.name)
         .inlineTitle()
         .task(id: attempt) {

@@ -82,6 +82,8 @@ final class AppModel {
     @ObservationIgnored private let cloudAccount: () -> Bool
     /// A message that waits for the sheet to close, because two things cannot come up at once.
     @ObservationIgnored private var noticeAfterSheet: String?
+    /// True once `showForPictures` has put a show on the screens that must not leave this run of the app.
+    @ObservationIgnored private var holdsPictureShow = false
 
     /// `cloud` is where the shows are kept between the person's devices; with nil they stay on this one.
     /// With `cloudWrites` false this device takes in what the others made and never writes (Apple TV).
@@ -423,7 +425,7 @@ final class AppModel {
     /// Takes in what the person's other devices did to the shows, and hands on what was done here. Called at
     /// launch, when the app comes to the front, when iCloud says something changed, and after a save or delete.
     func syncShows() {
-        guard let sync else { return }
+        guard let sync, !holdsPictureShow else { return }
         let merged = sync.merge(customShows)
         if cloudIsFull != sync.isFull {
             cloudIsFull = sync.isFull
@@ -448,6 +450,17 @@ final class AppModel {
         }
         onShowsChanged?()
     }
+
+    #if DEBUG
+    /// Puts a show on the screens for this run of the app only, for its pictures (see `PictureArguments`).
+    /// It is not stored, and for the rest of the run nothing is exchanged with iCloud, so that it does not
+    /// travel either. It would be stored with the others if a show were saved or deleted by hand afterwards.
+    func showForPictures(_ show: CustomShow) {
+        holdsPictureShow = true
+        customShows.removeAll { $0.id == show.id }
+        customShows.append(show)
+    }
+    #endif
 
     func setKeepsShowsInCloud(_ value: Bool) {
         keepsShowsInCloud = value

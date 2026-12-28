@@ -12,14 +12,19 @@ struct SettingsView: View {
     }
 
     private var backgroundNote: String {
+        #if os(visionOS)
+        // No Lock Screen there, and no Live Activity.
+        L10n.settingsBackgroundNoteVision
+        #else
         Platform.playsInBackground ? L10n.settingsBackgroundNoteMac : L10n.settingsBackgroundNoteIos
+        #endif
     }
 
     var body: some View {
         container
             .scrollContentBackground(.hidden)
             .measuringScreenSpace($space)
-            .background(Theme.background.ignoresSafeArea())
+            .pageBackground()
             .navigationTitle(L10n.settingsTitle)
             .inlineTitle()
             .confirmationDialog(
@@ -39,7 +44,7 @@ struct SettingsView: View {
     /// The same sections on both platforms, in the kind of list each one uses for settings.
     @ViewBuilder
     private var container: some View {
-        #if os(iOS)
+        #if os(iOS) || os(visionOS)
         List {
             sections
         }
@@ -89,6 +94,26 @@ struct SettingsView: View {
             }
 
             Section {
+                #if os(visionOS)
+                // One row each, drawn here. The system's controls for a choice write their words in white
+                // there whatever the look, and white cannot be read in the light one.
+                ForEach(Appearance.allCases) { appearance in
+                    Button {
+                        model.setAppearance(appearance)
+                    } label: {
+                        HStack {
+                            Text(appearance.title)
+                                .foregroundStyle(Theme.text)
+                            Spacer()
+                            if appearance == model.appearance {
+                                Image(systemName: "checkmark")
+                                    .foregroundStyle(Theme.accent)
+                                    .accessibilityLabel(L10n.commonSelected)
+                            }
+                        }
+                    }
+                }
+                #else
                 Picker(L10n.settingsAppearance, selection: Binding(
                     get: { model.appearance },
                     set: { model.setAppearance($0) }
@@ -102,6 +127,7 @@ struct SettingsView: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 #endif
+                #endif
             } header: {
                 Text(L10n.settingsAppearance)
             }
@@ -112,10 +138,13 @@ struct SettingsView: View {
                     get: { model.restoreOnStop },
                     set: { model.setRestoreOnStop($0) }
                 ))
+                #if !os(visionOS)
+                // A Vision Pro's displays are on for as long as it is worn; there is nothing to keep awake.
                 Toggle(keepAwakeTitle, isOn: Binding(
                     get: { model.keepAwake },
                     set: { model.setKeepAwake($0) }
                 ))
+                #endif
             } header: {
                 Text(L10n.settingsShowsSection)
             } footer: {
@@ -158,7 +187,7 @@ struct SettingsView: View {
                 Text(L10n.settingsSiriNote)
                     .font(.subheadline)
                     .foregroundStyle(Theme.secondaryText)
-                #if os(iOS)
+                #if os(iOS) || os(visionOS)
                 ShortcutsLink()
                     .shortcutsLinkStyle(.automaticOutline)
                     .frame(maxWidth: .infinity)

@@ -486,6 +486,8 @@ enum L10n {
     static func intentEntityAsText(name: String, tagline: String, about: String) -> String { text("intent.entity.as_text", "%1$@: %2$@. %3$@", name, tagline, about) }
     /// Open Settings
     static var showMicrophoneOpenSettings: String { text("show.microphone_open_settings", "Open Settings") }
+    /// Shows are sent from this device, so they run while Light of Huedot is open and pause when its window is clo…
+    static var settingsBackgroundNoteVision: String { text("settings.background_note_vision", "Shows are sent from this device, so they run while Light of Huedot is open and pause when its window is closed or the device is taken off.") }
     /// Aurora
     static var catalogAuroraName: String { text("catalog.aurora.name", "Aurora") }
     /// Slow northern lights

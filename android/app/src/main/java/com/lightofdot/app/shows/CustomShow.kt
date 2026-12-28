@@ -78,6 +78,7 @@ data class CustomShow(val id: String, val name: String, val steps: List<Timeline
             base = palette.first(),
             intense = count > 1 && steps.any { it.fadeMs < TimelinePattern.ABRUPT_FADE_MS && it.durationMs < 1_000.0 },
             timeline = steps,
+            bridge = BridgeShow.of(steps),
         )
     }
 

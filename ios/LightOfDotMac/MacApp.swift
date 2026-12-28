@@ -18,12 +18,12 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        Self.model?.activeShowID == nil
+        Self.model?.isPlaying != true
     }
 
-    /// Quitting in the middle of a show stops it first and waits until the lights have been put back.
+    /// Quitting in the middle of a show stops every show first and waits until the lights have been put back.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let model = Self.model, model.activeShowID != nil else { return .terminateNow }
+        guard let model = Self.model, model.isPlaying else { return .terminateNow }
         Task { @MainActor in
             _ = await model.stopAndSettle()
             sender.reply(toApplicationShouldTerminate: true)
@@ -33,18 +33,33 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
 }
 
 /// The Mac's counterpart of the Live Activity: an item in the menu bar for as long as a show plays, with
-/// what is playing, where, and a way to stop it without bringing the window forward.
+/// what is playing, where, and a way to stop it without bringing the window forward. With shows in
+/// several places it lists them in the order they were started, each with its own Stop command, and has
+/// one that stops them all (spec/rooms.md, section 4).
 struct NowPlayingMenu: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        if let status = model.playback {
+        let playback = model.playback
+        if playback.count == 1, let status = playback.first {
             Text(status.showName)
             Text(NowPlayingMenu.place(of: status))
             Divider()
             Button(L10n.macMenuStop) {
-                model.stopShow()
+                model.stop(placeID: status.placeID)
+            }
+            Divider()
+        } else if !playback.isEmpty {
+            ForEach(playback) { status in
+                Text(L10n.commonTwoParts(first: status.showName, second: status.place))
+                Button(L10n.macMenuStopIn(status.place)) {
+                    model.stop(placeID: status.placeID)
+                }
+                Divider()
+            }
+            Button(L10n.macMenuStopAll) {
+                model.stopAll()
             }
             Divider()
         }
@@ -55,8 +70,16 @@ struct NowPlayingMenu: View {
 
     /// "Office · 3 lights", or that the show plays on screen only.
     static func place(of status: PlaybackStatus) -> String {
-        guard let place = status.place else { return L10n.livePlayingOnScreen }
-        return L10n.commonTwoParts(first: place, second: L10n.countLights(status.lightCount))
+        guard !status.isOnScreenOnly else { return L10n.livePlayingOnScreen }
+        return L10n.commonTwoParts(first: status.place, second: L10n.countLights(status.lightCount))
+    }
+
+    /// What is read aloud for the item in the menu bar: the show that plays, or how many places play.
+    static func label(for playback: [PlaybackStatus]) -> String {
+        guard playback.count > 1 else {
+            return L10n.macMenuPlaying(playback.first?.showName ?? L10n.appName)
+        }
+        return L10n.playingInPlaces(playback.count)
     }
 }
 
@@ -81,8 +104,8 @@ struct MacCommands: Commands {
     let model: AppModel
 
     var body: some Commands {
-        // One bridge and one show at a time: there is nothing a second window could add. What the File menu
-        // does have is the way in for a show someone shared.
+        // One bridge, and one place the screens act on: there is nothing a second window could add. What
+        // the File menu does have is the way in for a show someone shared.
         CommandGroup(replacing: .newItem) {
             Button(L10n.importAction) {
                 model.linkEntry = .paste
@@ -97,11 +120,12 @@ struct MacCommands: Commands {
             .keyboardShortcut(",", modifiers: .command)
         }
         CommandMenu(L10n.macMenuShow) {
-            Button(L10n.macMenuStop) {
-                model.stopShow()
+            // Stops everything that plays: one show, or with several places all of them.
+            Button(model.sessions.count > 1 ? L10n.macMenuStopAll : L10n.macMenuStop) {
+                model.stopAll()
             }
             .keyboardShortcut(".", modifiers: .command)
-            .disabled(model.activeShowID == nil)
+            .disabled(!model.isPlaying)
         }
     }
 }

@@ -89,6 +89,55 @@ final class SchedulerTests: XCTestCase {
         XCTAssertEqual(scheduler.poll(now: 0), .idle)
     }
 
+    // MARK: - Several places, one queue (spec/rooms.md, section 2)
+
+    func testDroppingAPlacesCommandsLeavesTheOthersInLine() {
+        var scheduler = CommandScheduler()
+        let group = HueCommand(resource: .groupedLight, id: "g-living", update: LightUpdate(on: true))
+        // Two places take turns: living room (a, b and its group) and kitchen (c, d).
+        scheduler.submit(light("a", LightUpdate(brightness: 10)))
+        scheduler.submit(light("c", LightUpdate(brightness: 20)))
+        scheduler.submit(group)
+        scheduler.submit(light("b", LightUpdate(brightness: 30)))
+        scheduler.submit(light("d", LightUpdate(brightness: 40)))
+
+        scheduler.drop(["light/a", "light/b", "grouped_light/g-living"])
+        XCTAssertEqual(scheduler.pending.map(\.key), ["light/c", "light/d"], "the kitchen's commands keep their turn")
+        XCTAssertEqual(scheduler.pending.map(\.update.brightness), [20, 40])
+
+        scheduler.drop(["light/z"])
+        XCTAssertEqual(scheduler.pending.count, 2, "nothing waits for that light, nothing goes")
+        scheduler.drop([])
+        XCTAssertEqual(scheduler.pending.count, 2)
+    }
+
+    func testALaterCommandStillFoldsIntoTheOneThatKeptItsPlaceInLine() {
+        var scheduler = CommandScheduler()
+        scheduler.submit(light("c", LightUpdate(brightness: 20)))
+        scheduler.submit(light("a", LightUpdate(brightness: 10)))
+        scheduler.submit(light("d", LightUpdate(brightness: 40)))
+        scheduler.drop(["light/a"])
+        // The show that starts in the dropped place sends to its light again: it goes to the end.
+        scheduler.submit(light("a", LightUpdate(brightness: 55)))
+        scheduler.submit(light("c", LightUpdate(brightness: 21)))
+        XCTAssertEqual(scheduler.pending.map(\.key), ["light/c", "light/d", "light/a"])
+        XCTAssertEqual(scheduler.pending.map(\.update.brightness), [21, 40, 55])
+    }
+
+    func testEveryLightHasOneWaitingCommandSoPlacesTakeTurns() {
+        var scheduler = CommandScheduler()
+        // The living room's show sends three frames before the kitchen's light has had its turn.
+        for brightness in [10.0, 20, 30] {
+            scheduler.submit(light("a", LightUpdate(brightness: brightness)))
+            scheduler.submit(light("b", LightUpdate(brightness: brightness)))
+            if brightness == 10 {
+                scheduler.submit(light("c", LightUpdate(brightness: 77)))
+            }
+        }
+        XCTAssertEqual(scheduler.pending.map(\.key), ["light/a", "light/b", "light/c"], "no place can starve another")
+        XCTAssertEqual(scheduler.pending.map(\.update.brightness), [30, 30, 77])
+    }
+
     func testCommandBodiesUseTheBridgeFieldNames() throws {
         let update = LightUpdate(on: true, brightness: 40, xy: XYPoint(x: 0.25, y: 0.5), durationMs: 250)
         let data = try JSONSerialization.data(withJSONObject: update.json)

@@ -18,6 +18,28 @@ object ShowLink {
 
     fun forShow(showId: String): String = URI(SCHEME, HOST, "/$showId", null).toASCIIString()
 
+    /**
+     * The link the app hands to itself to play a show: the show's link and, when the request names one, the
+     * place to play in as `?place=`. Only the app's own shortcut activity reads the place; a link that comes
+     * from outside opens the show's screen and nothing more.
+     */
+    fun forPlaying(showId: String, place: String?): String =
+        URI(SCHEME, HOST, "/$showId", place?.takeIf { it.isNotBlank() }?.let { "$PLACE=$it" }, null).toASCIIString()
+
+    /** The place named in a link made by [forPlaying], or null. */
+    fun place(link: String?): String? {
+        if (link == null) return null
+        val query = try {
+            URI(link).query
+        } catch (e: URISyntaxException) {
+            null
+        } ?: return null
+        // The place is the only thing a query holds, so a name with "&" in it is still read whole.
+        return query.takeIf { it.startsWith("$PLACE=") }?.removePrefix("$PLACE=")?.takeIf { it.isNotBlank() }
+    }
+
+    private const val PLACE = "place"
+
     /** Whether [link] is one that carries a shared show. It says nothing about whether the show can be read. */
     fun carriesShow(link: String?): Boolean {
         val scheme = link?.substringBefore("://", "") ?: return false

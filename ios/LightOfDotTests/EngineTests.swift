@@ -31,6 +31,58 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(many.advance(), 1_500, accuracy: 0.001, "12 lights need 12 × 125 ms")
     }
 
+    // MARK: - Several places, one budget (spec/rooms.md, section 2)
+
+    func testAShowPacesItselfByAllTheLightsThatAreDriven() {
+        let alone = ShowEngine(config: show("aurora"), count: 6, groupAvailable: false, seed: 1)
+        XCTAssertEqual(alone.drivenLights, 6, "to begin with, its own")
+        XCTAssertEqual(alone.advance(), 900, accuracy: 0.001, "6 lights need 750 ms, less than the hold")
+
+        // Another place plays with 6 lights of its own: each light is reached half as often.
+        let shared = ShowEngine(config: show("aurora"), count: 6, groupAvailable: false, seed: 1)
+        shared.drivenLights = 12
+        XCTAssertEqual(shared.advance(), 1_500, accuracy: 0.001, "12 driven lights × 125 ms")
+    }
+
+    func testWithTwiceTheLightsFadesAreTwiceAsLong() throws {
+        func introFade(drivenLights: Int) throws -> Double {
+            let engine = ShowEngine(config: show("aurora"), count: 4, groupAvailable: true, seed: 1)
+            engine.drivenLights = drivenLights
+            let recorder = Recorder()
+            engine.output = recorder
+            engine.advance()
+            return try XCTUnwrap(recorder.frames.first?.all).transitionMs
+        }
+        let alone = try introFade(drivenLights: 4)
+        let shared = try introFade(drivenLights: 8)
+        XCTAssertEqual(shared, alone * 2, accuracy: 0.001)
+    }
+
+    func testAGroupCommandWaitsItsShareOfTheSecond() {
+        // One group command a second for the bridge: two places of four lights send one every two seconds each.
+        let engine = ShowEngine(config: show("aurora"), count: 4, groupAvailable: true, seed: 1)
+        engine.drivenLights = 8
+        XCTAssertEqual(engine.advance(), 2_000, accuracy: 0.001)
+
+        // A place with a third of the lights gets a third of the budget.
+        let small = ShowEngine(config: show("aurora"), count: 3, groupAvailable: true, seed: 1)
+        small.drivenLights = 9
+        XCTAssertEqual(small.advance(), 3_000, accuracy: 0.001)
+    }
+
+    func testFewerDrivenLightsThanItsOwnIsTakenAsItsOwn() {
+        let engine = ShowEngine(config: show("aurora"), count: 12, groupAvailable: false, seed: 1)
+        engine.drivenLights = 0
+        XCTAssertEqual(engine.advance(), 1_500, accuracy: 0.001, "never faster than its own lights allow")
+    }
+
+    func testFramesWithSomeDotsWaitForTheLightsOfEveryPlace() {
+        let engine = ShowEngine(config: show("disco"), count: 4, tuning: ShowTuning(speed: 2, brightness: 1), seed: 1)
+        engine.drivenLights = 8
+        engine.advance()
+        XCTAssertEqual(engine.advance(), 1_000, accuracy: 0.001, "four lights × 125 ms, twice")
+    }
+
     func testSpeedShortensHoldsAndTransitionsAndBrightnessDimsEveryDot() throws {
         let config = show("aurora")
         let engine = ShowEngine(config: config, count: 4, tuning: ShowTuning(speed: 2, brightness: 0.5), seed: 1)

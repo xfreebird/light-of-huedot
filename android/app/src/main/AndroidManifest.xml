@@ -16,6 +16,12 @@
     -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <!--
+        A show can have a sound, an audio file the person picked, that loops while the show plays
+        (spec/show-sound.md). While such a sound is heard the same service is of the "media playback" type as
+        well, so that the sound goes on with the screen locked like the lights do.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Android 16 and later: lets that notification be shown as a Live Update. -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
@@ -32,8 +38,9 @@
         The device's backup, and the transfer to a new phone, take one file: the shows the person made and
         the settings (data/Storage.kt). The two rule files say so, for Android 12 and later and for the
         versions before it. Everything else stays out: the bridge key, which is encrypted with a key that
-        never leaves this device and could not be restored anyway, and everything that names the bridge or
-        its rooms. After a restore the app asks to pair again and the shows are there.
+        never leaves this device and could not be restored anyway, everything that names the bridge or its
+        rooms, and the sounds added to shows (data/SoundFiles.kt), which stay on the device. After a restore
+        the app asks to pair again and the shows are there.
     -->
     <application
         android:name=".LightOfHuedotApplication"
@@ -104,11 +111,14 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay" />
 
-        <!-- Keeps the app running, with its notification, while a show plays. -->
+        <!--
+            Keeps the app running, with its notification, while a show plays: as "connectedDevice" for the
+            lights, and as "mediaPlayback" too while a show's sound is heard.
+        -->
         <service
             android:name=".playback.ShowService"
             android:exported="false"
-            android:foregroundServiceType="connectedDevice" />
+            android:foregroundServiceType="connectedDevice|mediaPlayback" />
 
         <!--
             The functions assistants can call on Android 16 and later. The class is written by the build from

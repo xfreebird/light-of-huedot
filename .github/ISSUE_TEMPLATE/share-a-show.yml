@@ -39,5 +39,5 @@ body:
       options:
         - label: I made this show myself.
           required: true
-        - label: I agree that it is published in this repository and on the website, for anyone to add to their app, change and share.
+        - label: I agree that it is published in this repository and on the website, for anyone to add to their app, change and share, under the repository's MIT licence.
           required: true

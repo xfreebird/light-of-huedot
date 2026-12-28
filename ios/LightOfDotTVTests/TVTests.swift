@@ -61,7 +61,7 @@ final class TVTests: XCTestCase {
         XCTAssertEqual(outcome, .started(show: "Aurora", place: nil, lights: AppModel.demoDotCount))
         XCTAssertEqual(model.activeShowID, "aurora")
         XCTAssertEqual(model.path, [.show("aurora")])
-        model.stopShow()
+        model.stopAll()
         XCTAssertNil(model.activeShowID)
     }
 
@@ -77,7 +77,7 @@ final class TVTests: XCTestCase {
         XCTAssertEqual(model.customShows.map(\.name), ["Movie night"])
         let outcome = await model.play(showID: CustomShow.idPrefix + "movie")
         XCTAssertEqual(outcome, .started(show: "Movie night", place: nil, lights: AppModel.demoDotCount))
-        model.stopShow()
+        model.stopAll()
     }
 
     func testThePicturesFlagIsOffUnlessAsked() {

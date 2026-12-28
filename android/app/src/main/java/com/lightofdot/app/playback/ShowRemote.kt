@@ -1,5 +1,6 @@
 package com.lightofdot.app.playback
 
+import android.media.session.MediaSession
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -12,7 +13,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 object ShowRemote {
 
     /** What the notification shows. Null means there should be none. Written by the view model. */
-    val nowPlaying = MutableStateFlow<NowPlaying?>(null)
+    val nowPlaying = MutableStateFlow<PlayingStatus?>(null)
+
+    /**
+     * The media session of the sound that is heard, for the notification to carry the sound's controls and
+     * the system's choice of speakers. Null while no show with a sound plays. Written by [ShowSound].
+     */
+    var mediaSession: MediaSession.Token? = null
 
     /**
      * True while commands are still on their way to the bridge after a show has stopped: the ones that put the
@@ -31,7 +38,7 @@ object ShowRemote {
         private set
 
     /** A show that a launcher shortcut or an assistant asked to play, until the app's screen takes it up. */
-    private var requestedShowId: String? = null
+    private var request: PlayRequest? = null
     private var requestedAtMs = 0L
 
     fun attach(player: LivePlayer) {
@@ -43,31 +50,44 @@ object ShowRemote {
     }
 
     /**
-     * Remembers that the show [showId] should start as soon as the app's screen is there to start it.
-     * [nowMs] is the time on a clock that only runs forward.
+     * Remembers that the show [showId] should start as soon as the app's screen is there to start it, in the
+     * place [place] when one is named and in the current place otherwise. [nowMs] is the time on a clock that
+     * only runs forward.
      */
-    fun requestPlay(showId: String, nowMs: Long) {
-        requestedShowId = showId
+    fun requestPlay(showId: String, nowMs: Long, place: String? = null) {
+        request = PlayRequest(showId, place?.takeIf { it.isNotBlank() })
         requestedAtMs = nowMs
     }
 
     /**
-     * Hands out the show asked for with [requestPlay], once. A request the screen did not come for within
+     * Hands out what was asked for with [requestPlay], once. A request the screen did not come for within
      * [REQUEST_LIVES_MS] is dropped, so a show never starts long after it was asked for.
      */
-    fun takePlayRequest(nowMs: Long): String? {
-        val showId = requestedShowId
-        requestedShowId = null
-        return showId?.takeIf { nowMs - requestedAtMs in 0..REQUEST_LIVES_MS }
+    fun takePlayRequest(nowMs: Long): PlayRequest? {
+        val asked = request
+        request = null
+        return asked?.takeIf { nowMs - requestedAtMs in 0..REQUEST_LIVES_MS }
     }
 
     const val REQUEST_LIVES_MS = 10_000L
 }
 
+/**
+ * A request to play a show. [place] names where: the id of a place, or its name as an assistant heard it.
+ * Null means the current place.
+ */
+data class PlayRequest(val showId: String, val place: String? = null)
+
 /** What the service needs from the view model beyond what every [ShowPlayer] offers. */
 interface LivePlayer : ShowPlayer {
     /** The user swiped the notification away. */
     fun onNotificationDismissed()
+
+    /** Pause, on the controls of the sound that is heard: its show waits, and the sound with it. */
+    fun pauseSoundingShow()
+
+    /** Carry on, on those controls: the show goes on, and its sound from where it was. */
+    fun carryOnSoundingShow()
 
     /** The service started or stopped keeping the app alive, or the user changed whether it may notify. */
     fun onKeepAliveChanged()

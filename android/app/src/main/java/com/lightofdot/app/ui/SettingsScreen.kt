@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -37,13 +38,19 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.lightofdot.app.AppViewModel
+import com.lightofdot.app.BridgeState
+import com.lightofdot.app.BridgeStatus
 import com.lightofdot.app.core.Appearance
 import com.lightofdot.app.l10n.L10n
 
 @Composable
 fun SettingsScreen(vm: AppViewModel) {
-    var confirmDisconnect by rememberSaveable { mutableStateOf(false) }
+    // The id of the bridge that is about to be disconnected, while the question is on screen.
+    var confirmDisconnect by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
+    val bridges = vm.bridges
+    // A bridge is named only when there are several: with one, the panel is the one it always was.
+    val named = bridges.size > 1
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
@@ -59,7 +66,6 @@ fun SettingsScreen(vm: AppViewModel) {
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            val paired = vm.bridge
             if (vm.demo) {
                 Panel {
                     SectionTitle(L10n.settingsDemoMode)
@@ -70,31 +76,25 @@ fun SettingsScreen(vm: AppViewModel) {
                         Text(L10n.settingsLeaveDemo)
                     }
                 }
-            } else if (paired != null) {
-                Panel {
-                    SectionTitle(L10n.hueBridge)
-                    Spacer(Modifier.height(8.dp))
-                    Fact(L10n.commonName, paired.name)
-                    Fact(L10n.commonIpAddress, paired.host)
-                    Fact("ID", paired.id.uppercase())
-                    Fact(L10n.settingsLights, vm.lights.count { it.supportsDimming }.toString())
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(
-                            onClick = { vm.refresh() },
-                            enabled = !vm.refreshing,
-                            modifier = Modifier.weight(1f),
-                        ) { Text(if (vm.refreshing) L10n.settingsRefreshing else L10n.settingsRefreshShort) }
-                        OutlinedButton(
-                            onClick = { confirmDisconnect = true },
-                            modifier = Modifier.weight(1f),
-                        ) { Text(L10n.settingsDisconnect, color = DotColors.Danger) }
+            }
+            // Demo mode as a person sees it is one bridge that is not there, and nothing lists it.
+            if (!vm.demo || vm.demoListsBridges) {
+                for (bridge in bridges) {
+                    key(bridge.id) {
+                        BridgePanel(
+                            bridge = bridge,
+                            named = named,
+                            demo = vm.demo,
+                            // With one bridge the panel says whatever is wrong, as it always did.
+                            problem = if (named) bridge.problem else vm.trouble?.message,
+                            onRefresh = { vm.refresh() },
+                            onPairAgain = { vm.pairAgain(bridge.id) },
+                            onDisconnect = { confirmDisconnect = bridge.id },
+                        )
                     }
-                    val problem = vm.errorMessage
-                    if (problem != null) {
-                        Spacer(Modifier.height(10.dp))
-                        Text(text = problem, style = MaterialTheme.typography.bodySmall, color = DotColors.Danger)
-                    }
+                }
+                OutlinedButton(onClick = { vm.openAddBridge() }, modifier = Modifier.fillMaxWidth()) {
+                    Text(L10n.settingsAddBridge)
                 }
             }
 
@@ -149,24 +149,104 @@ fun SettingsScreen(vm: AppViewModel) {
         }
     }
 
-    if (confirmDisconnect) {
+    val leaving = bridges.firstOrNull { it.id == confirmDisconnect }
+    if (leaving != null) {
         AlertDialog(
-            onDismissRequest = { confirmDisconnect = false },
+            onDismissRequest = { confirmDisconnect = null },
             containerColor = DotColors.Surface,
-            title = { Text(L10n.settingsDisconnectTitle) },
+            // With several bridges the question says which one.
+            title = { Text(if (named) L10n.settingsDisconnectNamedTitle(leaving.name) else L10n.settingsDisconnectTitle) },
+            // With several, the shows on the other bridges play on, and the message says so.
             text = {
-                Text(L10n.settingsDisconnectMessage)
+                Text(if (named) L10n.settingsDisconnectNamedMessage else L10n.settingsDisconnectMessage)
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        confirmDisconnect = false
-                        vm.disconnectBridge()
+                        confirmDisconnect = null
+                        vm.disconnectBridge(leaving.id)
                     },
                 ) { Text(L10n.settingsDisconnect, color = DotColors.Danger) }
             },
-            dismissButton = { TextButton(onClick = { confirmDisconnect = false }) { Text(L10n.commonCancel) } },
+            dismissButton = { TextButton(onClick = { confirmDisconnect = null }) { Text(L10n.commonCancel) } },
         )
+    }
+}
+
+/**
+ * One paired bridge: what it is, how it is doing, and the way out when something is wrong with it, which is
+ * to try again when it cannot be reached and to pair again when it no longer accepts the app
+ * (spec/bridges.md, section 3). With several bridges each has its name over it and says how it is doing.
+ */
+@Composable
+private fun BridgePanel(
+    bridge: BridgeStatus,
+    named: Boolean,
+    demo: Boolean,
+    problem: String?,
+    onRefresh: () -> Unit,
+    onPairAgain: () -> Unit,
+    onDisconnect: () -> Unit,
+) {
+    Panel {
+        SectionTitle(if (named) bridge.name else L10n.hueBridge)
+        Spacer(Modifier.height(8.dp))
+        if (!named) Fact(L10n.commonName, bridge.name)
+        // A bridge of demo mode is not there: it has no address, and its lights are dots.
+        if (bridge.host != null) {
+            Fact(L10n.commonIpAddress, bridge.host)
+            Fact("ID", bridge.id.uppercase())
+        }
+        if (demo) Note(L10n.countDots(bridge.lightCount)) else Fact(L10n.settingsLights, bridge.lightCount.toString())
+        if (named) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = when (bridge.state) {
+                    BridgeState.ASKING -> L10n.homeLoadingLights
+                    BridgeState.REACHABLE -> L10n.bridgeStateReachable
+                    BridgeState.UNREACHABLE -> L10n.bridgeStateUnreachable
+                    BridgeState.NEEDS_PAIRING -> L10n.bridgeStateNeedsPairing
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = when (bridge.state) {
+                    BridgeState.UNREACHABLE, BridgeState.NEEDS_PAIRING -> DotColors.Danger
+                    else -> DotColors.TextDim
+                },
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!demo) {
+                when {
+                    named && bridge.state == BridgeState.NEEDS_PAIRING -> OutlinedButton(
+                        onClick = onPairAgain,
+                        modifier = Modifier.weight(1f),
+                    ) { Text(L10n.homePairAgain) }
+                    else -> OutlinedButton(
+                        onClick = onRefresh,
+                        enabled = !bridge.refreshing,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            when {
+                                bridge.refreshing -> L10n.settingsRefreshing
+                                named && bridge.state == BridgeState.UNREACHABLE -> L10n.commonTryAgain
+                                else -> L10n.settingsRefreshShort
+                            },
+                        )
+                    }
+                }
+            }
+            OutlinedButton(
+                onClick = onDisconnect,
+                modifier = Modifier.weight(1f),
+            ) { Text(L10n.settingsDisconnect, color = DotColors.Danger) }
+        }
+        if (problem != null) {
+            Spacer(Modifier.height(10.dp))
+            Text(text = problem, style = MaterialTheme.typography.bodySmall, color = DotColors.Danger)
+        }
     }
 }
 

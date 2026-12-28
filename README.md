@@ -433,12 +433,21 @@ your team under Signing & Capabilities before giving it to anyone (the App Store
 signature each time it is built, and macOS may then ask for your password before it hands the bridge's key
 back from the keychain; a build signed with a team does not have that.
 
-The Mac icon is the iOS icon in the rounded square Mac icons have. `tools/mac_icon.swift` makes it:
+The icon is one scene for every app: a glowing sphere, a ring around it seen from a little above, and four
+small coloured spheres on the ring. `tools/platform_icons.swift` draws it, in layers where a platform wants
+layers, and the other tools take the iPhone picture from there:
 
 ```sh
 ICONS=ios/LightOfDot/Resources/Assets.xcassets/AppIcon.appiconset
-xcrun swift tools/mac_icon.swift $ICONS/icon-1024.png $ICONS
+xcrun swift tools/platform_icons.swift ios              # iPhone, Apple TV, Vision Pro, Apple Watch, Android, Play, website
+xcrun swift tools/mac_icon.swift $ICONS/icon-1024.png $ICONS   # the Mac's rounded square, with its shadow
+python3 windows/scripts/make-icons.py                   # the Windows icon and package logos
+xcrun swift tools/feature_graphic.swift $ICONS/icon-1024.png fastlane/metadata/android/en-US/images/featureGraphic.png
 ```
+
+The numbers of the scene (sizes, where the small spheres sit on the ring) are at the top of
+`tools/platform_icons.swift`. Change them there and run the four commands again; no icon file is edited by
+hand.
 
 ## Apple TV
 

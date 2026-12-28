@@ -182,6 +182,8 @@ enum L10n {
     static var tvConnectNoneFoundHelp: String { text("tv.connect.none_found_help", "No bridge answered. The Apple TV and the Hue Bridge must be on the same network. You can also enter the bridge's IP address.") }
     /// Shows you make on iPhone, iPad or Mac appear here through iCloud.
     static var tvHomeOwnShowsHint: String { text("tv.home.own_shows_hint", "Shows you make on iPhone, iPad or Mac appear here through iCloud.") }
+    /// Sign in to iCloud on this Apple TV to see the shows you make on iPhone, iPad or Mac.
+    static var tvHomeSignInHint: String { text("tv.home.sign_in_hint", "Sign in to iCloud on this Apple TV to see the shows you make on iPhone, iPad or Mac.") }
     /// Play/Pause on the remote starts and stops the show.
     static var tvShowRemoteHint: String { text("tv.show.remote_hint", "Play/Pause on the remote starts and stops the show.") }
     /// On Apple TV

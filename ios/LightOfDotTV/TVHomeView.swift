@@ -73,7 +73,8 @@ struct TVHomeView: View {
                 .foregroundStyle(Theme.text)
                 .accessibilityAddTraits(.isHeader)
             if model.customShows.isEmpty {
-                Text(L10n.tvHomeOwnShowsHint)
+                // The store's pictures are taken on a simulator, which has no iCloud account.
+                Text(TVCloud.emptyHint(signedIn: model.cloudAccountAvailable || TVLaunch.isForStorePictures))
                     .font(.callout)
                     .foregroundStyle(Theme.secondaryText)
                     .accessibilityIdentifier("own-shows-hint")

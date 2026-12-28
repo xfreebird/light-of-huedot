@@ -48,7 +48,10 @@ struct TVRootView: View {
         .onChange(of: scenePhase) { _, phase in
             // tvOS suspends the app when it leaves the screen: the show pauses and carries on afterwards.
             switch phase {
-            case .active: model.setForeground(true)
+            case .active:
+                model.setForeground(true)
+                // What the other devices did while this one was away.
+                model.syncShows()
             case .background: model.setForeground(false)
             default: break
             }

@@ -31,6 +31,7 @@
 		15245EDE5A75739A86A811A9 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB2E8C3BE33B820E6B8EEFF3 /* AppModel.swift */; };
 		156535E2F58393AFE3BA0FE3 /* WatchPhone.swift in Sources */ = {isa = PBXBuildFile; fileRef = 490BD62EAE10BD443DF334AB /* WatchPhone.swift */; };
 		15C0C8722E63A830D35718AE /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A52398633D2557EBEDFE302C /* KeychainStore.swift */; };
+		161677EFBE9A0ECDE6A3478F /* ShowSyncTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4968E175567B4C98379AA3E6 /* ShowSyncTests.swift */; };
 		18099E72CD5324A354EA1687 /* ShowEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0048794BA47B48CA3447A50C /* ShowEngine.swift */; };
 		18A823E0F220CA5C058B591D /* ShowActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = D176ADDC7F50538F240919B1 /* ShowActivityAttributes.swift */; };
 		19B1E3B0578B1D14C0AAF3F8 /* HueDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33375BDCC6971322A826D7B8 /* HueDiscovery.swift */; };
@@ -227,6 +228,7 @@
 		E3F1364BCEC05CDD2765B141 /* AssistantTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E9F4523E1524717BE68246F /* AssistantTests.swift */; };
 		E63272E679EB70EC2EE7926B /* DotField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 485B5487F984C33F7B277149 /* DotField.swift */; };
 		E6581AB86B66DF79358720FA /* StringsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3AB140BF662C8045D58193B /* StringsTests.swift */; };
+		E6887151F82C497ADA2BA3D3 /* TVCloudTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 127817479CAE5553F0A7FEC7 /* TVCloudTests.swift */; };
 		E7F34FD00CB13A952DD05916 /* StopShowActivityIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE636B93AA965F3820E874E0 /* StopShowActivityIntent.swift */; };
 		E95BEE0864F1CFF398207C9B /* WatchRemote.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB2CF3C5821574174C29D570 /* WatchRemote.swift */; };
 		E98833AD5AC5338B168F90AE /* LightOfDotWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3F43D8454F6ED6170C93D27 /* LightOfDotWidgets.swift */; };
@@ -343,6 +345,7 @@
 		07086CB8EABA720657D1887E /* SchedulerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchedulerTests.swift; sourceTree = "<group>"; };
 		09AC5E092C3802FC34CCE70D /* LightOfDot.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = LightOfDot.entitlements; sourceTree = "<group>"; };
 		11D391805B2174F29627AA90 /* SiriSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiriSupport.swift; sourceTree = "<group>"; };
+		127817479CAE5553F0A7FEC7 /* TVCloudTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVCloudTests.swift; sourceTree = "<group>"; };
 		133A5F777685139FBCCE4952 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		1437F0BBEBA21BE40F70DB9F /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		162183AABBC692C9B95F1DC5 /* EngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineTests.swift; sourceTree = "<group>"; };
@@ -480,6 +483,7 @@
 		2B8DD937B1F8D095BFC54C6F /* LightOfDotTVTests */ = {
 			isa = PBXGroup;
 			children = (
+				127817479CAE5553F0A7FEC7 /* TVCloudTests.swift */,
 				4A7890005BCCDC7E9916B36B /* TVTests.swift */,
 			);
 			path = LightOfDotTVTests;
@@ -1263,8 +1267,10 @@
 				94BFEBBCE0944A045EC1F437 /* OutputTests.swift in Sources */,
 				F653E1C550E6CE4410D6E0A3 /* PatternTests.swift in Sources */,
 				9B7EAEBF8560767824670026 /* SchedulerTests.swift in Sources */,
+				161677EFBE9A0ECDE6A3478F /* ShowSyncTests.swift in Sources */,
 				938AFF92DBB6380224414F87 /* SoundTests.swift in Sources */,
 				E6581AB86B66DF79358720FA /* StringsTests.swift in Sources */,
+				E6887151F82C497ADA2BA3D3 /* TVCloudTests.swift in Sources */,
 				0C4E36A1687DD9856304105F /* TVTests.swift in Sources */,
 				86A93D3AF835456B93255DBA /* ThemeTests.swift in Sources */,
 				D6460A5B932570AA507C842B /* TimelineTests.swift in Sources */,

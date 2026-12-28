@@ -113,6 +113,8 @@ same iCloud account. Settings has the switch, "Keep my shows in iCloud", and it 
 - iCloud gives this store one megabyte, room for about two hundred shows of the largest size and far more
   ordinary ones. Shows that no longer fit stay on the device, and Settings says so.
 - A device that is not signed in to iCloud keeps its shows to itself, and Settings says so.
+- The Apple TV app reads the same store and never writes to it; it has no switch. The watch app does not
+  use iCloud: the iPhone app tells it which shows there are, your own included.
 
 The merge is `ShowSync` in `ios/LightOfDot/App/ShowSync.swift`; its tests run two devices against one
 stand-in store. Syncing between two real devices has not been seen yet: simulators have no iCloud account.
@@ -448,9 +450,11 @@ pauses when the app leaves the screen, as on iOS.
 What it does not have:
 
 - an editor, sharing, "Add from a link" or the assistant. The shows you made on iPhone, iPad or Mac are
-  listed under "Your shows" and can be played. They are read from `Storage.customShows`, which iCloud
-  fills; `startShowSync` in `ios/LightOfDotTV/LightOfDotTVApp.swift` is the one place where that sync is
-  started, read-only: this app never writes a show or a deletion;
+  listed under "Your shows" and can be played. They arrive through iCloud (see "iCloud" above), and the
+  Apple TV only reads there: `TVCloud.model` in `ios/LightOfDotTV/LightOfDotTVApp.swift` makes the app's
+  model with `cloudWrites: false`, so it never writes a show or a deletion. What arrived is kept on the
+  Apple TV, so the shows are there at the next launch before iCloud has answered. While there are none,
+  "Your shows" says where they come from, or to sign in to iCloud when the Apple TV is not;
 - Live Sound: an Apple TV has no microphone, so the show is not listed;
 - Siri, Shortcuts, a Live Activity or anything outside the app's own screens.
 

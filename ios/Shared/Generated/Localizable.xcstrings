@@ -3735,6 +3735,18 @@
         }
       }
     },
+    "tv.home.sign_in_hint" : {
+      "comment" : "Apple TV, under the heading Your shows, while there are none and the Apple TV has no iCloud account.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to iCloud on this Apple TV to see the shows you make on iPhone, iPad or Mac."
+          }
+        }
+      }
+    },
     "tv.settings.awake_note" : {
       "extractionState" : "manual",
       "localizations" : {

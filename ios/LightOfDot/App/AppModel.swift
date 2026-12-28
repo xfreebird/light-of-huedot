@@ -84,9 +84,11 @@ final class AppModel {
     @ObservationIgnored private var noticeAfterSheet: String?
 
     /// `cloud` is where the shows are kept between the person's devices; with nil they stay on this one.
+    /// With `cloudWrites` false this device takes in what the others made and never writes (Apple TV).
     init(
         storage: Storage = Storage(),
         cloud: CloudStore? = nil,
+        cloudWrites: Bool = true,
         cloudAccount: @escaping () -> Bool = { ICloudShowStore.isAccountAvailable },
         now: @escaping () -> Date = Date.init
     ) {
@@ -100,7 +102,7 @@ final class AppModel {
         selectedGroupID = storage.selectedGroupID
         keepsShowsInCloud = storage.showsInCloud
         if let cloud {
-            let sync = ShowSync(cloud: cloud, ledger: storage.showLedger, isOn: storage.showsInCloud, now: now)
+            let sync = ShowSync(cloud: cloud, ledger: storage.showLedger, isOn: storage.showsInCloud, writes: cloudWrites, now: now)
             sync.onLedgerChanged = { [storage] ledger in storage.showLedger = ledger }
             self.sync = sync
         } else {

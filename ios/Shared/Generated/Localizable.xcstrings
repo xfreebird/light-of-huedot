@@ -3405,7 +3405,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shows are sent from this device, so they run while Light of Huedot is open and pause when it goes to the background. While a show is paused, the Lock Screen says so and has a Stop button."
+            "value" : "Shows are sent from this device, so they run while Light of Huedot is open and pause when it goes to the background. A show with a sound carries on for as long as its sound plays. While a show is paused, the Lock Screen says so and has a Stop button."
           }
         }
       }
@@ -3429,7 +3429,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shows are sent from this device, so they run while Light of Huedot is open and pause when its window is closed or the device is taken off."
+            "value" : "Shows are sent from this device, so they run while Light of Huedot is open and pause when its window is closed or the device is taken off. A show with a sound carries on for as long as its sound plays."
           }
         }
       }
@@ -3701,6 +3701,18 @@
         }
       }
     },
+    "show.carry_on" : {
+      "comment" : "Button on the screen of a show that was paused from the system's controls.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carry on"
+          }
+        }
+      }
+    },
     "show.flashes_note" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3787,6 +3799,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Preview is off because Reduce Motion is on"
+          }
+        }
+      }
+    },
+    "show.sound.add" : {
+      "comment" : "Button: pick an audio file that plays with the show.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a sound"
+          }
+        }
+      }
+    },
+    "show.sound.hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An audio file that plays in a loop for as long as the show plays. It stays on this device."
+          }
+        }
+      }
+    },
+    "show.sound.locked_note" : {
+      "comment" : "iPhone and iPad, under a show's sound.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "While the sound plays, the show carries on with the screen locked."
+          }
+        }
+      }
+    },
+    "show.sound.missing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sound is missing, so the show plays without it. Choose the file again, or remove the sound."
+          }
+        }
+      }
+    },
+    "show.sound.remove" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove the sound"
+          }
+        }
+      }
+    },
+    "show.sound.replace" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose another file"
+          }
+        }
+      }
+    },
+    "show.sound.speakers" : {
+      "comment" : "Read aloud for the AirPlay button beside a show's sound.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose speakers"
+          }
+        }
+      }
+    },
+    "show.sound.title" : {
+      "comment" : "Heading on a show's screen, over the audio file that plays with the show.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sound"
+          }
+        }
+      }
+    },
+    "show.sound.too_large" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That file is larger than 100 MB. Choose a smaller one."
+          }
+        }
+      }
+    },
+    "show.sound.unplayable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device cannot play that file. Choose an MP3, AAC or WAV file."
+          }
+        }
+      }
+    },
+    "show.sound.volume" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume"
           }
         }
       }

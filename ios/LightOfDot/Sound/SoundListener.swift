@@ -18,7 +18,7 @@ protocol SoundInput: AnyObject, Sendable {
 /// `SoundReading` and dropped.
 ///
 /// On a Mac there is no audio session to set up: the microphone is simply opened, and whatever plays keeps
-/// playing. On iOS the session is set up so that listening disturbs as little as possible:
+/// playing. On iOS the session (`AudioSessionDesk`) is set up so that listening disturbs as little as possible:
 /// - play-and-record with mixing, because the plain recording category silences whatever other apps are
 ///   playing, and the point of the show is often that music is on;
 /// - sound keeps going to the speaker, to Bluetooth speakers and to AirPlay, where it was, and not to the
@@ -147,42 +147,25 @@ final class SoundListener: SoundInput, @unchecked Sendable {
     }
 
     #if os(iOS) || os(visionOS)
-    /// False when the microphone cannot be had right now: the app is not in front, or a call has it.
+    /// False when the microphone cannot be had right now: the app is not in front, or a call has it. The
+    /// session is the app's one (`AudioSessionDesk`), which the sound of a show may be playing through.
     private func takeSession() -> Bool {
-        let session = AVAudioSession.sharedInstance()
-        do {
-            try configure(session)
-            try session.setActive(true)
-            holdsSession = true
-        } catch {
+        guard AudioSessionDesk.shared.setListens(true) else {
+            AudioSessionDesk.shared.setListens(false)
             return false
         }
-        guard session.isInputAvailable else {
+        holdsSession = true
+        guard AVAudioSession.sharedInstance().isInputAvailable else {
             releaseSession()
             return false
         }
         return true
     }
 
-    private func configure(_ session: AVAudioSession) throws {
-        do {
-            try session.setCategory(
-                .playAndRecord,
-                mode: .measurement,
-                options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP, .allowAirPlay]
-            )
-        } catch {
-            // Should a device refuse that combination, listening matters more than the music.
-            try session.setCategory(.record, mode: .measurement)
-        }
-        // Recording mutes taps and system sounds by default; this show is no reason to.
-        try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
-    }
-
     private func releaseSession() {
         guard holdsSession else { return }
         holdsSession = false
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        AudioSessionDesk.shared.setListens(false)
     }
     #else
     private func takeSession() -> Bool {

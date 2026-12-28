@@ -260,6 +260,30 @@ enum L10n {
     static var showPreviewReducedMotion: String { text("show.preview_reduced_motion", "Preview is off because Reduce Motion is on") }
     /// Contains flashes. Skip this show if flashing lights affect you or anyone in the room.
     static var showFlashesNote: String { text("show.flashes_note", "Contains flashes. Skip this show if flashing lights affect you or anyone in the room.") }
+    /// Sound
+    static var showSoundTitle: String { text("show.sound.title", "Sound") }
+    /// Add a sound
+    static var showSoundAdd: String { text("show.sound.add", "Add a sound") }
+    /// An audio file that plays in a loop for as long as the show plays. It stays on this device.
+    static var showSoundHint: String { text("show.sound.hint", "An audio file that plays in a loop for as long as the show plays. It stays on this device.") }
+    /// Choose another file
+    static var showSoundReplace: String { text("show.sound.replace", "Choose another file") }
+    /// Remove the sound
+    static var showSoundRemove: String { text("show.sound.remove", "Remove the sound") }
+    /// Volume
+    static var showSoundVolume: String { text("show.sound.volume", "Volume") }
+    /// The sound is missing, so the show plays without it. Choose the file again, or remove the sound.
+    static var showSoundMissing: String { text("show.sound.missing", "The sound is missing, so the show plays without it. Choose the file again, or remove the sound.") }
+    /// That file is larger than 100 MB. Choose a smaller one.
+    static var showSoundTooLarge: String { text("show.sound.too_large", "That file is larger than 100 MB. Choose a smaller one.") }
+    /// This device cannot play that file. Choose an MP3, AAC or WAV file.
+    static var showSoundUnplayable: String { text("show.sound.unplayable", "This device cannot play that file. Choose an MP3, AAC or WAV file.") }
+    /// Choose speakers
+    static var showSoundSpeakers: String { text("show.sound.speakers", "Choose speakers") }
+    /// While the sound plays, the show carries on with the screen locked.
+    static var showSoundLockedNote: String { text("show.sound.locked_note", "While the sound plays, the show carries on with the screen locked.") }
+    /// Carry on
+    static var showCarryOn: String { text("show.carry_on", "Carry on") }
     /// Silence
     static var soundSilence: String { text("sound.silence", "Silence") }
     /// No clear note
@@ -409,7 +433,7 @@ enum L10n {
     /// Keep screen awake during shows
     static var settingsKeepAwake: String { text("settings.keep_awake", "Keep screen awake during shows") }
     /// Shows are sent from this device, so they run while Light of Huedot is open and pause when it goes to the ba…
-    static var settingsBackgroundNoteIos: String { text("settings.background_note_ios", "Shows are sent from this device, so they run while Light of Huedot is open and pause when it goes to the background. While a show is paused, the Lock Screen says so and has a Stop button.") }
+    static var settingsBackgroundNoteIos: String { text("settings.background_note_ios", "Shows are sent from this device, so they run while Light of Huedot is open and pause when it goes to the background. A show with a sound carries on for as long as its sound plays. While a show is paused, the Lock Screen says so and has a Stop button.") }
     /// A show keeps playing behind other windows and after this window is closed. While one plays, the menu bar sh…
     static var settingsBackgroundNoteMac: String { text("settings.background_note_mac", "A show keeps playing behind other windows and after this window is closed. While one plays, the menu bar shows what it is and has a Stop command. Quitting Light of Huedot stops the show and puts the lights back.") }
     /// Keep this Mac awake during shows
@@ -511,7 +535,7 @@ enum L10n {
     /// Open Settings
     static var showMicrophoneOpenSettings: String { text("show.microphone_open_settings", "Open Settings") }
     /// Shows are sent from this device, so they run while Light of Huedot is open and pause when its window is clo…
-    static var settingsBackgroundNoteVision: String { text("settings.background_note_vision", "Shows are sent from this device, so they run while Light of Huedot is open and pause when its window is closed or the device is taken off.") }
+    static var settingsBackgroundNoteVision: String { text("settings.background_note_vision", "Shows are sent from this device, so they run while Light of Huedot is open and pause when its window is closed or the device is taken off. A show with a sound carries on for as long as its sound plays.") }
     /// Aurora
     static var catalogAuroraName: String { text("catalog.aurora.name", "Aurora") }
     /// Slow northern lights

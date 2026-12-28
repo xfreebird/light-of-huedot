@@ -131,6 +131,17 @@ final class PictureArgumentsTests: XCTestCase {
         XCTAssertEqual(model.path, [.editor(nil)])
     }
 
+    @MainActor
+    func testTheListOfPlacesOpensOverTheHomeScreen() async {
+        let model = demoModel()
+        XCTAssertFalse(model.showsPlaces)
+        await PictureArguments(screen: .places, playing: "kitchen=campfire").apply(to: model)
+        XCTAssertTrue(model.showsPlaces)
+        XCTAssertEqual(model.path, [])
+        XCTAssertEqual(model.sessions.map(\.show.id), ["campfire"])
+        model.stopAll()
+    }
+
     // MARK: - The sample show
 
     @MainActor

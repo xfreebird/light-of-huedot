@@ -4,7 +4,6 @@ import SwiftUI
 /// place or in several.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
-    @State private var showingGroups = false
     @State private var space = ScreenSpace()
 
     private var width: CGFloat { space.size.width }
@@ -15,6 +14,7 @@ struct HomeView: View {
     }
 
     var body: some View {
+        @Bindable var model = model
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 #if os(iOS)
@@ -63,7 +63,7 @@ struct HomeView: View {
         #endif
         .safeAreaInset(edge: .bottom) {
             if model.isPlaying {
-                NowPlayingBar(showPlaces: { showingGroups = true })
+                NowPlayingBar(showPlaces: { model.showsPlaces = true })
                     .frame(maxWidth: Layout.columnWidth)
                     .frame(maxWidth: .infinity)
             }
@@ -71,7 +71,7 @@ struct HomeView: View {
         .refreshable {
             await model.refresh()
         }
-        .sheet(isPresented: $showingGroups) {
+        .sheet(isPresented: $model.showsPlaces) {
             PlacePicker()
                 .presentationDetents([.medium, .large])
         }
@@ -153,7 +153,7 @@ struct HomeView: View {
 
     private var targetChip: some View {
         Button {
-            showingGroups = true
+            model.showsPlaces = true
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: "lightbulb.fill")
@@ -345,6 +345,8 @@ private struct NowPlayingRow: View {
             } label: {
                 HStack(spacing: 12) {
                     PaletteDots(config: session.show, size: 10)
+                        // Shows have three to five colours; the names beside them start in one line.
+                        .frame(width: compact ? 68 : nil, alignment: .leading)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(session.show.name)
                             .font(.headline)

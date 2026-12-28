@@ -23,6 +23,15 @@ final class AppModel {
         case microphoneDenied
     }
 
+    /// What became of an audio file that was picked as a show's sound.
+    enum SoundOutcome: Equatable {
+        case added
+        /// Larger than 100 MB.
+        case tooLarge
+        /// This device cannot play the file, or it could not be read.
+        case unplayable
+    }
+
     /// The dots of the first demo place, which is the one the screens act on to begin with.
     static let demoDotCount = DemoPlace.room.dotCount
     /// A show is stopped when this many commands in a row fail to reach the bridge.
@@ -43,6 +52,10 @@ final class AppModel {
     /// The running part of each playing place, by the place's id.
     private var runs: [String: Run] = [:]
     private(set) var tunings: [String: ShowTuning]
+    /// What each show keeps about its sound, by the show's id (spec/show-sound.md).
+    private(set) var sounds: [String: ShowSound] = [:]
+    /// The shows whose sound could not be played when it was tried: the copy is damaged.
+    private(set) var brokenSounds: Set<String> = []
     /// The shows made in the editor, oldest first.
     private(set) var customShows: [CustomShow]
     /// The screens opened on top of the home screen.
@@ -58,6 +71,8 @@ final class AppModel {
     private(set) var keepsShowsInCloud: Bool
     /// The shows no longer fit in iCloud, so they are kept on this device only.
     private(set) var cloudIsFull = false
+    /// The list of places on the home screen, while it is up.
+    var showsPlaces = false
     /// The sheet that adds a show from a link, while it is up.
     var linkEntry: LinkEntry?
     /// A short message about a link that came in, shown once.
@@ -82,6 +97,18 @@ final class AppModel {
     @ObservationIgnored private var reportedPlayback: [PlaybackStatus] = []
     /// Whether the app is on screen. Only iOS, tvOS and visionOS ever say that it is not.
     @ObservationIgnored private var isInFront = true
+    /// Plays the sounds of shows. The app puts its player here when it starts; nil where there is none
+    /// (Apple TV), and then no show has a sound.
+    @ObservationIgnored var soundOutput: (any ShowSoundOutput)? {
+        didSet {
+            soundOutput?.onEvent = { [weak self] event in self?.soundEvent(event) }
+            playbackChanged()
+        }
+    }
+    /// Where the copies of the audio files are. Nil where shows have no sounds.
+    @ObservationIgnored private let soundLibrary: SoundLibrary?
+    /// Which sound plays.
+    @ObservationIgnored private var director = SoundDirector()
     /// Where the bridge is reached. Tests put a stand-in here.
     @ObservationIgnored private let transport: (PairedBridge) -> any HueHTTP
     /// Keeps the shows the same on the person's other devices. Nil where there is no store for that (tests).
@@ -94,17 +121,21 @@ final class AppModel {
 
     /// `cloud` is where the shows are kept between the person's devices; with nil they stay on this one.
     /// With `cloudWrites` false this device takes in what the others made and never writes (Apple TV).
+    /// `sounds` is where the audio files of shows are kept; with nil no show has a sound.
     init(
         storage: Storage = Storage(),
         cloud: CloudStore? = nil,
         cloudWrites: Bool = true,
         cloudAccount: @escaping () -> Bool = { ICloudShowStore.isAccountAvailable },
         now: @escaping () -> Date = Date.init,
-        transport: @escaping (PairedBridge) -> any HueHTTP = { HueTransport(host: $0.host, pinnedFingerprint: $0.fingerprint) }
+        transport: @escaping (PairedBridge) -> any HueHTTP = { HueTransport(host: $0.host, pinnedFingerprint: $0.fingerprint) },
+        sounds soundLibrary: SoundLibrary? = nil
     ) {
         self.storage = storage
         self.cloudAccount = cloudAccount
         self.transport = transport
+        self.soundLibrary = soundLibrary
+        sounds = soundLibrary?.load() ?? [:]
         tunings = storage.tunings
         customShows = storage.customShows
         restoreOnStop = storage.restoreOnStop
@@ -490,6 +521,7 @@ final class AppModel {
         if tunings.removeValue(forKey: id) != nil {
             storage.tunings = tunings
         }
+        removeSound(for: id)
         onShowsChanged?()
         syncShows()
     }
@@ -518,6 +550,10 @@ final class AppModel {
         if !orphaned.isEmpty {
             orphaned.forEach { tunings.removeValue(forKey: $0) }
             storage.tunings = tunings
+        }
+        // A show that was deleted on another device takes its sound with it here.
+        for id in sounds.keys where id.hasPrefix(CustomShow.idPrefix) && !ids.contains(id) {
+            removeSound(for: id)
         }
         // The screen of a show that is gone has nothing left to show.
         path.removeAll { route in
@@ -809,26 +845,56 @@ final class AppModel {
 
     /// On iOS the app can only send commands while it is in front, so a show pauses in the background.
     /// On a Mac a show carries on, and this is never told that the app left the front.
+    ///
+    /// While the sound of a show plays, iOS keeps the app running off screen, and then the shows carry
+    /// on as well (spec/show-sound.md, section 3). A show that was paused from the system's controls
+    /// carries on when the app is opened again.
     func setForeground(_ isForeground: Bool) {
+        if isForeground, !isInFront {
+            for id in runs.keys {
+                runs[id]?.isPausedByPerson = false
+            }
+        }
         isInFront = isForeground
         playbackChanged()
     }
 
-    /// Whether the show of a place is held: nothing is sent to its lights until it carries on.
-    private func isHeld(_ run: Run) -> Bool {
-        !isInFront
+    /// Holds the show of one place, and its sound if it is the one that plays, until `carryOn`. The other
+    /// places play on. This is what Pause in the system's controls does.
+    func pause(placeID: String) {
+        guard runs[placeID] != nil, runs[placeID]?.isPausedByPerson == false else { return }
+        runs[placeID]?.isPausedByPerson = true
+        playbackChanged()
+    }
+
+    /// Lets a show that was paused with `pause` carry on from where it was.
+    func carryOn(placeID: String) {
+        guard runs[placeID]?.isPausedByPerson == true else { return }
+        runs[placeID]?.isPausedByPerson = false
+        playbackChanged()
+    }
+
+    /// Whether the show of a place is held: nothing is sent to its lights until it carries on. Off
+    /// screen every show is held unless a sound keeps the app running; the show that listens is held
+    /// there in any case, because it listens only while the app is on screen.
+    private func isHeld(_ run: Run, soundCarries: Bool) -> Bool {
+        if run.isPausedByPerson { return true }
+        if isInFront { return false }
+        return !soundCarries || run.config.pattern == .sound
     }
 
     /// Call after anything that starts, stops, pauses or carries on a show. Brings everything that
     /// depends on what plays up to date: each show's pace, the screen that stays awake, the microphone,
     /// and what the system is told.
     private func playbackChanged() {
+        updateSound()
         // The bridge's budget is shared: each show paces itself by all the lights that are driven.
         let driven = board.lightCount
+        let soundCarries = soundCarries
         for run in runs.values {
             guard let engine = run.engine else { continue }
             engine.drivenLights = driven
-            if isHeld(run) {
+            if isHeld(run, soundCarries: soundCarries) {
                 engine.pause()
             } else {
                 engine.resume()
@@ -895,6 +961,158 @@ final class AppModel {
         Platform.showIsPlaying(isPlaying, keepAwake: keepAwake)
     }
 
+    // MARK: - The sound of a show (spec/show-sound.md)
+
+    /// What a show keeps about its sound; nil when it has none. The show that listens never has one: it
+    /// would hear itself.
+    func sound(for showID: String) -> ShowSound? {
+        guard show(id: showID)?.pattern != .sound else { return nil }
+        return sounds[showID]
+    }
+
+    /// True where a show can be given a sound: not on an Apple TV, and never the show that listens.
+    func canHaveSound(_ config: ShowConfig) -> Bool {
+        soundLibrary != nil && soundOutput != nil && config.pattern != .sound
+    }
+
+    /// The show has a sound that cannot be played any more: the copy is gone or damaged. The show plays
+    /// silently, and its screen says so.
+    func soundIsMissing(for showID: String) -> Bool {
+        guard let sound = sound(for: showID), let soundLibrary else { return false }
+        return brokenSounds.contains(showID) || !soundLibrary.holds(sound)
+    }
+
+    /// The show whose sound plays now, or would if it were not paused.
+    var soundingShowID: String? { director.cue?.showID }
+
+    /// Makes an audio file the person picked the sound of a show: the file is copied into the app's own
+    /// storage, so the original can be moved or deleted. A file that is too large or that this device
+    /// cannot play is refused, and nothing changes.
+    func setSound(from file: URL, for showID: String) async -> SoundOutcome {
+        guard let soundLibrary, let soundOutput, let config = show(id: showID), config.pattern != .sound else { return .unplayable }
+        let adopted: ShowSound
+        do {
+            // A large file from another volume takes a moment to copy; the screens stay free meanwhile.
+            adopted = try await Task.detached { try soundLibrary.adopt(file, for: showID) }.value
+        } catch SoundLibrary.Refusal.tooLarge {
+            return .tooLarge
+        } catch {
+            return .unplayable
+        }
+        guard await soundOutput.canPlay(soundLibrary.url(for: adopted)) else {
+            soundLibrary.discard(adopted)
+            return .unplayable
+        }
+        var kept = adopted
+        // A new file for a show keeps the volume the show had.
+        if let before = sounds[showID] {
+            kept.volume = before.volume
+            sounds[showID] = kept
+            soundLibrary.discard(before)
+        } else {
+            sounds[showID] = kept
+        }
+        brokenSounds.remove(showID)
+        soundLibrary.save(sounds)
+        playbackChanged()
+        return .added
+    }
+
+    /// Takes a show's sound away and deletes the copy.
+    func removeSound(for showID: String) {
+        guard let sound = sounds.removeValue(forKey: showID) else { return }
+        brokenSounds.remove(showID)
+        // The player lets go of the file first.
+        playbackChanged()
+        soundLibrary?.discard(sound)
+        soundLibrary?.save(sounds)
+    }
+
+    /// From 0 to 1; acts at once on a sound that plays.
+    func setSoundVolume(_ volume: Double, for showID: String) {
+        guard var sound = sounds[showID] else { return }
+        sound.volume = volume
+        sound = sound.clamped
+        guard sound != sounds[showID] else { return }
+        sounds[showID] = sound
+        soundLibrary?.save(sounds)
+        playbackChanged()
+    }
+
+    /// The sound a show plays with: the one it keeps, if its copy is there and plays.
+    private func playableSound(for config: ShowConfig) -> ShowSound? {
+        guard let soundLibrary, config.pattern != .sound, !brokenSounds.contains(config.id),
+              let sound = sounds[config.id], soundLibrary.holds(sound)
+        else { return nil }
+        return sound
+    }
+
+    /// True while a sound is heard, which on iOS keeps the app running off screen. A sound turned down to
+    /// nothing is not played at all, so that silence never keeps the app running.
+    private var soundCarries: Bool {
+        guard let cue = director.cue, !cue.isPaused, cue.volume > 0 else { return false }
+        return soundOutput?.isSounding ?? false
+    }
+
+    /// Brings the player up to date with what plays: one sound at a time, that of the show started last
+    /// among those that have one.
+    private func updateSound() {
+        guard let soundOutput, let soundLibrary else { return }
+        let candidates = sessions.map { session in
+            SoundDirector.Candidate(
+                placeID: session.place.id,
+                place: session.place.name,
+                showID: session.show.id,
+                showName: session.show.name,
+                startedAt: session.startedAt,
+                isPaused: runs[session.place.id]?.isPausedByPerson ?? false,
+                sound: playableSound(for: session.show)
+            )
+        }
+        for step in director.follow(candidates) {
+            switch step {
+            case .play(let cue):
+                soundOutput.play(soundLibrary.directory.appendingPathComponent(cue.file), volume: cue.volume, title: cue.title, place: cue.place)
+            case .pause:
+                soundOutput.pause()
+            case .resume:
+                soundOutput.resume()
+            case .volume(let volume):
+                soundOutput.setVolume(volume)
+            case .describe(let title, let place):
+                soundOutput.describe(title: title, place: place)
+            case .stop:
+                soundOutput.stop()
+            }
+        }
+    }
+
+    private func soundEvent(_ event: ShowSoundEvent) {
+        guard let cue = director.cue else { return }
+        switch event {
+        case .soundingChanged:
+            // Off screen the shows carry on for as long as the sound does.
+            playbackChanged()
+        case .failed:
+            // The show plays on without its sound, and its screen says that the sound is missing.
+            brokenSounds.insert(cue.showID)
+            playbackChanged()
+        case .pauseAsked:
+            pause(placeID: cue.placeID)
+        case .playAsked:
+            if cue.isPaused {
+                carryOn(placeID: cue.placeID)
+            } else {
+                // The system had taken the sound away (another app played); the person wants it back.
+                soundOutput?.resume()
+            }
+        case .toggleAsked:
+            soundEvent(cue.isPaused || soundOutput?.isSounding == false ? .playAsked : .pauseAsked)
+        case .stopAsked:
+            stop(placeID: cue.placeID)
+        }
+    }
+
     // MARK: - Microphone
 
     /// Asks the person for the microphone if they were never asked, and remembers a no for the show's screen.
@@ -943,6 +1161,8 @@ private struct Run {
     /// Nil for the moment between Play and the first frame, while the lights' state is read.
     var engine: ShowEngine?
     var output: HueShowOutput?
+    /// The person paused this place's show from the system's controls. It waits until they carry on.
+    var isPausedByPerson = false
 }
 
 /// One place that plays, as the screens see it.

@@ -6,12 +6,15 @@ import Foundation
 /// Start arguments that open the app on one screen, so that its pictures for the stores can be taken
 /// without a hand on the device:
 ///
-///     -screen home|show|editor|settings|import
+///     -screen home|show|editor|settings|import|places
 ///     -show <id>       a built-in show (`aurora`, `ocean`, …), or `custom` for a show of the kind people make
 ///     -autoplay YES    the show is playing when the app is up
 ///     -place <name>    the place the screens act on: `room`, `kitchen` or `bedroom`, demo mode's three
 ///     -playing <list>  what plays in which place when the app is up, started in this order:
 ///                      `kitchen=campfire,bedroom=ocean`
+///     -sound <path>    gives the show of `-show` the audio file at this path as its sound, as if it had
+///                      been picked; `tone` for a short tone the app makes itself; `none` takes the
+///                      show's sound away
 ///
 /// They go beside `-demo YES`, `-appearance light|dark|system` and `-storeshots YES`. Only a build made for
 /// development listens to them, and only in demo mode, where a show plays on the screen and nowhere else:
@@ -21,6 +24,8 @@ struct PictureArguments: Equatable {
         case home, show, editor, settings
         /// The sheet that offers a show which came in a link.
         case link = "import"
+        /// The home screen with the list of places up.
+        case places
     }
 
     var screen = Screen.home
@@ -31,13 +36,19 @@ struct PictureArguments: Equatable {
     var place: DemoPlace?
     /// What `-playing` listed, as it was typed: the demo places that play when the app is up.
     var playing: String?
+    /// What `-sound` named: a path, `tone` or `none`; nil when it was not given.
+    var sound: String?
 
-    init(screen: Screen = .home, show: String? = nil, autoplay: Bool = false, place: DemoPlace? = nil, playing: String? = nil) {
+    init(
+        screen: Screen = .home, show: String? = nil, autoplay: Bool = false, place: DemoPlace? = nil,
+        playing: String? = nil, sound: String? = nil
+    ) {
         self.screen = screen
         self.show = show
         self.autoplay = autoplay
         self.place = place
         self.playing = playing
+        self.sound = sound
     }
 
     /// The arguments the app was started with; nil when none of them was given. A screen that does not
@@ -48,13 +59,15 @@ struct PictureArguments: Equatable {
         let autoplay = defaults.bool(forKey: "autoplay")
         let place = defaults.string(forKey: "place")
         let playing = defaults.string(forKey: "playing")
-        guard screen != nil || show != nil || autoplay || place != nil || playing != nil else { return nil }
+        let sound = defaults.string(forKey: "sound")
+        guard screen != nil || show != nil || autoplay || place != nil || playing != nil || sound != nil else { return nil }
         self.init(
             screen: screen.flatMap(Screen.init(rawValue:)) ?? .home,
             show: show,
             autoplay: autoplay,
             place: place.flatMap { DemoPlace(rawValue: $0.lowercased()) },
-            playing: playing
+            playing: playing,
+            sound: sound
         )
     }
 
@@ -113,9 +126,15 @@ struct PictureArguments: Equatable {
             model.path = [.settings]
         case .link:
             model.linkEntry = .offer(Self.sample)
+        case .places:
+            model.path = []
+            model.showsPlaces = true
         }
         if let place {
             model.select(groupID: place.groupID)
+        }
+        if let sound, let config {
+            await Self.give(sound, to: config, in: model)
         }
         // The show that follows sound is left out: it would ask for the microphone and listen.
         for (place, showID) in DemoPlace.plays(from: playing ?? "") {
@@ -125,6 +144,27 @@ struct PictureArguments: Equatable {
         }
         if autoplay, let config, config.pattern != .sound {
             await model.start(config, announce: false)
+        }
+    }
+
+    /// What `-sound` named.
+    static let soundTone = "tone"
+    static let noSound = "none"
+
+    /// Gives a show a sound as if the file had been picked, or takes it away.
+    @MainActor
+    private static func give(_ sound: String, to config: ShowConfig, in model: AppModel) async {
+        switch sound {
+        case noSound:
+            model.removeSound(for: config.id)
+        case soundTone:
+            // Made here, so that no file has to be reachable from inside the app's sandbox.
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("Test tone.wav")
+            guard (try? SoundLibrary.testTone().write(to: file)) != nil else { return }
+            _ = await model.setSound(from: file, for: config.id)
+            try? FileManager.default.removeItem(at: file)
+        default:
+            _ = await model.setSound(from: URL(fileURLWithPath: sound), for: config.id)
         }
     }
     #endif

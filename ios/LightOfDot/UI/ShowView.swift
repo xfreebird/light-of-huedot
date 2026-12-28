@@ -85,6 +85,7 @@ struct ShowView: View {
                 stage(fillsPane: false)
                 details
                 controls
+                soundCard
             }
             .padding(20)
             .frame(maxWidth: Layout.columnWidth)
@@ -111,6 +112,7 @@ struct ShowView: View {
                 VStack(spacing: 24) {
                     details
                     controls
+                    soundCard
                     playBar
                 }
                 .padding(.bottom, Layout.paneSpacing)
@@ -213,11 +215,34 @@ struct ShowView: View {
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
     }
 
+    /// The show's sound, where a show can have one: not the show that listens, which would hear itself.
+    @ViewBuilder
+    private var soundCard: some View {
+        if model.canHaveSound(config) {
+            ShowSoundCard(config: config)
+        }
+    }
+
+    /// Whether this place's show is held although the app is in front: it was paused from the system's
+    /// controls, which a show with a sound has.
+    private var isPaused: Bool {
+        isActive && model.currentSession?.isPaused == true
+    }
+
     /// The play button, and beside it the way to another place when there is more than one that could
     /// play at the same time. With one room the button is alone, as it always was.
     private var playBar: some View {
         HStack(spacing: 12) {
             playButton
+            if isPaused, let place = model.selectedGroup {
+                Button {
+                    model.carryOn(placeID: place.id)
+                } label: {
+                    Label(L10n.showCarryOn, systemImage: "play.fill")
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .accessibilityIdentifier("carry-on")
+            }
             if model.hasSeveralPlaces {
                 Button {
                     showingPlaces = true
@@ -274,8 +299,17 @@ struct ShowView: View {
     }
 
     private var stageCaption: String {
+        if isPaused {
+            return L10n.commonPaused
+        }
         if isActive {
-            guard model.isDemo else { return L10n.showPlayingOn(lightCount(targetCount, demo: false)) }
+            guard model.isDemo else {
+                // With several places the stage says which one it shows.
+                guard model.hasSeveralPlaces, let place = model.selectedGroup else {
+                    return L10n.showPlayingOn(lightCount(targetCount, demo: false))
+                }
+                return L10n.commonTwoParts(first: L10n.homePlayingIn(place.name), second: lightCount(targetCount, demo: false))
+            }
             // A space keeps the line, so the stage is as tall as with the caption.
             return model.hidesDemoCaption ? " " : L10n.showPlayingInDemoMode
         }

@@ -36,7 +36,7 @@ struct AssistantView: View {
                 inputBar
             }
         }
-        .background(Theme.background.ignoresSafeArea())
+        .pageBackground()
         .navigationTitle(L10n.assistantTitle)
         .inlineTitle()
         .task {
@@ -56,6 +56,7 @@ struct AssistantView: View {
                     HStack(spacing: 8) {
                         ForEach(ideas, id: \.self) { idea in
                             Button(idea) { send(idea) }
+                                .drawnByTheApp(in: .capsule)
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(Theme.text)
                                 .padding(.horizontal, 14)
@@ -89,6 +90,7 @@ struct AssistantView: View {
                     .frame(width: 40, height: 40)
                     .background(Theme.accent, in: Circle())
             }
+            .drawnByTheApp(in: .circle)
             .accessibilityLabel(L10n.assistantSend)
             .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (conversation?.isWorking ?? true))
         }

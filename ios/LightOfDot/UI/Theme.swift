@@ -1,5 +1,5 @@
 import SwiftUI
-#if os(iOS)
+#if canImport(UIKit)
 import UIKit
 #else
 import AppKit
@@ -73,9 +73,25 @@ extension RGB {
 
 /// The app's colours. Each follows the appearance in use: the device's, or the one chosen in Settings.
 enum Theme {
+    #if os(visionOS)
+    // A window on a Vision Pro is a pane of glass, and the app is drawn on it. In the dark look, which is
+    // the device's own, the page lets the glass through, a card is a darker veil on it and a control on a
+    // card a lighter one; text is white, as the system's is on glass. In the light look the page is frosted
+    // nearly white, so that dark text reads on it whatever room is behind the window.
+    static let background = Color(light: ThemePalette.light.background, dark: ThemePalette.dark.background, lightOpacity: 0.88, darkOpacity: 0)
+    static let surface = Color(light: ThemePalette.light.surface, dark: RGB(hex: 0x000000), lightOpacity: 0.92, darkOpacity: 0.26)
+    static let surfaceRaised = Color(light: ThemePalette.light.surfaceRaised, dark: RGB(hex: 0xFFFFFF), darkOpacity: 0.14)
+    /// Behind what stays in place while the page moves under it, such as the play button in a narrow window.
+    static let bar = Color(light: ThemePalette.light.background, dark: RGB(hex: 0x000000), lightOpacity: 0.94, darkOpacity: 0.5)
+    #else
     static let background = Color(\.background)
     static let surface = Color(\.surface)
     static let surfaceRaised = Color(\.surfaceRaised)
+    /// Behind what stays in place while the page moves under it, such as the play button on a phone.
+    static let bar = background.opacity(0.94)
+    #endif
+    /// The label on something filled with the text colour: the page's colour, solid on every platform.
+    static let onText = Color(\.background)
     static let text = Color(\.text)
     static let secondaryText = Color(\.text, opacity: \.secondaryOpacity)
     static let accent = Color(\.accent)
@@ -102,7 +118,7 @@ extension Color {
 
     /// One colour for a light page and one for a dark page.
     init(light: RGB, dark: RGB, lightOpacity: Double = 1, darkOpacity: Double = 1) {
-        #if os(iOS)
+        #if canImport(UIKit)
         self.init(uiColor: UIColor { traits in
             let isDark = traits.userInterfaceStyle == .dark
             let rgb = isDark ? dark : light
@@ -140,6 +156,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 52)
             .background(tint.opacity(configuration.isPressed ? 0.75 : 1), in: Capsule())
             .contentShape(Capsule())
+            .lookHighlight(in: Capsule())
     }
 }
 
@@ -153,6 +170,57 @@ struct SecondaryButtonStyle: ButtonStyle {
             .background(Theme.surface.opacity(configuration.isPressed ? 0.6 : 1), in: Capsule())
             .overlay(Capsule().stroke(Theme.hairline, lineWidth: 1))
             .contentShape(Capsule())
+            .lookHighlight(in: Capsule())
+    }
+}
+
+extension View {
+    /// On a Vision Pro every button lights up when it is looked at. The system's own buttons do that by
+    /// themselves; a button the app draws itself has to ask for it. Elsewhere there is nothing to add.
+    func lookHighlight(in shape: some Shape) -> some View {
+        #if os(visionOS)
+        contentShape(.hoverEffect, shape)
+            .hoverEffect(.highlight)
+        #else
+        self
+        #endif
+    }
+
+    /// What is behind something that lies over the page while the page moves under it: the bar that says
+    /// what is playing. On a Vision Pro the cards are veils on glass and would show through such a panel,
+    /// so there it is a pane of glass of its own, and what is written on it is white in either look, as
+    /// the system writes on glass.
+    func floatingPanel(cornerRadius: CGFloat) -> some View {
+        #if os(visionOS)
+        environment(\.colorScheme, .dark)
+            .glassBackgroundEffect(in: RoundedRectangle(cornerRadius: cornerRadius))
+        #else
+        background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: cornerRadius))
+            .overlay(RoundedRectangle(cornerRadius: cornerRadius).stroke(Theme.hairline, lineWidth: 1))
+        #endif
+    }
+
+    /// For a button that is only words on the page, such as "Try again" under a message. A Vision Pro
+    /// would make it a capsule filled with the tint, and a red word on that cannot be read; this keeps it
+    /// to its words, in the tint or in red. On iOS and macOS the button is as it was.
+    func wordsOnly() -> some View {
+        #if os(visionOS)
+        buttonStyle(.borderless)
+        #else
+        self
+        #endif
+    }
+
+    /// For a button whose label is the whole button, drawn by the app. A Vision Pro would put it on a
+    /// platter of glass of its own; this leaves it as it is drawn, with the light it gets when it is
+    /// looked at in its own shape. On iOS and macOS the button is as it was.
+    func drawnByTheApp(in shape: ButtonBorderShape) -> some View {
+        #if os(visionOS)
+        buttonStyle(.plain)
+            .buttonBorderShape(shape)
+        #else
+        self
+        #endif
     }
 }
 

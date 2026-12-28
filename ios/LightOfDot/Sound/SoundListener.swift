@@ -146,7 +146,7 @@ final class SoundListener: SoundInput, @unchecked Sendable {
         open()
     }
 
-    #if os(iOS)
+    #if os(iOS) || os(visionOS)
     /// False when the microphone cannot be had right now: the app is not in front, or a call has it.
     private func takeSession() -> Bool {
         let session = AVAudioSession.sharedInstance()
@@ -195,7 +195,7 @@ final class SoundListener: SoundInput, @unchecked Sendable {
     // MARK: - What the system does to the microphone meanwhile
 
     private func watchSession() {
-        #if os(iOS)
+        #if os(iOS) || os(visionOS)
         guard sessionObservers.isEmpty else { return }
         let center = NotificationCenter.default
         let session = AVAudioSession.sharedInstance()

@@ -67,6 +67,7 @@ struct MicrophoneNotice: View {
             Button(L10n.showMicrophoneOpenSettings) {
                 Platform.openMicrophoneSettings()
             }
+            .wordsOnly()
             .font(.subheadline.weight(.semibold))
         }
         .padding(16)

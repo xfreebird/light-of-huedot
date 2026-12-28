@@ -21,7 +21,7 @@ struct ConnectView: View {
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
-        .background(Theme.background.ignoresSafeArea())
+        .pageBackground()
         .withoutNavigationBar()
         .navigationDestination(item: $pairingTarget) { bridge in
             PairView(bridge: bridge)
@@ -72,6 +72,7 @@ struct ConnectView: View {
                     Button(L10n.connectSearchAgain) {
                         discovery.start()
                     }
+                    .wordsOnly()
                     .font(.subheadline.weight(.semibold))
                 }
             }
@@ -131,6 +132,7 @@ struct ConnectView: View {
                 Button(L10n.connectBackTo(bridge.name)) {
                     model.cancelPairingAgain()
                 }
+                .wordsOnly()
                 .font(.subheadline.weight(.semibold))
                 .frame(minHeight: 44)
             }

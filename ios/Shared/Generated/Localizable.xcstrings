@@ -3173,6 +3173,18 @@
         }
       }
     },
+    "settings.background_note_vision" : {
+      "comment" : "Settings, under the switches for shows, in the app for Apple Vision Pro. It stands where the iPhone app talks of the Lock Screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows are sent from this device, so they run while Light of Huedot is open and pause when its window is closed or the device is taken off."
+          }
+        }
+      }
+    },
     "settings.bridge_id" : {
       "extractionState" : "manual",
       "localizations" : {

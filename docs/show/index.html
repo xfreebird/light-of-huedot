@@ -1,25 +1,45 @@
 <!doctype html>
 <html lang="en">
 <head>
+<!-- site:head -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="robots" content="noindex">
-<title>A light show for Light of Huedot</title>
+<meta name="color-scheme" content="light dark">
 <link rel="icon" href="../icon.png">
 <link rel="stylesheet" href="../style.css">
+<script src="../assets/theme.js"></script>
+<!-- /site:head -->
+<meta name="robots" content="noindex">
+<title>A light show for Light of Huedot</title>
 </head>
 <body>
-<main>
-<header class="app"><img src="../icon.png" alt=""><div><h1 id="name">A light show</h1><p id="summary">Shared from Light of Huedot.</p></div></header>
+<!-- site:header -->
+<a class="skip-link" href="#main">Skip to the content</a>
+<header class="site-header">
+<div class="site-bar">
+<a class="brand" href="../"><img src="../icon.png" alt="" width="32" height="32"><span>Light of Huedot</span></a>
+<button class="icon-button menu-button" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-nav" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<nav class="site-nav" id="site-nav" aria-label="Site">
+<a href="../community/">Community shows</a>
+<a href="../downloads/">Downloads</a>
+<a href="../support/">Support</a>
+<a href="https://github.com/xfreebird/light-of-huedot">Source</a>
+</nav>
+<button class="icon-button theme-toggle" type="button" aria-label="Switch to the dark appearance" hidden><svg class="sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg><svg class="moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.2A8 8 0 0 1 9.8 4a8 8 0 1 0 10.2 10.2z"/></svg></button>
+</div>
+</header>
+<!-- /site:header -->
+<main id="main" class="prose">
+<header class="show-head"><img src="../icon.png" alt="" width="76" height="76"><div><h1 id="name">A light show</h1><p id="summary">Shared from Light of Huedot.</p></div></header>
 
 <section id="found" hidden>
 <div class="stage" id="stage" role="img" aria-label="A preview of the show: six dots stand for six lights."></div>
-<p class="controls"><button type="button" id="toggle" aria-pressed="false">Play the preview</button></p>
-<p><a class="button" id="open" href="#">Open in Light of Huedot</a></p>
-<p class="muted">The app asks before it adds the show, and no light changes until you press Play there. If nothing happens when you press the button, the app is not on this device: <a href="../">see where to get it</a>, then open this link again.</p>
-<p class="muted" id="flash" hidden>This show changes colour abruptly. Skip the preview and the show if flashing lights affect you.</p>
+<p class="notice warning" id="flash" hidden>This show changes colour abruptly. Skip the preview and the show if flashing lights affect you.</p>
+<p class="controls"><button class="button small" type="button" id="toggle" aria-pressed="false">Play the preview</button></p>
+<p><a class="button primary" id="open" href="#">Open in Light of Huedot</a></p>
+<p class="muted">The app asks before it adds the show, and no light changes until you press Play there. If nothing happens when you press the button, the app is not on this device: <a href="../downloads/">see where to get it</a>, then open this link again.</p>
 </section>
 
 <section id="missing" hidden>
@@ -30,11 +50,20 @@
 
 <h2>What is in the link</h2>
 <p>Only the show: its name, and for each step how long it lasts and which colours the lights take. Nothing about the person who made it, their bridge or their lights. The show sits in the part of the link after the <code>#</code>, which a browser never sends to a website, so this page reads it on your device and this site does not receive it.</p>
-<footer>
-<nav><a href="../">Light of Huedot</a><a href="../privacy/">Privacy</a><a href="../support/">Support</a><a href="https://github.com/xfreebird/light-of-huedot">Source</a></nav>
-<p>Light of Huedot is an independent app. It is not affiliated with, endorsed by or sponsored by Signify or Philips. Philips Hue is a trademark of its owner.</p>
-</footer>
+<p class="muted">More shows to add are in the <a href="../community/">community shows</a>.</p>
 </main>
+<!-- site:footer -->
+<footer class="site-footer">
+<div class="footer-grid">
+<div class="footer-brand"><a class="brand" href="../"><img src="../icon.png" alt="" width="32" height="32"><span>Light of Huedot</span></a><p>Light shows for Philips Hue lights.</p></div>
+<nav aria-labelledby="foot-app"><h2 id="foot-app">The app</h2><a href="../">Home</a><a href="../community/">Community shows</a><a href="../downloads/">Downloads</a></nav>
+<nav aria-labelledby="foot-help"><h2 id="foot-help">Help</h2><a href="../support/">Support</a><a href="../privacy/">Privacy</a></nav>
+<nav aria-labelledby="foot-project"><h2 id="foot-project">The project</h2><a href="https://github.com/xfreebird/light-of-huedot">Source on GitHub</a><a href="https://github.com/xfreebird/light-of-huedot/issues">Report a problem</a><a href="https://github.com/xfreebird/light-of-huedot/issues/new?template=share-a-show.yml">Share a show</a></nav>
+</div>
+<p class="legal">Light of Huedot is an independent app. It is not affiliated with, endorsed by or sponsored by Signify or Philips. Philips Hue is a trademark of its owner.</p>
+</footer>
+<!-- /site:footer -->
+<script src="../assets/show-core.js"></script>
 <script src="show.js"></script>
 </body>
 </html>

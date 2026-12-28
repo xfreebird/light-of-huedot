@@ -1,0 +1,74 @@
+{
+  "name": "Dance floor",
+  "by": "Light of Huedot",
+  "about": "Magenta, cyan, yellow and blue trading places on a beat, two changes a second.",
+  "steps": [
+    {
+      "seconds": 0.5,
+      "fade": 0,
+      "colours": [
+        {"hue": 320, "saturation": 100, "brightness": 100},
+        {"hue": 185, "saturation": 100, "brightness": 100}
+      ]
+    },
+    {
+      "seconds": 0.5,
+      "fade": 0,
+      "colours": [
+        {"hue": 185, "saturation": 100, "brightness": 100},
+        {"hue": 320, "saturation": 100, "brightness": 100}
+      ]
+    },
+    {
+      "seconds": 0.5,
+      "fade": 0,
+      "colours": [
+        {"hue": 55, "saturation": 100, "brightness": 100},
+        {"hue": 235, "saturation": 100, "brightness": 100}
+      ]
+    },
+    {
+      "seconds": 0.5,
+      "fade": 0,
+      "colours": [
+        {"hue": 235, "saturation": 100, "brightness": 100},
+        {"hue": 55, "saturation": 100, "brightness": 100}
+      ]
+    },
+    {
+      "seconds": 0.5,
+      "fade": 0,
+      "colours": [
+        {"hue": 320, "saturation": 100, "brightness": 100},
+        {"hue": 55, "saturation": 100, "brightness": 100},
+        {"hue": 185, "saturation": 100, "brightness": 100}
+      ]
+    },
+    {
+      "seconds": 0.5,
+      "fade": 0,
+      "colours": [
+        {"hue": 185, "saturation": 100, "brightness": 100},
+        {"hue": 320, "saturation": 100, "brightness": 100},
+        {"hue": 55, "saturation": 100, "brightness": 100}
+      ]
+    },
+    {
+      "seconds": 0.5,
+      "fade": 0,
+      "colours": [
+        {"hue": 55, "saturation": 100, "brightness": 100},
+        {"hue": 185, "saturation": 100, "brightness": 100},
+        {"hue": 320, "saturation": 100, "brightness": 100}
+      ]
+    },
+    {
+      "seconds": 0.5,
+      "fade": 0,
+      "colours": [
+        {"hue": 235, "saturation": 100, "brightness": 100},
+        {"hue": 320, "saturation": 100, "brightness": 100}
+      ]
+    }
+  ]
+}

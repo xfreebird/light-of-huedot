@@ -1,0 +1,79 @@
+{
+  "name": "Moonlit room",
+  "by": "Light of Huedot",
+  "about": "Deep blue, and one pale light that wanders from lamp to lamp.",
+  "steps": [
+    {
+      "seconds": 6,
+      "fade": 4,
+      "colours": [
+        {"hue": 48, "saturation": 12, "brightness": 88},
+        {"hue": 224, "saturation": 50, "brightness": 42},
+        {"hue": 232, "saturation": 80, "brightness": 22},
+        {"hue": 232, "saturation": 80, "brightness": 22},
+        {"hue": 232, "saturation": 80, "brightness": 22},
+        {"hue": 224, "saturation": 50, "brightness": 42}
+      ]
+    },
+    {
+      "seconds": 6,
+      "fade": 4,
+      "colours": [
+        {"hue": 224, "saturation": 50, "brightness": 42},
+        {"hue": 48, "saturation": 12, "brightness": 88},
+        {"hue": 224, "saturation": 50, "brightness": 42},
+        {"hue": 232, "saturation": 80, "brightness": 22},
+        {"hue": 232, "saturation": 80, "brightness": 22},
+        {"hue": 232, "saturation": 80, "brightness": 22}
+      ]
+    },
+    {
+      "seconds": 6,
+      "fade": 4,
+      "colours": [
+        {"hue": 232, "saturation": 80, "brightness": 22},
+        {"hue": 224, "saturation": 50, "brightness": 42},
+        {"hue": 48, "saturation": 12, "brightness": 88},
+        {"hue": 224, "saturation": 50, "brightness": 42},
+        {"hue": 232, "saturation": 80, "brightness": 22},
+        {"hue": 232, "saturation": 80, "brightness": 22}
+      ]
+    },
+    {
+      "seconds": 6,
+      "fade": 4,
+      "colours": [
+        {"hue": 232, "saturation": 80, "brightness": 22},
+        {"hue": 232, "saturation": 80, "brightness": 22},
+        {"hue": 224, "saturation": 50, "brightness": 42},
+        {"hue": 48, "saturation": 12, "brightness": 88},
+        {"hue": 224, "saturation": 50, "brightness": 42},
+        {"hue": 232, "saturation": 80, "brightness": 22}
+      ]
+    },
+    {
+      "seconds": 6,
+      "fade": 4,
+      "colours": [
+        {"hue": 232, "saturation": 80, "brightness": 22},
+        {"hue": 232, "saturation": 80, "brightness": 22},
+        {"hue": 232, "saturation": 80, "brightness": 22},
+        {"hue": 224, "saturation": 50, "brightness": 42},
+        {"hue": 48, "saturation": 12, "brightness": 88},
+        {"hue": 224, "saturation": 50, "brightness": 42}
+      ]
+    },
+    {
+      "seconds": 6,
+      "fade": 4,
+      "colours": [
+        {"hue": 224, "saturation": 50, "brightness": 42},
+        {"hue": 232, "saturation": 80, "brightness": 22},
+        {"hue": 232, "saturation": 80, "brightness": 22},
+        {"hue": 232, "saturation": 80, "brightness": 22},
+        {"hue": 224, "saturation": 50, "brightness": 42},
+        {"hue": 48, "saturation": 12, "brightness": 88}
+      ]
+    }
+  ]
+}

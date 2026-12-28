@@ -145,7 +145,7 @@
     var loops = element.getAttribute("data-intro") !== "once";
     canvas.setAttribute("role", "img");
     canvas.setAttribute("aria-label", element.getAttribute("data-intro-label") || "The Light of Huedot mark: a glowing sphere with four small coloured spheres circling it.");
-    canvas.style.cssText = "display:block;width:100%;height:100%";
+    // Its size and rounded corners are in intro.css: the page's policy allows no styles set from here.
     var side = 0;
     function fit() {
       var css = Math.min(element.clientWidth, element.clientHeight) || element.clientWidth;

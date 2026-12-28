@@ -13,6 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import kotlin.math.abs
 
 /*
  * The app's buttons and its switch: Material's, with the edge that says where the keyboard is
@@ -20,7 +22,11 @@ import androidx.compose.ui.Modifier
  * as good as not there. The screens use these and not Material's own, which a test holds them to.
  */
 
-/** A filled button. Its edge under the keyboard has the colour of its words, which its fill always sets off. */
+/**
+ * A filled button. Its edge under the keyboard is the page's text colour or the colour of the button's own
+ * words, whichever stands out more from its fill: light on the accent of the dark page, and light on the
+ * darker accent of the light page.
+ */
 @Composable
 fun Button(
     onClick: () -> Unit,
@@ -31,12 +37,14 @@ fun Button(
 ) {
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
+    val fill = colors.containerColor.luminance()
+    val edge = listOf(DotColors.Text, colors.contentColor).maxBy { abs(it.luminance() - fill) }
     androidx.compose.material3.Button(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
         colors = colors,
-        border = if (focused) BorderStroke(FocusEdgeWidth + FocusEdgeWidth / 2, colors.contentColor) else null,
+        border = if (focused) BorderStroke(FocusEdgeWidth + FocusEdgeWidth / 2, edge) else null,
         interactionSource = interactions,
         content = content,
     )

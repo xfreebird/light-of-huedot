@@ -327,7 +327,9 @@ fun EditorScreen(vm: AppViewModel) {
                     },
                 ) { Text(L10n.editorDiscard, color = DotColors.Danger) }
             },
-            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(L10n.editorKeepEditing) } },
+            dismissButton = {
+                TextButton(onClick = { confirmDiscard = false }, modifier = Modifier.focusedWhenAsked()) { Text(L10n.editorKeepEditing) }
+            },
         )
     }
 
@@ -345,7 +347,9 @@ fun EditorScreen(vm: AppViewModel) {
                     },
                 ) { Text(L10n.commonDelete, color = DotColors.Danger) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(L10n.commonCancel) } },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }, modifier = Modifier.focusedWhenAsked()) { Text(L10n.commonCancel) }
+            },
         )
     }
 }

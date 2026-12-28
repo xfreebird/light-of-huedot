@@ -819,6 +819,31 @@ desktop window), a show's tile on the home screen rises a little and lights up, 
 pressed. The rule is `spec/tiles.md`, and `ui/TileLook.kt` is what it comes to. A finger changes nothing,
 keyboard focus shows the same lighter edge, and with "Remove animations" on only the edge changes.
 
+**With a keyboard alone.** On a tablet or a Chromebook with a keyboard, and with a D-pad, every screen
+can be used without touching it (`spec/keyboard.md`). Tab and Shift-Tab go through the controls, the arrow
+keys move between the tiles of the home screen and the rows of a list, Return or Space presses, and the
+arrow keys move a slider. Escape goes back: it closes a dialog or the list of places, leaves a screen, and
+on the home screen does nothing. Android no longer turns Escape into Back for an app, so the app does it
+(`MainActivity`), and the list of places, a sheet, closes on it too.
+
+- What the keyboard is on shows the lighter edge a tile has under a pointer: the app's buttons, switches,
+  sliders, rows and chips draw it (`ui/Buttons.kt`, `Modifier.focusEdge` in `ui/Focus.kt`), because the
+  faint layer of colour Material lays on a focused control cannot be seen on the dark page. A finger never
+  brings it up.
+- A screen that opens has the focus on its first control, and a screen that comes back has it where it
+  was: on the tile that opened a show, on Edit after the editor (`FocusMemory`). A dialog takes the focus
+  and gives it back, which is the system's doing. A question before deleting a show, discarding what was
+  changed or disconnecting a bridge comes up with the keyboard on the answer that changes nothing, so
+  Return never deletes.
+- A step of a show of one's own is moved earlier or later, duplicated and deleted with the buttons under
+  the steps; nothing in the app is done by dragging only.
+- Shortcuts, with Control: comma opens Settings, N starts a new show, Return plays the show on screen or
+  stops it if it plays here, and the full stop stops every show. They are in the system's list of
+  keyboard shortcuts (the Search key with the slash, on a keyboard that has one). No screen has a search
+  field, so Control with F does nothing. While the editor is open, Control with N does nothing: the show
+  being made there would be lost without a question.
+- A key ends the intro, as a tap does, and reaches nothing under it.
+
 **Several places at once.** A show plays in a place: a room, a zone or the whole home. More than one place
 can play at the same time, each with its own show; the rules are in `spec/rooms.md`. This is how the
 Android app looks with them:

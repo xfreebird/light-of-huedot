@@ -13,11 +13,16 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -46,12 +51,39 @@ val FocusEdgeWidth: Dp = 2.dp
 /**
  * Draws the edge round this control while the keyboard is on it. It goes before what makes the control
  * pressable. A finger never brings it up: what a finger presses does not take the focus.
+ *
+ * With [outset] the edge is drawn that far outside the control to the left and right, for a row whose
+ * words begin at its very edge.
  */
-fun Modifier.focusEdge(shape: Shape = CircleShape, color: Color = Color.Unspecified): Modifier = composed {
+fun Modifier.focusEdge(shape: Shape = CircleShape, color: Color = Color.Unspecified, outset: Dp = 0.dp): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
     val edge = if (color != Color.Unspecified) color else FocusEdge
-    onFocusChanged { focused = it.isFocused }
-        .border(FocusEdgeWidth, if (focused) edge else Color.Transparent, shape)
+    val seen = onFocusChanged { focused = it.isFocused }
+    if (outset == 0.dp) {
+        seen.border(FocusEdgeWidth, if (focused) edge else Color.Transparent, shape)
+    } else {
+        seen.drawWithContent {
+            drawContent()
+            if (focused) {
+                val out = outset.toPx()
+                val outline = shape.createOutline(Size(size.width + 2 * out, size.height), layoutDirection, this)
+                translate(left = -out) { drawOutline(outline, edge, style = Stroke(FocusEdgeWidth.toPx())) }
+            }
+        }
+    }
+}
+
+/**
+ * The button of a question that changes nothing (Cancel, Keep editing): the keyboard is on it when the
+ * question comes up, so that Return never deletes or discards (spec/keyboard.md).
+ */
+fun Modifier.focusedWhenAsked(): Modifier = composed {
+    val requester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        runCatching { requester.requestFocus() }
+    }
+    focusRequester(requester)
 }
 
 /**

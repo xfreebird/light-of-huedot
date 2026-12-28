@@ -1,5 +1,6 @@
 package com.lightofdot.app
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.graphics.Color
@@ -134,6 +135,9 @@ class MainActivity : ComponentActivity() {
      * While the intro plays, a key ends it, as a tap does, and goes no further: the screen under the intro
      * is not seen yet, and nothing on it is to be pressed blind.
      */
+    // Lint takes this for a call into androidx.core, whose activity marks its own override as internal;
+    // it is Activity's public method.
+    @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (introShowing.value && !introHeld && !KeyEvent.isModifierKey(event.keyCode) && !event.isSystem) {
             if (event.action == KeyEvent.ACTION_DOWN) introKeyed.value = true

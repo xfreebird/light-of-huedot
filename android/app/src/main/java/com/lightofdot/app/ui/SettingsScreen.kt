@@ -200,7 +200,9 @@ fun SettingsScreen(vm: AppViewModel) {
                     },
                 ) { Text(L10n.settingsDisconnect, color = DotColors.Danger) }
             },
-            dismissButton = { TextButton(onClick = { confirmDisconnect = null }) { Text(L10n.commonCancel) } },
+            dismissButton = {
+                TextButton(onClick = { confirmDisconnect = null }, modifier = Modifier.focusedWhenAsked()) { Text(L10n.commonCancel) }
+            },
         )
     }
 }
@@ -356,7 +358,7 @@ private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange:
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .focusEdge(RoundedCornerShape(14.dp))
+            .focusEdge(RoundedCornerShape(14.dp), outset = 8.dp)
             .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

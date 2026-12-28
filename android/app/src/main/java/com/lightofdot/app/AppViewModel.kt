@@ -1239,14 +1239,24 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
     }
 
     /** "Leave it": the person does not want the sound after all. The show stays, without one. */
-    fun leaveSound(showId: String) = forgetAwaitedSound(showId)
+    fun leaveSound(showId: String) {
+        forgetAwaitedSound(showId)
+    }
 
+    /**
+     * The sound that was to be fetched for [showId] is no longer wanted. A fetch that is under way is broken
+     * off; the returned job is done when nothing of it is left, and is null when there was none.
+     */
     private fun forgetAwaitedSound(showId: String): Job? {
-        val fetching = soundFetches.remove(showId)
-        fetching?.cancel()
         awaitedSounds.remove(showId)
         storage.removeAwaitedSound(showId)
-        return fetching
+        val fetching = soundFetches.remove(showId) ?: return null
+        fetching.cancel()
+        return viewModelScope.launch {
+            fetching.join()
+            // Broken off at the last moment, it may have kept its file without anyone knowing of it.
+            if (sounds[showId] == null) soundFiles.delete(showId)
+        }
     }
 
     fun dismissNotice() {
@@ -1903,11 +1913,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         if (addingSound || show.listens) return
         addingSound = true
         // The person has chosen: a sound that was still to be fetched for this show is no longer wanted.
-        val fetching = forgetAwaitedSound(showId)
+        val brokenOff = forgetAwaitedSound(showId)
         viewModelScope.launch {
             var copy: File? = null
             try {
-                fetching?.join()
+                brokenOff?.join()
                 val name = withContext(Dispatchers.IO) { nameOf(picked) }
                 copy = withContext(Dispatchers.IO) { copyOf(showId, picked) }
                 val incoming = copy

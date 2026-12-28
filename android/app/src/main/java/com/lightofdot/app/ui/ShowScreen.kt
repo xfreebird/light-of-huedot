@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -54,7 +53,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -476,14 +474,27 @@ private fun SoundSection(vm: AppViewModel, config: ShowConfig) {
         // One row for the sound and what can be done with it, so that Play stays on the screen under it.
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(text = L10n.showSoundTitle, style = MaterialTheme.typography.labelSmall, color = DotColors.TextDim)
-                Text(
-                    text = own?.name ?: L10n.showSoundCameWithApp,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = DotColors.Text,
-                    maxLines = if (own != null) 1 else 2,
-                    overflow = if (own != null) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
-                )
+                if (cameWithApp) {
+                    // A built-in show always has a sound: what leads is its switch, at the end of this row,
+                    // and under its words is which sound it is. That keeps the card as high as it was.
+                    Text(text = L10n.showSoundOn, style = MaterialTheme.typography.labelLarge, color = DotColors.Text)
+                    Text(
+                        text = own?.name ?: L10n.showSoundCameWithApp,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DotColors.TextDim,
+                        maxLines = if (own != null) 1 else 2,
+                        overflow = if (own != null) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
+                    )
+                } else {
+                    Text(text = L10n.showSoundTitle, style = MaterialTheme.typography.labelSmall, color = DotColors.TextDim)
+                    Text(
+                        text = own?.name.orEmpty(),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = DotColors.Text,
+                        maxLines = 1,
+                        overflow = TextOverflow.MiddleEllipsis,
+                    )
+                }
             }
             val heard = vm.soundIsOf(config.id) && !vm.soundState.takenOver
             if (heard && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -506,25 +517,15 @@ private fun SoundSection(vm: AppViewModel, config: ShowConfig) {
                     vm.removeSound(config.id)
                 }
             }
+            if (cameWithApp) {
+                Switch(
+                    checked = !setting.off,
+                    onCheckedChange = { vm.setSoundOn(config.id, it) },
+                    modifier = Modifier.padding(start = 4.dp, end = 10.dp).semantics { contentDescription = L10n.showSoundOn },
+                )
+            }
         }
         Column(Modifier.padding(end = 10.dp)) {
-            if (cameWithApp) {
-                // The whole row is the switch, as in Settings.
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .toggleable(value = !setting.off, role = Role.Switch, onValueChange = { vm.setSoundOn(config.id, it) }),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = L10n.showSoundOn,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = DotColors.Text,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Switch(checked = !setting.off, onCheckedChange = null)
-                }
-            }
             when {
                 config.id in vm.missingSounds -> {
                     // The copy is gone, as after the device's backup was restored. The show plays without it.

@@ -162,9 +162,11 @@ class CommunitySounds(
         } catch (e: IOException) {
             return false
         }
-        if (!isTheFile(bytes, sound)) return false
         val incoming = try {
-            withContext(Dispatchers.IO) { files.copyIn(showId, bytes.inputStream(), limit = sound.size.toLong()) }
+            withContext(Dispatchers.IO) {
+                // What is not the file the link named is not written anywhere.
+                if (isTheFile(bytes, sound)) files.copyIn(showId, bytes.inputStream(), limit = sound.size.toLong()) else null
+            }
         } catch (e: IOException) {
             null
         } ?: return false

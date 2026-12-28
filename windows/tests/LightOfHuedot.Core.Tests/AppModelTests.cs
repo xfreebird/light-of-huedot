@@ -1215,13 +1215,59 @@ public class AppModelTests
         model.OpenLink(Vector("decode", 1, "app"));
         Assert.NotNull(model.PendingImport);
         model.AcceptImport();
-        // It is kept; its screen opens once there are lights or the demo to show it on.
+        // It is kept, but there are no lights and no demo to show it on yet, so its screen does not open.
         Assert.Single(model.CustomShows);
         Assert.Empty(model.Stack);
 
         // A link to a show's screen has nothing to open yet.
         model.OpenLink("lightofhuedot://show/aurora");
         Assert.Empty(model.Stack);
+    }
+
+    [Fact]
+    public void AShowAcceptedBeforeABridgeIsKnownIsKeptAndTheAppSaysSo()
+    {
+        var world = new World();
+        var model = world.Start();
+        Assert.Equal(Phase.Connect, model.Phase);
+
+        Assert.Equal(ImportOutcome.Offered, model.OfferImport(Vector("decode", 0, "web")));
+        // The question is asked without a word beside it.
+        Assert.Null(model.Notice);
+        model.AcceptImport();
+
+        // The Connect screen stays, so only the message tells that the show was kept.
+        Assert.Equal(Phase.Connect, model.Phase);
+        Assert.Empty(model.Stack);
+        Assert.Null(model.PendingImport);
+        Assert.Equal(L10n.ImportNote, model.Notice);
+        var kept = Assert.Single(model.CustomShows);
+        Assert.Single(world.Storage.LoadCustomShows());
+        Assert.Null(model.ActiveShowId);
+
+        // The same link once more: nothing is added twice, and the message is the one for a show already there.
+        model.ClearNotice();
+        Assert.Equal(ImportOutcome.AlreadyThere, model.OfferImport(Vector("decode", 0, "app")));
+        Assert.Equal(L10n.ImportAlready, model.Notice);
+        Assert.Single(model.CustomShows);
+        Assert.Empty(model.Stack);
+
+        // A declined show leaves no message behind.
+        model.ClearNotice();
+        model.OfferImport(Vector("decode", 1, "app"));
+        model.DeclineImport();
+        Assert.Null(model.Notice);
+        Assert.Single(model.CustomShows);
+
+        // In demo mode the show is among the user's own, and from there on its screen is the answer to a link.
+        model.EnterDemo();
+        Assert.Equal(Phase.Ready, model.Phase);
+        Assert.Equal(kept.Id, Assert.Single(model.CustomShows).Id);
+        model.OfferImport(Vector("decode", 1, "app"));
+        model.AcceptImport();
+        Assert.Null(model.Notice);
+        Assert.Equal(2, model.CustomShows.Count);
+        Assert.IsType<Screen.Show>(Assert.Single(model.Stack));
     }
 
     // endregion

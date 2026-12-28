@@ -3,6 +3,7 @@ using LightOfHuedot.App.Ui;
 using LightOfHuedot.Core;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Input;
 using Windows.Graphics;
 
 namespace LightOfHuedot.App;
@@ -26,8 +27,11 @@ public sealed partial class MainWindow : Window
     private bool _minimised;
     private bool _mayClose;
     private bool _closing;
+    private IntroOverlay? _intro;
 
-    public MainWindow(AppModel model, IScheduler scheduler, IDisposable microphone)
+    /// <param name="intro">True when the intro plays over the first screen (spec/intro.md).</param>
+    /// <param name="introAt">For looking at one moment of the intro: it stays at that many seconds.</param>
+    public MainWindow(AppModel model, IScheduler scheduler, IDisposable microphone, bool intro = false, double? introAt = null)
     {
         _model = model;
         InitializeComponent();
@@ -36,8 +40,23 @@ public sealed partial class MainWindow : Window
         var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
         if (File.Exists(icon)) AppWindow.SetIcon(icon);
         Resize();
+        // Windows asks a new window for its icon while the app is still busy building its first screen. When
+        // no answer comes in time the taskbar shows a blank one and keeps it. Given once more when the window
+        // is up and has nothing else to do, the icon is taken.
+        Root.Loaded += (_, _) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            try
+            {
+                if (File.Exists(icon)) AppWindow.SetIcon(icon);
+            }
+            catch (Exception error)
+            {
+                AppLog.Write(error);
+            }
+        });
 
         _shell = new Shell(Root, new AppUi(model, scheduler, this));
+        if (intro || introAt is not null) ShowIntro(introAt);
         ApplyAppearance();
         _shell.Refresh();
 
@@ -70,11 +89,51 @@ public sealed partial class MainWindow : Window
         Activate();
     }
 
+    /// <summary>
+    /// Lays the intro over the screens. They are built and at work underneath: nothing waits for it.
+    /// </summary>
+    private void ShowIntro(double? heldAt)
+    {
+        var calm = false;
+        try
+        {
+            // "Animation effects" in the accessibility settings of Windows.
+            calm = !_system.AnimationsEnabled;
+        }
+        catch (Exception)
+        {
+            // Not told: the intro plays as it is.
+        }
+        _intro = new IntroOverlay(heldAt, calm, () =>
+        {
+            if (_intro is null) return;
+            Root.Children.Remove(_intro.View);
+            _intro = null;
+            PictureClock.Suspended = _minimised;
+            ColourTitleBar();
+        });
+        Root.Children.Add(_intro.View);
+        // The show pictures under the intro stand still for as long as it covers them.
+        PictureClock.Suspended = true;
+        // A key ends the intro and does nothing else.
+        Root.PreviewKeyDown += (_, key) =>
+        {
+            if (_intro is not { Held: false } playing) return;
+            playing.Skip();
+            key.Handled = true;
+        };
+    }
+
+    /// <summary>Something came in that should not be kept waiting, such as a show link: the intro goes at once.</summary>
+    public void EndIntro() => _intro?.Skip();
+
     private Appearance _shownAppearance = (Appearance)(-1);
     private bool _shownDark;
 
     private void OnModelChanged()
     {
+        // A show that came in, something to say about one, or a screen that was asked for.
+        if (_intro is not null && (_model.PendingImport is not null || _model.Notice is not null || _model.Stack.Count > 0)) _intro.Skip();
         if (_model.Appearance != _shownAppearance) ApplyAppearance(rebuild: true);
         else _shell.Refresh();
         KeepAwakeWhilePlaying();
@@ -112,10 +171,12 @@ public sealed partial class MainWindow : Window
     {
         if (!AppWindowTitleBar.IsCustomizationSupported()) return;
         var bar = AppWindow.TitleBar;
-        var back = Look.Color(Look.Palette.Background);
-        var text = Look.Color(Look.Palette.Text);
-        var quiet = Look.Color(Look.Dim());
-        var over = Look.Color(Look.Palette.SurfaceHigh);
+        // The intro's field is dark whatever the appearance, and the bar above it goes with it.
+        var intro = _intro is not null;
+        var back = intro ? IntroOverlay.Field : Look.Color(Look.Palette.Background);
+        var text = intro ? Windows.UI.Color.FromArgb(255, 240, 241, 250) : Look.Color(Look.Palette.Text);
+        var quiet = intro ? Windows.UI.Color.FromArgb(255, 150, 154, 184) : Look.Color(Look.Dim());
+        var over = intro ? Windows.UI.Color.FromArgb(255, 34, 36, 64) : Look.Color(Look.Palette.SurfaceHigh);
         bar.BackgroundColor = back;
         bar.InactiveBackgroundColor = back;
         bar.ForegroundColor = text;
@@ -151,7 +212,7 @@ public sealed partial class MainWindow : Window
         var minimised = AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } || !AppWindow.IsVisible;
         if (minimised == _minimised) return;
         _minimised = minimised;
-        PictureClock.Suspended = minimised;
+        PictureClock.Suspended = minimised || _intro is not null;
         if (minimised) _model.OnMinimised();
         else _model.OnRestored();
     }

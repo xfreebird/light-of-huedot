@@ -1,0 +1,1 @@
+../../../../ios/LightOfDot/Core/VectorPath.swift

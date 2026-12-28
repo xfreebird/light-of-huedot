@@ -1,0 +1,1 @@
+../../../../ios/LightOfDot/App/ShowSync.swift

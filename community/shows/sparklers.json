@@ -1,0 +1,79 @@
+{
+  "name": "Sparklers",
+  "by": "Light of Huedot",
+  "about": "Gold and white sparks that jump from light to light.",
+  "steps": [
+    {
+      "seconds": 0.6,
+      "fade": 0.1,
+      "colours": [
+        {"hue": 45, "saturation": 10, "brightness": 100},
+        {"hue": 30, "saturation": 90, "brightness": 16},
+        {"hue": 30, "saturation": 90, "brightness": 16},
+        {"hue": 45, "saturation": 70, "brightness": 100},
+        {"hue": 30, "saturation": 90, "brightness": 16},
+        {"hue": 30, "saturation": 90, "brightness": 16}
+      ]
+    },
+    {
+      "seconds": 0.6,
+      "fade": 0.1,
+      "colours": [
+        {"hue": 30, "saturation": 90, "brightness": 16},
+        {"hue": 45, "saturation": 70, "brightness": 100},
+        {"hue": 30, "saturation": 90, "brightness": 16},
+        {"hue": 30, "saturation": 90, "brightness": 16},
+        {"hue": 45, "saturation": 10, "brightness": 100},
+        {"hue": 30, "saturation": 90, "brightness": 16}
+      ]
+    },
+    {
+      "seconds": 0.6,
+      "fade": 0.1,
+      "colours": [
+        {"hue": 30, "saturation": 90, "brightness": 16},
+        {"hue": 30, "saturation": 90, "brightness": 16},
+        {"hue": 45, "saturation": 10, "brightness": 100},
+        {"hue": 30, "saturation": 90, "brightness": 16},
+        {"hue": 30, "saturation": 90, "brightness": 16},
+        {"hue": 45, "saturation": 70, "brightness": 100}
+      ]
+    },
+    {
+      "seconds": 0.6,
+      "fade": 0.1,
+      "colours": [
+        {"hue": 45, "saturation": 70, "brightness": 100},
+        {"hue": 30, "saturation": 90, "brightness": 16},
+        {"hue": 30, "saturation": 90, "brightness": 16},
+        {"hue": 45, "saturation": 10, "brightness": 100},
+        {"hue": 30, "saturation": 90, "brightness": 16},
+        {"hue": 30, "saturation": 90, "brightness": 16}
+      ]
+    },
+    {
+      "seconds": 0.6,
+      "fade": 0.1,
+      "colours": [
+        {"hue": 30, "saturation": 90, "brightness": 16},
+        {"hue": 45, "saturation": 10, "brightness": 100},
+        {"hue": 30, "saturation": 90, "brightness": 16},
+        {"hue": 30, "saturation": 90, "brightness": 16},
+        {"hue": 45, "saturation": 70, "brightness": 100},
+        {"hue": 30, "saturation": 90, "brightness": 16}
+      ]
+    },
+    {
+      "seconds": 0.6,
+      "fade": 0.1,
+      "colours": [
+        {"hue": 30, "saturation": 90, "brightness": 16},
+        {"hue": 30, "saturation": 90, "brightness": 16},
+        {"hue": 45, "saturation": 70, "brightness": 100},
+        {"hue": 30, "saturation": 90, "brightness": 16},
+        {"hue": 30, "saturation": 90, "brightness": 16},
+        {"hue": 45, "saturation": 10, "brightness": 100}
+      ]
+    }
+  ]
+}

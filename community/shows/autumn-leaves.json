@@ -1,0 +1,47 @@
+{
+  "name": "Autumn leaves",
+  "by": "Light of Huedot",
+  "about": "Russet, amber, gold and burgundy drifting along the lights.",
+  "steps": [
+    {
+      "seconds": 6,
+      "fade": 4,
+      "colours": [
+        {"hue": 14, "saturation": 88, "brightness": 72},
+        {"hue": 34, "saturation": 90, "brightness": 86},
+        {"hue": 46, "saturation": 85, "brightness": 92},
+        {"hue": 350, "saturation": 80, "brightness": 52}
+      ]
+    },
+    {
+      "seconds": 6,
+      "fade": 4,
+      "colours": [
+        {"hue": 350, "saturation": 80, "brightness": 52},
+        {"hue": 14, "saturation": 88, "brightness": 72},
+        {"hue": 34, "saturation": 90, "brightness": 86},
+        {"hue": 46, "saturation": 85, "brightness": 92}
+      ]
+    },
+    {
+      "seconds": 6,
+      "fade": 4,
+      "colours": [
+        {"hue": 46, "saturation": 85, "brightness": 92},
+        {"hue": 350, "saturation": 80, "brightness": 52},
+        {"hue": 14, "saturation": 88, "brightness": 72},
+        {"hue": 34, "saturation": 90, "brightness": 86}
+      ]
+    },
+    {
+      "seconds": 6,
+      "fade": 4,
+      "colours": [
+        {"hue": 34, "saturation": 90, "brightness": 86},
+        {"hue": 46, "saturation": 85, "brightness": 92},
+        {"hue": 350, "saturation": 80, "brightness": 52},
+        {"hue": 14, "saturation": 88, "brightness": 72}
+      ]
+    }
+  ]
+}

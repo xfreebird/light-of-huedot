@@ -1,0 +1,47 @@
+{
+  "name": "Neon alley",
+  "by": "Light of Huedot",
+  "about": "Hot pink, electric blue and violet chasing each other down the row.",
+  "steps": [
+    {
+      "seconds": 1.2,
+      "fade": 0.6,
+      "colours": [
+        {"hue": 322, "saturation": 95, "brightness": 100},
+        {"hue": 215, "saturation": 95, "brightness": 100},
+        {"hue": 275, "saturation": 90, "brightness": 95},
+        {"hue": 240, "saturation": 90, "brightness": 24}
+      ]
+    },
+    {
+      "seconds": 1.2,
+      "fade": 0.6,
+      "colours": [
+        {"hue": 240, "saturation": 90, "brightness": 24},
+        {"hue": 322, "saturation": 95, "brightness": 100},
+        {"hue": 215, "saturation": 95, "brightness": 100},
+        {"hue": 275, "saturation": 90, "brightness": 95}
+      ]
+    },
+    {
+      "seconds": 1.2,
+      "fade": 0.6,
+      "colours": [
+        {"hue": 275, "saturation": 90, "brightness": 95},
+        {"hue": 240, "saturation": 90, "brightness": 24},
+        {"hue": 322, "saturation": 95, "brightness": 100},
+        {"hue": 215, "saturation": 95, "brightness": 100}
+      ]
+    },
+    {
+      "seconds": 1.2,
+      "fade": 0.6,
+      "colours": [
+        {"hue": 215, "saturation": 95, "brightness": 100},
+        {"hue": 275, "saturation": 90, "brightness": 95},
+        {"hue": 240, "saturation": 90, "brightness": 24},
+        {"hue": 322, "saturation": 95, "brightness": 100}
+      ]
+    }
+  ]
+}

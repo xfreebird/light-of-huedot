@@ -2,6 +2,7 @@
   "name": "Winter lights",
   "by": "Light of Huedot",
   "about": "Red, green and warm gold changing places.",
+  "sound": {"file": "winter-lights.mp3", "by": "Light of Huedot", "licence": "MIT"},
   "steps": [
     {
       "seconds": 5,

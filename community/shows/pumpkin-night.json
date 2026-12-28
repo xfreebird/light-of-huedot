@@ -2,6 +2,7 @@
   "name": "Pumpkin night",
   "by": "Light of Huedot",
   "about": "Orange and purple, a creeping green, and a moment when the room goes dim.",
+  "sound": {"file": "pumpkin-night.mp3", "by": "Light of Huedot", "licence": "MIT"},
   "steps": [
     {
       "seconds": 4,

@@ -100,8 +100,8 @@ The limits:
 `check` fails when a show names a file that is not there, when a file is not the kind its name says, is too
 large or belongs to no show, or when the copy the website serves differs from the file.
 
-The sounds of the twelve starter shows are made by `python3 tools/starter_sounds.py`, which is the record of
-how each was made. A sound of yours needs no such record.
+The sounds of the twelve starter shows are made by `python3 tools/starter_sounds.py community`, which is the
+record of how each was made. A sound of yours needs no such record.
 
 To see the show in the gallery before you send it:
 

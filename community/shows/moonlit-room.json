@@ -2,6 +2,7 @@
   "name": "Moonlit room",
   "by": "Light of Huedot",
   "about": "Deep blue, and one pale light that wanders from lamp to lamp.",
+  "sound": {"file": "moonlit-room.mp3", "by": "Light of Huedot", "licence": "MIT"},
   "steps": [
     {
       "seconds": 6,

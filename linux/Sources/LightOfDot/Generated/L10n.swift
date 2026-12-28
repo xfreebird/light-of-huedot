@@ -102,6 +102,8 @@ enum L10n {
     static var connectSearching: String { text("connect.searching") }
     /// Choose your Hue Bridge
     static var connectFoundTitle: String { text("connect.found_title") }
+    /// No bridge found
+    static var connectNoneFoundTitle: String { text("connect.none_found_title") }
     /// No bridge found. Make sure this device is on the same Wi-Fi network as the bridge and that Light of Huedot …
     static var connectNoneFoundHelpIos: String { text("connect.none_found_help_ios") }
     /// Search again
@@ -124,6 +126,8 @@ enum L10n {
     static var connectAddressInvalid: String { text("connect.address_invalid") }
     /// Connect
     static var connectConnect: String { text("connect.connect") }
+    /// Checking…
+    static var connectChecking: String { text("connect.checking") }
     /// No Hue Bridge answered at that address. {reason}
     static func connectNoBridgeAtAddressReason(_ reason: String) -> String { text("connect.no_bridge_at_address_reason", ["reason": reason]) }
     /// Press the round button on your Hue Bridge
@@ -160,6 +164,8 @@ enum L10n {
     static func homePlayingIn(_ place: String) -> String { text("home.playing_in", ["place": place]) }
     /// your lights
     static var homeYourLights: String { text("home.your_lights") }
+    /// Now playing
+    static var homeNowPlaying: String { text("home.now_playing") }
     /// Stop {name}
     static func homeStopNamed(_ name: String) -> String { text("home.stop_named", ["name": name]) }
     /// Pair again
@@ -232,6 +238,8 @@ enum L10n {
     static var watchRefusedFailed: String { text("watch.refused.failed") }
     /// OK
     static var watchOk: String { text("watch.ok") }
+    /// Starting…
+    static var showStarting: String { text("show.starting") }
     /// Play in demo
     static var showPlayInDemo: String { text("show.play_in_demo") }
     /// Play in {place}
@@ -248,6 +256,10 @@ enum L10n {
     static var showPreviewReducedMotion: String { text("show.preview_reduced_motion") }
     /// Contains flashes. Skip this show if flashing lights affect you or anyone in the room.
     static var showFlashesNote: String { text("show.flashes_note") }
+    /// Contains flashes
+    static var showFlashesTitle: String { text("show.flashes_title") }
+    /// This show has sudden changes in light. Skip it if flashing lights affect you or anyone in the room.
+    static var showFlashesDetail: String { text("show.flashes_detail") }
     /// Silence
     static var soundSilence: String { text("sound.silence") }
     /// No clear note
@@ -262,12 +274,16 @@ enum L10n {
     static var editorEditShow: String { text("editor.edit_show") }
     /// Discard changes?
     static var editorDiscardTitle: String { text("editor.discard_title") }
+    /// What you changed in this show has not been saved.
+    static var editorDiscardMessage: String { text("editor.discard_message") }
     /// Discard
     static var editorDiscard: String { text("editor.discard") }
     /// Keep editing
     static var editorKeepEditing: String { text("editor.keep_editing") }
     /// Delete this show?
     static var editorDeleteTitle: String { text("editor.delete_title") }
+    /// “{name}” will be removed. This cannot be undone.
+    static func editorDeleteMessage(_ name: String) -> String { text("editor.delete_message", ["name": name]) }
     /// Delete show
     static var editorDeleteShow: String { text("editor.delete_show") }
     /// Step {number:d} of {count:d}
@@ -312,6 +328,8 @@ enum L10n {
     static var editorAddColour: String { text("editor.add_colour") }
     /// Colour {number:d} of {count:d}
     static func editorColourOf(number: Int, count: Int) -> String { text("editor.colour_of", ["number": String(number), "count": String(count)]) }
+    /// Colour {number:d}
+    static func editorColourNumber(_ number: Int) -> String { text("editor.colour_number", ["number": String(number)]) }
     /// All lights show this colour.
     static var editorOneColourNote: String { text("editor.one_colour_note") }
     /// Colours repeat along your lights in this order.
@@ -394,6 +412,8 @@ enum L10n {
     static var settingsShowsSection: String { text("settings.shows_section") }
     /// Restore lights when a show stops
     static var settingsRestoreLights: String { text("settings.restore_lights") }
+    /// Puts every light back the way it was before the show.
+    static var settingsRestoreLightsDetail: String { text("settings.restore_lights_detail") }
     /// Keep screen awake during shows
     static var settingsKeepAwake: String { text("settings.keep_awake") }
     /// Shows are sent from this device, so they run while Light of Huedot is open and pause when it goes to the ba…
@@ -484,10 +504,24 @@ enum L10n {
     static var intentErrorMicrophoneDenied: String { text("intent.error.microphone_denied") }
     /// {name}: {tagline}. {about}
     static func intentEntityAsText(name: String, tagline: String, about: String) -> String { text("intent.entity.as_text", ["name": name, "tagline": tagline, "about": about]) }
+    /// Microphone needed
+    static var showMicrophoneNeededTitle: String { text("show.microphone_needed_title") }
     /// Open Settings
     static var showMicrophoneOpenSettings: String { text("show.microphone_open_settings") }
+    /// Stops this device from locking while a show plays.
+    static var settingsKeepAwakeDetail: String { text("settings.keep_awake_detail") }
     /// Shows are sent from this device, so they run while Light of Huedot is open and pause when its window is clo…
     static var settingsBackgroundNoteVision: String { text("settings.background_note_vision") }
+    /// Continue
+    static var importContinue: String { text("import.continue") }
+    /// The link is on the clipboard.
+    static var shareCopied: String { text("share.copied") }
+    /// Check that this computer is on the same network as the bridge and that the bridge is switched on, then sear…
+    static var connectNoneFoundHelpLinux: String { text("connect.none_found_help_linux") }
+    /// This show turns what the microphone hears into colour, so it cannot play without it. Check that a microphon…
+    static var showMicrophoneNeededTextLinux: String { text("show.microphone_needed_text_linux") }
+    /// A show keeps playing while this window is open, also behind other windows. Closing the window stops the sho…
+    static var settingsBackgroundNoteLinux: String { text("settings.background_note_linux") }
     /// Aurora
     static var catalogAuroraName: String { text("catalog.aurora.name") }
     /// Slow northern lights
@@ -679,6 +713,7 @@ enum L10n {
             "connect.intro": "Light shows for your Philips Hue lights. Start by connecting to your Hue Bridge.",
             "connect.searching": "Looking for your Hue Bridge…",
             "connect.found_title": "Choose your Hue Bridge",
+            "connect.none_found_title": "No bridge found",
             "connect.none_found_help_ios": "No bridge found. Make sure this device is on the same Wi-Fi network as the bridge and that Light of Huedot may use the local network (Settings, Privacy & Security, Local Network).",
             "connect.search_again": "Search again",
             "connect.enter_address": "Enter IP address",
@@ -690,6 +725,7 @@ enum L10n {
             "connect.address_hint": "You can find the IP address in the Hue app under Settings, then your bridge.",
             "connect.address_invalid": "Enter the bridge's IP address, for example 192.168.1.20.",
             "connect.connect": "Connect",
+            "connect.checking": "Checking…",
             "connect.no_bridge_at_address_reason": "No Hue Bridge answered at that address. {reason}",
             "pair.press_button": "Press the round button on your Hue Bridge",
             "pair.waiting_for": "Waiting for {name} · {seconds} s",
@@ -708,6 +744,7 @@ enum L10n {
             "home.no_lights_found": "No lights found",
             "home.playing_in": "Playing in {place}",
             "home.your_lights": "your lights",
+            "home.now_playing": "Now playing",
             "home.stop_named": "Stop {name}",
             "home.pair_again": "Pair again",
             "home.trying": "Trying…",
@@ -744,6 +781,7 @@ enum L10n {
             "watch.refused.microphone": "Allow the microphone for Light of Huedot on your iPhone.",
             "watch.refused.failed": "That did not work. Try again.",
             "watch.ok": "OK",
+            "show.starting": "Starting…",
             "show.play_in_demo": "Play in demo",
             "show.play_in": "Play in {place}",
             "show.no_lights": "No lights to play on",
@@ -752,6 +790,8 @@ enum L10n {
             "show.preview_of": "Preview of {what}",
             "show.preview_reduced_motion": "Preview is off because Reduce Motion is on",
             "show.flashes_note": "Contains flashes. Skip this show if flashing lights affect you or anyone in the room.",
+            "show.flashes_title": "Contains flashes",
+            "show.flashes_detail": "This show has sudden changes in light. Skip it if flashing lights affect you or anyone in the room.",
             "sound.silence": "Silence",
             "sound.no_clear_note": "No clear note",
             "sound.reading_spoken": "{note}, {percent} percent",
@@ -759,9 +799,11 @@ enum L10n {
             "sound.microphone_needed": "This show needs the microphone to hear the room. Allow the microphone for Light of Huedot in Settings, then press Play again.",
             "editor.edit_show": "Edit show",
             "editor.discard_title": "Discard changes?",
+            "editor.discard_message": "What you changed in this show has not been saved.",
             "editor.discard": "Discard",
             "editor.keep_editing": "Keep editing",
             "editor.delete_title": "Delete this show?",
+            "editor.delete_message": "“{name}” will be removed. This cannot be undone.",
             "editor.delete_show": "Delete show",
             "editor.step_of": "Step {number} of {count}",
             "editor.step_of_with_length": "Step {number} of {count}, {length}",
@@ -784,6 +826,7 @@ enum L10n {
             "editor.remove_colour": "Remove colour",
             "editor.add_colour": "Add colour",
             "editor.colour_of": "Colour {number} of {count}",
+            "editor.colour_number": "Colour {number}",
             "editor.one_colour_note": "All lights show this colour.",
             "editor.many_colours_note": "Colours repeat along your lights in this order.",
             "editor.off": "Off",
@@ -826,6 +869,7 @@ enum L10n {
             "settings.appearance_dark": "Dark",
             "settings.shows_section": "Shows",
             "settings.restore_lights": "Restore lights when a show stops",
+            "settings.restore_lights_detail": "Puts every light back the way it was before the show.",
             "settings.keep_awake": "Keep screen awake during shows",
             "settings.background_note_ios": "Shows are sent from this device, so they run while Light of Huedot is open and pause when it goes to the background. While a show is paused, the Lock Screen says so and has a Stop button.",
             "settings.background_note_mac": "A show keeps playing behind other windows and after this window is closed. While one plays, the menu bar shows what it is and has a Stop command. Quitting Light of Huedot stops the show and puts the lights back.",
@@ -871,8 +915,15 @@ enum L10n {
             "intent.error.no_speed": "{name} follows sound as fast as the lights allow, so it has no speed to set.",
             "intent.error.microphone_denied": "Live Sound needs the microphone. Allow it for Light of Huedot in Settings, then try again.",
             "intent.entity.as_text": "{name}: {tagline}. {about}",
+            "show.microphone_needed_title": "Microphone needed",
             "show.microphone_open_settings": "Open Settings",
+            "settings.keep_awake_detail": "Stops this device from locking while a show plays.",
             "settings.background_note_vision": "Shows are sent from this device, so they run while Light of Huedot is open and pause when its window is closed or the device is taken off.",
+            "import.continue": "Continue",
+            "share.copied": "The link is on the clipboard.",
+            "connect.none_found_help_linux": "Check that this computer is on the same network as the bridge and that the bridge is switched on, then search again. You can also type the bridge's IP address.",
+            "show.microphone_needed_text_linux": "This show turns what the microphone hears into colour, so it cannot play without it. Check that a microphone is connected and chosen as the input in the sound settings of your desktop, then press Play again. Sound is analysed on this computer; nothing is recorded or sent anywhere.",
+            "settings.background_note_linux": "A show keeps playing while this window is open, also behind other windows. Closing the window stops the show and puts the lights back.",
             "catalog.aurora.name": "Aurora",
             "catalog.aurora.tagline": "Slow northern lights",
             "catalog.aurora.description": "Greens, teals and violets drift slowly across your lights like the northern sky.",

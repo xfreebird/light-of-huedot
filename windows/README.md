@@ -91,6 +91,22 @@ bridge keeps it, its key and the chosen place.
 copied into `sounds` beside the settings and plays in a loop while the show plays, at the show's own volume;
 one sound is heard at a time.
 
+**The sounds that come with the app, and silence** (`spec/show-sound.md`, section 5). Every built-in show
+but Live Sound has the sound of `sounds/builtin` as its own. The app's project links those files in from
+where they are in the repository; they are `Sounds\<show id>.mp3` beside the exe and inside the package,
+and `scripts/package-windows.ps1` stops when a package lacks one. A built-in show's screen has a switch for
+its sound, "Choose a file of your own" and, with such a file, "Go back to the sound that came with the app",
+which deletes the copy. "Play sounds with shows" in Settings silences every show and changes no show's
+sound; it is kept on this computer.
+
+**The sound of a community show** (`spec/community-sound.md`, sections 3 and 4). A link from the gallery can
+name a sound beside its show. The sheet that offers the show then says so and how large the file is, and
+offers the show with its sound or without it. With it, the show is added and the file is fetched from the
+website's folder of sounds and from nowhere else: over HTTPS, without cookies, never onward to another host,
+and not a byte beyond the size the link gave. It is kept only when its size and SHA-256 are the link's and
+Windows can play it. If not, the show's screen offers "Try again" and "Leave it" until one is chosen. This is
+the only time the app asks the website for anything; the tests put a stand-in in its place.
+
 **A show goes on without the app** (`spec/on-the-bridge.md`). The app keeps one scene named Light of Huedot
 in each room it has played in and hands the playing places over to their bridges when it is quit and when
 the computer goes to sleep; it takes them over again when it starts and when the computer wakes. The switch

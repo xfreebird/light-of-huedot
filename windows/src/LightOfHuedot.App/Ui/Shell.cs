@@ -251,10 +251,10 @@ internal sealed class Shell
             return;
         }
         _offered = show;
-        var add = await ImportDialogs.Confirm(_ui, show);
+        var choice = await ImportDialogs.Confirm(_ui, show, model.PendingImportSound);
         _offered = null;
         if (!ReferenceEquals(model.PendingImport, show)) return;
-        if (add) model.AcceptImport();
-        else model.DeclineImport();
+        if (choice == ImportDialogs.Choice.Cancel) model.DeclineImport();
+        else model.AcceptImport(withSound: choice == ImportDialogs.Choice.AddWithSound);
     }
 }

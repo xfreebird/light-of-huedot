@@ -51,6 +51,12 @@ internal static partial class AppPaths
     /// <summary>Where the copies of the shows' sounds are kept (spec/show-sound.md): beside the settings, never anywhere else.</summary>
     public static string SoundFolder => Path.Combine(DataFolder, "sounds");
 
+    /// <summary>
+    /// Where the sounds the built-in shows come with are: a folder beside the app, in a package as in a plain
+    /// folder. They are read from there and never copied.
+    /// </summary>
+    public static string BuiltInSoundFolder => Path.Combine(AppContext.BaseDirectory, Core.BuiltInSounds.Folder);
+
     public static string LogFile => Path.Combine(DataFolder, "last-error.txt");
 
     [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]

@@ -291,8 +291,20 @@ internal static class ImportDialogs
         ui.Model.OfferImport(box.Text);
     }
 
-    /// <summary>Shows what a link holds (its name, its steps, how it looks) and asks whether to keep it.</summary>
-    public static async Task<bool> Confirm(AppUi ui, CustomShow show)
+    /// <summary>What the person answered to a show a link brought.</summary>
+    public enum Choice
+    {
+        Cancel,
+        Add,
+        AddWithSound,
+    }
+
+    /// <summary>
+    /// Shows what a link holds (its name, its steps, how it looks) and asks whether to keep it. When the link
+    /// names a sound beside the show, it says so and how large the file is, and offers the show with its sound
+    /// or without it; nothing is fetched before that choice (spec/community-sound.md, section 4).
+    /// </summary>
+    public static async Task<Choice> Confirm(AppUi ui, CustomShow show, CommunitySound? sound)
     {
         var config = show.ToConfig();
         // Small dots, so six of them stand in one row of the dialog.
@@ -303,17 +315,24 @@ internal static class ImportDialogs
         var name = Look.Text(show.Name.Length > 0 ? show.Name : CustomShow.DefaultName, 18, bold: true);
         var facts = Look.Text(config.Tagline, 14, Look.Dim(Look.Palette.Surface));
         var note = Look.Text(L10n.ImportNote, 13, Look.Dim(Look.Palette.Surface));
+        var comesWith = sound is null ? null : Look.Row(8, Look.Icon(Glyph.Sound, 16, Look.Dim(Look.Palette.Surface)), Look.Text(L10n.ImportSoundNote(AppModel.SizeText(sound.Size)), 13, Look.Dim(Look.Palette.Surface)));
         var dialog = new ContentDialog
         {
             Title = L10n.ImportTitle,
-            Content = Look.Column(12, stage, name, facts, note),
-            PrimaryButtonText = L10n.ImportAdd,
+            Content = Look.Column(12, stage, name, facts, comesWith, note),
+            PrimaryButtonText = sound is null ? L10n.ImportAdd : L10n.ImportAddWithSound,
             CloseButtonText = L10n.CommonCancel,
             DefaultButton = ContentDialogButton.Primary,
         };
+        if (sound is not null) dialog.SecondaryButtonText = L10n.ImportAddWithoutSound;
         try
         {
-            return await ui.Ask(dialog) == ContentDialogResult.Primary;
+            return await ui.Ask(dialog) switch
+            {
+                ContentDialogResult.Primary => sound is null ? Choice.Add : Choice.AddWithSound,
+                ContentDialogResult.Secondary => Choice.Add,
+                _ => Choice.Cancel,
+            };
         }
         finally
         {

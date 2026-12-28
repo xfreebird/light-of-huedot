@@ -45,8 +45,11 @@ internal sealed class SettingsScreen : IScreen
         var awake = Look.Switch(model.KeepAwake, L10n.SettingsKeepAwake, model.UpdateKeepAwake);
         // On by default: when the app cannot keep playing, the bridge carries the show on (spec/on-the-bridge.md).
         var carryOn = Look.Switch(model.CarryOn, L10n.SettingsCarryOn, model.UpdateCarryOn);
+        // On by default, and this computer's own: off, no show makes a sound (spec/show-sound.md, section 5).
+        var playSounds = Look.Switch(model.PlaySounds, L10n.SettingsPlaySounds, model.UpdatePlaySounds);
         var shows = Look.Column(
             16,
+            Look.Split(Look.Column(2, Look.Text(L10n.SettingsPlaySounds, 15), Look.Text(L10n.SettingsPlaySoundsDetail, 13, Look.Dim(Look.Palette.Surface))), playSounds),
             Look.Split(Look.Column(2, Look.Text(L10n.SettingsRestoreLights, 15), Look.Text(L10n.SettingsRestoreLightsDetail, 13, Look.Dim(Look.Palette.Surface))), restore),
             Look.Split(Look.Column(2, Look.Text(L10n.SettingsKeepAwake, 15), Look.Text(L10n.SettingsKeepAwakeDetail, 13, Look.Dim(Look.Palette.Surface))), awake),
             Look.Split(Look.Column(2, Look.Text(L10n.SettingsCarryOn, 15), Look.Text(L10n.SettingsCarryOnDetail, 13, Look.Dim(Look.Palette.Surface)), _refused), carryOn));

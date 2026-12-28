@@ -229,6 +229,13 @@ figcaption strong { display: block; color: var(--text); font-size: 1.12rem; lett
 .show-about { margin: 12px 0 0; line-height: 1.5; }
 .show-meta { margin: 10px 0 0; color: var(--muted); font-size: 0.93rem; }
 .show-flash { margin: 12px 0 0; padding: 9px 12px; border: 1px solid var(--warn-line); border-radius: 12px; background: var(--warn-bg); color: var(--warn-text); font-size: 0.9rem; line-height: 1.45; }
+.show-sound { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 14px 0 0; }
+.show-sound p { flex: 1 1 11rem; margin: 0; color: var(--muted); font-size: 0.9rem; line-height: 1.45; }
+.sound-button { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 7px 16px 7px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--soft); color: var(--text); font: inherit; font-size: 0.9rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.sound-button:hover { border-color: var(--accent); color: var(--accent); }
+.sound-button::before { content: ""; flex: none; width: 0; height: 0; border-style: solid; border-width: 6px 0 6px 10px; border-color: transparent transparent transparent currentColor; }
+.sound-button.loading::before { opacity: 0.45; }
+.sound-button.playing::before { width: 10px; height: 10px; border: 0; border-radius: 2px; background: currentColor; }
 .show-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: auto; padding-top: 18px; }
 .show-actions .button { flex: 1 1 auto; }
 .show-links { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 14px 0 0; font-size: 0.95rem; }
@@ -312,6 +319,8 @@ figcaption strong { display: block; color: var(--text); font-size: 1.12rem; lett
 .show-head p { margin: 6px 0 0; color: var(--muted); }
 .prose .stage { margin: 0 0 14px; padding: 2.6rem 1.6rem; border: 1px solid var(--night-line); border-radius: 22px; }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 18px; }
+.prose .show-sound { margin: 0 0 18px; }
+.prose .show-sound p { font-size: 0.95rem; }
 .muted { color: var(--muted); }
 
 /* ---------------------------------------------------------------------------------------- small screens */

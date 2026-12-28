@@ -1,19 +1,30 @@
 // The gallery of community shows. It reads this site's own list, community/shows.json (written by
 // tools/community.py from the files in community/shows/), and makes a card for each show: a preview on six
-// dots, the name, who it is by, and a button that hands the show to the app.
+// dots, the name, who it is by, and a button that hands the show to the app. A show that comes with a sound
+// (spec/community-sound.md) says so on its card, with whose sound it is and under which licence, and has a
+// button to hear it; its links carry the sound's name, size and SHA-256 on to the app.
 //
 // A place for the cards is an element with data-gallery="<where shows.json is>". It also says where the page
-// of one show and the downloads page are (data-show-page, data-downloads), and may ask for only the first
-// few shows that do not change abruptly (data-first="3"). A button with data-gallery-previews stops and
-// starts the previews, and an element with data-gallery-count is told how many shows there are.
+// of one show, the downloads page and the sounds are (data-show-page, data-downloads, data-sounds), and may
+// ask for only the first few shows that do not change abruptly (data-first="3"). A button with
+// data-gallery-previews stops and starts the previews, and an element with data-gallery-count is told how
+// many shows there are.
 //
 // Previews play by themselves while they are on screen, except where the system asks for less motion and
-// except for shows that change abruptly: those wait for their own button.
+// except for shows that change abruptly: those wait for their own button. A sound never plays by itself, and
+// its file is not asked for until its button is pressed. One sound plays at a time; the button that stops a
+// card's preview stops its sound too, and so does the button that stops all previews.
 (function () {
   "use strict";
   var core = window.LightShow;
   var lessMotion = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)").matches : false;
   var auto = !lessMotion, cards = [], switches = [];
+  var REPOSITORY = "https://github.com/xfreebird/light-of-huedot";
+  var LICENCES = {
+    "MIT": ["MIT licence", REPOSITORY + "/blob/main/LICENSE"],
+    "CC0-1.0": ["CC0 1.0", "https://creativecommons.org/publicdomain/zero/1.0/"],
+    "CC-BY-4.0": ["CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"]
+  };
 
   function make(tag, className, text) {
     var element = document.createElement(tag);
@@ -73,7 +84,8 @@
     var show = core.clean({ n: entry.name, s: entry.steps });
     if (!show.name || !core.isToken(entry.token)) { throw new Error("not listed"); }
     var about = core.describe(show), by = line(entry.by, 40), words = line(entry.about, 140);
-    var showPage = (place.getAttribute("data-show-page") || "../show/") + "#" + entry.token;
+    var sound = core.listedSound(entry.sound);
+    var showPage = (place.getAttribute("data-show-page") || "../show/") + "#" + core.pageLink(entry.token, sound);
 
     var item = make("li", "show-card");
     if (typeof entry.id === "string" && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(entry.id)) { item.id = entry.id; }
@@ -110,12 +122,41 @@
       status.hidden = false;
     }
 
+    var listening = null;
+    if (sound) {
+      var row = make("div", "show-sound"), listen = make("button", "sound-button");
+      listen.type = "button";
+      var credit = make("p", "", "Sound" + (sound.by ? " by " + sound.by : "") + " · ");
+      if (LICENCES[sound.licence]) {
+        var licence = make("a", "", LICENCES[sound.licence][0]);
+        licence.href = LICENCES[sound.licence][1];
+        credit.appendChild(licence);
+        credit.appendChild(document.createTextNode(" · "));
+      }
+      if (sound.source) {
+        var source = make("a", "", "source");
+        source.href = sound.source;
+        source.rel = "noopener noreferrer";
+        source.setAttribute("aria-label", "Where the sound of " + show.name + " comes from");
+        credit.appendChild(source);
+        credit.appendChild(document.createTextNode(" · "));
+      }
+      credit.appendChild(document.createTextNode(core.size(sound.size)));
+      row.appendChild(listen);
+      row.appendChild(credit);
+      body.appendChild(row);
+      listening = core.listen(listen, (place.getAttribute("data-sounds") || "sounds/") + sound.file, show.name, function () {
+        say("The sound could not be played here. The show can still be added, with its sound.");
+      });
+    }
+
     var actions = make("div", "show-actions");
     var add = make("a", "button primary small", "Add to the app");
-    add.href = core.appLink(entry.token);
+    add.href = core.appLink(entry.token, sound);
     add.setAttribute("aria-label", "Add to the app: " + show.name);
     add.addEventListener("click", function () {
-      say("The app asks before it adds the show. If nothing opened, the app is not on this device: ",
+      say("The app asks before it adds the show" + (sound ? ", with its sound or without" : "") +
+        ". If nothing opened, the app is not on this device: ",
         "see where to get it", place.getAttribute("data-downloads") || "../downloads/");
     });
     actions.appendChild(add);
@@ -129,7 +170,7 @@
     copier.type = "button";
     copier.setAttribute("aria-label", "Copy link: " + show.name);
     copier.addEventListener("click", function () {
-      copy(core.webLink(entry.token)).then(
+      copy(core.webLink(entry.token, sound)).then(
         function () { say("The link is on the clipboard."); },
         function () { say("The link could not be copied here. Open the show's page and copy its address."); });
     });
@@ -140,7 +181,11 @@
     item.appendChild(body);
 
     var card = { name: show.name, stage: stage, button: button, player: core.mount(stage, show), flashing: about.flashing, onScreen: !watcher, asked: null };
-    button.addEventListener("click", function () { card.asked = !card.player.playing; settle(card); });
+    button.addEventListener("click", function () {
+      card.asked = !card.player.playing;
+      if (!card.asked && listening) { listening.stop(); }
+      settle(card);
+    });
     cards.push(card);
     return { item: item, card: card };
   }
@@ -172,6 +217,7 @@
       button.hidden = false;
       button.addEventListener("click", function () {
         auto = !auto;
+        if (!auto) { core.quiet(); }
         cards.forEach(function (card) { card.asked = null; });
         settleAll();
       });

@@ -2,6 +2,7 @@
   "name": "Dance floor",
   "by": "Light of Huedot",
   "about": "Magenta, cyan, yellow and blue trading places on a beat, two changes a second.",
+  "sound": {"file": "dance-floor.mp3", "by": "Light of Huedot", "licence": "MIT"},
   "steps": [
     {
       "seconds": 0.5,

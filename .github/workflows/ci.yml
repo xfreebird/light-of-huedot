@@ -29,9 +29,13 @@ jobs:
       - run: python3 tools/intro.py check
       # What the bridge is given for a show, and taking a place over: the cases every app's tests read.
       - run: python3 tools/on_the_bridge.py check
-      # A community show must be one the apps take as it stands, and the website must load nothing from elsewhere.
+      # The links every app's tests read, with and without a sound beside the show, are written from tools/show_link.py and must match it.
+      - run: python3 tools/show_link.py check
+      # A community show must be one the apps take as it stands, its sound the file the list says it is, and the website must load nothing from elsewhere.
       - run: python3 tools/community.py check
       - run: python3 tools/site.py check
+      # The sounds the built-in shows come with must be the files sounds/builtin/sounds.json says they are, one for each show but Live Sound.
+      - run: python3 tools/starter_sounds.py check
 
   android:
     name: Android build and tests

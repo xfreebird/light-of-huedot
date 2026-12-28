@@ -2,6 +2,7 @@
   "name": "Deep work",
   "by": "Light of Huedot",
   "about": "Cool daylight that barely moves, to keep a desk awake.",
+  "sound": {"file": "deep-work.mp3", "by": "Light of Huedot", "licence": "MIT"},
   "steps": [
     {
       "seconds": 30,

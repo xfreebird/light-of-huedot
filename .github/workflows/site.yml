@@ -24,6 +24,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      # A community show must be one the apps take as it stands, and the website must load nothing from elsewhere.
+      # A community show must be one the apps take as it stands, its sound the file the list says it is, and the website must load nothing from elsewhere.
       - run: python3 tools/community.py check
       - run: python3 tools/site.py check

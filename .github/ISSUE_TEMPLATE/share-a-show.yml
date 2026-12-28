@@ -10,6 +10,8 @@ body:
         The link holds only the show: its name, and for each step how long it lasts and which colours the lights take. Nothing about you, your bridge or your lights is in it. What you write in this form is public.
 
         A person looks at every show before it is listed. What is looked at is written down in [CONTRIBUTING.md](https://github.com/xfreebird/light-of-huedot/blob/main/CONTRIBUTING.md).
+
+        A show can also come with a sound. A sound does not go through this form: it comes by pull request, as [CONTRIBUTING.md](https://github.com/xfreebird/light-of-huedot/blob/main/CONTRIBUTING.md#a-sound-for-a-show) describes. You can send the show here now and its sound later.
   - type: input
     id: link
     attributes:

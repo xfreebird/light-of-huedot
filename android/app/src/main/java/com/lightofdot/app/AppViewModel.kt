@@ -3,7 +3,9 @@ package com.lightofdot.app
 import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -15,6 +17,7 @@ import androidx.lifecycle.viewModelScope
 import com.lightofdot.app.assistant.ShowShortcuts
 import com.lightofdot.app.core.Appearance
 import com.lightofdot.app.data.SecretStore
+import com.lightofdot.app.data.SoundFiles
 import com.lightofdot.app.data.StartState
 import com.lightofdot.app.data.Storage
 import com.lightofdot.app.hue.BridgeTrust
@@ -30,20 +33,32 @@ import com.lightofdot.app.hue.HueGroup
 import com.lightofdot.app.hue.HueLight
 import com.lightofdot.app.hue.PairedBridge
 import com.lightofdot.app.l10n.L10n
+import com.lightofdot.app.playback.DemoPlaces
 import com.lightofdot.app.playback.LivePlayer
+import com.lightofdot.app.playback.NotificationContent
 import com.lightofdot.app.playback.NowPlaying
+import com.lightofdot.app.playback.PlaceInfo
+import com.lightofdot.app.playback.PlaceSession
 import com.lightofdot.app.playback.PlayOutcome
+import com.lightofdot.app.playback.PlayRequest
+import com.lightofdot.app.playback.PlayingPlaces
+import com.lightofdot.app.playback.PlayingStatus
 import com.lightofdot.app.playback.ShowNotification
 import com.lightofdot.app.playback.ShowRemote
 import com.lightofdot.app.playback.ShowService
+import com.lightofdot.app.playback.ShowSound
+import com.lightofdot.app.playback.ShowSoundInfo
+import com.lightofdot.app.playback.SoundCue
+import com.lightofdot.app.playback.SoundRules
+import com.lightofdot.app.playback.SoundState
+import com.lightofdot.app.playback.SoundStatus
+import com.lightofdot.app.playback.named
 import com.lightofdot.app.playback.showMayRun
 import com.lightofdot.app.shows.CustomShow
-import com.lightofdot.app.shows.HueShowOutput
 import com.lightofdot.app.shows.ShareLink
 import com.lightofdot.app.shows.SharedShow
 import com.lightofdot.app.shows.ShowCatalog
 import com.lightofdot.app.shows.ShowConfig
-import com.lightofdot.app.shows.ShowEngine
 import com.lightofdot.app.shows.ShowTuning
 import com.lightofdot.app.sound.Microphone
 import kotlinx.coroutines.CoroutineScope
@@ -54,7 +69,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.io.IOException
 import java.util.UUID
 
 /** Whether the app still needs a bridge (or demo mode), or is ready to play shows. */
@@ -83,8 +101,9 @@ sealed interface PairState {
  * The app's state and everything that changes it. Screens read the properties and call the functions; all of
  * it runs on the main thread, with network calls suspended onto a background dispatcher further down.
  *
- * It also owns the show that is playing. The notification, the launcher shortcuts and assistants reach that
- * show through [ShowRemote], where this view model attaches itself as the [LivePlayer].
+ * It also owns the shows that are playing, one for each place at most ([PlayingPlaces]), and the sound of the
+ * one that has one ([ShowSound]). The notification, the launcher shortcuts and assistants reach them through
+ * [ShowRemote], where this view model attaches itself as the [LivePlayer].
  */
 class AppViewModel(application: Application) : AndroidViewModel(application), LivePlayer {
 
@@ -93,6 +112,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
     private val secrets = SecretStore(application)
     private val discovery = HueDiscovery(application)
     private val microphone = Microphone(application)
+    private val soundFiles = SoundFiles(application)
 
     var phase by mutableStateOf(Phase.CONNECT)
         private set
@@ -125,11 +145,26 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
     var pairState by mutableStateOf<PairState>(PairState.Idle)
         private set
 
-    var activeShowId by mutableStateOf<String?>(null)
-        private set
-    var activeEngine by mutableStateOf<ShowEngine?>(null)
-        private set
+    /** The places that are playing, each with its show, in the order the shows were started. */
+    val sessions = mutableStateListOf<PlaceSession>()
+
+    /** A show is waiting for the bridge to say how its lights are, before it starts. */
     var starting by mutableStateOf(false)
+        private set
+
+    /** What each show keeps about its sound: the name its file had, and its volume. */
+    val sounds = mutableStateMapOf<String, ShowSoundInfo>()
+
+    /** The shows whose sound cannot be played, because the copy is gone or damaged. They play silently. */
+    var missingSounds by mutableStateOf<Set<String>>(emptySet())
+        private set
+
+    /** How the sound that is heard is doing. */
+    var soundState by mutableStateOf(SoundState())
+        private set
+
+    /** A file that was picked is being copied and tried out. */
+    var addingSound by mutableStateOf(false)
         private set
 
     /** Live Sound was asked to play but may not use the microphone; its screen says so until that changes. */
@@ -144,7 +179,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         private set
 
     /** A show a launcher shortcut or an assistant asked to play. Its screen starts it, as Play would. */
-    var playRequest by mutableStateOf<String?>(null)
+    var playRequest by mutableStateOf<PlayRequest?>(null)
         private set
 
     var restoreOnStop by mutableStateOf(true)
@@ -185,14 +220,39 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
     private var appKey: String? = null
     private var api: HueApi? = null
     private var queue: CommandQueue? = null
-    private var output: HueShowOutput? = null
-
-    /** The target lights as they were before the first show started; put back when the show stops. */
-    private var snapshot: List<HueLight>? = null
     private var failureStreak = 0
 
-    /** Changes whenever a show is stopped, so a start that was still waiting for the bridge gives up. */
-    private var startToken = 0
+    /** The demo place the screens act on while the app is in demo mode. */
+    private var demoPlaceId by mutableStateOf(DemoPlaces.ROOM_ID)
+
+    /**
+     * The shows that are playing and the lights they drive. It tells [onPlayingChanged] whenever the list of
+     * playing places has changed.
+     */
+    private val playingPlaces = PlayingPlaces(
+        scope = viewModelScope,
+        submit = { command -> queue?.submit(command) },
+        drop = { keys -> queue?.drop(keys) },
+        onChange = { onPlayingChanged() },
+    )
+
+    /** The player of the one sound that is heard. Its controls on the lock screen act on the show it belongs to. */
+    private val sound = ShowSound(
+        application,
+        object : ShowSound.Controls {
+            override fun pause() = pauseSoundingShow()
+            override fun carryOn() = carryOnSoundingShow()
+            override fun stopAll() {
+                this@AppViewModel.stopAll()
+            }
+        },
+    )
+
+    /** The sound the player was last told to play. */
+    private var cue: SoundCue? = null
+
+    /** Counts the sounds added to each show, so that a show's new sound is not taken for the one before. */
+    private val soundVersions = HashMap<String, Int>()
     private var scanJob: Job? = null
     private var pairJob: Job? = null
     private var startJob: Job? = null
@@ -208,10 +268,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
     private var lastDrain: Job? = null
     private var drainTurn = 0
 
-    /** When the show that is playing started, on the wall clock. */
-    private var startedAtMs = 0L
-
-    /** The user swiped the notification of the show that is playing away; it stays away until the next show. */
+    /** The user swiped the notification of what is playing away; it stays away until the next show starts. */
     private var notificationDismissed = false
 
     init {
@@ -225,6 +282,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         customShows.addAll(storage.loadCustomShows())
         for (id in ShowCatalog.all.map { it.id } + customShows.map { it.id }) {
             storage.loadTuning(id)?.let { tunings[id] = it }
+            storage.loadSound(id)?.let { sounds[id] = it }
+        }
+        soundFiles.clearLeftovers()
+        refreshMissingSounds()
+        // Posted, not at once: what the player reports must not come back into what the view model is doing.
+        viewModelScope.launch(Dispatchers.Main) {
+            sound.state.collect { state ->
+                soundState = state
+                refreshMissingSounds()
+                if (sessions.isNotEmpty()) settle()
+            }
         }
         val saved = storage.loadBridge()
         when (val start = StartState.from(storage.demo, saved, if (saved != null) secrets.get(APP_KEY) else null)) {
@@ -248,44 +316,73 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         }
     }
 
-    // region Target
+    // region Places
 
-    val selectedGroup: HueGroup?
-        get() = groups.firstOrNull { it.id == selectedGroupId } ?: defaultGroup(groups)
+    /** Where a show can play: the bridge's rooms, zones and home, or the three places of demo mode. */
+    val allPlaces: List<HueGroup>
+        get() = if (demo) DemoPlaces.all else groups
 
-    /** The lights a show would run on, in dot order. */
-    val targetLights: List<HueLight>
+    /**
+     * The current place: the one chosen in the place picker, which is the one the screens act on. Play starts
+     * a show there. Choosing another place never stops anything.
+     */
+    val currentPlace: HueGroup?
         get() {
-            val group = selectedGroup ?: return emptyList()
-            val byId = lights.associateBy { it.id }
-            return group.lightIds.mapNotNull { byId[it] }
+            if (demo) return DemoPlaces.all.let { all -> all.firstOrNull { it.id == demoPlaceId } ?: all.first() }
+            return groups.firstOrNull { it.id == selectedGroupId } ?: defaultGroup(groups)
         }
 
+    /** The lights of a place a show would run on, in dot order. */
+    private fun lightsOf(place: HueGroup): List<HueLight> {
+        val byId = lights.associateBy { it.id }
+        return place.lightIds.mapNotNull { byId[it] }
+    }
+
+    /** How many dots a show has in [place]: its lights, or in demo mode its dots on the screen. */
+    fun countIn(place: HueGroup): Int = if (demo) place.lightIds.size else lightsOf(place).size
+
     val targetCount: Int
-        get() = if (demo) DEMO_DOTS else targetLights.size
+        get() = currentPlace?.let { countIn(it) } ?: 0
 
     /** Whether "all dots at once" can be sent as a single room command. */
     val groupAvailable: Boolean
-        get() = demo || selectedGroup?.groupedLightId != null
+        get() = demo || currentPlace?.groupedLightId != null
 
     val targetLabel: String
         get() {
-            if (demo) return L10n.commonTwoParts(L10n.demoRoom, L10n.countDots(DEMO_DOTS))
-            val group = selectedGroup
+            val place = currentPlace
             return when {
-                group != null -> L10n.commonTwoParts(group.name, lightCount(group.lightIds.size))
+                place != null -> labelOf(place)
                 refreshing -> L10n.homeLoadingLights
                 else -> L10n.homeNoLightsFound
             }
         }
 
-    fun selectGroup(id: String) {
-        if (id == selectedGroupId) return
-        // The dots belong to the old room, so a running (or just starting) show ends there first.
-        if (activeShowId != null || starting) stopShow()
-        selectedGroupId = id
-        storage.selectedGroupId = id
+    /** A place and how many lights it has: "Office · 3 lights", in demo mode "Demo room · 6 dots". */
+    fun labelOf(place: HueGroup): String = L10n.commonTwoParts(
+        place.name,
+        if (demo) L10n.countDots(place.lightIds.size) else lightCount(place.lightIds.size),
+    )
+
+    fun choosePlace(id: String) {
+        if (allPlaces.none { it.id == id }) return
+        if (demo) {
+            demoPlaceId = id
+        } else if (id != selectedGroupId) {
+            selectedGroupId = id
+            storage.selectedGroupId = id
+        }
     }
+
+    /** The show playing in a place, or null. */
+    fun sessionIn(placeId: String?): PlaceSession? = sessions.firstOrNull { it.place.id == placeId }
+
+    /** The show playing in the current place, or null. */
+    val sessionHere: PlaceSession?
+        get() = sessionIn(currentPlace?.id)
+
+    /** Whether the show plays anywhere. */
+    fun isPlaying(showId: String): Boolean = sessions.any { it.config.id == showId }
 
     // endregion
 
@@ -306,15 +403,36 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         return true
     }
 
-    /** Opens the screen of the show [showId] and has it start the show, as if Play had been pressed there. */
-    fun openShowAndPlay(showId: String) {
-        if (openShow(showId)) playRequest = showId
+    /**
+     * Opens the screen of the show that was asked for and has it start the show, as if Play had been pressed
+     * there, in the place the request names or else in the current place.
+     */
+    fun openShowAndPlay(request: PlayRequest) {
+        if (openShow(request.showId)) playRequest = request
     }
 
-    /** The screen of [showId] takes up the request to play it. Returns false when there was none for it. */
+    /**
+     * Whether the request to play can be acted on now. Right after the app has started the lights are still
+     * being fetched: a request waits for them, and one that names a place waits until the places are known.
+     */
+    val playRequestIsReady: Boolean
+        get() = !refreshing || (playRequest?.place == null && targetCount > 0)
+
+    /**
+     * The screen of [showId] takes up the request to play it. Returns false when there was none for it. A
+     * request that names a place makes that place the current one; when the bridge has no such place the
+     * request is refused with a message, and the show plays nowhere else instead.
+     */
     fun takePlayRequest(showId: String): Boolean {
-        if (playRequest != showId) return false
+        val asked = playRequest?.takeIf { it.showId == showId } ?: return false
         playRequest = null
+        val named = asked.place ?: return true
+        val place = placeInfos().named(named)
+        if (place == null) {
+            notice = L10n.intentErrorUnknownPlace
+            return false
+        }
+        choosePlace(place.id)
         return true
     }
 
@@ -437,7 +555,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
     }
 
     fun disconnectBridge() {
-        stopShow()
+        stopAll()
         scanJob?.cancel()
         secrets.remove(APP_KEY)
         storage.clearBridge()
@@ -470,7 +588,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
     }
 
     fun leaveDemo() {
-        stopShow()
+        stopAll()
         demo = false
         storage.demo = false
         clearStack()
@@ -539,6 +657,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
 
     private fun openSession(target: PairedBridge, key: String) {
         queue?.clear()
+        // What was waiting to put lights back went with the old queue.
+        playingPlaces.records.forgetLeaving()
         val client = HueApi(HttpsTransport(target.host, BridgeTrust(target.fingerprint)), key)
         api = client
         failureStreak = 0
@@ -546,7 +666,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
             scope = sendScope,
             send = { command -> client.put(command) },
             onFailure = { command, error -> onCommandFailed(command, error) },
-            onSuccess = { failureStreak = 0 },
+            onSuccess = { command ->
+                failureStreak = 0
+                playingPlaces.commandSent(command)
+            },
         )
     }
 
@@ -575,8 +698,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
 
     fun saveCustomShow(show: CustomShow) {
         val clean = show.sanitized()
-        // The steps may have changed under a running show, so it ends first.
-        if (activeShowId == clean.id) stopShow()
+        // The steps may have changed under a running show, so it ends first, wherever it plays.
+        stopEverywhere(clean.id)
         val index = customShows.indexOfFirst { it.id == clean.id }
         if (index >= 0) customShows[index] = clean else customShows.add(clean)
         storage.saveCustomShows(customShows)
@@ -584,10 +707,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
     }
 
     fun deleteCustomShow(id: String) {
-        if (activeShowId == id) stopShow()
+        stopEverywhere(id)
         if (!customShows.removeAll { it.id == id }) return
         tunings.remove(id)
         storage.removeTuning(id)
+        // Deleting a show deletes its sound.
+        removeSound(id)
         storage.saveCustomShows(customShows)
         storage.recentShowIds = storage.recentShowIds - id
         ShowShortcuts.forget(app, id)
@@ -703,17 +828,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
 
     fun tuningFor(showId: String): ShowTuning = tunings[showId] ?: ShowTuning()
 
+    /** Speed and brightness belong to the show, so a show that plays in two places has the same in both. */
     fun setSpeed(showId: String, speed: Double) {
         val tuning = tuningFor(showId).copy(speed = speed.coerceIn(ShowTuning.MIN_SPEED, ShowTuning.MAX_SPEED))
         tunings[showId] = tuning
-        if (activeShowId == showId) activeEngine?.speed = tuning.speed
+        for (session in sessions) if (session.config.id == showId) session.engine.speed = tuning.speed
     }
 
     fun setBrightness(showId: String, brightness: Double) {
         val tuning = tuningFor(showId)
             .copy(brightness = brightness.coerceIn(ShowTuning.MIN_BRIGHTNESS, ShowTuning.MAX_BRIGHTNESS))
         tunings[showId] = tuning
-        if (activeShowId == showId) activeEngine?.brightness = tuning.brightness
+        for (session in sessions) if (session.config.id == showId) session.engine.brightness = tuning.brightness
     }
 
     /** Remembers the show's tuning for next time; called when a slider is let go. */
@@ -741,7 +867,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
     private fun granted(permission: String): Boolean =
         ContextCompat.checkSelfPermission(app, permission) == PackageManager.PERMISSION_GRANTED
 
-    fun startShow(config: ShowConfig) {
+    /**
+     * Starts a show in [place], which is the current place unless another is given. It takes the place of the
+     * show playing there, and the shows of the places that share a light with it stop first; the shows of
+     * every other place play on (spec/rooms.md).
+     */
+    fun startShow(config: ShowConfig, place: HueGroup? = currentPlace) {
         if (starting) return
         if (config.listens && !microphone.isAllowed) {
             // Without the microphone the show would sit in the dark; its screen says how to allow it.
@@ -749,74 +880,66 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
             return
         }
         val tuning = tuningFor(config.id)
+        val listening = if (config.listens) ({ microphone.reading() }) else null
 
         if (demo) {
-            activeEngine?.stop()
-            val engine = ShowEngine(config, DEMO_DOTS, groupAvailable = true)
-            launchEngine(engine, config, tuning)
+            val dots = place ?: return
+            aboutToStart(config)
+            // Nothing to wait for in demo mode, so this has started the show by the time it returns.
+            startJob = viewModelScope.launch {
+                val request = PlayingPlaces.Start(dots, config, tuning, lights = null, restore = false, soundSource = listening)
+                playingPlaces.start(request)?.let { rememberPlayed(config) }
+            }
             return
         }
 
         val client = api ?: return
-        val group = selectedGroup
-        val targets = targetLights
-        if (group == null || targets.isEmpty()) {
+        val targets = place?.let { lightsOf(it) }.orEmpty()
+        if (place == null || targets.isEmpty()) {
             errorMessage = L10n.errorNoPlayableLights
             return
         }
 
         starting = true
-        val token = ++startToken
+        aboutToStart(config)
         startJob = viewModelScope.launch {
             try {
-                // Switching shows keeps the original snapshot, so stopping still returns to how things were.
-                activeEngine?.stop()
-                activeEngine = null
-                activeShowId = null
-                queue?.clear()
-                if (snapshot == null) {
-                    val fresh = client.fetchLights()
-                    // Stopped, moved to another room or disconnected while the bridge was answering.
-                    if (token != startToken) return@launch
-                    val wanted = targets.map { it.id }.toSet()
-                    lights = fresh
-                    snapshot = fresh.filter { it.id in wanted }
-                }
                 failureStreak = 0
-                val lightsOut = HueShowOutput(targets, group.groupedLightId) { command -> queue?.submit(command) }
-                output = lightsOut
-                val engine = ShowEngine(
+                val request = PlayingPlaces.Start(
+                    place = place,
                     config = config,
-                    count = targets.size,
-                    groupAvailable = group.groupedLightId != null,
-                    output = { frame -> lightsOut.apply(frame) },
+                    tuning = tuning,
+                    lights = targets,
+                    restore = restoreOnStop,
+                    // How the lights are before the first show touches them, to put them back afterwards.
+                    fetch = {
+                        val fresh = client.fetchLights()
+                        if (api === client) lights = fresh
+                        fresh
+                    },
+                    soundSource = listening,
                 )
-                errorMessage = null
-                launchEngine(engine, config, tuning)
+                if (playingPlaces.start(request) != null) {
+                    errorMessage = null
+                    rememberPlayed(config)
+                }
             } catch (e: HueException) {
-                if (token == startToken) report(e)
+                report(e)
             } finally {
                 starting = false
-                // The show this one was to replace is gone even when this one could not start.
-                if (activeEngine == null) settle()
             }
         }
     }
 
-    private fun launchEngine(engine: ShowEngine, config: ShowConfig, tuning: ShowTuning) {
-        engine.speed = tuning.speed
-        engine.brightness = tuning.brightness
-        if (config.listens) engine.soundSource = { microphone.reading() }
-        activeEngine = engine
-        activeShowId = config.id
-        startedAtMs = System.currentTimeMillis()
+    /** What a new show does to the rest, before it is there: the notification is back, and so is its sound. */
+    private fun aboutToStart(config: ShowConfig) {
         notificationDismissed = false
         microphoneBlocked = false
-        settle()
-        // Settling ends the show again when it listens and the microphone could not be opened.
-        if (activeEngine !== engine) return
-        engine.start(viewModelScope)
-        rememberPlayed(config)
+        if (sounds[config.id] != null) {
+            sound.forgive(config.id)
+            sound.wake()
+            refreshMissingSounds()
+        }
     }
 
     /** Keeps the shortcuts under the app's icon on the shows played most recently. */
@@ -826,23 +949,34 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         ShowShortcuts.played(app, recent.mapNotNull { showFor(it) })
     }
 
-    /** Ends the running show and, when asked, puts the lights back the way they were. */
-    fun stopShow(restore: Boolean = restoreOnStop) {
-        startToken += 1
-        activeEngine?.stop()
-        activeEngine = null
-        activeShowId = null
-        settle()
-        if (demo) return
-        val sender = queue
-        sender?.clear()
-        val before = snapshot
-        snapshot = null
-        output = null
-        if (restore && before != null && sender != null) {
-            for (light in before) sender.submit(HueShowOutput.restoreCommand(light))
-        }
-        if (sender != null) holdUntilSent(sender)
+    /**
+     * Ends the show of one place, the current place unless another is named, and, when asked, puts its lights
+     * back the way they were. The shows of the other places play on. Returns false when none played there.
+     */
+    fun stopShow(placeId: String? = currentPlace?.id, restore: Boolean = restoreOnStop): Boolean {
+        if (placeId == null || !playingPlaces.stop(placeId, restore)) return false
+        holdUntilSent()
+        return true
+    }
+
+    /** Ends every show: "Stop all". Returns how many there were. */
+    fun stopAll(restore: Boolean = restoreOnStop): Int {
+        val stopped = playingPlaces.stopAll(restore)
+        if (stopped > 0) holdUntilSent()
+        return stopped
+    }
+
+    private fun stopEverywhere(showId: String) {
+        for (session in playingPlaces.sessions) if (session.config.id == showId) stopShow(session.place.id)
+    }
+
+    /**
+     * Lets a show carry on that the person paused from the controls of its sound, which is the one way to
+     * pause one. Its sound goes on from where it was.
+     */
+    fun carryOn(placeId: String) {
+        if (cue?.placeId == placeId) sound.wake()
+        playingPlaces.pauseByUser(placeId, paused = false)
     }
 
     /**
@@ -850,7 +984,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
      * a show stopped from its notification could leave the lights as they were at that moment, because the
      * system may put an app that has nothing left to show to sleep at once.
      */
-    private fun holdUntilSent(sender: CommandQueue) {
+    private fun holdUntilSent() {
+        val sender = queue ?: return
         val turn = ++drainTurn
         ShowRemote.sending.value = true
         lastDrain = sendScope.launch {
@@ -861,31 +996,47 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         }
     }
 
+    /** The list of playing places changed: the screens hear of it, and everything that hangs on it settles. */
+    private fun onPlayingChanged() {
+        val now = playingPlaces.sessions
+        sessions.clear()
+        sessions.addAll(now)
+        settle()
+    }
+
     /**
-     * Brings everything that hangs on whether the show may run into line with how things are now: the engine
-     * runs or waits, the microphone is open or closed, and the notification is up, and says the right thing,
-     * or is gone. It is called whenever one of the things it looks at has changed.
+     * Brings everything that hangs on whether the shows may run into line with how things are now: each
+     * engine runs or waits, the microphone is open or closed, the one sound that is heard is the right one,
+     * and the notification is up, and says the right thing, or is gone. It is called whenever one of the
+     * things it looks at has changed.
      */
     private fun settle() {
         canNotify = ShowNotification.canShow(app)
-        val engine = activeEngine
-        if (engine == null) {
+        val all = playingPlaces.sessions
+        if (all.isEmpty()) {
             microphone.stop()
+            follow(null, null)
             ShowRemote.nowPlaying.value = null
             return
         }
-        val config = engine.config
         val notify = canNotify && !notificationDismissed
-        val mayRun = showMayRun(
-            onScreen = !inBackground,
-            notificationShowing = notify && ShowRemote.keptAlive.value,
-            listens = config.listens,
-        )
-        if (mayRun) engine.resume() else engine.pause()
+        for (session in all) {
+            val mayRun = !session.pausedByUser && showMayRun(
+                onScreen = !inBackground,
+                notificationShowing = notify && ShowRemote.keptAlive.value,
+                listens = session.config.listens,
+            )
+            if (mayRun) session.engine.resume() else session.engine.pause()
+        }
+        // A show that waits sends nothing, so the others have the bridge to themselves meanwhile.
+        playingPlaces.shareTheBudget()
 
-        if (config.listens && !inBackground) {
+        // Every show that listens follows the same microphone.
+        val listening = all.filter { it.config.listens }
+        if (listening.isNotEmpty() && !inBackground) {
             if (!microphone.start()) {
-                stopShow()
+                // Each stop settles again, so there is nothing left to do here afterwards.
+                for (session in listening) stopShow(session.place.id)
                 errorMessage = L10n.showMicrophoneUnavailable
                 return
             }
@@ -893,36 +1044,175 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
             microphone.stop()
         }
 
-        ShowRemote.nowPlaying.value = if (notify) describe(engine) else null
+        val heard = soundCue(all)
+        val status = PlayingStatus(
+            places = all.map { describe(it) },
+            sound = heard?.let { SoundStatus(placeId = it.placeId, sounding = it.playing && sound.free) },
+        )
+        follow(heard, status)
+        ShowRemote.nowPlaying.value = if (notify) status else null
         if (notify && !ShowRemote.keptAlive.value && !inBackground) ShowService.start(app)
     }
 
-    private fun describe(engine: ShowEngine) = NowPlaying(
-        showId = engine.config.id,
-        showName = engine.config.name,
-        roomName = if (demo) null else selectedGroup?.name,
-        lightCount = engine.count,
-        paused = engine.isPaused,
-        startedAtMs = startedAtMs,
+    private fun describe(session: PlaceSession) = NowPlaying(
+        showId = session.config.id,
+        showName = session.config.name,
+        placeId = session.place.id,
+        placeName = session.place.name,
+        demo = demo,
+        lightCount = session.engine.count,
+        paused = session.engine.isPaused,
+        listens = session.config.listens,
+        startedAtMs = session.startedAtMs,
     )
 
     private fun onCommandFailed(command: HueCommand, error: Throwable) {
-        output?.forget(command)
+        playingPlaces.commandFailed(command)
         if (error is HueException.Unauthorized || error is HueException.CertificateChanged) {
-            if (activeShowId != null) stopShow(restore = false)
+            stopAll(restore = false)
             report(error)
             return
         }
         failureStreak += 1
         if (failureStreak >= MAX_FAILURES) {
             failureStreak = 0
-            if (activeShowId != null) {
-                stopShow(restore = false)
-                errorMessage = L10n.errorBridgeLost
-            } else {
-                errorMessage = L10n.hueErrorUnreachable
+            // The bridge cannot be reached: every show stops.
+            errorMessage = if (stopAll(restore = false) > 0) L10n.errorBridgeLost else L10n.hueErrorUnreachable
+        }
+    }
+
+    // endregion
+
+    // region The sound of a show
+
+    /**
+     * The one sound to be heard (spec/show-sound.md): that of the show started last among those that have
+     * one. It waits while its show waits. A show whose copy is gone or cannot be played counts as having none.
+     */
+    private fun soundCue(all: List<PlaceSession>): SoundCue? {
+        val broken = sound.state.value.failed
+        val owner = SoundRules.owner(all) { session ->
+            val id = session.config.id
+            sounds[id] != null && id !in broken && soundFiles.has(id)
+        } ?: return null
+        val id = owner.config.id
+        val info = sounds[id] ?: return null
+        return SoundCue(
+            key = "${owner.order}/${soundVersions[id] ?: 0}",
+            showId = id,
+            placeId = owner.place.id,
+            path = soundFiles.fileFor(id).path,
+            volume = info.volume,
+            playing = !owner.engine.isPaused,
+        )
+    }
+
+    /** Tells the player which sound is to be heard, and what its controls say about it. */
+    private fun follow(heard: SoundCue?, status: PlayingStatus?) {
+        cue = heard
+        val words = status?.takeIf { heard != null }?.let { NotificationContent.of(it) }
+        sound.follow(heard, words?.let { ShowSound.About(it.title, it.text, it.stopLabel) })
+    }
+
+    /** A show's sound is missing when it has one and the copy is gone, or could not be played. */
+    private fun refreshMissingSounds() {
+        val broken = sound.state.value.failed
+        val missing = sounds.keys.filter { it in broken || !soundFiles.has(it) }.toSet()
+        if (missing != missingSounds) missingSounds = missing
+    }
+
+    /** Changes how loud a show's sound is, at once if it is the one that is heard. */
+    fun setSoundVolume(showId: String, volume: Double) {
+        val info = sounds[showId] ?: return
+        sounds[showId] = info.copy(volume = volume.coerceIn(ShowSoundInfo.MIN_VOLUME, ShowSoundInfo.MAX_VOLUME))
+        if (cue?.showId == showId) settle()
+    }
+
+    /** Remembers the volume for next time; called when the slider is let go. */
+    fun saveSoundVolume(showId: String) {
+        sounds[showId]?.let { storage.saveSound(showId, it) }
+    }
+
+    /**
+     * Gives the show [showId] the audio file the person picked. The file is copied into the app's own
+     * storage, so the original can be moved or deleted, and tried out. One the device cannot play, or one
+     * larger than 100 MB, is refused with a message and nothing changes.
+     */
+    fun addSound(showId: String, picked: Uri) {
+        val show = showFor(showId) ?: return
+        // A show that listens has no sound of its own: it would hear itself.
+        if (addingSound || show.listens) return
+        addingSound = true
+        viewModelScope.launch {
+            var copy: File? = null
+            try {
+                val name = withContext(Dispatchers.IO) { nameOf(picked) }
+                copy = withContext(Dispatchers.IO) { copyOf(showId, picked) }
+                val incoming = copy
+                when {
+                    incoming == null -> notice = L10n.showSoundTooLarge
+                    !ShowSound.canPlay(app, incoming) || !soundFiles.keep(showId, incoming) -> {
+                        incoming.delete()
+                        notice = L10n.showSoundUnplayable
+                    }
+                    else -> {
+                        val info = ShowSoundInfo(name, sounds[showId]?.volume ?: ShowSoundInfo.DEFAULT_VOLUME)
+                        sounds[showId] = info
+                        storage.saveSound(showId, info)
+                        soundVersions[showId] = (soundVersions[showId] ?: 0) + 1
+                        sound.forgive(showId)
+                        refreshMissingSounds()
+                        // If the show is playing, its new sound takes over from the one before.
+                        if (sessions.isNotEmpty()) settle()
+                    }
+                }
+            } catch (e: IOException) {
+                copy?.delete()
+                notice = L10n.showSoundUnplayable
+            } catch (e: SecurityException) {
+                // The file's owner no longer lets the app read it.
+                copy?.delete()
+                notice = L10n.showSoundUnplayable
+            } finally {
+                addingSound = false
             }
         }
+    }
+
+    /** The name the picked file has, for showing; it is never used to find the file again. */
+    private fun nameOf(picked: Uri): String {
+        var name: String? = null
+        app.contentResolver.query(picked, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { row ->
+            val column = row.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (column >= 0 && row.moveToFirst() && !row.isNull(column)) name = row.getString(column)
+        }
+        return name?.trim()?.take(MAX_SOUND_NAME)?.takeIf { it.isNotEmpty() } ?: L10n.showSoundTitle
+    }
+
+    /** The app's own copy of the picked file, or null when the file is larger than a sound may be. */
+    private fun copyOf(showId: String, picked: Uri): File? {
+        val stream = app.contentResolver.openInputStream(picked) ?: throw IOException("The picked file cannot be opened")
+        return stream.use { soundFiles.copyIn(showId, it) }
+    }
+
+    /** Takes the sound away from a show and deletes the copy. */
+    fun removeSound(showId: String) {
+        val had = sounds.remove(showId) != null
+        storage.removeSound(showId)
+        soundFiles.delete(showId)
+        if (!had) return
+        sound.forgive(showId)
+        refreshMissingSounds()
+        if (sessions.isNotEmpty()) settle()
+    }
+
+    /** Whether the sound that is heard, or would be if nothing had taken it over, is this show's. */
+    fun soundIsOf(showId: String): Boolean = soundState.showId == showId
+
+    /** Another app took the device's sound; the person asks for the show's sound again. */
+    fun playSoundAgain() {
+        sound.wake()
+        if (sessions.isNotEmpty()) settle()
     }
 
     // endregion
@@ -963,13 +1253,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
     }
 
     /**
-     * The app's last screen is gone, for example because the app was swiped away: the show ends as Stop would
-     * end it. [viewModelScope] is already cancelled here; the commands that put the lights back go out on
-     * [sendScope], which is closed once they have.
+     * The app's last screen is gone, for example because the app was swiped away: every show ends as Stop
+     * would end it. [viewModelScope] is already cancelled here; the commands that put the lights back go out
+     * on [sendScope], which is closed once they have.
      */
     override fun onCleared() {
-        stopShow()
+        stopAll()
         ShowRemote.detach(this)
+        sound.close()
         val draining = lastDrain
         sendScope.launch {
             draining?.join()
@@ -984,7 +1275,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
 
     override val shows: List<ShowConfig> get() = allShows
 
-    override val nowPlaying: NowPlaying? get() = activeEngine?.let { describe(it) }
+    override val places: List<PlaceInfo> get() = placeInfos()
+
+    override val playing: List<NowPlaying> get() = playingPlaces.sessions.map { describe(it) }
+
+    private fun placeInfos(): List<PlaceInfo> {
+        val current = currentPlace?.id
+        return allPlaces.map { PlaceInfo(it.id, it.name, it.kind, lightCount = countIn(it), current = it.id == current) }
+    }
 
     override fun brightnessOf(showId: String): Double = tuningFor(showId).brightness
 
@@ -994,14 +1292,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
     }
 
     /**
-     * Starts a show for an assistant. That is possible while the app is on screen, or while another show is
-     * already playing behind other apps and this one can take its place. In every other case nothing is
-     * started and the answer says so: the system does not let an app begin work of this kind from the
-     * background, and a show nobody can see or stop must not start.
+     * Starts a show for an assistant, in the place it names or else in the current place. That is possible
+     * while the app is on screen, or while another show is already playing behind other apps. In every other
+     * case nothing is started and the answer says so: the system does not let an app begin work of this kind
+     * from the background, and a show nobody can see or stop must not start. A place that is named and that
+     * the bridge does not have is refused; the show is not started anywhere else.
      */
-    override suspend fun play(showId: String): PlayOutcome {
+    override suspend fun play(showId: String, place: String?): PlayOutcome {
         val config = showFor(showId) ?: return PlayOutcome.Failed(null)
         if (phase != Phase.READY) return PlayOutcome.NotSetUp
+        if (place != null && !refreshing && placeInfos().named(place) == null) return PlayOutcome.NoSuchPlace
         val runsBehind = !config.listens && ShowRemote.keptAlive.value && !notificationDismissed &&
             ShowNotification.canShow(app)
         if (inBackground && !runsBehind) return PlayOutcome.NeedsAppOnScreen
@@ -1011,19 +1311,26 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         withTimeoutOrNull(MAX_REFRESH_WAIT_MS) {
             while (refreshing) delay(DRAIN_POLL_MS)
         }
-        startShow(config)
+        val target = if (place == null) {
+            currentPlace
+        } else {
+            val named = placeInfos().named(place) ?: return PlayOutcome.NoSuchPlace
+            allPlaces.firstOrNull { it.id == named.id }
+        }
+        startShow(config, target)
         startJob?.join()
-        return if (activeShowId == config.id) {
+        return if (target != null && sessionIn(target.id)?.config?.id == config.id) {
             PlayOutcome.Started
         } else {
             PlayOutcome.Failed(errorMessage)
         }
     }
 
-    override fun stop(): Boolean {
-        if (activeShowId == null && !starting) return false
-        stopShow()
-        return true
+    /** Stops the show of the place that is named, or every show when none is: "Stop" without a place stops all. */
+    override fun stop(place: String?): Int? {
+        if (place == null) return stopAll()
+        val named = placeInfos().named(place) ?: return null
+        return if (stopShow(named.id)) 1 else 0
     }
 
     override fun onNotificationDismissed() {
@@ -1033,6 +1340,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
 
     override fun onKeepAliveChanged() {
         settle()
+    }
+
+    /** Pause, on the controls of the sound: the show it belongs to waits, and the sound with it. */
+    override fun pauseSoundingShow() {
+        val placeId = cue?.placeId ?: return
+        playingPlaces.pauseByUser(placeId, paused = true)
+    }
+
+    /** Play, on those controls: the show carries on, and the sound is asked for again if something took it. */
+    override fun carryOnSoundingShow() {
+        val placeId = cue?.placeId ?: return
+        sound.wake()
+        if (!playingPlaces.pauseByUser(placeId, paused = false)) settle()
     }
 
     // endregion
@@ -1061,6 +1381,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
 
         /** How long an assistant's request to play waits for the lights to be fetched. */
         private const val MAX_REFRESH_WAIT_MS = 10_000L
+
+        /** The longest name of a sound's file that is kept for showing. */
+        private const val MAX_SOUND_NAME = 120
 
         fun lightCount(count: Int): String = L10n.countLights(count)
     }

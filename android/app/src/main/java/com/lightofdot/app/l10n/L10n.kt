@@ -373,8 +373,6 @@ object L10n {
     val notificationChannelDescription: String get() = text(R.string.notification_channel_description, "Says which light show is playing and lets you stop it.")
     /** Playing in {place} · {lights} */
     fun notificationPlayingInRoom(place: String, lights: String): String = text(R.string.notification_playing_in_room, "Playing in %1\$s · %2\$s", place, lights)
-    /** Playing in demo */
-    val notificationPlayingInDemo: String get() = text(R.string.notification_playing_in_demo, "Playing in demo")
     /** Paused. It listens only while the app is on screen. */
     val notificationPausedListening: String get() = text(R.string.notification_paused_listening, "Paused. It listens only while the app is on screen.")
     /** Stop the show */

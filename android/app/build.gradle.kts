@@ -73,6 +73,9 @@ dependencies {
     implementation(libs.androidx.appfunctions)
     ksp(libs.androidx.appfunctions.compiler)
 
+    // The player for a show's sound. The media session and the notification around it are the platform's own.
+    implementation(libs.androidx.media3.exoplayer)
+
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)

@@ -380,7 +380,6 @@
     "notification.channel_name": {"en": "Show playing", "note": "The notification that stays up while a show plays. Its title is the name of the show.", "only": "android"},
     "notification.channel_description": {"en": "Says which light show is playing and lets you stop it.", "only": "android"},
     "notification.playing_in_room": {"en": "Playing in {place} · {lights}", "note": "{lights} is a count, such as “3 lights”.", "only": "android"},
-    "notification.playing_in_demo": {"en": "Playing in demo", "only": "android"},
     "notification.paused_listening": {"en": "Paused. It listens only while the app is on screen.", "only": "android"},
 
     "shortcut.stop_short_label": {"en": "Stop the show", "only": "android"},

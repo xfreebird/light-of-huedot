@@ -10,6 +10,9 @@ lifecycle = "2.9.4"
 # AppFunctions is how on-device assistants call into the app; its compiler runs as a KSP processor.
 appFunctions = "1.0.0"
 ksp = "2.3.16"
+# Plays the sound a show can have (spec/show-sound.md): it loops a file without a gap, which the platform's
+# own player does not do for MP3 and AAC.
+media3 = "1.11.2"
 # Real org.json for JVM unit tests; on a device the platform's own copy is used.
 orgJson = "20240303"
 
@@ -20,6 +23,7 @@ androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-ru
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-appfunctions = { module = "androidx.appfunctions:appfunctions", version.ref = "appFunctions" }
 androidx-appfunctions-compiler = { module = "androidx.appfunctions:appfunctions-compiler", version.ref = "appFunctions" }
+androidx-media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 

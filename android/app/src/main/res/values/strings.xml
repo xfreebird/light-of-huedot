@@ -240,7 +240,6 @@
     <string name="notification_channel_description">Says which light show is playing and lets you stop it.</string>
     <!-- {lights} is a count, such as “3 lights”. -->
     <string name="notification_playing_in_room">Playing in %1$s · %2$s</string>
-    <string name="notification_playing_in_demo">Playing in demo</string>
     <string name="notification_paused_listening">Paused. It listens only while the app is on screen.</string>
     <string name="shortcut_stop_short_label">Stop the show</string>
     <string name="shortcut_stop_long_label">Stop the show that is playing</string>

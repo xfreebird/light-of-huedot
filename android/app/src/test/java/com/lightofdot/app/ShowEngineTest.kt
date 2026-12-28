@@ -8,6 +8,7 @@ import com.lightofdot.app.shows.RenderedFrame
 import com.lightofdot.app.shows.ShowCatalog
 import com.lightofdot.app.shows.ShowEngine
 import com.lightofdot.app.shows.ShowFrame
+import com.lightofdot.app.shows.ShowLoad
 import com.lightofdot.app.shows.StepColor
 import com.lightofdot.app.shows.TimelineStep
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -67,6 +68,60 @@ class ShowEngineTest {
         // A single light is addressed directly even when its room has a group.
         assertEquals(900.0, ShowEngine.timing(frame, count = 1, groupAvailable = true, speed = 1.0).realHoldMs, 1e-9)
         assertEquals(900.0, ShowEngine.timing(frame, count = 4, groupAvailable = false, speed = 1.0).realHoldMs, 1e-9)
+    }
+
+    @Test
+    fun withSeveralPlacesAFrameIsPacedByAllTheLightsThatAreDriven() {
+        val frame = ShowFrame(dots = dots(3), holdMs = 110.0, minHoldMs = 90.0)
+        fun hold(load: ShowLoad?) = ShowEngine.timing(frame, count = 5, groupAvailable = true, speed = 1.0, load = load).realHoldMs
+
+        // Alone, the bridge reaches these three lights in three turns of 125 ms.
+        assertEquals(375.0, hold(null), 1e-9)
+        assertEquals(375.0, hold(ShowLoad(lights = 5, groups = 1)), 1e-9)
+        // With as many lights again in another place each one is reached half as often.
+        assertEquals(750.0, hold(ShowLoad(lights = 10, groups = 2)), 1e-9)
+        assertEquals(1_125.0, hold(ShowLoad(lights = 15, groups = 3)), 1e-9)
+        // And the fades are as much longer as the frame is.
+        val twice = ShowEngine.timing(frame, count = 5, groupAvailable = true, speed = 1.0, load = ShowLoad(10, 2))
+        assertEquals(750.0 / 110.0, twice.stretch, 1e-9)
+    }
+
+    @Test
+    fun speedCannotPushAFrameBelowWhatAllThePlacesTogetherAllow() {
+        val frame = ShowFrame(dots = dots(2), holdMs = 400.0)
+        val timing = ShowEngine.timing(frame, count = 4, groupAvailable = true, speed = 2.0, load = ShowLoad(lights = 12, groups = 3))
+        // Two lights, each a third as often: 2 x 375 ms, whatever the speed asks for.
+        assertEquals(750.0, timing.realHoldMs, 1e-9)
+    }
+
+    @Test
+    fun aRoomWideFrameWaitsItsTurnAmongThePlacesThatSendRoomCommands() {
+        val frame = ShowFrame(all = command, holdMs = 900.0)
+        fun hold(count: Int, group: Boolean, load: ShowLoad) =
+            ShowEngine.timing(frame, count = count, groupAvailable = group, speed = 1.0, load = load).realHoldMs
+
+        // One room command a second for the whole bridge, shared by three places.
+        assertEquals(3_000.0, hold(count = 5, group = true, load = ShowLoad(lights = 15, groups = 3)), 1e-9)
+        // A place without a room command sends to each light, and those take turns with every other light.
+        assertEquals(4 * 250.0, hold(count = 4, group = false, load = ShowLoad(lights = 8, groups = 1)), 1e-9)
+        // A load that knows of fewer lights than the show has is a show on its own.
+        assertEquals(1_000.0, hold(count = 5, group = true, load = ShowLoad(lights = 0, groups = 0)), 1e-9)
+        assertEquals(900.0, hold(count = 4, group = false, load = ShowLoad(lights = 2, groups = 0)), 1e-9)
+    }
+
+    @Test
+    fun anEngineUsesTheLoadItWasToldAbout() {
+        val show = ShowCatalog.all.first { !it.listens }
+        fun totalHold(load: ShowLoad?): Double {
+            val engine = ShowEngine(show, count = 4, groupAvailable = false, random = kotlin.random.Random(7))
+            engine.load = load
+            return (1..40).sumOf { engine.advance().also { _ -> engine.commit() } }
+        }
+
+        val alone = totalHold(null)
+        val shared = totalHold(ShowLoad(lights = 40, groups = 0))
+
+        assertTrue("ten times the lights did not slow the show ($alone ms, then $shared ms)", shared > alone)
     }
 
     @Test

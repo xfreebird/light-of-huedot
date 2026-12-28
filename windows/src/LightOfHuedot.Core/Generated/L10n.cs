@@ -68,6 +68,10 @@ public static partial class L10n
     public static string PlaceRoom => Text("place.room");
     /// <summary>Zone</summary>
     public static string PlaceZone => Text("place.zone");
+    /// <summary>{place} ({bridge})</summary>
+    public static string PlaceOnBridge(string place, string bridge) => Text("place.on_bridge", place, bridge);
+    /// <summary>{bridge}: {message}</summary>
+    public static string BridgeNamedMessage(string bridge, string message) => Text("bridge.named_message", bridge, message);
     /// <summary>The button on the Hue Bridge has not been pressed yet.</summary>
     public static string HueErrorButtonNotPressed => Text("hue.error.button_not_pressed");
     /// <summary>The Hue Bridge no longer accepts this app. Pair with it again.</summary>
@@ -92,6 +96,14 @@ public static partial class L10n
     public static string ErrorNoPlayableLights => Text("error.no_playable_lights");
     /// <summary>Demo room</summary>
     public static string DemoRoom => Text("demo.room");
+    /// <summary>Demo kitchen</summary>
+    public static string DemoKitchen => Text("demo.kitchen");
+    /// <summary>Demo bedroom</summary>
+    public static string DemoBedroom => Text("demo.bedroom");
+    /// <summary>Demo bridge 1</summary>
+    public static string DemoBridgeFirst => Text("demo.bridge_first");
+    /// <summary>Demo bridge 2</summary>
+    public static string DemoBridgeSecond => Text("demo.bridge_second");
     /// <summary>Light shows for your Philips Hue lights. Start by connecting to your Hue Bridge.</summary>
     public static string ConnectIntro => Text("connect.intro");
     /// <summary>Looking for your Hue Bridge…</summary>
@@ -494,6 +506,8 @@ public static partial class L10n
             ["place.whole_home"] = "Whole home",
             ["place.room"] = "Room",
             ["place.zone"] = "Zone",
+            ["place.on_bridge"] = "{0} ({1})",
+            ["bridge.named_message"] = "{0}: {1}",
             ["hue.error.button_not_pressed"] = "The button on the Hue Bridge has not been pressed yet.",
             ["hue.error.not_accepted"] = "The Hue Bridge no longer accepts this app. Pair with it again.",
             ["hue.error.busy"] = "The Hue Bridge is busy. Try again in a moment.",
@@ -506,6 +520,10 @@ public static partial class L10n
             ["error.bridge_lost"] = "The Hue Bridge stopped answering, so the show was stopped.",
             ["error.no_playable_lights"] = "There are no lights here that can play a show.",
             ["demo.room"] = "Demo room",
+            ["demo.kitchen"] = "Demo kitchen",
+            ["demo.bedroom"] = "Demo bedroom",
+            ["demo.bridge_first"] = "Demo bridge 1",
+            ["demo.bridge_second"] = "Demo bridge 2",
             ["connect.intro"] = "Light shows for your Philips Hue lights. Start by connecting to your Hue Bridge.",
             ["connect.searching"] = "Looking for your Hue Bridge…",
             ["connect.found_title"] = "Choose your Hue Bridge",

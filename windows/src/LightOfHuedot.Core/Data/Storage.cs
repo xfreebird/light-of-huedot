@@ -124,18 +124,30 @@ public sealed class JsonFileSettings : ISettingsStore
 }
 
 /// <summary>
-/// Everything the app remembers that is not secret: which bridge it is paired with, where shows run, how each
-/// show is tuned, the shows the user made, and the settings. The bridge key itself lives in an
+/// Everything the app remembers that is not secret: which bridges it is paired with, where shows run, how each
+/// show is tuned, the shows the user made, and the settings. The key of each bridge lives in an
 /// <see cref="ISecretStore"/>. The names are the ones the Android app uses.
 /// </summary>
 public sealed class Storage(ISettingsStore store)
 {
     private const string CustomShowsKey = "customShows";
-    private const string BridgeId = "bridge.id";
-    private const string BridgeHost = "bridge.host";
-    private const string BridgeName = "bridge.name";
-    private const string BridgeFingerprint = "bridge.fingerprint";
-    private const string SelectedGroup = "target.group";
+    private const string BridgesKey = "bridges";
+    private const string FormerBridgeKey = "bridges.former";
+    private const string CurrentPlaceKey = "target.place";
+    private const string IdSeparator = ",";
+    private const string HostPart = "host";
+    private const string NamePart = "name";
+    private const string FingerprintPart = "fingerprint";
+
+    // The names the one bridge of earlier versions was kept under.
+    private const string OneId = "bridge.id";
+    private const string OneHost = "bridge.host";
+    private const string OneName = "bridge.name";
+    private const string OneFingerprint = "bridge.fingerprint";
+    private const string OnePlace = "target.group";
+
+    /// <summary>What is kept about one bridge of the list: <c>bridges.&lt;id&gt;.host</c> and so on.</summary>
+    private static string BridgeValue(string bridgeId, string what) => $"{BridgesKey}.{bridgeId}.{what}";
     private const string DemoKey = "demo";
     private const string RestoreOnStopKey = "settings.restoreOnStop";
     private const string KeepAwakeKey = "settings.keepAwake";
@@ -143,24 +155,81 @@ public sealed class Storage(ISettingsStore store)
     private const string SpeedPrefix = "tuning.speed.";
     private const string BrightnessPrefix = "tuning.brightness.";
 
-    public PairedBridge? LoadBridge()
+    /// <summary>The bridges this device is paired with, in the order they were paired (spec/bridges.md, section 1).</summary>
+    public IReadOnlyList<PairedBridge> LoadBridges()
     {
-        if (store.Get(BridgeId) is not { } id) return null;
-        if (store.Get(BridgeHost) is not { } host) return null;
-        if (store.Get(BridgeFingerprint) is not { } fingerprint) return null;
-        return new PairedBridge(id, host, store.Get(BridgeName) ?? L10n.HueBridge, fingerprint);
+        ListTheOneBridge();
+        var bridges = new List<PairedBridge>();
+        foreach (var id in BridgeIds())
+        {
+            if (store.Get(BridgeValue(id, HostPart)) is not { } host) continue;
+            if (store.Get(BridgeValue(id, FingerprintPart)) is not { } fingerprint) continue;
+            bridges.Add(new PairedBridge(id, host, store.Get(BridgeValue(id, NamePart)) ?? L10n.HueBridge, fingerprint));
+        }
+        return bridges;
     }
 
-    public void SaveBridge(PairedBridge bridge) => Write(
-        (BridgeId, bridge.Id), (BridgeHost, bridge.Host), (BridgeName, bridge.Name), (BridgeFingerprint, bridge.Fingerprint));
-
-    public void ClearBridge() => Write(
-        (BridgeId, null), (BridgeHost, null), (BridgeName, null), (BridgeFingerprint, null), (SelectedGroup, null));
-
-    public string? SelectedGroupId
+    /// <summary>Keeps the bridges as they are now, in this order, and forgets what was kept about any other.</summary>
+    public void SaveBridges(IReadOnlyList<PairedBridge> bridges)
     {
-        get => store.Get(SelectedGroup);
-        set => Write((SelectedGroup, value));
+        var changes = new List<(string Name, string? Value)>();
+        var kept = bridges.Select(bridge => bridge.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var gone in BridgeIds().Where(id => !kept.Contains(id)))
+        {
+            changes.Add((BridgeValue(gone, HostPart), null));
+            changes.Add((BridgeValue(gone, NamePart), null));
+            changes.Add((BridgeValue(gone, FingerprintPart), null));
+        }
+        foreach (var bridge in bridges)
+        {
+            changes.Add((BridgeValue(bridge.Id, HostPart), bridge.Host));
+            changes.Add((BridgeValue(bridge.Id, NamePart), bridge.Name));
+            changes.Add((BridgeValue(bridge.Id, FingerprintPart), bridge.Fingerprint));
+        }
+        changes.Add((BridgesKey, string.Join(IdSeparator, bridges.Select(bridge => bridge.Id))));
+        Write([.. changes]);
+    }
+
+    private IReadOnlyList<string> BridgeIds() =>
+        (store.Get(BridgesKey) ?? "").Split(IdSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    /// <summary>
+    /// The bridge this device was paired with while the app knew one bridge only, or null when it never was.
+    /// What was kept then without naming a bridge, a place or the bridge's key, belongs to this one.
+    /// </summary>
+    public string? FormerBridgeId => store.Get(FormerBridgeKey);
+
+    /// <summary>The current place, as its key: the bridge's id with the place's id on that bridge.</summary>
+    public string? CurrentPlace
+    {
+        get
+        {
+            ListTheOneBridge();
+            return store.Get(CurrentPlaceKey);
+        }
+        set => Write((CurrentPlaceKey, value));
+    }
+
+    /// <summary>
+    /// Earlier versions knew one bridge, kept under names of its own. It becomes the first of the list, and
+    /// the place that was chosen on it stays the current place, so nobody pairs or chooses again because of
+    /// the update (spec/bridges.md, section 1). The bridge's key is moved by the app model, which has the
+    /// store it is in.
+    /// </summary>
+    private void ListTheOneBridge()
+    {
+        if (store.Get(BridgesKey) is not null) return;
+        if (store.Get(OneId) is not { } id || store.Get(OneHost) is not { } host || store.Get(OneFingerprint) is not { } fingerprint) return;
+        var place = store.Get(OnePlace);
+        Write(
+            (BridgesKey, id),
+            (FormerBridgeKey, id),
+            (BridgeValue(id, HostPart), host),
+            (BridgeValue(id, NamePart), store.Get(OneName)),
+            (BridgeValue(id, FingerprintPart), fingerprint),
+            // A place kept without a bridge is that place on this bridge.
+            (CurrentPlaceKey, place is null ? null : PlaceKey.Of(id, place)),
+            (OneId, null), (OneHost, null), (OneName, null), (OneFingerprint, null), (OnePlace, null));
     }
 
     public bool Demo

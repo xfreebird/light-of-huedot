@@ -187,6 +187,12 @@ public sealed class HueShowOutput
 
     private static int Duration(double transitionMs) => Math.Max(0, Numbers.RoundToInt(transitionMs));
 
+    /// <summary>
+    /// The commands that put a light back the way <paramref name="light"/> describes it, as it was before the
+    /// show began, in the order they go out.
+    /// </summary>
+    public static IReadOnlyList<HueCommand> RestoreCommands(HueLight light) => [RestoreCommand(light)];
+
     /// <summary>Puts a light back the way <paramref name="light"/> describes it, as it was before the show began.</summary>
     public static HueCommand RestoreCommand(HueLight light)
     {

@@ -21,8 +21,71 @@ public sealed record HueLight(
 
 public enum GroupKind { Home, Room, Zone }
 
-/// <summary>A set of lights a show can run on. <c>GroupedLightId</c> lets one command reach all of them at once.</summary>
-public sealed record HueGroup(string Id, string Name, GroupKind Kind, IReadOnlyList<string> LightIds, string? GroupedLightId);
+/// <summary>
+/// A place a show can play in: a room or a zone of a bridge, or all the lights of one. <c>GroupedLightId</c>
+/// lets one command reach all of them at once. <c>BridgeId</c> is the bridge the place is on; it is empty
+/// where nothing has said which, as in a list a single bridge has just sent.
+/// </summary>
+public sealed record HueGroup(
+    string Id,
+    string Name,
+    GroupKind Kind,
+    IReadOnlyList<string> LightIds,
+    string? GroupedLightId,
+    string BridgeId = "")
+{
+    /// <summary>What identifies the place among the places of every paired bridge.</summary>
+    public string Key => PlaceKey.Of(BridgeId, Id);
+
+    /// <summary>The keys (<see cref="HueCommand.Key"/>) of every command a show here can send: one per light, one for the group.</summary>
+    public IReadOnlyList<string> CommandKeys
+    {
+        get
+        {
+            var keys = LightIds.Select(id => $"{HueCommand.Light}/{id}").ToList();
+            if (GroupedLightId is { } group) keys.Add($"{HueCommand.GroupedLight}/{group}");
+            return keys;
+        }
+    }
+
+    /// <summary>
+    /// Whether a light belongs to both places, as with a zone inside a room, or the whole home and any room.
+    /// Places of different bridges never share one.
+    /// </summary>
+    public bool SharesLightsWith(HueGroup other)
+    {
+        if (BridgeId != other.BridgeId) return false;
+        var theirs = other.LightIds.ToHashSet(StringComparer.Ordinal);
+        return LightIds.Any(theirs.Contains);
+    }
+}
+
+/// <summary>
+/// What identifies a place (spec/bridges.md, section 2): the bridge's id together with the id the place has
+/// on that bridge, written <c>&lt;bridge&gt;/&lt;place&gt;</c>. An identifier without a bridge is one kept from
+/// before the app knew several bridges; it means that place on the bridge the app was paired with then.
+/// </summary>
+public static class PlaceKey
+{
+    private const char Separator = '/';
+
+    public static string Of(string bridgeId, string placeId) =>
+        bridgeId.Length == 0 ? placeId : $"{bridgeId}{Separator}{placeId}";
+
+    /// <summary>The bridge a key names, or null when it names none.</summary>
+    public static string? BridgeOf(string key)
+    {
+        var at = key.IndexOf(Separator);
+        return at > 0 ? key[..at] : null;
+    }
+
+    /// <summary>The id the place has on its bridge.</summary>
+    public static string PlaceOf(string key)
+    {
+        var at = key.IndexOf(Separator);
+        return at >= 0 ? key[(at + 1)..] : key;
+    }
+}
 
 /// <summary>What a bridge says about itself without being asked for a key. <c>BridgeId</c> is lowercase.</summary>
 public sealed record BridgeConfig(string Name, string BridgeId, string? ModelId, string? ApiVersion, string? SwVersion);

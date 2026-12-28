@@ -1,0 +1,195 @@
+using System.Globalization;
+using System.Text;
+
+namespace LightOfHuedot.Core.Tests;
+
+/// <summary>A made-up bridge with lights, rooms and zones. It answers what a bridge answers and keeps what was asked.</summary>
+internal sealed class FakeHome(string id, string host, string name)
+{
+    public sealed record Lamp(string Id, bool On, double Brightness, bool Colour);
+
+    private sealed record Group(string Id, string Name, string Grouped, string[] Lights);
+
+    private readonly List<Group> _rooms = [];
+    private readonly List<Group> _zones = [];
+
+    public string Id { get; } = id;
+    public string Host { get; } = host;
+    public string Name { get; } = name;
+    public string Key { get; } = $"key-of-{id}";
+    public byte[] Certificate { get; } = [0x30, .. Encoding.ASCII.GetBytes(id)];
+    public List<Lamp> Lamps { get; } = [];
+    public List<FakeBridge.Call> Calls { get; } = [];
+
+    /// <summary>Nothing answers at its address.</summary>
+    public bool Unreachable { get; set; }
+
+    /// <summary>It answers, and takes the app's key for one it does not know.</summary>
+    public bool Refuses { get; set; }
+
+    /// <summary>What it answers instead of its own answer, where this gives one.</summary>
+    public Func<FakeBridge.Call, HttpResponse?>? Answer { get; set; }
+
+    public PairedBridge Paired => new(Id, Host, Name, BridgeTrust.FingerprintOf(Certificate));
+
+    public DiscoveredBridge Found => new(Id, Host, Name, "BSB002");
+
+    public IEnumerable<FakeBridge.Call> Puts => Calls.Where(call => call.Method == "PUT");
+
+    /// <summary>The ids of the lights and rooms that commands went to, in the order they went.</summary>
+    public IEnumerable<string> PutIds => Puts.Select(call => call.Path[(call.Path.LastIndexOf('/') + 1)..]);
+
+    public FakeHome Light(string lightId, bool on = true, double brightness = 50.0, bool colour = true)
+    {
+        Lamps.Add(new Lamp(lightId, on, brightness, colour));
+        return this;
+    }
+
+    public FakeHome Room(string roomId, string roomName, string grouped, params string[] lights)
+    {
+        _rooms.Add(new Group(roomId, roomName, grouped, lights));
+        return this;
+    }
+
+    public FakeHome Zone(string zoneId, string zoneName, string grouped, params string[] lights)
+    {
+        _zones.Add(new Group(zoneId, zoneName, grouped, lights));
+        return this;
+    }
+
+    public IHueTransport Transport(BridgeTrust trust) => new FakeBridge(call =>
+    {
+        Calls.Add(call);
+        if (Unreachable) throw new HueException.Unreachable();
+        if (!trust.Accepts(Certificate)) throw new HueException.CertificateChanged();
+        if (Answer?.Invoke(call) is { } answer) return answer;
+        if (call.Path == "/api") return new HttpResponse(200, "[{\"success\":{\"username\":\"" + Key + "\"}}]");
+        if (Refuses || call.Headers.GetValueOrDefault("hue-application-key") != Key) return new HttpResponse(403, "");
+        return call.Path switch
+        {
+            "/clip/v2/resource/light" => Data(Lamps.Select(LampJson)),
+            "/clip/v2/resource/room" => Data(_rooms.Select(room => GroupJson(room, "device", "d-"))),
+            "/clip/v2/resource/zone" => Data(_zones.Select(zone => GroupJson(zone, "light", ""))),
+            "/clip/v2/resource/bridge_home" => Data([$$"""{"id":"h","children":[],"services":[{"rid":"all-{{Id}}","rtype":"grouped_light"}]}"""]),
+            _ => Data([]),
+        };
+    }) { Host = Host };
+
+    private static HttpResponse Data(IEnumerable<string> items) => new(200, $$"""{"errors":[],"data":[{{string.Join(",", items)}}]}""");
+
+    private static string LampJson(Lamp lamp)
+    {
+        var brightness = lamp.Brightness.ToString(CultureInfo.InvariantCulture);
+        var colour = lamp.Colour ? ""","color":{"xy":{"x":0.4,"y":0.3}}""" : "";
+        return "{\"id\":\"" + lamp.Id + "\",\"owner\":{\"rid\":\"d-" + lamp.Id + "\",\"rtype\":\"device\"}," +
+            "\"metadata\":{\"name\":\"Lamp " + lamp.Id + "\"}," +
+            "\"on\":{\"on\":" + (lamp.On ? "true" : "false") + "},\"dimming\":{\"brightness\":" + brightness + "}," +
+            "\"color_temperature\":{\"mirek\":null,\"mirek_schema\":{\"mirek_minimum\":153,\"mirek_maximum\":500}}" +
+            colour + "}";
+    }
+
+    private static string GroupJson(Group group, string childType, string childPrefix)
+    {
+        var children = string.Join(",", group.Lights.Select(light => $$"""{"rid":"{{childPrefix}}{{light}}","rtype":"{{childType}}"}"""));
+        return $$"""
+            {"id":"{{group.Id}}","metadata":{"name":"{{group.Name}}"},"children":[{{children}}],
+             "services":[{"rid":"{{group.Grouped}}","rtype":"grouped_light"}]}
+            """;
+    }
+}
+
+/// <summary>The app with however many made-up bridges, a made-up network and a clock the test moves by hand.</summary>
+internal sealed class Net
+{
+    private sealed class Finder(Net net) : IBridgeFinder
+    {
+        public Task<DiscoveredBridge> Probe(string rawHost, CancellationToken cancel = default) =>
+            net.Homes.FirstOrDefault(home => home.Host == HueHost.Normalise(rawHost)) is { Unreachable: false } home
+                ? Task.FromResult(home.Found)
+                : Task.FromException<DiscoveredBridge>(new HueException.Unreachable());
+
+        public Task Search(Action<DiscoveredBridge> found, CancellationToken cancel)
+        {
+            net.Searches.Add((found, cancel));
+            return Task.CompletedTask;
+        }
+    }
+
+    public VirtualScheduler Scheduler { get; } = new();
+    public MemorySettings Settings { get; } = new();
+    public MemorySecrets Secrets { get; } = new();
+    public List<FakeHome> Homes { get; } = [];
+    public List<(Action<DiscoveredBridge> Found, CancellationToken Cancel)> Searches { get; } = [];
+    public Storage Storage => new(Settings);
+
+    /// <summary>The time of day, which the tests set; it moves with the scheduler's clock.</summary>
+    public long WallStartMs { get; set; } = 1_800_000_000_000;
+
+    public long WallMs => WallStartMs + Scheduler.NowMs;
+
+    /// <summary>The first bridge: an office with two lights and a desk zone inside it, and a hall with one.</summary>
+    public static FakeHome First() => new FakeHome("001788fffe1a2b3c", "192.0.2.20", "Hue Bridge")
+        .Light("l1", on: true, brightness: 40.0)
+        .Light("l2", on: false, brightness: 10.0)
+        .Light("l3", on: true, brightness: 75.0, colour: false)
+        .Room("r1", "Office", "g1", "l1", "l2")
+        .Room("r2", "Hall", "g2", "l3")
+        .Zone("z1", "Desk", "gz1", "l1");
+
+    /// <summary>
+    /// A second bridge that was never renamed either. Its office has the ids the first one's has, which is
+    /// what two bridges set up the same way can look like.
+    /// </summary>
+    public static FakeHome Second() => new FakeHome("001788fffe4d5e6f", "192.0.2.21", "Hue Bridge")
+        .Light("l1", on: true, brightness: 60.0)
+        .Light("l2", on: true, brightness: 60.0)
+        .Light("l9", on: true, brightness: 20.0)
+        .Room("r1", "Office", "g1", "l1", "l2")
+        .Room("r9", "Garden", "g9", "l9");
+
+    /// <summary>The bridges exist on the network.</summary>
+    public Net With(params FakeHome[] homes)
+    {
+        Homes.AddRange(homes);
+        return this;
+    }
+
+    /// <summary>The bridges exist, and the app was paired with them on an earlier day, in this order.</summary>
+    public Net Paired(params FakeHome[] homes)
+    {
+        With(homes);
+        Storage.SaveBridges(homes.Select(home => home.Paired).ToList());
+        foreach (var home in homes) Secrets.Put(AppModel.KeyName(home.Id), home.Key);
+        return this;
+    }
+
+    public AppModel Start(bool demo = false, int demoBridges = 1)
+    {
+        // Whatever is awaited finishes on the thread that moves the clock, in the order the test says.
+        SynchronizationContext.SetSynchronizationContext(null);
+        var model = new AppModel(
+            Scheduler,
+            new Storage(Settings),
+            Secrets,
+            new Finder(this),
+            new NoMicrophone(),
+            (host, trust) => Homes.First(home => home.Host == host).Transport(trust),
+            startInDemo: demo,
+            demoBridges: demoBridges,
+            wallClock: () => WallMs);
+        Scheduler.RunCurrent();
+        return model;
+    }
+
+    /// <summary>A bridge shows up for every search that is still looking.</summary>
+    public void Announce(FakeHome home)
+    {
+        foreach (var (found, cancel) in Searches.ToArray())
+        {
+            if (!cancel.IsCancellationRequested) found(home.Found);
+        }
+        Scheduler.RunCurrent();
+    }
+
+    public static string Key(FakeHome home, string placeId) => PlaceKey.Of(home.Id, placeId);
+}

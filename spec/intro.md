@@ -77,7 +77,7 @@ with `smooth(t / 0.40)`; that intro is 1.0 s long and fades out over 0.25 s.
   screen is ready.
 - It ends at once when a show link arrives, so that the question the link asks is not kept waiting.
 - It does not play when the app is started for its pictures (`-screen …`, `-storeshots YES` and their
-  like on each platform) or with `-intro NO` (`--no-intro` on Linux), which tests use.
+  like on each platform) or with `-intro NO` (`--no-intro` on Linux and on Windows), which tests use.
 - Nothing about the app waits for it: the bridge is looked for and the shows are loaded underneath.
 - Apple Watch has no intro; a watch app should be on its first screen at once.
 - The website shows the same scene on its first page (`docs/assets/intro.js`). There, after the intro, the

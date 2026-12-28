@@ -93,15 +93,17 @@ enum Theme {
             ("accent_bg_color", hex(c.accent)), ("accent_fg_color", hex(c.onAccent)), ("accent_color", hex(c.accent)),
             ("warning_color", hex(c.warning)),
         ]
-        let variables = named.map { "  --\($0.0.replacingOccurrences(of: "_", with: "-")): \($0.1);" }.joined(separator: "\n")
         let defined = named.map { "@define-color \($0.0) \($0.1);" }.joined(separator: "\n")
+        // An older GTK does not know variables and would complain about every one of them.
+        var variables = ""
+        if adw_get_major_version() > 1 || adw_get_minor_version() >= 6 {
+            variables = ":root {\n" + named.map { "  --\($0.0.replacingOccurrences(of: "_", with: "-")): \($0.1);" }.joined(separator: "\n") + "\n}"
+        }
         let secondary = rgba(c.text, c.secondary)
         let hairline = rgba(c.text, c.hairline)
         return """
         \(defined)
-        :root {
         \(variables)
-        }
 
         .huedot-secondary { color: \(secondary); }
         .huedot-hero-title { font-size: 2em; font-weight: 800; }

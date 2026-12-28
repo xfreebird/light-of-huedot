@@ -149,7 +149,8 @@ public sealed partial class AppModel
             (bridgeId, command) => LinkOf(bridgeId)?.Queue?.Submit(command),
             (bridgeId, keys) => LinkOf(bridgeId)?.Queue?.Drop(keys),
             _wallClock,
-            OnPlayingChanged);
+            OnPlayingChanged,
+            OnCarriedEnded);
 
         _restoreOnStop = storage.RestoreOnStop;
         _keepAwake = storage.KeepAwake;
@@ -161,9 +162,10 @@ public sealed partial class AppModel
         }
         ReadSounds();
         ReadBridges();
-        if (startInDemo || storage.Demo)
+        _demo = startInDemo || storage.Demo;
+        ReadCarried();
+        if (_demo)
         {
-            _demo = true;
             _phase = Phase.Ready;
         }
         else if (_links.Count > 0)
@@ -662,14 +664,35 @@ public sealed partial class AppModel
     }
 
     /// <summary>
-    /// The window is closing: every show ends as Stop would end it. The app waits for <see cref="WhenSent"/>
-    /// before it exits, so the commands that put the lights back still go out.
+    /// The window is closing, which quits the app. With "Shows go on without the app" every playing place is
+    /// handed over to its bridge, which carries the show on; a place the bridge does not take, and every place
+    /// when the switch is off, ends as Stop would end it. The app waits for <see cref="WhenSent"/> before it
+    /// exits, so that what has to reach the bridges still goes out.
     /// </summary>
     public void Close()
     {
-        StopAll();
         CancelScan();
         _pair?.Cancel();
+        if (Demo)
+        {
+            // No bridge carries anything here: what plays now plays again when the app is back.
+            _storage.SaveCarried(
+                CarryOn
+                    ? _playing.Sessions
+                        .Where(session => !session.Config.Listens)
+                        .Select(session => new CarriedPlace(session.Place, session.Config.Id, session.Mark, session.StartedAtMs, [], Handed: true))
+                        .ToList()
+                    : [],
+                demo: true);
+            _playing.StopAll(restore: false);
+            return;
+        }
+        if (!CarryOn)
+        {
+            StopAll();
+            return;
+        }
+        _ = Leave(quitting: true);
     }
 
     // endregion

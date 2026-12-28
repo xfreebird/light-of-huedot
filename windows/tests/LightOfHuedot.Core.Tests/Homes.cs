@@ -6,7 +6,29 @@ namespace LightOfHuedot.Core.Tests;
 /// <summary>A made-up bridge with lights, rooms and zones. It answers what a bridge answers and keeps what was asked.</summary>
 internal sealed class FakeHome(string id, string host, string name)
 {
-    public sealed record Lamp(string Id, bool On, double Brightness, bool Colour);
+    public sealed class Lamp(string id, bool on, double brightness, bool colour)
+    {
+        public string Id { get; } = id;
+        public bool On { get; set; } = on;
+        public double Brightness { get; } = brightness;
+        public bool Colour { get; } = colour;
+
+        /// <summary>Whether the light moves through a scene's colours by itself now, and whether it can.</summary>
+        public bool Drifts { get; set; }
+        public bool CanDrift { get; set; } = true;
+    }
+
+    /// <summary>A scene as this bridge keeps it.</summary>
+    public sealed class Scene(string id, string group)
+    {
+        public string Id { get; } = id;
+        public string Group { get; } = group;
+        public string? Name { get; set; }
+        public string? Appdata { get; set; }
+        public string Active { get; set; } = "inactive";
+        public List<string> Lights { get; set; } = [];
+        public string? Written { get; set; }
+    }
 
     private sealed record Group(string Id, string Name, string Grouped, string[] Lights);
 
@@ -19,6 +41,25 @@ internal sealed class FakeHome(string id, string host, string name)
     public string Key { get; } = $"key-of-{id}";
     public byte[] Certificate { get; } = [0x30, .. Encoding.ASCII.GetBytes(id)];
     public List<Lamp> Lamps { get; } = [];
+    public List<Scene> Scenes { get; } = [];
+
+    /// <summary>It answers every request about a scene with an error.</summary>
+    public bool RefusesScenes { get; set; }
+
+    /// <summary>It takes what is asked about scenes and never answers.</summary>
+    public bool SilentAboutScenes { get; set; }
+
+    public IEnumerable<FakeBridge.Call> SceneCalls => Calls.Where(call => call.Path.Contains("/scene", StringComparison.Ordinal));
+
+    public Lamp LampOf(string lightId) => Lamps.First(lamp => lamp.Id == lightId);
+
+    /// <summary>A scene somebody else made in a room, as the Hue app does.</summary>
+    public Scene AddScene(string sceneId, string group, string? appdata = null, string active = "inactive", params string[] lights)
+    {
+        var scene = new Scene(sceneId, group) { Appdata = appdata, Active = active, Lights = [.. lights] };
+        Scenes.Add(scene);
+        return scene;
+    }
     public List<FakeBridge.Call> Calls { get; } = [];
 
     /// <summary>Nothing answers at its address.</summary>
@@ -57,12 +98,34 @@ internal sealed class FakeHome(string id, string host, string name)
         return this;
     }
 
-    public IHueTransport Transport(BridgeTrust trust) => new FakeBridge(call =>
+    private sealed class MaybeSilent(IHueTransport inner, Func<string, bool> silent) : IHueTransport
+    {
+        public string Host => inner.Host;
+
+        public Task<HttpResponse> Request(
+            string method,
+            string path,
+            string? body = null,
+            IReadOnlyDictionary<string, string>? headers = null,
+            int readTimeoutMs = HueTimeouts.DefaultReadMs,
+            CancellationToken cancel = default)
+        {
+            var answer = inner.Request(method, path, body, headers, readTimeoutMs, cancel);
+            return silent(path) ? new TaskCompletionSource<HttpResponse>().Task : answer;
+        }
+    }
+
+    public IHueTransport Transport(BridgeTrust trust) => new MaybeSilent(
+        Answering(trust),
+        path => SilentAboutScenes && path.Contains("/scene", StringComparison.Ordinal));
+
+    private FakeBridge Answering(BridgeTrust trust) => new FakeBridge(call =>
     {
         Calls.Add(call);
         if (Unreachable) throw new HueException.Unreachable();
         if (!trust.Accepts(Certificate)) throw new HueException.CertificateChanged();
         if (Answer?.Invoke(call) is { } answer) return answer;
+        if (!Refuses && call.Headers.GetValueOrDefault("hue-application-key") == Key && AboutScenesAndLights(call) is { } done) return done;
         if (call.Path == "/api") return new HttpResponse(200, "[{\"success\":{\"username\":\"" + Key + "\"}}]");
         if (Refuses || call.Headers.GetValueOrDefault("hue-application-key") != Key) return new HttpResponse(403, "");
         return call.Path switch
@@ -75,6 +138,86 @@ internal sealed class FakeHome(string id, string host, string name)
         };
     }) { Host = Host };
 
+    /// <summary>What a real bridge was seen to do with scenes, and with a light that is told something while it drifts.</summary>
+    private HttpResponse? AboutScenesAndLights(FakeBridge.Call call)
+    {
+        const string scenes = "/clip/v2/resource/scene";
+        const string lights = "/clip/v2/resource/light/";
+        if (call.Method == "PUT" && call.Path.StartsWith(lights, StringComparison.Ordinal))
+        {
+            var lamp = Lamps.FirstOrDefault(each => each.Id == call.Path[lights.Length..]);
+            if (lamp is null) return null;
+            using var said = System.Text.Json.JsonDocument.Parse(call.Body ?? "{}");
+            if (said.RootElement.TryGetProperty("on", out var on)) lamp.On = on.GetProperty("on").GetBoolean();
+            // A command to one light ends the drift in that light and makes the scene inactive.
+            lamp.Drifts = false;
+            foreach (var scene in Scenes.Where(scene => scene.Lights.Contains(lamp.Id) && scene.Active == "dynamic_palette")) scene.Active = "inactive";
+            return null;
+        }
+        if (!call.Path.StartsWith(scenes, StringComparison.Ordinal)) return null;
+        if (RefusesScenes) return new HttpResponse(400, """{"errors":[{"description":"no"}],"data":[]}""");
+        if (call.Method == "GET")
+        {
+            return Data(Scenes.Select(scene =>
+                "{\"id\":\"" + scene.Id + "\",\"group\":{\"rid\":\"" + scene.Group + "\",\"rtype\":\"room\"}," +
+                "\"metadata\":{\"name\":\"" + scene.Name + "\"" + (scene.Appdata is null ? "" : ",\"appdata\":\"" + scene.Appdata + "\"") + "}," +
+                "\"actions\":[" + string.Join(",", scene.Lights.Select(light => "{\"target\":{\"rid\":\"" + light + "\",\"rtype\":\"light\"}}")) + "]," +
+                "\"status\":{\"active\":\"" + scene.Active + "\"}}"));
+        }
+        using var body = System.Text.Json.JsonDocument.Parse(string.IsNullOrEmpty(call.Body) ? "{}" : call.Body);
+        var root = body.RootElement;
+        if (call.Method == "POST")
+        {
+            var made = new Scene($"scene-{Scenes.Count + 1:D2}-{Id[^4..]}", root.GetProperty("group").GetProperty("rid").GetString()!);
+            Write(made, root, call.Body);
+            Scenes.Add(made);
+            return Data(["{\"rid\":\"" + made.Id + "\",\"rtype\":\"scene\"}"]);
+        }
+        var known = Scenes.FirstOrDefault(scene => scene.Id == call.Path[(scenes.Length + 1)..]);
+        if (known is null) return new HttpResponse(404, """{"errors":[{"description":"Not Found"}],"data":[]}""");
+        if (call.Method == "DELETE")
+        {
+            // Deleting a scene while it plays does not stop the lights.
+            Scenes.Remove(known);
+            return Data([]);
+        }
+        if (root.TryGetProperty("recall", out var recall))
+        {
+            if (root.EnumerateObject().Count() > 1)
+            {
+                return new HttpResponse(400, """{"errors":[{"description":"Recall cannot be combined with modifying 'speed'"}],"data":[]}""");
+            }
+            var moving = recall.GetProperty("action").GetString() == "dynamic_palette";
+            // Recalling a scene of the room ends what another scene was doing with those lights.
+            foreach (var other in Scenes.Where(other => other != known && other.Lights.Intersect(known.Lights).Any() && other.Active != "inactive")) other.Active = "inactive";
+            known.Active = moving ? "dynamic_palette" : "static";
+            foreach (var lamp in Lamps.Where(lamp => known.Lights.Contains(lamp.Id)))
+            {
+                lamp.On = true;
+                lamp.Drifts = moving && lamp.CanDrift;
+            }
+            return Data([]);
+        }
+        // Writing into a playing scene makes it inactive, while the lights drift on.
+        Write(known, root, call.Body);
+        if (known.Active == "dynamic_palette") known.Active = "inactive";
+        return Data([]);
+    }
+
+    private static void Write(Scene scene, System.Text.Json.JsonElement root, string? body)
+    {
+        scene.Written = body;
+        if (root.TryGetProperty("metadata", out var metadata))
+        {
+            if (metadata.TryGetProperty("name", out var name)) scene.Name = name.GetString();
+            if (metadata.TryGetProperty("appdata", out var appdata)) scene.Appdata = appdata.GetString();
+        }
+        if (root.TryGetProperty("actions", out var actions))
+        {
+            scene.Lights = actions.EnumerateArray().Select(action => action.GetProperty("target").GetProperty("rid").GetString()!).ToList();
+        }
+    }
+
     private static HttpResponse Data(IEnumerable<string> items) => new(200, $$"""{"errors":[],"data":[{{string.Join(",", items)}}]}""");
 
     private static string LampJson(Lamp lamp)
@@ -84,7 +227,9 @@ internal sealed class FakeHome(string id, string host, string name)
         return "{\"id\":\"" + lamp.Id + "\",\"owner\":{\"rid\":\"d-" + lamp.Id + "\",\"rtype\":\"device\"}," +
             "\"metadata\":{\"name\":\"Lamp " + lamp.Id + "\"}," +
             "\"on\":{\"on\":" + (lamp.On ? "true" : "false") + "},\"dimming\":{\"brightness\":" + brightness + "}," +
-            "\"color_temperature\":{\"mirek\":null,\"mirek_schema\":{\"mirek_minimum\":153,\"mirek_maximum\":500}}" +
+            "\"color_temperature\":{\"mirek\":null,\"mirek_schema\":{\"mirek_minimum\":153,\"mirek_maximum\":500}}," +
+            "\"dynamics\":{\"status\":\"" + (lamp.Drifts ? "dynamic_palette" : "none") + "\"," +
+            "\"status_values\":[\"none\"" + (lamp.CanDrift ? ",\"dynamic_palette\"" : "") + "]}" +
             colour + "}";
     }
 

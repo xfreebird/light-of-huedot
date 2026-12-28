@@ -131,6 +131,10 @@ public sealed class JsonFileSettings : ISettingsStore
 public sealed class Storage(ISettingsStore store)
 {
     private const string CustomShowsKey = "customShows";
+    private const string CarryOnKey = "settings.carryOn";
+    private const string CarryRefusedPrefix = "carried.refused.";
+    private const string CarriedKey = "carried";
+    private const string CarriedDemoKey = "carried.demo";
     private const string SoundName = "tuning.soundName.";
     private const string SoundVolume = "tuning.soundVolume.";
     private const string BridgesKey = "bridges";
@@ -245,6 +249,28 @@ public sealed class Storage(ISettingsStore store)
         get => Flag(RestoreOnStopKey, true);
         set => Write((RestoreOnStopKey, Word(value)));
     }
+
+    /// <summary>"Shows go on without the app": the bridge carries a show on when the app cannot keep playing. On by default.</summary>
+    public bool CarryOn
+    {
+        get => Flag(CarryOnKey, true);
+        set => Write((CarryOnKey, Word(value)));
+    }
+
+    /// <summary>Whether a bridge refused, the last time, to take a show the app wanted to hand over.</summary>
+    public bool CarryRefused(string bridgeId) => Flag(CarryRefusedPrefix + bridgeId, false);
+
+    public void SetCarryRefused(string bridgeId, bool refused) => Write((CarryRefusedPrefix + bridgeId, refused ? Word(true) : null));
+
+    /// <summary>
+    /// What the app handed over to a bridge and has not taken back or found over yet (spec/on-the-bridge.md,
+    /// section 4). It stays on this device. Demo mode keeps its own list, of what was playing when the app
+    /// was left.
+    /// </summary>
+    public IReadOnlyList<CarriedPlace> LoadCarried(bool demo = false) => CarriedPlace.Parse(store.Get(demo ? CarriedDemoKey : CarriedKey));
+
+    public void SaveCarried(IReadOnlyList<CarriedPlace> places, bool demo = false) =>
+        Write((demo ? CarriedDemoKey : CarriedKey, places.Count == 0 ? null : CarriedPlace.Encode(places)));
 
     public bool KeepAwake
     {

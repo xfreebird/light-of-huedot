@@ -124,7 +124,7 @@ public sealed partial class AppModel
     private void SettleSound()
     {
         var wanted = _playing.Sessions
-            .Where(session => !session.Config.Listens && _sounds.ContainsKey(session.Config.Id) && !SoundMissing(session.Config.Id))
+            .Where(session => !session.Carried && !session.Config.Listens && _sounds.ContainsKey(session.Config.Id) && !SoundMissing(session.Config.Id))
             .MaxBy(session => session.Order);
         if (!ReferenceEquals(wanted, _heard))
         {

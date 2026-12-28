@@ -26,7 +26,8 @@ public class PlaceListTests
 
         Assert.True(mine.SharesLightsWith(zone));
         Assert.False(mine.SharesLightsWith(theirs));
-        Assert.Equal(["light/l1", "light/l2", "grouped_light/g-r1"], mine.CommandKeys);
+        // Every command a show there can have waiting: each light, the switching off of each light, the room.
+        Assert.Equal(["light/l1", "light/l2", "light/l1#off", "light/l2#off", "grouped_light/g-r1"], mine.CommandKeys);
     }
 
     [Fact]

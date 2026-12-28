@@ -661,15 +661,20 @@ public class AppModelTests
         Assert.False(model.Sending);
         Assert.True(sent.IsCompletedSuccessfully);
         var puts = world.Puts.ToList();
-        Assert.Equal(["/clip/v2/resource/light/l1", "/clip/v2/resource/light/l2"], puts.Select(put => put.Path));
+        Assert.Equal(
+            ["/clip/v2/resource/light/l1", "/clip/v2/resource/light/l2", "/clip/v2/resource/light/l2"],
+            puts.Select(put => put.Path));
         Assert.Equal(
             """{"on":{"on":true},"dimming":{"brightness":40.0},"color":{"xy":{"x":0.4,"y":0.3}},"dynamics":{"duration":400}}""",
             puts[0].Body);
-        Assert.Equal("""{"on":{"on":false}}""", puts[1].Body);
+        // A light that was off is given its colour and brightness all the same, and only then switched off:
+        // writing its state is what ends a drift the bridge may have left in it.
+        Assert.Equal("""{"dimming":{"brightness":10.0},"color":{"xy":{"x":0.2,"y":0.2}}}""", puts[1].Body);
+        Assert.Equal("""{"on":{"on":false}}""", puts[2].Body);
 
         // Nothing more goes out afterwards.
         world.Scheduler.AdvanceBy(10_000);
-        Assert.Equal(2, world.Puts.Count());
+        Assert.Equal(3, world.Puts.Count());
         Assert.True(model.WhenSent().IsCompletedSuccessfully);
     }
 
@@ -788,10 +793,11 @@ public class AppModelTests
     }
 
     [Fact]
-    public void ClosingTheWindowEndsTheShowAndTheLastCommandsStillGoOut()
+    public void WithCarryingOnSwitchedOffClosingTheWindowEndsTheShowAndTheLastCommandsStillGoOut()
     {
         var world = new World().Paired();
         var model = world.Start();
+        model.UpdateCarryOn(false);
         model.StartShow(model.ShowFor("aurora")!);
         world.Scheduler.AdvanceBy(3_000);
         world.Calls.Clear();
@@ -801,7 +807,9 @@ public class AppModelTests
         Assert.False(sent.IsCompleted);
         world.Scheduler.AdvanceBy(1_000);
         Assert.True(sent.IsCompletedSuccessfully);
-        Assert.Equal(2, world.Puts.Count());
+        Assert.Equal(3, world.Puts.Count());
+        // No scene was ever asked about, made or written.
+        Assert.DoesNotContain(world.Calls, entry => entry.Call.Path.Contains("/scene", StringComparison.Ordinal));
     }
 
     [Fact]

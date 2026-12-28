@@ -17,7 +17,10 @@ public sealed record HueLight(
     double? X = null,
     double? Y = null,
     // Set only while the lamp is in colour-temperature mode.
-    int? Mirek = null);
+    int? Mirek = null,
+    // Whether the light moves through a scene's colours by itself now, and whether it can at all.
+    bool Drifts = false,
+    bool CanDrift = false);
 
 public enum GroupKind { Home, Room, Zone }
 
@@ -43,6 +46,7 @@ public sealed record HueGroup(
         get
         {
             var keys = LightIds.Select(id => $"{HueCommand.Light}/{id}").ToList();
+            keys.AddRange(LightIds.Select(id => $"{HueCommand.Light}/{id}#{HueCommand.OffLane}"));
             if (GroupedLightId is { } group) keys.Add($"{HueCommand.GroupedLight}/{group}");
             return keys;
         }
@@ -58,6 +62,16 @@ public sealed record HueGroup(
         var theirs = other.LightIds.ToHashSet(StringComparer.Ordinal);
         return LightIds.Any(theirs.Contains);
     }
+}
+
+/// <summary>
+/// A scene as the bridge has it, as far as the app looks at it: the room or zone it belongs to, what an app
+/// wrote into <c>metadata.appdata</c>, whether it is playing (<c>status.active</c>), and the lights it sets.
+/// </summary>
+public sealed record HueScene(string Id, string GroupId, string? Appdata, string Active, IReadOnlyList<string> LightIds)
+{
+    /// <summary>What a scene reports, and a light too, while the lights move through its colours by themselves.</summary>
+    public const string DynamicPalette = "dynamic_palette";
 }
 
 /// <summary>
@@ -100,21 +114,35 @@ public sealed record DiscoveredBridge(string Id, string Host, string? Name, stri
 public sealed record PairedBridge(string Id, string Host, string Name, string Fingerprint);
 
 /// <summary>One write to the bridge: <c>PUT /clip/v2/resource/&lt;resource&gt;/&lt;id&gt;</c> with <c>Body</c> as JSON.</summary>
-public sealed record HueCommand(string Resource, string Id, JsonMap Body)
+public sealed record HueCommand(string Resource, string Id, JsonMap Body, string Method = HueCommand.Put, string? Lane = null)
 {
     public const string Light = "light";
     public const string GroupedLight = "grouped_light";
+    public const string Scene = "scene";
 
-    public string Key => $"{Resource}/{Id}";
+    public const string Put = "PUT";
+    public const string Post = "POST";
+    public const string Delete = "DELETE";
 
-    public bool IsGroup => Resource == GroupedLight;
+    /// <summary>The lane of the command that switches a light off after its colour and brightness were written.</summary>
+    public const string OffLane = "off";
+
+    /// <summary>
+    /// What a newer command for the same thing is folded into while this one waits. A <c>Lane</c> keeps apart
+    /// two commands for one thing that must both go out, one after the other: a scene is written and then
+    /// recalled, and a bridge refuses the two in one request.
+    /// </summary>
+    public string Key => Lane is null ? $"{Resource}/{Id}" : $"{Resource}/{Id}#{Lane}";
+
+    /// <summary>Whether it counts against the bridge's one group command a second. Requests about scenes do.</summary>
+    public bool IsGroup => Resource is GroupedLight or Scene;
 
     /// <summary>This command with <paramref name="newer"/>'s top-level settings laid over it.</summary>
     public HueCommand MergedWith(HueCommand newer)
     {
         var merged = new JsonMap(Body);
         foreach (var (name, value) in newer.Body) merged[name] = value;
-        return new HueCommand(Resource, Id, merged);
+        return this with { Body = merged };
     }
 }
 

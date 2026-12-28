@@ -59,7 +59,7 @@ public class PlacesTests
 
         model.StopIn(Net.Key(home, "r1"));
         Assert.True(model.Sending);
-        net.Scheduler.AdvanceBy(400);
+        net.Scheduler.AdvanceBy(1_000);
 
         Assert.Equal("r2", Assert.Single(model.Playing).Place.Id);
         var back = home.Puts.Where(call => call.Path.EndsWith("/light/l1", StringComparison.Ordinal)).Last();

@@ -14,7 +14,7 @@ public enum BridgeState
 }
 
 /// <summary>One paired bridge as the screens list it. <c>Name</c> is its name as it is written among the others.</summary>
-public sealed record BridgeInfo(PairedBridge Bridge, string Name, BridgeState State, string? Problem, int Lights);
+public sealed record BridgeInfo(PairedBridge Bridge, string Name, BridgeState State, string? Problem, int Lights, bool CarryRefused = false);
 
 /// <summary>
 /// What plays in one place, as the screens and the window's title tell it. <c>Engine</c> is null and
@@ -44,6 +44,14 @@ public sealed partial class AppModel
         public string? Problem = key is null ? L10n.HueErrorNotAccepted : null;
         public bool Refreshing;
         public int FailureStreak;
+
+        /// <summary>The app's scenes on this bridge, by the room or zone each is in; null until the bridge was asked.</summary>
+        public Dictionary<string, string>? Scenes;
+        public Task<bool>? ReadingScenes;
+        public bool TakingOver;
+
+        /// <summary>Who waits to hear whether the bridge took a command, by the command's key.</summary>
+        public readonly Dictionary<string, List<TaskCompletionSource<bool>>> Awaited = new(StringComparer.Ordinal);
 
         public string Id => Bridge.Id;
     }
@@ -83,7 +91,10 @@ public sealed partial class AppModel
                     .ToList();
             }
             var names = PlaceList.BridgeNames(_links.Select(link => (link.Id, link.Bridge.Name)).ToList());
-            return _links.Select(link => new BridgeInfo(link.Bridge, names[link.Id], link.State, link.Problem, link.Lights.Count)).ToList();
+            return _links
+                .Select(link => new BridgeInfo(
+                    link.Bridge, names[link.Id], link.State, link.Problem, link.Lights.Count, CarryOn && _storage.CarryRefused(link.Id)))
+                .ToList();
         }
     }
 
@@ -157,6 +168,7 @@ public sealed partial class AppModel
     private void Connect(BridgeLink link)
     {
         link.Queue?.Clear();
+        AnswerNone(link);
         link.FailureStreak = 0;
         if (link.Key is not { } key)
         {
@@ -168,12 +180,17 @@ public sealed partial class AppModel
         link.Api = client;
         link.Queue = new CommandQueue(
             _scheduler,
-            command => client.Put(command),
-            (command, error) => OnCommandFailed(link, command, error),
+            command => SendTo(link, client, command),
+            (command, error) =>
+            {
+                OnCommandFailed(link, command, error);
+                Answer(link, command, taken: false);
+            },
             command =>
             {
                 link.FailureStreak = 0;
                 _playing.CommandSent(command, link.Id);
+                Answer(link, command, taken: true);
             });
     }
 
@@ -224,9 +241,12 @@ public sealed partial class AppModel
     {
         if (LinkOf(bridgeId) is not { } link) return;
         _playing.StopBridge(bridgeId, RestoreOnStop);
-        // Its queue is left to finish putting the lights back; it is just no longer ours.
+        // Its queue is left to finish putting the lights back, and to delete the scenes the app kept on it;
+        // it is just no longer ours.
         _links.Remove(link);
         HoldUntilSent(link.Queue);
+        _ = DeleteScenes(link);
+        _storage.SetCarryRefused(bridgeId, false);
         _secrets.Remove(KeyName(bridgeId));
         if (_storage.FormerBridgeId == bridgeId) _secrets.Remove(AppKeyName);
         SaveBridges();
@@ -374,10 +394,20 @@ public sealed partial class AppModel
                 if (!await Relocate(link)) throw;
                 await LoadLights(link);
             }
+            // It answers: what it was given to carry is asked about.
+            await TakeOverOn(link);
         }
         catch (HueException error)
         {
             if (_links.Contains(link)) Report(link, error);
+            // Its places are shown as playing on the bridge, and it is asked again later.
+            if (_carried.Keys.Any(session => session.Place.BridgeId == link.Id))
+            {
+                _scheduler.After(TakeOverRetryMs, () =>
+                {
+                    if (_links.Contains(link) && !Demo) RefreshOne(link);
+                });
+            }
         }
         finally
         {
@@ -446,7 +476,8 @@ public sealed partial class AppModel
     /// <summary>What plays where, in the order the shows were started.</summary>
     public IReadOnlyList<PlayingPlace> Playing => _playing.Sessions
         .Select(session => new PlayingPlace(
-            session.Place, Places.NameAlone(session.Place), session.Config, session.StartedAtMs, session.Engine, OnTheBridge: false))
+            session.Place, Places.NameAlone(session.Place), session.Config, session.StartedAtMs,
+            session.Carried ? null : session.Engine, OnTheBridge: session.Carried))
         .ToList();
 
     /// <summary>What plays in a place, or null.</summary>
@@ -456,7 +487,7 @@ public sealed partial class AppModel
     public string? ActiveShowId => PlayingIn(CurrentPlace?.Key)?.Config.Id;
 
     /// <summary>The engine of the show in the current place while the app itself plays it, or null.</summary>
-    public ShowEngine? ActiveEngine => _playing.SessionIn(CurrentPlace?.Key)?.Engine;
+    public ShowEngine? ActiveEngine => _playing.SessionIn(CurrentPlace?.Key) is { Carried: false } session ? session.Engine : null;
 
     /// <summary>Starts a show in the current place.</summary>
     public void StartShow(ShowConfig config) => StartShow(config, CurrentPlace?.Key);
@@ -518,10 +549,11 @@ public sealed partial class AppModel
     {
         try
         {
-            if (await _playing.StartIn(request) is not null)
+            if (await _playing.StartIn(request) is { } session)
             {
                 ErrorMessage = null;
                 if (link is not null) link.FailureStreak = 0;
+                WriteSceneLater(session);
             }
         }
         catch (HueException error)
@@ -582,7 +614,7 @@ public sealed partial class AppModel
         {
             if (turn != _drainTurn) return;
             _draining.RemoveWhere(queue => queue.IsIdle);
-            if (_draining.Count == 0 || waited >= MaxDrainMs)
+            if ((_draining.Count == 0 && _handingOver == 0) || waited >= MaxDrainMs)
             {
                 _draining.Clear();
                 Sending = false;
@@ -619,7 +651,12 @@ public sealed partial class AppModel
     /// </summary>
     private void Settle()
     {
-        var sessions = _playing.Sessions;
+        // What the bridge carries is not the app's to run: it has no engine going and no sound.
+        var sessions = _playing.Sessions.Where(session => !session.Carried).ToList();
+        foreach (var playing in _sceneWrites.Keys.Where(session => !sessions.Contains(session) && !_carried.ContainsKey(session)).ToList())
+        {
+            _sceneWrites.Remove(playing);
+        }
         foreach (var session in sessions)
         {
             var mayRun = PlaybackRules.ShowMayRun(onScreen: !_minimised, stopIsVisible: true, listens: session.Config.Listens);
@@ -671,7 +708,7 @@ public sealed partial class AppModel
     /// <summary>A bridge is gone for now: its shows stop and nothing more is sent to it. Returns how many shows stopped.</summary>
     private int LoseBridge(BridgeLink link)
     {
-        var stopped = _playing.StopBridge(link.Id, restore: false);
+        var stopped = _playing.StopPlayedOn(link.Id, restore: false);
         _playing.Records(link.Id).ForgetLeaving();
         return stopped;
     }

@@ -3,7 +3,9 @@ namespace LightOfHuedot.Core;
 /// <summary>A show playing in one place: a room or a zone of a bridge, or all the lights of one.</summary>
 public sealed class PlaceSession
 {
-    internal PlaceSession(HueGroup place, ShowConfig config, ShowEngine engine, HueShowOutput? output, long startedAtMs, long order)
+    internal PlaceSession(
+        HueGroup place, ShowConfig config, ShowEngine engine, HueShowOutput? output, long startedAtMs, long order, string mark,
+        IReadOnlyList<HueLight>? lights = null)
     {
         Place = place;
         Config = config;
@@ -11,6 +13,8 @@ public sealed class PlaceSession
         Output = output;
         StartedAtMs = startedAtMs;
         Order = order;
+        Mark = mark;
+        Lights = lights ?? [];
     }
 
     public HueGroup Place { get; }
@@ -27,6 +31,21 @@ public sealed class PlaceSession
 
     /// <summary>Counts the starts, so a show started later has the higher number.</summary>
     public long Order { get; }
+
+    /// <summary>
+    /// Eleven characters, chosen anew each time a show starts in a place. It goes into the scene the bridge
+    /// is given, and tells the app later whether that scene still holds this show (spec/on-the-bridge.md).
+    /// </summary>
+    public string Mark { get; }
+
+    /// <summary>The place's lights in dot order, as they were known when the show started; empty in demo mode.</summary>
+    public IReadOnlyList<HueLight> Lights { get; }
+
+    /// <summary>
+    /// True while the bridge carries the show on by itself: the app sends nothing, and the engine stands
+    /// still. The place counts as playing all the same.
+    /// </summary>
+    public bool Carried { get; internal set; }
 }
 
 /// <summary>
@@ -46,15 +65,28 @@ public sealed class PlaceSession
 ///
 /// <c>submit</c> hands a command to the queue of the bridge it names and <c>drop</c> takes waiting commands
 /// out of that queue by their keys. <c>onChange</c> is called whenever the list of playing places has changed,
-/// and before a new show sends its first frame. Everything here runs on the scheduler's one thread.
+/// and before a new show sends its first frame. <c>carriedEnded</c> is called when a show that the bridge
+/// carries has been ended from here, with the lights no other show took and whether they were put back.
+/// Everything here runs on the scheduler's one thread.
 /// </summary>
 public sealed class PlayingPlaces(
     IScheduler scheduler,
     Action<string, HueCommand>? submit = null,
     Action<string, IReadOnlyList<string>>? drop = null,
     Func<long>? clock = null,
-    Action? onChange = null)
+    Action? onChange = null,
+    Action<PlaceSession, IReadOnlyList<string>, bool>? carriedEnded = null)
 {
+    private const string MarkLetters = "abcdefghijklmnopqrstuvwxyz0123456789";
+    private const int MarkLength = 11;
+
+    /// <summary>A mark for a show that starts in a place: eleven characters out of a…z and 0…9.</summary>
+    public static string NewMark() =>
+        string.Create(MarkLength, 0, (letters, _) =>
+        {
+            for (var at = 0; at < letters.Length; at++) letters[at] = MarkLetters[Random.Shared.Next(MarkLetters.Length)];
+        });
+
     /// <summary>What it takes to start a show in a place.</summary>
     public sealed record Start(
         HueGroup Place,
@@ -144,25 +176,124 @@ public sealed class PlayingPlaces(
         }
         _waiting = null;
 
-        var output = lights is null
-            ? null
-            : new HueShowOutput(lights, place.GroupedLightId, command => submit?.Invoke(place.BridgeId, command));
-        var engine = new ShowEngine(
-            request.Config,
-            lights?.Count ?? place.LightIds.Count,
-            groupAvailable: place.GroupedLightId is not null,
-            output: output is null ? null : frame => output.Apply(frame));
-        engine.Speed = request.Tuning.Speed;
-        engine.Brightness = request.Tuning.Brightness;
-        if (request.Config.Listens) engine.SoundSource = request.SoundSource;
-        var session = new PlaceSession(place, request.Config, engine, output, _clock(), ++_starts);
+        var session = NewSession(place, request.Config, request.Tuning, lights, request.SoundSource, _clock(), ++_starts);
         _playing.Add(session);
         ShareTheBudget();
         onChange?.Invoke();
         // Whoever was told may have ended the show again, or paused it before its first frame.
         if (!_playing.Contains(session)) return null;
-        engine.Start(scheduler);
+        session.Engine.Start(scheduler);
         return session;
+    }
+
+    private PlaceSession NewSession(
+        HueGroup place, ShowConfig config, ShowTuning tuning, IReadOnlyList<HueLight>? lights, Func<SoundReading>? soundSource,
+        long startedAtMs, long order)
+    {
+        var output = lights is null
+            ? null
+            : new HueShowOutput(lights, place.GroupedLightId, command => submit?.Invoke(place.BridgeId, command));
+        var engine = new ShowEngine(
+            config,
+            lights?.Count ?? place.LightIds.Count,
+            groupAvailable: place.GroupedLightId is not null,
+            output: output is null ? null : frame => output.Apply(frame));
+        engine.Speed = tuning.Speed;
+        engine.Brightness = tuning.Brightness;
+        if (config.Listens) engine.SoundSource = soundSource;
+        return new PlaceSession(place, config, engine, output, startedAtMs, order, NewMark(), lights);
+    }
+
+    /// <summary>A session that stands for a show the bridge carries: it has an engine, which is never started.</summary>
+    private static PlaceSession CarriedSession(HueGroup place, ShowConfig config, long startedAtMs, long order, string mark, IReadOnlyList<HueLight>? lights)
+    {
+        var engine = new ShowEngine(config, place.LightIds.Count, groupAvailable: place.GroupedLightId is not null);
+        return new PlaceSession(place, config, engine, null, startedAtMs, order, mark, lights) { Carried = true };
+    }
+
+    /// <summary>
+    /// The bridge carries the show of this place from now on: the app sends nothing more there, and what was
+    /// waiting to be sent is dropped. The place stays in the list, and its lights keep their records.
+    /// </summary>
+    public bool Carry(PlaceSession session)
+    {
+        if (!_playing.Contains(session) || session.Carried) return false;
+        session.Engine.Stop();
+        session.Carried = true;
+        drop?.Invoke(session.Place.BridgeId, session.Place.CommandKeys);
+        ShareTheBudget();
+        onChange?.Invoke();
+        return true;
+    }
+
+    /// <summary>
+    /// A place that is all the lights of a bridge is carried as its rooms: from now on it is its rooms, each a
+    /// place of its own that plays that show, with the records of its own lights. A light that is in no room
+    /// is put back, since nothing would carry it. Returns the rooms' sessions.
+    /// </summary>
+    public IReadOnlyList<PlaceSession> CarryAsRooms(PlaceSession whole, IReadOnlyList<HueGroup> rooms, bool restore)
+    {
+        var index = _playing.IndexOf(whole);
+        if (index < 0 || whole.Carried) return [];
+        whole.Engine.Stop();
+        _playing.RemoveAt(index);
+        drop?.Invoke(whole.Place.BridgeId, whole.Place.CommandKeys);
+        var parts = rooms
+            .Select(room => CarriedSession(
+                room, whole.Config, whole.StartedAtMs, whole.Order, whole.Mark,
+                whole.Lights.Where(light => room.LightIds.Contains(light.Id)).ToList()))
+            .ToList();
+        _playing.InsertRange(index, parts);
+        var carried = rooms.SelectMany(room => room.LightIds).ToHashSet(StringComparer.Ordinal);
+        PutBack(whole.Place.BridgeId, whole.Place.LightIds.Where(id => !carried.Contains(id)).ToList(), restore);
+        ShareTheBudget();
+        onChange?.Invoke();
+        return parts;
+    }
+
+    /// <summary>
+    /// A place the bridge was given on an earlier run of the app. <paramref name="before"/> is what its lights
+    /// were before the show, as it was kept then.
+    /// </summary>
+    public PlaceSession Adopt(HueGroup place, ShowConfig config, long startedAtMs, string mark, IReadOnlyList<HueLight> before)
+    {
+        Records(place.BridgeId).Take(place.LightIds, before);
+        var session = CarriedSession(place, config, startedAtMs, ++_starts, mark, null);
+        _playing.Add(session);
+        ShareTheBudget();
+        onChange?.Invoke();
+        return session;
+    }
+
+    /// <summary>
+    /// The app plays a carried show again as it is written, from its beginning. It keeps its place in the
+    /// list and the time it started, so it is shown as having played all along. Returns the session that
+    /// plays now, or null when the place is not carried any more.
+    /// </summary>
+    public PlaceSession? TakeBack(PlaceSession carried, ShowTuning tuning, IReadOnlyList<HueLight>? lights, Func<SoundReading>? soundSource = null)
+    {
+        var index = _playing.IndexOf(carried);
+        if (index < 0 || !carried.Carried) return null;
+        var session = NewSession(carried.Place, carried.Config, tuning, lights, soundSource, carried.StartedAtMs, carried.Order);
+        _playing[index] = session;
+        ShareTheBudget();
+        onChange?.Invoke();
+        if (!_playing.Contains(session)) return null;
+        session.Engine.Start(scheduler);
+        return session;
+    }
+
+    /// <summary>
+    /// A carried show turned out to be over: someone has used the lights since. The place leaves the list and
+    /// what was kept about its lights is forgotten; nothing is sent.
+    /// </summary>
+    public bool Forget(PlaceSession carried)
+    {
+        if (!carried.Carried || !_playing.Remove(carried)) return false;
+        Records(carried.Place.BridgeId).Forget(carried.Place.LightIds);
+        ShareTheBudget();
+        onChange?.Invoke();
+        return true;
     }
 
     /// <summary>Stops the show of one place and, when <paramref name="restore"/>, puts its lights back. Returns false when none played.</summary>
@@ -196,8 +327,14 @@ public sealed class PlayingPlaces(
     /// </summary>
     public int StopBridge(string bridgeId, bool restore) => StopWhere(place => place.BridgeId == bridgeId, restore);
 
+    /// <summary>
+    /// Stops the shows the app itself plays on one bridge, which has stopped answering. What the bridge
+    /// carries there goes on: it needs nothing from the app.
+    /// </summary>
+    public int StopPlayedOn(string bridgeId, bool restore) => StopWhere(place => place.BridgeId == bridgeId, restore, carriedToo: false);
+
     /// <summary>Stops the shows of the places that <paramref name="which"/> picks. Returns how many there were.</summary>
-    public int StopWhere(Func<HueGroup, bool> which, bool restore)
+    public int StopWhere(Func<HueGroup, bool> which, bool restore, bool carriedToo = true)
     {
         var stopped = 0;
         if (_waiting is { } pending && which(pending.Place))
@@ -205,7 +342,7 @@ public sealed class PlayingPlaces(
             GiveUp(pending, restore);
             stopped += 1;
         }
-        foreach (var session in _playing.Where(session => which(session.Place)).ToList())
+        foreach (var session in _playing.Where(session => which(session.Place) && (carriedToo || !session.Carried)).ToList())
         {
             End(session, restore);
             stopped += 1;
@@ -219,22 +356,6 @@ public sealed class PlayingPlaces(
     }
 
     /// <summary>
-    /// Takes the show of a place off the list without a word to its lights: something else carries it on, or
-    /// has taken them. Returns the session, or null when none played there. What was recorded about its lights
-    /// stays with <see cref="Records"/> until the caller forgets or releases it.
-    /// </summary>
-    public PlaceSession? Leave(string placeKey)
-    {
-        if (SessionIn(placeKey) is not { } session) return null;
-        session.Engine.Stop();
-        _playing.Remove(session);
-        drop?.Invoke(session.Place.BridgeId, session.Place.CommandKeys);
-        ShareTheBudget();
-        onChange?.Invoke();
-        return session;
-    }
-
-    /// <summary>
     /// Tells every show how much its bridge has to do: all the lights of the places of that bridge that are
     /// sending, and how many of them send room commands. The bridges do not share a budget, so what plays on
     /// another bridge does not count. Call it after a show was paused or carried on.
@@ -243,7 +364,7 @@ public sealed class PlayingPlaces(
     {
         foreach (var onBridge in _playing.GroupBy(session => session.Place.BridgeId, StringComparer.Ordinal))
         {
-            var sending = onBridge.Where(session => !session.Engine.IsPaused).ToList();
+            var sending = onBridge.Where(session => !session.Carried && !session.Engine.IsPaused).ToList();
             var load = new ShowLoad(
                 sending.Sum(session => session.Engine.Count),
                 sending.Count(session => session.Engine.GroupAvailable && session.Engine.Count > 1));
@@ -286,7 +407,9 @@ public sealed class PlayingPlaces(
             _playing.Remove(session);
             drop?.Invoke(session.Place.BridgeId, session.Place.CommandKeys);
             // What the new place does not take goes back to how it was. What it takes keeps its record.
-            PutBack(session.Place.BridgeId, session.Place.LightIds.Where(id => !taken.Contains(id)).ToList(), restore);
+            var left = session.Place.LightIds.Where(id => !taken.Contains(id)).ToList();
+            PutBack(session.Place.BridgeId, left, restore);
+            if (session.Carried) carriedEnded?.Invoke(session, left, restore);
             stopped = true;
         }
         // Whatever still waits for these lights is out of date, a command that was putting one back included.
@@ -300,6 +423,7 @@ public sealed class PlayingPlaces(
         _playing.Remove(session);
         drop?.Invoke(session.Place.BridgeId, session.Place.CommandKeys);
         PutBack(session.Place.BridgeId, session.Place.LightIds, restore);
+        if (session.Carried) carriedEnded?.Invoke(session, session.Place.LightIds, restore);
     }
 
     /// <summary>A place that was about to play does not: its lights go back, those it took from other places included.</summary>

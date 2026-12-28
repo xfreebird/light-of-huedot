@@ -28,7 +28,8 @@
 
     var player = core.mount(part("stage"), found), button = part("toggle");
     button.addEventListener("click", function () {
-      if (player.playing) { player.stop(); } else { player.play(); }
+      // As on a card of the gallery: stopping the preview stops the sound with it.
+      if (player.playing) { player.stop(); core.quiet(); } else { player.play(); }
       button.textContent = player.playing ? "Stop the preview" : "Play the preview";
       button.setAttribute("aria-pressed", player.playing ? "true" : "false");
     });

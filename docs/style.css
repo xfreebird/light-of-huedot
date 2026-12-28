@@ -320,7 +320,7 @@ figcaption strong { display: block; color: var(--text); font-size: 1.12rem; lett
 .prose .stage { margin: 0 0 14px; padding: 2.6rem 1.6rem; border: 1px solid var(--night-line); border-radius: 22px; }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 18px; }
 .prose .show-sound { margin: 0 0 18px; }
-.prose .show-sound p { font-size: 0.95rem; }
+.prose .show-sound p { flex-basis: 16rem; font-size: 0.95rem; }
 .muted { color: var(--muted); }
 
 /* ---------------------------------------------------------------------------------------- small screens */

@@ -62,7 +62,7 @@ That is the unpackaged app: a plain folder that runs where it lies.
 | --- | --- |
 | `--demo` | Starts in demo mode: six lights on screen, no bridge, nothing remembered from it |
 | `--link <text>` | Opens a show link, as if it had been pressed in a browser |
-| `--unregister` | Takes the unpackaged app off the list of apps for `lightofhuedot:` links, and ends |
+| `--unregister` | Takes the unpackaged app off the list of apps for `lightofhuedot:` links, clears what that registration left in the registry, and ends |
 
 ## What is in it, next to Android
 

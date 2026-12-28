@@ -1,0 +1,47 @@
+{
+  "name": "Sorbet",
+  "by": "Light of Huedot",
+  "about": "Pink, peach, lemon and mint taking turns.",
+  "steps": [
+    {
+      "seconds": 3,
+      "fade": 2,
+      "colours": [
+        {"hue": 340, "saturation": 45, "brightness": 100},
+        {"hue": 22, "saturation": 50, "brightness": 100},
+        {"hue": 52, "saturation": 50, "brightness": 100},
+        {"hue": 150, "saturation": 40, "brightness": 95}
+      ]
+    },
+    {
+      "seconds": 3,
+      "fade": 2,
+      "colours": [
+        {"hue": 150, "saturation": 40, "brightness": 95},
+        {"hue": 340, "saturation": 45, "brightness": 100},
+        {"hue": 22, "saturation": 50, "brightness": 100},
+        {"hue": 52, "saturation": 50, "brightness": 100}
+      ]
+    },
+    {
+      "seconds": 3,
+      "fade": 2,
+      "colours": [
+        {"hue": 52, "saturation": 50, "brightness": 100},
+        {"hue": 150, "saturation": 40, "brightness": 95},
+        {"hue": 340, "saturation": 45, "brightness": 100},
+        {"hue": 22, "saturation": 50, "brightness": 100}
+      ]
+    },
+    {
+      "seconds": 3,
+      "fade": 2,
+      "colours": [
+        {"hue": 22, "saturation": 50, "brightness": 100},
+        {"hue": 52, "saturation": 50, "brightness": 100},
+        {"hue": 150, "saturation": 40, "brightness": 95},
+        {"hue": 340, "saturation": 45, "brightness": 100}
+      ]
+    }
+  ]
+}

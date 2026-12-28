@@ -1,55 +1,277 @@
 <!doctype html>
 <html lang="en">
 <head>
+<!-- site:head fetch -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Light of Huedot: light shows for Philips Hue lights</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="assets/intro.css">
+<script src="assets/theme.js"></script>
+<script src="assets/intro.js" defer></script>
+<!-- /site:head -->
+<title>Light of Huedot: light shows for Philips Hue lights</title>
+<meta name="description" content="Light of Huedot turns the Philips Hue lights in a room, a zone or your whole home into a light show. No account, no cloud and no subscription.">
 </head>
 <body>
-<main>
-<header class="app"><img src="icon.png" alt=""><div><h1>Light of Huedot</h1><p>Light shows for Philips Hue lights, on iPhone, iPad, Mac, Apple TV, Apple Vision Pro, Apple Watch, Android and Windows.</p></div></header>
-<p>Light of Huedot turns the Hue lights in a room, a zone or your whole home into a light show. Find your Hue Bridge, press its button once, and pick a show. There is no account, no cloud and no subscription: the app talks straight to the bridge on your own network.</p>
-<div class="card"><strong>Not in the stores yet.</strong> The app is being prepared for the App Store, Google Play and the Microsoft Store. Until then you can build it from the <a href="https://github.com/xfreebird/light-of-huedot">source</a>.</div>
-<h2>How it looks</h2>
-<div class="shots">
-<figure><img src="shots/iphone-home.png" width="640" height="1391" loading="lazy" alt="The app on an iPhone: a grid of shows, each with its own picture, starting with Aurora, Sunset Drift, Ocean Tide and Rainbow Wheel."><figcaption>Pick a show</figcaption></figure>
-<figure><img src="shots/iphone-playing.png" width="640" height="1391" loading="lazy" alt="Rainbow Wheel playing: six glowing dots in different colours stand for the lights of the room, with sliders for speed and brightness and a Stop button."><figcaption>Watch it play</figcaption></figure>
-<figure><img src="shots/iphone-editor.png" width="640" height="1391" loading="lazy" alt="The editor with a show called Evening glow: a preview of six dots in orange, pink and violet, a row of four steps, and sliders for the length and the fade of a step."><figcaption>Make your own</figcaption></figure>
+<!-- site:header -->
+<a class="skip-link" href="#main">Skip to the content</a>
+<header class="site-header">
+<div class="site-bar">
+<a class="brand" href="./"><img src="icon.png" alt="" width="32" height="32"><span>Light of Huedot</span></a>
+<button class="icon-button menu-button" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-nav" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<nav class="site-nav" id="site-nav" aria-label="Site">
+<a href="community/">Community shows</a>
+<a href="downloads/">Downloads</a>
+<a href="support/">Support</a>
+<a href="https://github.com/xfreebird/light-of-huedot">Source</a>
+</nav>
+<button class="icon-button theme-toggle" type="button" aria-label="Switch to the dark appearance" hidden><svg class="sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg><svg class="moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.2A8 8 0 0 1 9.8 4a8 8 0 1 0 10.2 10.2z"/></svg></button>
 </div>
-<figure class="wide"><img src="shots/mac-light.jpg" width="1280" height="800" loading="lazy" alt="The Mac app in the light appearance: one window with all seventeen shows in a grid of white cards."><figcaption>On the Mac, light or dark</figcaption></figure>
-<figure class="wide"><img src="shots/tv-home.jpg" width="1280" height="720" loading="lazy" alt="The Apple TV app: the shows as a grid of large pictures on a dark screen."><figcaption>On Apple TV</figcaption></figure>
-<figure class="wide"><img src="shots/windows-home.jpg" width="1280" height="755" loading="lazy" alt="The Windows app: a window with the shows in a grid, in the dark appearance."><figcaption>On Windows</figcaption></figure>
+</header>
+<!-- /site:header -->
+<main id="main">
+
+<section class="hero">
+<div class="wrap">
+<!-- The mark. It shows the icon as it is; docs/assets/intro.js and intro.css, when they exist, animate into this element. -->
+<div class="intro-stage" data-intro><img src="shots/icon-large.webp" alt="" width="640" height="640"></div>
+<h1>Light shows <span>for your Hue lights.</span></h1>
+<p class="lead"><span>Light of Huedot turns the Hue lights in a room, a zone or your whole home into a light show. </span><span>Find your Hue Bridge, press its button once, and pick a show. </span><span>There is no account, no cloud and no subscription.</span></p>
+<div class="hero-actions">
+<a class="button primary pill" href="downloads/">Downloads</a>
+<a class="button pill" href="community/">Community shows</a>
+</div>
+<a class="hero-source" href="https://github.com/xfreebird/light-of-huedot">View source on GitHub</a>
+<p class="platform-line">iPhone · iPad · Mac · Apple TV · Apple Vision Pro · Apple Watch · Android · Windows · Linux</p>
+<p class="notice"><strong>Not in the stores yet.</strong> The app is being prepared for the App Store, Google Play and the Microsoft Store. Until then you can build it from the <a href="https://github.com/xfreebird/light-of-huedot">source</a>.</p>
+</div>
+</section>
+
+<section class="section" id="looks">
+<div class="wrap">
+<header class="section-head">
+<h2>How it looks</h2>
+<p>Pick a show, watch it play, make your own.</p>
+</header>
+<div class="phones" role="group" aria-label="Three pictures of the app on an iPhone" tabindex="0">
+<figure class="phone"><div class="phone-frame"><img src="shots/iphone-home.webp" width="600" height="1303" loading="lazy" alt="The app on an iPhone: a grid of shows, each with its own picture, starting with Aurora, Sunset Drift, Ocean Tide and Rainbow Wheel."></div><figcaption><strong>Pick a show</strong>In a room, a zone or your whole home.</figcaption></figure>
+<figure class="phone"><div class="phone-frame"><img src="shots/iphone-playing.webp" width="600" height="1303" loading="lazy" alt="Rainbow Wheel playing: six glowing dots in different colours stand for the lights of the room, with sliders for speed and brightness and a Stop button."></div><figcaption><strong>Watch it play</strong>The dots on screen follow your lights.</figcaption></figure>
+<figure class="phone"><div class="phone-frame"><img src="shots/iphone-editor.webp" width="600" height="1303" loading="lazy" alt="The editor with a show called Evening glow: a preview of six dots in orange, pink and violet, a row of four steps, and sliders for the length and the fade of a step."></div><figcaption><strong>Make your own</strong>Step by step, with a preview on screen.</figcaption></figure>
+</div>
+
+<div class="screens">
+<figure class="tile span-7">
+<div class="tile-picture">
+<img class="window for-light" src="shots/mac-light.webp" width="1440" height="900" loading="lazy" alt="The Mac app in the light appearance: one window with all seventeen shows in a grid of white cards.">
+<img class="window for-dark" src="shots/mac-dark.webp" width="1440" height="900" loading="lazy" alt="The Mac app in the dark appearance: one window with all seventeen shows in a grid of dark cards.">
+</div>
+<figcaption><strong>Mac</strong>On the Mac, light or dark.</figcaption>
+</figure>
+<figure class="tile span-5">
+<div class="tile-picture">
+<div class="watch-frame"><img src="shots/watch-shows.webp" width="416" height="496" loading="lazy" alt="The Apple Watch app: a list of shows, each with a row of dots in its colours, starting with Aurora, Sunset Drift and Ocean Tide."></div>
+<div class="watch-frame"><img src="shots/watch-playing.webp" width="416" height="496" loading="lazy" alt="Sunset Drift playing on Apple Watch: five dots in the show's colours, the brightness at 80 %, buttons for slower and faster, and a Stop button."></div>
+</div>
+<figcaption><strong>Apple Watch</strong>Starts and stops a show and sets its brightness, while the app is open on your iPhone.</figcaption>
+</figure>
+<figure class="tile span-6">
+<div class="tile-picture"><div class="tv-frame"><img src="shots/tv-home.webp" width="1280" height="720" loading="lazy" alt="The Apple TV app: the shows as a grid of large pictures on a dark screen."></div></div>
+<figcaption><strong>Apple TV</strong>Plays every show except Live Sound, and the ones you made on another Apple device.</figcaption>
+</figure>
+<figure class="tile span-6">
+<div class="tile-picture"><img class="room" src="shots/vision-home.webp" width="1280" height="720" loading="lazy" alt="The app on Apple Vision Pro: a window with the seventeen shows, floating in a living room."></div>
+<figcaption><strong>Apple Vision Pro</strong>The shows in a window in your room.</figcaption>
+</figure>
+<figure class="tile span-5">
+<div class="tile-picture"><div class="phone-frame"><img src="shots/android-home.webp" width="540" height="1080" loading="lazy" alt="The Android app on a phone: the same grid of shows, starting with Aurora, Sunset Drift, Ocean Tide and Rainbow Wheel."></div></div>
+<figcaption><strong>Android</strong>On phones, foldables and tablets.</figcaption>
+</figure>
+<figure class="tile span-7">
+<div class="tile-picture">
+<img class="window for-light" src="shots/windows-light.webp" width="1360" height="802" loading="lazy" alt="The Windows app in the light appearance: a window with the shows in a grid.">
+<img class="window for-dark" src="shots/windows-dark.webp" width="1360" height="802" loading="lazy" alt="The Windows app: a window with the shows in a grid, in the dark appearance.">
+</div>
+<figcaption><strong>Windows</strong>On Windows, light or dark.</figcaption>
+</figure>
+</div>
+</div>
+</section>
+
+<section class="section tinted" id="shows">
+<div class="wrap">
+<header class="section-head">
 <h2>Seventeen shows</h2>
-<ul>
-<li><strong>Aurora, Sunset Drift, Ocean Tide, Rainbow Wheel:</strong> slow colours that travel from light to light.</li>
-<li><strong>Campfire, Lava Lamp:</strong> warm, wandering, never quite the same twice.</li>
-<li><strong>Starlight, Gratitude:</strong> a quiet room where single lights twinkle and bloom.</li>
-<li><strong>Zen Breath, Yoga, Meditation:</strong> calm colours and a breathing rhythm for the mat.</li>
-<li><strong>Thunderstorm, Fireworks, Disco Pulse, Rock:</strong> strikes, bursts and a beat.</li>
-<li><strong>Running Dot:</strong> one bright dot bouncing from end to end.</li>
-<li><strong>Live Sound:</strong> the lights follow your voice or your music. The note sets the colour, the loudness the brightness.</li>
+<p>They come with the app, each with a picture in its own colours.</p>
+</header>
+<div class="show-groups">
+<div class="show-group">
+<p>Slow colours that travel from light to light.</p>
+<ul class="show-tiles">
+<li class="show-tile"><img src="assets/shows/aurora.svg" width="120" height="80" loading="lazy" alt=""><strong>Aurora</strong><span>Slow northern lights</span></li>
+<li class="show-tile"><img src="assets/shows/sunset.svg" width="120" height="80" loading="lazy" alt=""><strong>Sunset Drift</strong><span>Warm dusk colours</span></li>
+<li class="show-tile"><img src="assets/shows/ocean.svg" width="120" height="80" loading="lazy" alt=""><strong>Ocean Tide</strong><span>Rolling blue swells</span></li>
+<li class="show-tile"><img src="assets/shows/rainbow.svg" width="120" height="80" loading="lazy" alt=""><strong>Rainbow Wheel</strong><span>Every colour, turning</span></li>
 </ul>
+</div>
+<div class="show-group">
+<p>Warm, wandering, never quite the same twice.</p>
+<ul class="show-tiles">
+<li class="show-tile"><img src="assets/shows/campfire.svg" width="120" height="80" loading="lazy" alt=""><strong>Campfire</strong><span>Flickering embers</span></li>
+<li class="show-tile"><img src="assets/shows/lava.svg" width="120" height="80" loading="lazy" alt=""><strong>Lava Lamp</strong><span>Slow molten blobs</span></li>
+</ul>
+</div>
+<div class="show-group">
+<p>A quiet room where single lights twinkle and bloom.</p>
+<ul class="show-tiles">
+<li class="show-tile"><img src="assets/shows/starlight.svg" width="120" height="80" loading="lazy" alt=""><strong>Starlight</strong><span>Quiet twinkles</span></li>
+<li class="show-tile"><img src="assets/shows/gratitude.svg" width="120" height="80" loading="lazy" alt=""><strong>Gratitude</strong><span>A warm, golden glow</span></li>
+</ul>
+</div>
+<div class="show-group">
+<p>Calm colours and a breathing rhythm for the mat.</p>
+<ul class="show-tiles">
+<li class="show-tile"><img src="assets/shows/zen.svg" width="120" height="80" loading="lazy" alt=""><strong>Zen Breath</strong><span>Breathe in, breathe out</span></li>
+<li class="show-tile"><img src="assets/shows/yoga.svg" width="120" height="80" loading="lazy" alt=""><strong>Yoga</strong><span>Soft colours for the mat</span></li>
+<li class="show-tile"><img src="assets/shows/meditation.svg" width="120" height="80" loading="lazy" alt=""><strong>Meditation</strong><span>Still, deep and dim</span></li>
+</ul>
+</div>
+<div class="show-group">
+<p>Strikes, bursts and a beat.</p>
+<ul class="show-tiles">
+<li class="show-tile"><img src="assets/shows/thunder.svg" width="120" height="80" loading="lazy" alt=""><strong>Thunderstorm</strong><span>Distant lightning</span><span class="flashes">Contains flashes</span></li>
+<li class="show-tile"><img src="assets/shows/fireworks.svg" width="120" height="80" loading="lazy" alt=""><strong>Fireworks</strong><span>Bursts in the dark</span><span class="flashes">Contains flashes</span></li>
+<li class="show-tile"><img src="assets/shows/disco.svg" width="120" height="80" loading="lazy" alt=""><strong>Disco Pulse</strong><span>Colour on every beat</span><span class="flashes">Contains flashes</span></li>
+<li class="show-tile"><img src="assets/shows/rock.svg" width="120" height="80" loading="lazy" alt=""><strong>Rock</strong><span>Loud lights, hard beat</span><span class="flashes">Contains flashes</span></li>
+</ul>
+</div>
+<div class="show-group">
+<p>One bright dot bouncing from end to end.</p>
+<ul class="show-tiles">
+<li class="show-tile"><img src="assets/shows/running-dot.svg" width="120" height="80" loading="lazy" alt=""><strong>Running Dot</strong><span>One dot, back and forth</span></li>
+</ul>
+</div>
+<div class="show-group">
+<p>The lights follow your voice or your music. The note sets the colour, the loudness the brightness.</p>
+<ul class="show-tiles">
+<li class="show-tile"><img src="assets/shows/sound.svg" width="120" height="80" loading="lazy" alt=""><strong>Live Sound</strong><span>Colours follow your voice</span></li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+
+<section class="section" id="around">
+<div class="wrap">
+<header class="section-head">
 <h2>Around the shows</h2>
-<ul>
-<li>Make your own show step by step, and watch it on screen before any light is touched.</li>
-<li>Share a show you made as a link. Whoever opens it sees it in the browser and can add it to their own app.</li>
-<li>The shows you make appear on your other Apple devices through iCloud, for as long as you leave that switched on. On Android they are part of the device's backup.</li>
-<li>Apple TV plays every show except Live Sound, and the ones you made on another Apple device. Apple Watch starts and stops a show and sets its brightness, while the app is open on your iPhone.</li>
-<li>Ask Siri, or use Shortcuts and Spotlight, on iPhone, iPad and Mac. On Android, on-device assistants and app shortcuts can start and stop shows.</li>
-<li>See what is playing and stop it from the Lock Screen (iPhone), the menu bar (Mac) or a notification (Android).</li>
-<li>Your lights go back to how they were when a show stops.</li>
-<li>Demo mode plays every show on screen, without a bridge.</li>
+</header>
+<ul class="feature-grid">
+<li class="feature">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 12h3M13 12h7M4 17h11"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="12" r="2.2"/><circle cx="18" cy="17" r="2.2"/></svg>
+<h3>Your own shows</h3>
+<p>Make your own show step by step, and watch it on screen before any light is touched.</p>
+</li>
+<li class="feature">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.2 13.8a4 4 0 0 0 5.6 0l3-3a4 4 0 0 0-5.6-5.6l-1.2 1.1"/><path d="M13.8 10.2a4 4 0 0 0-5.6 0l-3 3a4 4 0 0 0 5.6 5.6l1.2-1.1"/></svg>
+<h3>Shared as a link</h3>
+<p>Share a show you made as a link. Whoever opens it sees it in the browser and can add it to their own app.</p>
+</li>
+<li class="feature">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.2 18.5h9.9a4 4 0 0 0 .7-7.9 6 6 0 0 0-11.6.9 3.5 3.5 0 0 0 1 7z"/></svg>
+<h3>On your other devices</h3>
+<p>The shows you make appear on your other Apple devices through iCloud, for as long as you leave that switched on. On Android they are part of the device's backup.</p>
+</li>
+<li class="feature">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12.5" rx="2"/><path d="M8 20.5h8"/></svg>
+<h3>Apple TV and Apple Watch</h3>
+<p>Apple TV plays every show except Live Sound, and the ones you made on another Apple device. Apple Watch starts and stops a show and sets its brightness, while the app is open on your iPhone.</p>
+</li>
+<li class="feature">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+<h3>Siri, Shortcuts and assistants</h3>
+<p>Ask Siri, or use Shortcuts and Spotlight, on iPhone, iPad and Mac. On Android, on-device assistants and app shortcuts can start and stop shows.</p>
+</li>
+<li class="feature">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>
+<h3>What is playing, and Stop</h3>
+<p>See what is playing and stop it from the Lock Screen (iPhone), the menu bar (Mac) or a notification (Android).</p>
+</li>
+<li class="feature">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h10a5.5 5.5 0 0 1 0 11H9"/><path d="M8 5 4 9l4 4"/></svg>
+<h3>Your lights go back</h3>
+<p>Your lights go back to how they were when a show stops.</p>
+</li>
+<li class="feature">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="m10.5 9.5 4 2.5-4 2.5z"/></svg>
+<h3>Demo mode</h3>
+<p>Demo mode plays every show on screen, without a bridge.</p>
+</li>
 </ul>
+</div>
+</section>
+
+<section class="band">
+<div class="band-dots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+<h2>No account, no cloud, no subscription.</h2>
+<p>The app talks straight to the bridge on your own network. It has no ads, no analytics and no tracking, and its developer receives no data from it.</p>
+<a href="privacy/">Read the privacy policy</a>
+</section>
+
+<section class="section" id="community">
+<div class="wrap">
+<header class="section-head">
+<h2>Community shows</h2>
+<p>More shows, made step by step like the ones from the editor. The first are by Light of Huedot; yours can join them. Press “Add to the app” on one: the app asks before it adds the show, and nothing plays until you press Play.</p>
+</header>
+<ul class="show-grid" data-gallery="community/shows.json" data-show-page="show/" data-downloads="downloads/" data-first="3"></ul>
+<div class="section-actions">
+<a class="button primary pill" href="community/">See all community shows</a>
+<a href="community/#share">Share a show you made</a>
+</div>
+</div>
+</section>
+
+<section class="section tinted" id="needs">
+<div class="wrap needs">
+<div>
 <h2>What you need</h2>
 <p>A Philips Hue Bridge (the square one, or Bridge Pro) and Hue lights that can dim, on the same network as your device. iOS 17, macOS 14, tvOS 17, visionOS 26, watchOS 10, Android 8.0 or Windows 10 version 2004, or later.</p>
+</div>
+<div class="warning">
 <h2>Flashing lights</h2>
 <p>Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes, and Live Sound jumps with sudden sounds. Abrupt changes are kept below three per second, but skip those shows if flashing lights affect you or anyone in the room.</p>
-<footer>
-<nav><a href="./">Light of Huedot</a><a href="privacy/">Privacy</a><a href="support/">Support</a><a href="https://github.com/xfreebird/light-of-huedot">Source</a></nav>
-<p>Light of Huedot is an independent app. It is not affiliated with, endorsed by or sponsored by Signify or Philips. Philips Hue is a trademark of its owner.</p>
-</footer>
+</div>
+</div>
+</section>
+
+<section class="section closing">
+<div class="wrap">
+<h2>Get Light of Huedot</h2>
+<p>For iPhone, iPad, Mac, Apple TV, Apple Vision Pro, Apple Watch, Android and Windows. A Linux app is in the making.</p>
+<div class="section-actions">
+<a class="button primary pill" href="downloads/">Downloads</a>
+<a href="support/">Support</a>
+</div>
+</div>
+</section>
+
 </main>
+<!-- site:footer -->
+<footer class="site-footer">
+<div class="footer-grid">
+<div class="footer-brand"><a class="brand" href="./"><img src="icon.png" alt="" width="32" height="32"><span>Light of Huedot</span></a><p>Light shows for Philips Hue lights.</p></div>
+<nav aria-labelledby="foot-app"><h2 id="foot-app">The app</h2><a href="./">Home</a><a href="community/">Community shows</a><a href="downloads/">Downloads</a></nav>
+<nav aria-labelledby="foot-help"><h2 id="foot-help">Help</h2><a href="support/">Support</a><a href="privacy/">Privacy</a></nav>
+<nav aria-labelledby="foot-project"><h2 id="foot-project">The project</h2><a href="https://github.com/xfreebird/light-of-huedot">Source on GitHub</a><a href="https://github.com/xfreebird/light-of-huedot/issues">Report a problem</a><a href="https://github.com/xfreebird/light-of-huedot/issues/new?template=share-a-show.yml">Share a show</a></nav>
+</div>
+<p class="legal">Light of Huedot is an independent app. It is not affiliated with, endorsed by or sponsored by Signify or Philips. Philips Hue is a trademark of its owner.</p>
+</footer>
+<!-- /site:footer -->
+<script src="assets/show-core.js" defer></script>
+<script src="assets/gallery.js" defer></script>
 </body>
 </html>

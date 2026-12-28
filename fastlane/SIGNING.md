@@ -21,6 +21,9 @@ The Kotlin code stays in the package `com.lightofdot.app` and the Xcode targets 
 - **Apple certificates and provisioning profiles**: in the match storage repository named in
   `fastlane/Matchfile`, encrypted with `MATCH_PASSWORD`. Reading it needs no account, writing it needs
   push access (`MATCH_GIT_URL=git@github.com:…`).
+- **The Mac download** is signed with a Developer ID Application certificate. Apple lets only the account
+  holder make one, in the developer portal; the storage has to hold it already (`certs` makes the profile
+  for it, not the certificate).
 - **Android upload key**: a keystore file kept outside the repository by the owner, and as a GitHub
   Actions secret. Google Play signs what users install (Play App Signing); the upload key only proves
   where an upload comes from.
@@ -54,6 +57,7 @@ file, base64) in place of `ANDROID_KEYSTORE_PATH`.
 | `certs` | Owner only, on a Mac: creates missing certificates and profiles and stores them. `force:true` renews the profiles. |
 | `ios_release` | Archives the iOS app, with the watch app inside it, and exports the App Store `.ipa` into `dist/ios`. Uploads to TestFlight in CI, or with `upload:true`. |
 | `mac_release` | The same for the Mac app: a signed `.pkg` in `dist/macos`. |
+| `mac_download` | The Mac app for the downloads page: signed with Developer ID, notarized by Apple, a disk image `LightOfHuedot-<version>-<build>.dmg` in `dist/macos`. Nothing goes to a store. |
 | `tv_release` | The same for the Apple TV app: an `.ipa` in `dist/tvos`. |
 | `vision_release` | The same for the Vision Pro app: an `.ipa` in `dist/visionos`. It is signed with the iOS profile, which covers visionOS. |
 | `apple_metadata` | Sends texts and pictures to App Store Connect. `platform:ios`, `osx`, `appletvos` or `xros`; `screenshots:false` sends texts only. The Apple TV has its own texts in `fastlane/metadata/apple-tv`; the others share `fastlane/metadata/apple`. |
@@ -75,15 +79,31 @@ decisions made in App Store Connect and in Play Console.
 The two release workflows have an `upload` switch. Off, they build and sign, keep the result as an artifact of
 the run and upload nothing: a way to try the signing without touching a store.
 
+## On this machine first
+
+Releases are built on the owner's Mac; the release workflows are for when that is not possible.
+
+| Script | Does | Leaves in |
+|---|---|---|
+| `scripts/release-apple.sh <build> [ios] [mac] [tv] [vision]` | the release lanes, one after another, signed from a keychain of its own that is removed at the end, uploaded to TestFlight (`UPLOAD=false`: archive and export only) | `dist/ios`, `dist/macos`, `dist/tvos`, `dist/visionos`, logs in `dist/logs` |
+| `scripts/release-apple.sh <build> download` | `mac_download`: the notarized disk image of the Mac app | `dist/macos` |
+| `scripts/package-android.sh <build>` | unit tests, the signed bundle for Google Play and a signed APK for the downloads page | `dist/android` |
+
+Both take what they need from the environment under the names in the table above. The bundle goes to a
+track with `AAB_PATH=dist/android/….aab bundle exec fastlane android_upload track:internal`.
+`dist/` is not in the repository.
+
 ## A release, step by step
 
 1. Raise `MARKETING_VERSION` in `ios/project.yml` (then `xcodegen generate` in `ios/`) and `versionName`
    in `android/app/build.gradle.kts` when the version people see changes.
-2. Run **Apple TestFlight** and **Google Play** with a build number higher than the last one.
+2. With a build number higher than the last one, run `scripts/release-apple.sh` and
+   `scripts/package-android.sh`, then `android_upload`. Where there is no Mac at hand, the **Apple
+   TestFlight** and **Google Play** workflows do the same.
 3. Try the builds: TestFlight on a device, the internal track on Android.
 4. Send the texts and pictures if they changed: `apple_metadata`, `android_metadata`.
 5. In App Store Connect choose the build and submit for review; in Play Console roll the draft out; in
-   Partner Center put the Store package of the `Windows` run into a submission (`windows/README.md`).
+   Partner Center put the Store package into a submission (`windows/README.md`).
 
 ## Store pictures
 

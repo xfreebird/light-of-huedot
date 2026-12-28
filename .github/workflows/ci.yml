@@ -27,6 +27,9 @@ jobs:
       - run: python3 tools/strings.py check
       # The intro's moments every app's tests read are written from tools/intro.py and must match it.
       - run: python3 tools/intro.py check
+      # A community show must be one the apps take as it stands, and the website must load nothing from elsewhere.
+      - run: python3 tools/community.py check
+      - run: python3 tools/site.py check
 
   android:
     name: Android build and tests

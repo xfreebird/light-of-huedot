@@ -26,17 +26,6 @@ final class CloudKitSounds: SoundCloud {
         CloudEntitlement.allowsCloudKit(container: container) ? CloudKitSounds() : nil
     }
 
-    /// What the app hands its model.
-    static var forApp: (any SoundCloud)? {
-        #if DEBUG
-        // Asked for on the command line, in demo mode, to see the screens without an iCloud account.
-        if let standIn = StandInSoundCloud.fromArguments() {
-            return standIn
-        }
-        #endif
-        return ifEntitled
-    }
-
     /// Made when a sound is first sent or fetched, and not before: an app that has no sounds asks
     /// CloudKit for nothing.
     private lazy var database = CKContainer(identifier: Self.container).privateCloudDatabase
@@ -135,6 +124,34 @@ final class CloudKitSounds: SoundCloud {
         case .partialFailure: inner.map { translated($0) } ?? .unavailable
         default: .unavailable
         }
+    }
+}
+
+/// What an app hands its model at launch for the sounds of shows and for iCloud.
+struct AppCloud {
+    /// iCloud's key-value store: which shows there are, and which of them have a sound.
+    var store: CloudStore
+    /// The database the audio files are in. Nil in a build that may not use CloudKit: there every sound
+    /// stays on the device it was added on.
+    var sounds: (any SoundCloud)?
+    /// Where this device keeps the audio files.
+    var library: SoundLibrary
+    /// Whether this device is signed in to iCloud.
+    var hasAccount: () -> Bool
+
+    /// `store` is the app's key-value store in iCloud.
+    @MainActor
+    static func forApp(beside store: CloudStore) -> AppCloud {
+        #if DEBUG
+        // Asked for on the command line, in demo mode, to see the screens without an iCloud account.
+        if let standIn = StandInSoundCloud.forThisRun() {
+            return standIn
+        }
+        #endif
+        return AppCloud(
+            store: store, sounds: CloudKitSounds.ifEntitled, library: SoundLibrary(),
+            hasAccount: { ICloudShowStore.isAccountAvailable }
+        )
     }
 }
 

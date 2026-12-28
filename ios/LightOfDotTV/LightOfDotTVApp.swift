@@ -7,11 +7,12 @@ struct LightOfDotTVApp: App {
     @State private var model: AppModel
 
     init() {
-        let cloud = ICloudShowStore()
-        let model = TVCloud.model(reading: cloud, sounds: SoundLibrary(), soundCloud: CloudKitSounds.forApp)
+        let store = ICloudShowStore()
+        let cloud = AppCloud.forApp(beside: store)
+        let model = TVCloud.model(reading: cloud.store, sounds: cloud.library, soundCloud: cloud.sounds)
         model.soundOutput = ShowSoundPlayer.shared
         // Whenever iCloud says another device wrote something, the shows and their sounds are brought up to date.
-        cloud.start { [weak model] in model?.syncShows() }
+        store.start { [weak model] in model?.syncShows() }
         _model = State(initialValue: model)
     }
 

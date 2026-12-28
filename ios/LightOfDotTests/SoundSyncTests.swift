@@ -539,6 +539,9 @@ final class SoundSyncTests: XCTestCase {
         XCTAssertEqual(sync.merge(held: ["aurora": fits], knows: { _ in true }).save, ["aurora": fits])
         XCTAssertFalse(sync.hasTooLarge)
         XCTAssertLessThanOrEqual(SoundSync.maxRecordBytes, ShowSound.maxBytes)
+        // What Settings says names the limit.
+        XCTAssertEqual(SoundSync.maxRecordBytes, 50_000_000)
+        XCTAssertTrue(L10n.syncSoundsTooLarge.contains("50 MB"))
     }
 
     func testWithoutAnAccountOrANetworkTheSoundStaysHereAndGoesLater() async throws {

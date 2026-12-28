@@ -89,6 +89,102 @@ final class SchedulerTests: XCTestCase {
         XCTAssertEqual(scheduler.poll(now: 0), .idle)
     }
 
+    // MARK: - Requests about scenes, and a command that has a second part (spec/on-the-bridge.md)
+
+    func testARequestAboutASceneTakesTheTurnOfAGroupCommand() {
+        var scheduler = CommandScheduler()
+        XCTAssertNil(scheduler.claimGroupTurn(now: 10), "the turn is free")
+        XCTAssertEqual(scheduler.inFlight, 1, "and the request counts as on its way")
+        XCTAssertEqual(scheduler.claimGroupTurn(now: 10.5), 11, "the next one a second later")
+        scheduler.submit(HueCommand(resource: .groupedLight, id: "g", update: LightUpdate(on: true)))
+        scheduler.submit(light("a", LightUpdate(brightness: 50)))
+        XCTAssertEqual(scheduler.poll(now: 10.5), .send(light("a", LightUpdate(brightness: 50))), "a light goes in between")
+        XCTAssertEqual(scheduler.poll(now: 10.7), .wait(until: 11), "a show's group command waits for the same second")
+        scheduler.completed()
+        scheduler.completed()
+        XCTAssertNil(scheduler.claimGroupTurn(now: 11))
+        XCTAssertEqual(scheduler.poll(now: 11.2), .wait(until: 12), "and a request about a scene holds a group command back in turn")
+    }
+
+    func testARequestAboutASceneWaitsWhileThreeAreOnTheirWay() {
+        var scheduler = CommandScheduler()
+        for id in ["a", "b", "c"] {
+            scheduler.submit(light(id, LightUpdate(brightness: 50)))
+        }
+        var now = 0.0
+        for _ in 0..<3 {
+            guard case .send = scheduler.poll(now: now) else { return XCTFail("three may be on their way") }
+            now += 0.125
+        }
+        XCTAssertEqual(scheduler.claimGroupTurn(now: 5), 5.125)
+        scheduler.completed()
+        XCTAssertNil(scheduler.claimGroupTurn(now: 5.125))
+    }
+
+    func testFoldingKeepsTheSecondPartOfTheNewerCommand() {
+        var scheduler = CommandScheduler()
+        scheduler.submit(light("a", LightUpdate(brightness: 50)))
+        scheduler.submit(HueCommand(resource: .light, id: "a", update: LightUpdate(brightness: 20), then: LightUpdate(on: false)))
+        XCTAssertEqual(scheduler.pending.count, 1)
+        XCTAssertEqual(scheduler.pending[0].update, LightUpdate(brightness: 20))
+        XCTAssertEqual(scheduler.pending[0].then, LightUpdate(on: false))
+        // A show takes the light: nothing is left of "and then off".
+        scheduler.submit(light("a", LightUpdate(on: true, brightness: 80)))
+        XCTAssertNil(scheduler.pending[0].then)
+        XCTAssertEqual(scheduler.pending[0].update, LightUpdate(on: true, brightness: 80))
+    }
+
+    /// What a queue sent, in order.
+    @MainActor
+    private final class Sent {
+        var commands: [HueCommand] = []
+    }
+
+    @MainActor
+    func testTheSecondPartOfACommandIsSentAsACommandOfItsOwnAfterTheFirst() async {
+        let sent = Sent()
+        let queue = CommandQueue { command in await MainActor.run { sent.commands.append(command) } }
+        queue.submit(HueCommand(resource: .light, id: "a", update: LightUpdate(brightness: 20), then: LightUpdate(on: false)))
+        queue.submit(light("b", LightUpdate(brightness: 30)))
+        await queue.settle(within: 5)
+        XCTAssertEqual(sent.commands.map(\.key), ["light/a", "light/b", "light/a"])
+        XCTAssertEqual(sent.commands.map(\.update), [LightUpdate(brightness: 20), LightUpdate(brightness: 30), LightUpdate(on: false)])
+        XCTAssertTrue(queue.isIdle)
+    }
+
+    @MainActor
+    func testTheSecondPartIsNotSentOnceSomethingElseHasTakenTheLight() async {
+        let sent = Sent()
+        let gate = Gate()
+        let queue = CommandQueue { command in
+            await MainActor.run { sent.commands.append(command) }
+            if command.then != nil {
+                await gate.pass()
+            }
+        }
+        // Put back to "off", and while that is on its way a new show takes the light.
+        queue.submit(HueCommand(resource: .light, id: "a", update: LightUpdate(brightness: 20), then: LightUpdate(on: false)))
+        while sent.commands.isEmpty {
+            await Task.yield()
+        }
+        queue.drop(["light/a"])
+        await gate.open()
+        await queue.settle(within: 5)
+        XCTAssertEqual(sent.commands.map(\.update), [LightUpdate(brightness: 20)], "the light is not switched off under the new show")
+    }
+
+    @MainActor
+    func testARequestInAGroupTurnHoldsTheQueuesGroupCommandsBack() async throws {
+        let sent = Sent()
+        let queue = CommandQueue(groupInterval: 0.3) { command in await MainActor.run { sent.commands.append(command) } }
+        let began = ProcessInfo.processInfo.systemUptime
+        let first = await queue.inGroupTurn { ProcessInfo.processInfo.systemUptime }
+        let second = await queue.inGroupTurn { ProcessInfo.processInfo.systemUptime }
+        XCTAssertLessThan(first - began, 0.2, "the first has its turn at once")
+        XCTAssertGreaterThanOrEqual(second - first, 0.29, "the second a turn later")
+        XCTAssertTrue(queue.isIdle)
+    }
+
     // MARK: - Several places, one queue (spec/rooms.md, section 2)
 
     func testDroppingAPlacesCommandsLeavesTheOthersInLine() {

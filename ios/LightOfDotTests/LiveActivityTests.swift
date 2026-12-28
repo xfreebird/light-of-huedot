@@ -9,7 +9,9 @@ final class LiveActivityTests: XCTestCase {
         XCTAssertEqual(ShowActivityController.hex(RGB(r: 2, g: -1, b: 0)), 0xFF0000, "values outside 0...1 are brought inside")
     }
 
-    private func status(_ show: String, in place: String, paused: Bool = false, at seconds: TimeInterval = 1_000) -> PlaybackStatus {
+    private func status(
+        _ show: String, in place: String, paused: Bool = false, onBridge: Bool = false, at seconds: TimeInterval = 1_000
+    ) -> PlaybackStatus {
         PlaybackStatus(
             placeID: "id-" + place,
             showID: show,
@@ -19,6 +21,7 @@ final class LiveActivityTests: XCTestCase {
             isOnScreenOnly: false,
             lightCount: 3,
             isPaused: paused,
+            isOnBridge: onBridge,
             startedAt: Date(timeIntervalSince1970: seconds)
         )
     }
@@ -64,6 +67,79 @@ final class LiveActivityTests: XCTestCase {
         XCTAssertFalse(mixed.isPaused)
         let all = ShowActivityController.state(for: [status("aurora", in: "Office", paused: true), status("ocean", in: "Kitchen", paused: true)])
         XCTAssertTrue(all.isPaused)
+    }
+
+    // MARK: - A show the Hue Bridge carries on (spec/on-the-bridge.md)
+
+    func testACarriedPlaceIsOnTheBridgeAndNotPaused() {
+        let state = ShowActivityController.state(for: [status("aurora", in: "Office", onBridge: true)])
+        XCTAssertEqual(state.latest?.isOnBridge, true)
+        XCTAssertFalse(state.isPaused)
+        XCTAssertTrue(state.isOnBridge)
+        XCTAssertEqual(state.statusLine, "Office · On the bridge", "where it said Paused before shows went on without the app")
+        XCTAssertEqual(state.stateWord, "On the bridge")
+        XCTAssertEqual(state.latest?.startedAt, Date(timeIntervalSince1970: 1_000), "its clock runs on: the show plays")
+    }
+
+    func testTheLinesSayWhatPlaysWhatIsPausedAndWhatTheBridgeHas() {
+        let playing = ShowActivityController.state(for: [status("aurora", in: "Office")])
+        XCTAssertEqual(playing.statusLine, "Office · 3 lights")
+        XCTAssertEqual(playing.stateWord, "Playing")
+        XCTAssertFalse(playing.isOnBridge)
+
+        let paused = ShowActivityController.state(for: [status("aurora", in: "Office", paused: true)])
+        XCTAssertEqual(paused.statusLine, L10n.livePausedOpenApp)
+        XCTAssertEqual(paused.stateWord, "Paused")
+
+        let several = ShowActivityController.state(for: [
+            status("aurora", in: "Office", onBridge: true, at: 1), status("ocean", in: "Kitchen", onBridge: true, at: 2),
+        ])
+        XCTAssertTrue(several.isOnBridge)
+        XCTAssertEqual(several.headline, L10n.commonTwoParts(first: L10n.playingInPlaces(2), second: "On the bridge"))
+        XCTAssertEqual(
+            several.statusLine, L10n.commonTwoParts(first: L10n.playingPlaceAndOthers(place: "Kitchen", count: 1), second: "On the bridge")
+        )
+
+        // One place is the bridge's and one waits for the app (the show that listens, say).
+        let mixed = ShowActivityController.state(for: [
+            status("aurora", in: "Office", onBridge: true, at: 1), status("sound", in: "Kitchen", paused: true, at: 2),
+        ])
+        XCTAssertFalse(mixed.isPaused)
+        XCTAssertTrue(mixed.isOnBridge, "what plays, the bridge plays")
+        XCTAssertEqual(mixed.headline, L10n.commonTwoParts(first: L10n.playingInPlaces(2), second: "On the bridge"))
+
+        let app = ShowActivityController.state(for: [status("aurora", in: "Office", at: 1), status("ocean", in: "Kitchen", at: 2)])
+        XCTAssertEqual(app.headline, L10n.playingInPlaces(2))
+        XCTAssertEqual(app.statusLine, L10n.playingPlaceAndOthers(place: "Kitchen", count: 1))
+    }
+
+    func testAnActivityOfAnEarlierVersionIsStillRead() throws {
+        let place = ShowActivityAttributes.ContentState.Place(
+            id: "id-Office", showID: "aurora", showName: "Aurora", colors: [0x00E5A0], place: "Office", isOnScreenOnly: false,
+            lightCount: 3, isPaused: false, isOnBridge: true, startedAt: Date(timeIntervalSince1970: 1_000)
+        )
+        let data = try JSONEncoder().encode(place)
+        XCTAssertEqual(try JSONDecoder().decode(ShowActivityAttributes.ContentState.Place.self, from: data), place)
+        // Without a word about the bridge, as the app wrote it before.
+        var old = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        old["isOnBridge"] = nil
+        let read = try JSONDecoder().decode(ShowActivityAttributes.ContentState.Place.self, from: JSONSerialization.data(withJSONObject: old))
+        XCTAssertFalse(read.isOnBridge)
+        XCTAssertEqual(read.showName, "Aurora")
+    }
+
+    @MainActor
+    func testTheModelSaysOnTheBridgeFromTheMomentTheBridgeIsAsked() async {
+        let model = AppModel(storage: Storage(defaults: UserDefaults(suiteName: "live-\(UUID().uuidString)")!))
+        model.enterDemo()
+        var reported: [[PlaybackStatus]] = []
+        model.onPlaybackChanged = { reported.append($0) }
+        model.showAsCarried(showID: "campfire", in: DemoPlace.kitchen.groupID)
+        XCTAssertEqual(reported.last?.map(\.isOnBridge), [true])
+        XCTAssertEqual(reported.last?.map(\.isPaused), [false])
+        XCTAssertEqual(ShowActivityController.state(for: reported.last ?? []).statusLine, "Demo kitchen · On the bridge")
+        model.stop(placeID: DemoPlace.kitchen.groupID)
+        XCTAssertEqual(reported.last?.count, 0, "its Stop button ends it")
     }
 
     func testTheStopButtonNamesItsPlaceOrNone() {

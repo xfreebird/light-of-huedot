@@ -110,14 +110,61 @@ final class OutputTests: XCTestCase {
         white.xy = XYPoint(x: 0.3, y: 0.3)
         var off = colorLight("off")
         off.isOn = false
+        off.brightness = 35
+        off.xy = XYPoint(x: 0.31, y: 0.33)
 
         let restored = AppModel.restoreCommands(for: [colour, white, off])
         XCTAssertEqual(restored.map(\.update), [
             LightUpdate(on: true, brightness: 62, xy: XYPoint(x: 0.45, y: 0.41), durationMs: 400),
             LightUpdate(on: true, brightness: 1, mirek: 366, durationMs: 400),
-            LightUpdate(on: false),
+            // A light that was off is told its colour and brightness all the same, without a word about
+            // on or off: that is what ends a drift in it (spec/on-the-bridge.md, section 6).
+            LightUpdate(brightness: 35, xy: XYPoint(x: 0.31, y: 0.33)),
         ])
+        XCTAssertEqual(restored.map(\.then), [nil, nil, LightUpdate(on: false)], "and only then is it switched off")
         XCTAssertEqual(restored.map(\.key), ["light/colour", "light/white", "light/off"])
+    }
+
+    func testALightIsStilledWithWhatItHadAndIsNotSwitched() {
+        var colour = colorLight("colour")
+        colour.isOn = false
+        colour.brightness = 0.2
+        colour.xy = XYPoint(x: 0.45, y: 0.41)
+        var dimmable = colorLight("dim")
+        dimmable.supportsColor = false
+        dimmable.supportsColorTemperature = false
+        dimmable.brightness = 80
+        XCTAssertEqual(AppModel.stillUpdate(for: colour), LightUpdate(brightness: 1, xy: XYPoint(x: 0.45, y: 0.41)))
+        XCTAssertEqual(AppModel.stillUpdate(for: dimmable), LightUpdate(brightness: 80))
+    }
+
+    // MARK: - Lights that may drift (spec/on-the-bridge.md, section 8)
+
+    func testWhileLightsMayDriftAChangeForAllGoesToEachLightByItself() {
+        let output = HueShowOutput(
+            lights: [colorLight("l1"), colorLight("l2")], groupedLightID: "g1", stillingDrift: true,
+            submit: { [unowned self] in self.commands.append($0) }
+        )
+        output.apply(RenderedFrame(all: DotCommand(red, 0.4, transitionMs: 900), holdMs: 1_000))
+        XCTAssertEqual(commands.map(\.key), ["light/l1", "light/l2"], "a command to the group would not end the drift")
+        XCTAssertEqual(commands.map(\.update), Array(repeating: LightUpdate(on: true, brightness: 40, xy: red.xy, durationMs: 900), count: 2))
+
+        // Every light was told by itself: from now on the group is used as always.
+        output.apply(RenderedFrame(all: DotCommand(red, 0.8, transitionMs: 100), holdMs: 1_000))
+        XCTAssertEqual(commands.last?.key, "grouped_light/g1")
+        XCTAssertEqual(commands.count, 3)
+    }
+
+    func testALightThatWasToldByItselfNoLongerCountsAsDrifting() {
+        let output = HueShowOutput(
+            lights: [colorLight("l1"), colorLight("l2")], groupedLightID: "g1", stillingDrift: true,
+            submit: { [unowned self] in self.commands.append($0) }
+        )
+        output.apply(frame([0: DotCommand(red, 0.5, transitionMs: 300)]))
+        output.apply(RenderedFrame(all: DotCommand(red, 0.4, transitionMs: 900), holdMs: 1_000))
+        XCTAssertEqual(commands.map(\.key), ["light/l1", "light/l1", "light/l2"], "the other light still may drift")
+        output.apply(RenderedFrame(all: DotCommand(red, 0.8, transitionMs: 100), holdMs: 1_000))
+        XCTAssertEqual(commands.last?.key, "grouped_light/g1")
     }
 
     // MARK: - Helpers

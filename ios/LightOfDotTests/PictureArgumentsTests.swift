@@ -54,6 +54,45 @@ final class PictureArgumentsTests: XCTestCase {
         XCTAssertEqual(PictureArguments(defaults: defaults(["playing": "room=aurora"]))?.screen, .home)
     }
 
+    func testReadsWhatIsShownAsCarriedAndAsRefused() {
+        XCTAssertEqual(
+            PictureArguments(defaults: defaults(["carried": "kitchen=campfire"])), PictureArguments(carried: "kitchen=campfire")
+        )
+        XCTAssertEqual(PictureArguments(defaults: defaults(["refused": "YES"])), PictureArguments(refused: true))
+        XCTAssertEqual(
+            PictureArguments(defaults: defaults(["screen": "settings", "refused": "YES"])), PictureArguments(screen: .settings, refused: true)
+        )
+    }
+
+    // MARK: - A carried place (spec/on-the-bridge.md)
+
+    @MainActor
+    func testAPlaceIsShownAsCarriedBesideWhatPlays() async {
+        let model = demoModel()
+        await PictureArguments(playing: "room=aurora,kitchen=ocean", carried: "kitchen=campfire,attic=zen,bedroom=sound").apply(to: model)
+        XCTAssertEqual(model.sessions.map(\.place.id), [DemoPlace.room.groupID, DemoPlace.kitchen.groupID])
+        XCTAssertEqual(model.sessions.map(\.show.id), ["aurora", "campfire"], "the carried place is shown so, whatever was started there")
+        XCTAssertEqual(model.sessions.map(\.isOnBridge), [false, true])
+        XCTAssertNil(model.carryOnRefusal)
+        model.stopAll()
+    }
+
+    @MainActor
+    func testSettingsCanBeShownAfterABridgeRefused() async {
+        let model = demoModel()
+        await PictureArguments(screen: .settings, refused: true).apply(to: model)
+        XCTAssertEqual(model.path, [.settings])
+        XCTAssertEqual(model.carryOnRefusal, L10n.hueBridge)
+    }
+
+    @MainActor
+    func testNothingIsShownAsCarriedOutsideDemoMode() async {
+        let model = AppModel(storage: Storage(defaults: defaults()))
+        await PictureArguments(carried: "kitchen=campfire", refused: true).apply(to: model)
+        XCTAssertEqual(model.sessions.count, 0)
+        XCTAssertNil(model.carryOnRefusal)
+    }
+
     // MARK: - Demo places
 
     @MainActor

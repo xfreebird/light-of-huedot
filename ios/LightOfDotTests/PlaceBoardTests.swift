@@ -173,6 +173,59 @@ final class PlaceBoardTests: XCTestCase {
         XCTAssertEqual(board.start(showID: "ocean", in: place("living", ["a"]), at: time(2)).unrecorded, ["a"])
     }
 
+    // MARK: - Places the bridge carries (spec/on-the-bridge.md)
+
+    func testAbandoningKeepsThePlacesTheBridgeCarriesWithTheirRecords() {
+        var board = PlaceBoard()
+        _ = board.start(showID: "aurora", in: place("living", ["a"]), at: time(1))
+        _ = board.start(showID: "ocean", in: place("kitchen", ["c"]), at: time(2))
+        board.record([light("a", brightness: 11), light("c", brightness: 33)])
+        board.abandon(keeping: ["kitchen"])
+        XCTAssertEqual(board.playing.map(\.id), ["kitchen"])
+        XCTAssertEqual(board.records.keys.sorted(), ["c"])
+        XCTAssertEqual(board.records(of: place("kitchen", ["c", "x"])).map(\.brightness), [33], "as far as there is a record")
+    }
+
+    func testAPlaceFromAnEarlierRunIsPutBackOnTheBoardWithItsRecords() {
+        var board = PlaceBoard()
+        _ = board.start(showID: "zen", in: place("bedroom", ["e"]), at: time(5))
+        let carried = PlaceBoard.Playing(place: place("kitchen", ["c", "d"]), showID: "ocean", startedAt: time(2))
+        XCTAssertTrue(board.resume(carried, records: [light("c", brightness: 33), light("d", brightness: 44), light("z")]))
+        XCTAssertEqual(board.playing.map(\.id), ["kitchen", "bedroom"], "in the order the shows were started")
+        XCTAssertEqual(board.records.keys.sorted(), ["c", "d"], "only the records of its own lights")
+        XCTAssertEqual(board.stop(placeID: "kitchen")?.putBack.map(\.brightness), [33, 44])
+
+        // What plays now comes first: a place that plays, or shares a light with one that does, is left out.
+        XCTAssertFalse(board.resume(PlaceBoard.Playing(place: place("bedroom", ["e"]), showID: "ocean", startedAt: time(1)), records: []))
+        XCTAssertFalse(board.resume(PlaceBoard.Playing(place: place("corner", ["e", "f"]), showID: "ocean", startedAt: time(1)), records: []))
+        XCTAssertEqual(board.playing.map(\.showID), ["zen"])
+    }
+
+    func testForgettingAPlacePutsNothingBackAndGivesItsRecords() {
+        var board = PlaceBoard()
+        _ = board.start(showID: "aurora", in: place("living", ["a", "b"]), at: time(1))
+        board.record([light("a", brightness: 11), light("b", brightness: 22)])
+        XCTAssertEqual(board.forget(placeID: "living").map(\.brightness), [11, 22])
+        XCTAssertTrue(board.isEmpty)
+        XCTAssertTrue(board.records.isEmpty)
+        XCTAssertEqual(board.forget(placeID: "living"), [])
+    }
+
+    func testTheWholeHomeBecomesItsRooms() {
+        var board = PlaceBoard()
+        let home = HueGroup(id: "home", name: "All lights", kind: .home, lightIDs: ["a", "b", "c", "stray"], groupedLightID: nil)
+        _ = board.start(showID: "rainbow", in: home, at: time(3))
+        board.record([light("a", brightness: 11), light("b", brightness: 22), light("c", brightness: 33), light("stray", brightness: 99)])
+        let orphans = board.split(placeID: "home", into: [place("living", ["a", "b"]), place("kitchen", ["c"])])
+        XCTAssertEqual(orphans?.map(\.brightness), [99], "a light in no room is put back: nothing would carry it")
+        XCTAssertEqual(board.playing.map(\.id), ["living", "kitchen"])
+        XCTAssertEqual(board.playing.map(\.showID), ["rainbow", "rainbow"])
+        XCTAssertEqual(board.playing.map(\.startedAt), [time(3), time(3)], "started when that one was")
+        XCTAssertEqual(board.stop(placeID: "kitchen")?.putBack.map(\.brightness), [33], "each with the records of its own lights")
+        XCTAssertEqual(board.playing.map(\.id), ["living"])
+        XCTAssertNil(board.split(placeID: "home", into: []), "nothing plays there any more")
+    }
+
     // MARK: - What a place's commands are for
 
     func testAPlacesCommandsAreForItsLightsAndItsGroup() {

@@ -1,0 +1,148 @@
+# The Linux app, for what the machine it is developed on cannot do: a build on Ubuntu, and one for x86-64.
+# The app is built, tested and packaged locally first (linux/README.md); this is the check that it also
+# builds on the oldest distribution it is meant for, and the place the x86-64 packages come from.
+# Nothing is published from here and no secret is read.
+name: Linux
+
+on:
+  push:
+    branches: [main, linux-app]
+    paths:
+      - 'linux/**'
+      # The engine is the iOS app's, by links into these two folders.
+      - 'ios/LightOfDot/**'
+      - 'ios/LightOfDotTests/**'
+      - 'spec/**'
+      - 'strings/**'
+      - 'tools/strings.py'
+      - 'scripts/package-linux.sh'
+      - '.github/workflows/linux.yml'
+  pull_request:
+    paths:
+      - 'linux/**'
+      - 'ios/LightOfDot/**'
+      - 'ios/LightOfDotTests/**'
+      - 'spec/**'
+      - 'strings/**'
+      - 'tools/strings.py'
+      - 'scripts/package-linux.sh'
+      - '.github/workflows/linux.yml'
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: The build number in the packages' names, the one all the apps of a release share. Empty is 1.
+        type: string
+        required: false
+
+permissions:
+  contents: read
+concurrency:
+  group: linux-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  BUILD_NUMBER: ${{ inputs.build_number || '1' }}
+
+jobs:
+  generated:
+    name: Generated files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      # The texts of the Linux app are written by a tool from what every app shares.
+      - run: python3 tools/strings.py check
+      - run: python3 tools/intro.py check
+
+  app:
+    name: Tests and packages (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    # Ubuntu 24.04 with the Swift toolchain the app is developed with: the oldest GTK and libadwaita the app
+    # is meant for (4.14 and 1.5), so what is built here also runs on everything newer.
+    container: swift:6.4.1-noble@sha256:6304481cf2717966b7ba175162e397ea2f2cc3161909f2b2a5cf40036079a0f7
+    steps:
+      - name: What the app links to, and the tools that cut the packages
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            libadwaita-1-dev libsoup-3.0-dev libsecret-1-dev libpulse-dev zlib1g-dev pkg-config \
+            python3 openssl ca-certificates \
+            dpkg-dev debhelper rpm desktop-file-utils appstream \
+            xvfb xauth dbus-daemon adwaita-icon-theme
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Build
+        working-directory: linux
+        run: swift build
+      # The stand-in bridge of the transport tests is on 127.0.0.1; no test reaches out of the machine.
+      - name: Test
+        working-directory: linux
+        run: swift test
+      - name: Package (archive, .deb, .rpm)
+        env:
+          LIGHTOFHUEDOT_PACKAGES: tar deb rpm
+          LIGHTOFHUEDOT_SKIP_TESTS: '1'
+        run: scripts/package-linux.sh "$BUILD_NUMBER"
+
+      # The package as a person gets it: installed, started in demo mode on a screen nobody sees, and closed.
+      - name: Install the .deb, start the app in demo mode and close it again
+        run: |
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ./dist/linux/lightofhuedot_*.deb
+          desktop-file-validate /usr/share/applications/io.github.xfreebird.LightOfHuedot.desktop
+          export GSK_RENDERER=cairo XDG_RUNTIME_DIR="$RUNNER_TEMP/runtime"
+          mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
+          dbus-run-session -- xvfb-run -a sh -c '
+            lightofhuedot --demo --no-intro & app=$!
+            sleep 8
+            kill -0 "$app" || { echo "the app did not stay up"; exit 1; }
+            kill -TERM "$app"
+            wait "$app"
+          '
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: light-of-huedot-linux-${{ matrix.arch }}
+          retention-days: 30
+          path: |
+            dist/linux/*.tar.gz
+            dist/linux/*.deb
+            dist/linux/*.rpm
+          if-no-files-found: error
+
+  flatpak:
+    name: Flatpak (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    # On the runner itself, not in a container: flatpak-builder makes sandboxes of its own.
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - name: Flatpak and its builder
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends flatpak flatpak-builder desktop-file-utils appstream
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      # The GNOME runtime and Flathub's Swift toolchain are fetched here; the app is built inside them.
+      - name: Package (Flatpak bundle)
+        env:
+          LIGHTOFHUEDOT_PACKAGES: flatpak
+        run: scripts/package-linux.sh "$BUILD_NUMBER"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: light-of-huedot-linux-flatpak-${{ matrix.arch }}
+          retention-days: 30
+          path: dist/linux/*.flatpak
+          if-no-files-found: error

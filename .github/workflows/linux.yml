@@ -129,10 +129,11 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
+      # elfutils: flatpak-builder strips the app with eu-strip, which Ubuntu does not install with it.
       - name: Flatpak and its builder
         run: |
           sudo apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends flatpak flatpak-builder desktop-file-utils appstream
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends flatpak flatpak-builder desktop-file-utils appstream elfutils
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       # The GNOME runtime and Flathub's Swift toolchain are fetched here; the app is built inside them.

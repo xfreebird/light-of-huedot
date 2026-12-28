@@ -85,7 +85,9 @@ fun ShowScreen(vm: AppViewModel, showId: String) {
     val config = vm.showFor(showId) ?: ShowCatalog.all.first()
     // The show of the current place, when it is this one.
     val session = vm.sessionHere?.takeIf { it.config.id == config.id }
-    val playing = session != null
+    // Or the bridge carries it on here by itself, which counts as playing.
+    val carriedHere = vm.carriedIn(vm.currentPlace?.key)?.takeIf { it.showId == config.id }
+    val playing = session != null || carriedHere != null
     var choosingPlace by rememberSaveable { mutableStateOf(false) }
     val count = vm.targetCount
     val groupAvailable = vm.groupAvailable
@@ -100,8 +102,11 @@ fun ShowScreen(vm: AppViewModel, showId: String) {
         preview?.speed = tuning.speed
         preview?.brightness = tuning.brightness
     }
-    LaunchedEffect(preview, playing, animationsOn) {
-        if (preview != null && !playing && animationsOn) preview.play()
+    // While the bridge carries the show on, the app does not know what each light is doing: the picture is
+    // the show's preview, as when nothing plays.
+    val played = session != null
+    LaunchedEffect(preview, played, animationsOn) {
+        if (preview != null && !played && animationsOn) preview.play()
     }
 
     val liveEngine = when {
@@ -170,6 +175,7 @@ fun ShowScreen(vm: AppViewModel, showId: String) {
                             vm = vm,
                             config = config,
                             session = session,
+                            carried = carriedHere != null,
                             count = count,
                             tuning = tuning,
                             onPlay = play,
@@ -201,6 +207,7 @@ fun ShowScreen(vm: AppViewModel, showId: String) {
                             vm = vm,
                             config = config,
                             session = session,
+                            carried = carriedHere != null,
                             count = count,
                             tuning = tuning,
                             onPlay = play,
@@ -269,12 +276,14 @@ private fun ShowDetails(
     vm: AppViewModel,
     config: ShowConfig,
     session: PlaceSession?,
+    /** The bridge carries the show on in the current place by itself. It counts as playing. */
+    carried: Boolean,
     count: Int,
     tuning: ShowTuning,
     onPlay: () -> Unit,
     onChoosePlace: () -> Unit,
 ) {
-    val playing = session != null
+    val playing = session != null || carried
     Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ShowIllustration(
@@ -351,6 +360,16 @@ private fun ShowDetails(
             }
             Spacer(Modifier.height(10.dp))
         }
+        if (carried) {
+            Text(
+                text = L10n.carriedNote,
+                style = MaterialTheme.typography.bodyMedium,
+                color = DotColors.TextDim,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+        }
         Button(
             onClick = { if (playing) vm.stopShow() else onPlay() },
             enabled = playing || (count > 0 && !vm.starting),
@@ -381,11 +400,13 @@ private fun ShowDetails(
             PlaceChip(vm = vm, onChoose = onChoosePlace)
         }
         // The same show can be playing in other places too; the home screen is where those are stopped.
-        val elsewhere = vm.sessions.filter { it.config.id == config.id && it.place.key != vm.currentPlace?.key }
+        val here = vm.currentPlace?.key
+        val elsewhere = vm.sessions.filter { it.config.id == config.id && it.place.key != here }.map { vm.nameOf(it.place) } +
+            vm.carried.filter { it.showId == config.id && it.key != here }.map { it.placeName }
         if (elsewhere.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             Text(
-                text = L10n.commonTwoParts(L10n.commonPlaying, elsewhere.joinToString { vm.nameOf(it.place) }),
+                text = L10n.commonTwoParts(L10n.commonPlaying, elsewhere.joinToString()),
                 style = MaterialTheme.typography.bodySmall,
                 color = DotColors.TextDim,
                 textAlign = TextAlign.Center,

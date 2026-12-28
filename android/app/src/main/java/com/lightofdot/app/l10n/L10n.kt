@@ -47,6 +47,8 @@ object L10n {
     val commonPlaying: String get() = text(R.string.common_playing, "Playing")
     /** Paused */
     val commonPaused: String get() = text(R.string.common_paused, "Paused")
+    /** On the bridge */
+    val commonOnTheBridge: String get() = text(R.string.common_on_the_bridge, "On the bridge")
     /** Try again */
     val commonTryAgain: String get() = text(R.string.common_try_again, "Try again")
     /** {value:d} % */
@@ -195,6 +197,8 @@ object L10n {
     fun playingStopIn(name: String, place: String): String = text(R.string.playing_stop_in, "Stop %1\$s in %2\$s", name, place)
     /** {place} +{count:d} */
     fun playingPlaceAndOthers(place: String, count: Int): String = text(R.string.playing_place_and_others, "%1\$s +%2\$d", place, count)
+    /** The Hue Bridge is carrying this show on. */
+    val carriedNote: String get() = text(R.string.carried_note, "The Hue Bridge is carrying this show on.")
     /** Play */
     val showPlay: String get() = text(R.string.show_play, "Play")
     /** Starting… */
@@ -429,6 +433,18 @@ object L10n {
     val settingsNotificationsOffNote: String get() = text(R.string.settings_notifications_off_note, "Notifications are off for Light of Huedot, so a show pauses when you leave the app and the lights keep their last colours until you come back.")
     /** Allow notifications */
     val settingsAllowNotifications: String get() = text(R.string.settings_allow_notifications, "Allow notifications")
+    /** Shows go on without the app */
+    val settingsCarryOn: String get() = text(R.string.settings_carry_on, "Shows go on without the app")
+    /** When the app can't keep playing, the Hue Bridge carries the show on: its colours drift across the lights at… */
+    val settingsCarryOnDetail: String get() = text(R.string.settings_carry_on_detail, "When the app can't keep playing, the Hue Bridge carries the show on: its colours drift across the lights at the show's pace. Steps, flashes and beats come back when the app plays again. For this the app keeps a scene named Light of Huedot in each room it has played in. An assistant linked to your Hue account, such as Alexa, may announce that scene once.")
+    /** {bridge} couldn't carry the show on. Shows there pause when the app can't keep playing. */
+    fun settingsCarryOnRefused(bridge: String): String = text(R.string.settings_carry_on_refused, "%1\$s couldn't carry the show on. Shows there pause when the app can't keep playing.", bridge)
+    /** A show keeps playing when you leave the app or the device locks. A notification says what is playing and ha… */
+    val settingsBackgroundNoteCarried: String get() = text(R.string.settings_background_note_carried, "A show keeps playing when you leave the app or the device locks. A notification says what is playing and has a Stop button. When you close the app from the recent apps, the Hue Bridge carries the show on, and the notification stays so that you can stop it.")
+    /** Notifications are off for Light of Huedot, so the app stops playing when you leave it. The Hue Bridge carri… */
+    val settingsNotificationsOffNoteCarried: String get() = text(R.string.settings_notifications_off_note_carried, "Notifications are off for Light of Huedot, so the app stops playing when you leave it. The Hue Bridge carries the show on until you come back.")
+    /** A show keeps playing when you leave the app or the device locks. A notification says what is playing and ha… */
+    val settingsBackgroundNoteDemo: String get() = text(R.string.settings_background_note_demo, "A show keeps playing when you leave the app or the device locks. A notification says what is playing and has a Stop button. A show that was playing when you closed the app from the recent apps plays again when you open the app.")
     /** Aurora */
     val catalogAuroraName: String get() = text(R.string.catalog_aurora_name, "Aurora")
     /** Slow northern lights */

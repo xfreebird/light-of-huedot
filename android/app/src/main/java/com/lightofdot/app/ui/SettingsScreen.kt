@@ -119,16 +119,43 @@ fun SettingsScreen(vm: AppViewModel) {
                     checked = vm.keepAwake,
                     onChange = { vm.updateKeepAwake(it) },
                 )
+                SwitchRow(
+                    title = L10n.settingsCarryOn,
+                    detail = L10n.settingsCarryOnDetail,
+                    checked = vm.showsGoOn,
+                    onChange = { vm.updateShowsGoOn(it) },
+                )
+                // A bridge that refused the app's scene or its recall, or did not answer when a show was to
+                // go on there.
+                for (bridge in vm.bridgesThatCouldNotCarry) {
+                    Text(
+                        text = L10n.settingsCarryOnRefused(bridge),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DotColors.Warning,
+                        modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
+                    )
+                }
             }
 
             Panel {
                 SectionTitle(L10n.settingsGoodToKnow)
                 Spacer(Modifier.height(6.dp))
+                // With a bridge and "Shows go on without the app", a show the app cannot keep playing goes on
+                // on the bridge. Demo mode has no bridge.
+                val goesOn = vm.showsGoOn && !vm.demo
                 if (vm.canNotify) {
-                    Note(L10n.settingsBackgroundNote)
+                    Note(
+                        when {
+                            goesOn -> L10n.settingsBackgroundNoteCarried
+                            // Nothing carries a show on there. It plays again when the app is back.
+                            vm.showsGoOn -> L10n.settingsBackgroundNoteDemo
+                            else -> L10n.settingsBackgroundNote
+                        },
+                    )
                 } else {
-                    // Without its notification a show has no Stop button outside the app, so it waits instead.
-                    Note(L10n.settingsNotificationsOffNote)
+                    // Without its notification a show has no Stop button outside the app, so the app does not
+                    // play there.
+                    Note(if (goesOn) L10n.settingsNotificationsOffNoteCarried else L10n.settingsNotificationsOffNote)
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
                         onClick = {

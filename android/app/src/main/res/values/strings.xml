@@ -17,6 +17,8 @@
     <string name="common_playing">Playing</string>
     <!-- Also the small status chip of an Android Live Update, so keep it to one short word. -->
     <string name="common_paused">Paused</string>
+    <!-- The short state of a place whose show the Hue Bridge carries on, wherever a place's state is shown: lists, notification, Live Activity, menu bar. Stands where Playing or Paused would. -->
+    <string name="common_on_the_bridge">On the bridge</string>
     <string name="common_try_again">Try again</string>
     <string name="common_percent">%1$d %%</string>
     <!-- Two short facts side by side, such as a room and how many lights it has. -->
@@ -126,6 +128,8 @@
     <string name="playing_stop_in">Stop %1$s in %2$s</string>
     <!-- Where there is room for one place only: the place whose show was started last, and how many more places play. -->
     <string name="playing_place_and_others">%1$s +%2$d</string>
+    <!-- One line where there is room to say more than the short state. -->
+    <string name="carried_note">The Hue Bridge is carrying this show on.</string>
     <string name="show_play">Play</string>
     <string name="show_starting">Starting…</string>
     <string name="show_no_lights">No lights to play on</string>
@@ -281,6 +285,18 @@
     <string name="settings_background_note">A show keeps playing when you leave the app or the device locks. A notification says what is playing and has a Stop button. Closing the app from the recent apps stops the show.</string>
     <string name="settings_notifications_off_note">Notifications are off for Light of Huedot, so a show pauses when you leave the app and the lights keep their last colours until you come back.</string>
     <string name="settings_allow_notifications">Allow notifications</string>
+    <!-- Settings: the switch that lets the Hue Bridge carry a show on when the app cannot keep playing. On by default. -->
+    <string name="settings_carry_on">Shows go on without the app</string>
+    <!-- Settings, under that switch. -->
+    <string name="settings_carry_on_detail">When the app can\'t keep playing, the Hue Bridge carries the show on: its colours drift across the lights at the show\'s pace. Steps, flashes and beats come back when the app plays again. For this the app keeps a scene named Light of Huedot in each room it has played in. An assistant linked to your Hue account, such as Alexa, may announce that scene once.</string>
+    <!-- Settings, under that switch, when a bridge refused the scene or its recall. {bridge} is the bridge's name. -->
+    <string name="settings_carry_on_refused">%1$s couldn\'t carry the show on. Shows there pause when the app can\'t keep playing.</string>
+    <!-- Settings, Good to know, while Shows go on without the app is switched on. With the switch off, settings.background_note stands there. -->
+    <string name="settings_background_note_carried">A show keeps playing when you leave the app or the device locks. A notification says what is playing and has a Stop button. When you close the app from the recent apps, the Hue Bridge carries the show on, and the notification stays so that you can stop it.</string>
+    <!-- Settings, Good to know, while notifications are off and Shows go on without the app is switched on. With the switch off, settings.notifications_off_note stands there. -->
+    <string name="settings_notifications_off_note_carried">Notifications are off for Light of Huedot, so the app stops playing when you leave it. The Hue Bridge carries the show on until you come back.</string>
+    <!-- Settings, Good to know, in demo mode while Shows go on without the app is switched on. Demo mode has no bridge to carry a show on. -->
+    <string name="settings_background_note_demo">A show keeps playing when you leave the app or the device locks. A notification says what is playing and has a Stop button. A show that was playing when you closed the app from the recent apps plays again when you open the app.</string>
     <!-- The name of a built-in show. -->
     <string name="catalog_aurora_name">Aurora</string>
     <string name="catalog_aurora_tagline">Slow northern lights</string>

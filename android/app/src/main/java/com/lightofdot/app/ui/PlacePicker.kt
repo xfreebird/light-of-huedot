@@ -150,6 +150,7 @@ private fun BridgeHeading(name: String, status: BridgeStatus?) {
 @Composable
 private fun PlaceRow(vm: AppViewModel, place: HueGroup, several: Boolean, selected: Boolean, onDismiss: () -> Unit) {
     val playing = vm.sessionIn(place.key)
+    val carried = vm.carriedIn(place.key)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -183,6 +184,14 @@ private fun PlaceRow(vm: AppViewModel, place: HueGroup, several: Boolean, select
                         if (playing.pausedByUser) L10n.commonPaused else L10n.commonPlaying,
                         playing.config.name,
                     ),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = DotColors.Accent,
+                )
+            } else if (carried != null) {
+                // The bridge carries the show on by itself. It counts as playing.
+                Text(
+                    text = L10n.commonTwoParts(L10n.commonOnTheBridge, vm.showFor(carried.showId)?.name ?: carried.showName),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
                     color = DotColors.Accent,

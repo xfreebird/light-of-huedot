@@ -89,6 +89,89 @@ class HueJsonTest {
     }
 
     @Test
+    fun aLightSaysWhetherItDriftsAndWhetherItCan() {
+        // What a lamp reports while a bridge carries a show on in it (spec/on-the-bridge.md, section 5).
+        val lights = HueJson.parseLights(
+            """
+            {"errors":[],"data":[
+              {"id":"drifting","owner":{"rid":"d1","rtype":"device"},"metadata":{"name":"A"},
+               "on":{"on":true},"dimming":{"brightness":50.0},"color":{"xy":{"x":0.4,"y":0.3}},
+               "dynamics":{"status":"dynamic_palette","status_values":["none","dynamic_palette"],"speed":0.5}},
+              {"id":"still","owner":{"rid":"d2","rtype":"device"},"metadata":{"name":"B"},
+               "on":{"on":false},"dimming":{"brightness":50.0},"color":{"xy":{"x":0.4,"y":0.3}},
+               "dynamics":{"status":"none","status_values":["none","dynamic_palette"]}},
+              {"id":"cannot","owner":{"rid":"d3","rtype":"device"},"metadata":{"name":"C"},
+               "on":{"on":true},"dimming":{"brightness":50.0},
+               "dynamics":{"status":"none","status_values":["none"]}},
+              {"id":"says-nothing-colour","owner":{"rid":"d4","rtype":"device"},"metadata":{"name":"D"},
+               "on":{"on":true},"dimming":{"brightness":50.0},"color":{"xy":{"x":0.4,"y":0.3}}},
+              {"id":"says-nothing-white","owner":{"rid":"d5","rtype":"device"},"metadata":{"name":"E"},
+               "on":{"on":true},"dimming":{"brightness":50.0}}
+            ]}
+            """.trimIndent(),
+        ).associateBy { it.id }
+
+        assertTrue(lights.getValue("drifting").drifts)
+        assertTrue(lights.getValue("drifting").canDrift)
+        assertFalse(lights.getValue("still").drifts)
+        assertTrue(lights.getValue("still").canDrift)
+        assertFalse(lights.getValue("cannot").drifts)
+        assertFalse(lights.getValue("cannot").canDrift)
+        // A lamp that does not say what it can do is taken by whether it has colours.
+        assertTrue(lights.getValue("says-nothing-colour").canDrift)
+        assertFalse(lights.getValue("says-nothing-colour").drifts)
+        assertFalse(lights.getValue("says-nothing-white").canDrift)
+    }
+
+    @Test
+    fun scenesAreReadWithTheirRoomTheirMarkAndWhetherTheyPlay() {
+        val scenes = HueJson.parseScenes(
+            """
+            {"errors":[],"data":[
+              {"id":"s-ours","type":"scene",
+               "actions":[
+                 {"target":{"rid":"l-1","rtype":"light"},"action":{"on":{"on":true},"dimming":{"brightness":70.0}}},
+                 {"target":{"rid":"l-2","rtype":"light"},"action":{"on":{"on":true}}}],
+               "palette":{"color":[],"dimming":[],"color_temperature":[],"effects":[]},
+               "metadata":{"name":"Light of Huedot","appdata":"lohd.Ab3dE6gH9jK"},
+               "group":{"rid":"room-1","rtype":"room"},"speed":0.6,"auto_dynamic":false,
+               "status":{"active":"dynamic_palette"}},
+              {"id":"s-other","type":"scene",
+               "actions":[{"target":{"rid":"l-1","rtype":"light"},"action":{"on":{"on":true}}}],
+               "metadata":{"name":"Relax","image":{"rid":"i","rtype":"public_image"}},
+               "group":{"rid":"zone-1","rtype":"zone"},
+               "status":{"active":"inactive"}},
+              {"id":"s-bare"},
+              {"metadata":{"name":"No id"}}
+            ]}
+            """.trimIndent(),
+        )
+
+        assertEquals(listOf("s-ours", "s-other", "s-bare"), scenes.map { it.id })
+        val ours = scenes[0]
+        assertEquals("room-1", ours.groupId)
+        assertEquals("Light of Huedot", ours.name)
+        assertEquals("lohd.Ab3dE6gH9jK", ours.appdata)
+        assertEquals("dynamic_palette", ours.active)
+        assertEquals(HueJson.DRIFTING, ours.active)
+        assertEquals(listOf("l-1", "l-2"), ours.lightIds)
+
+        val other = scenes[1]
+        assertEquals("zone-1", other.groupId)
+        assertNull(other.appdata)
+        assertEquals("inactive", other.active)
+
+        // What is missing is read as nothing, and never as the app's own.
+        assertEquals("", scenes[2].groupId)
+        assertNull(scenes[2].appdata)
+        assertEquals("inactive", scenes[2].active)
+        assertTrue(scenes[2].lightIds.isEmpty())
+
+        assertTrue(HueJson.parseScenes("""{"errors":[],"data":[]}""").isEmpty())
+        assertThrows(HueException::class.java) { HueJson.parseScenes("<html>") }
+    }
+
+    @Test
     fun groupsAreHomeThenRoomsThenZonesAndNeverContainPlugs() {
         val lights = HueJson.parseLights(lightsJson)
         val groups = HueJson.buildGroups(lights, roomsJson, zonesJson, homeJson)

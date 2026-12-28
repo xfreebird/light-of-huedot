@@ -11,6 +11,9 @@ import androidx.appfunctions.AppFunctionServiceEntryPoint
 import com.lightofdot.app.playback.ShowRemote
 import com.lightofdot.app.playback.StoredShows
 import com.lightofdot.app.shows.ShowConfig
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** One light show the app can play. */
 @AppFunctionSerializable(isDescribedByKDoc = true)
@@ -75,6 +78,12 @@ data class PlaybackStatus(
     val lightCount: Int,
     /** True when the show is waiting before it carries on: for the app to be opened again, or for the user. */
     val isPaused: Boolean,
+    /**
+     * True when the Hue Bridge carries the show on by itself, because the app is not running or cannot keep
+     * playing: the show's colours drift across the lights at the show's pace. It is playing, and stopShow
+     * stops it like any other.
+     */
+    val isCarriedByBridge: Boolean,
     /** The brightness setting of the show that is playing in percent, from 10 to 100. */
     val brightnessPercent: Int,
 )
@@ -194,6 +203,7 @@ abstract class BaseShowAppFunctionService : AppFunctionService() {
                 isDemo = playing.demo,
                 lightCount = playing.lightCount,
                 isPaused = playing.paused,
+                isCarriedByBridge = playing.onBridge,
                 brightnessPercent = assistant.brightnessPercent(playing.showId),
             )
         }
@@ -232,7 +242,8 @@ abstract class BaseShowAppFunctionService : AppFunctionService() {
     /**
      * Stops light shows. Without a place it stops every show that is playing, in every place. With a place
      * it stops the show of that place only. The lights go back to how they were before the show started,
-     * unless the user switched that off in the app.
+     * unless the user switched that off in the app. It also stops a show that the Hue Bridge carries on by
+     * itself, whether or not the app is open.
      *
      * @param place The room or zone whose show to stop: its id or its name, as returned by listPlaces.
      *   Leave it out to stop every show. A place that does not exist is an error, and so is a name that
@@ -240,9 +251,20 @@ abstract class BaseShowAppFunctionService : AppFunctionService() {
      * @return Whether a show was playing and has been stopped.
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true)
-    fun stopShow(place: String? = null): StopShowResult = answering {
-        val answer = assistant.stop(place)
-        StopShowResult(stopped = answer.stopped, message = answer.message)
+    suspend fun stopShow(place: String? = null): StopShowResult {
+        val result = answering {
+            val answer = assistant.stop(place)
+            StopShowResult(stopped = answer.stopped, message = answer.message)
+        }
+        // The system may put the app to sleep once it has answered, and what stops the lights is still on
+        // its way to the bridge: the answer waits until that is out.
+        if (result.stopped) {
+            withTimeoutOrNull(STOP_WAIT_MS) {
+                combine(ShowRemote.sending, ShowRemote.working) { sending, working -> sending || working > 0 }
+                    .first { busy -> !busy }
+            }
+        }
+        return result
     }
 
     /**
@@ -284,6 +306,11 @@ abstract class BaseShowAppFunctionService : AppFunctionService() {
         ShortcutActivity.playIntent(this, showId, place),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
+
+    private companion object {
+        /** Longer than putting the lights of a few rooms back takes. */
+        const val STOP_WAIT_MS = 8_000L
+    }
 
     /**
      * Runs [block] and turns its refusals into the errors assistants understand: which kind of mistake it was,

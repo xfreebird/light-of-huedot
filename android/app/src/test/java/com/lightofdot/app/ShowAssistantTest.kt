@@ -63,8 +63,25 @@ class ShowAssistantTest {
 
         override fun stop(place: String?): Int? {
             if (place == null) return playing.size.also { playing.clear() }
-            val target = places.named(place) ?: return null
-            return if (playing.removeAll { it.placeId == target.id }) 1 else 0
+            // A place that is not listed can still be one a bridge carries a show on in: that one has its id.
+            val id = places.named(place)?.id ?: playing.firstOrNull { it.onBridge && it.placeId == place }?.placeId ?: return null
+            return if (playing.removeAll { it.placeId == id }) 1 else 0
+        }
+
+        /** A show the app handed over: the bridge of the place carries it on by itself. */
+        fun carry(showId: String, placeId: String, placeName: String) {
+            playing += NowPlaying(
+                showId = showId,
+                showName = ShowCatalog.byId(showId)!!.name,
+                placeId = placeId,
+                placeName = placeName,
+                demo = false,
+                lightCount = 3,
+                paused = false,
+                listens = false,
+                startedAtMs = 0,
+                onBridge = true,
+            )
         }
 
         fun start(showId: String, placeId: String = "room-1") {
@@ -401,6 +418,72 @@ class ShowAssistantTest {
 
         assertEquals(1, player.playing.size)
     }
+
+    // region Shows a bridge carries on (spec/on-the-bridge.md)
+
+    @Test
+    fun aShowTheBridgeCarriesOnIsStoppedWhereItIsNamedAlsoWhenTheAppListsNoPlaces() {
+        // The app has no screen open and does not ask the bridge what rooms it has.
+        val player = FakePlayer().apply { places = emptyList() }
+        player.carry("aurora", "bridge-1/room-7", "Study")
+        player.carry("lava", "bridge-1/room-8", "Hall")
+        val assistant = ShowAssistant(player)
+
+        val byName = assistant.stop(" study ")
+        assertTrue(byName.stopped)
+        assertEquals("The show in Study was stopped.", byName.message)
+        assertEquals(listOf("bridge-1/room-8"), player.playing.map { it.placeId })
+
+        val byId = assistant.stop("bridge-1/room-8")
+        assertTrue(byId.stopped)
+        assertEquals("The show in Hall was stopped.", byId.message)
+        assertTrue(player.playing.isEmpty())
+
+        // Nothing is carried there any more, and the app knows no such place.
+        assertThrows(UnknownPlaceException::class.java) { assistant.stop("Study") }
+    }
+
+    @Test
+    fun stopWithoutAPlaceAlsoStopsWhatABridgeCarriesOn() {
+        val player = FakePlayer()
+        player.start("aurora", "room-1")
+        player.carry("lava", "bridge-1/room-7", "Study")
+
+        val answer = ShowAssistant(player).stop()
+
+        assertTrue(answer.stopped)
+        assertEquals("2 shows were stopped, in every place that was playing.", answer.message)
+        assertTrue(player.playing.isEmpty())
+    }
+
+    @Test
+    fun aPlaceTheAppListsIsFoundBeforeOneABridgeCarries() {
+        val player = FakePlayer()
+        player.carry("lava", "room-2", "Kitchen")
+
+        // The kitchen is listed, so it is stopped as the listed place it is.
+        val answer = ShowAssistant(player).stop("Kitchen")
+
+        assertTrue(answer.stopped)
+        assertTrue(player.playing.isEmpty())
+    }
+
+    @Test
+    fun twoCarriedPlacesWithOneNameAreNotGuessedBetween() {
+        val player = FakePlayer().apply { places = emptyList() }
+        player.carry("aurora", "bridge-1/room-7", "Study")
+        player.carry("lava", "bridge-2/room-3", "Study")
+        val assistant = ShowAssistant(player)
+
+        assertThrows(AmbiguousPlaceException::class.java) { assistant.stop("Study") }
+        assertEquals(2, player.playing.size)
+
+        // By its id it is clear which one is meant.
+        assertTrue(assistant.stop("bridge-2/room-3").stopped)
+        assertEquals(listOf("bridge-1/room-7"), player.playing.map { it.placeId })
+    }
+
+    // endregion
 
     @Test
     fun brightnessGoesToTheShowThatIsPlayingWhenNoneIsNamed() {

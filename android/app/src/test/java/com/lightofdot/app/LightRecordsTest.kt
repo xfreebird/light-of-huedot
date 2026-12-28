@@ -81,6 +81,53 @@ class LightRecordsTest {
     }
 
     @Test
+    fun aLightThatWasOffIsGivenItsStateAndOnlyThenSwitchedOff() {
+        val records = LightRecords()
+        val wasOff = a.copy(isOn = false)
+        records.take(listOf("a", "b"), listOf(wasOff, b))
+
+        val commands = records.release(listOf("a", "b"))
+
+        // The first command gives each light its brightness and does not switch the one that was off.
+        assertEquals(listOf(HueShowOutput.restoreCommand(wasOff), HueShowOutput.restoreCommand(b)), commands)
+        assertFalse(commands[0].body.containsKey("on"))
+        assertTrue(commands[0].body.containsKey("dimming"))
+
+        // A light that was on is done with when its command is out.
+        assertNull(records.settled(commands[1]))
+        assertNull(records.of("b"))
+
+        // The one that was off is switched off next, and keeps its record until that is out too.
+        val off = records.settled(commands[0])
+        assertEquals(HueShowOutput.offCommand("a"), off)
+        assertEquals(wasOff, records.of("a"))
+        assertTrue(records.missing(listOf("a")).isEmpty())
+        // The first command going out once more changes nothing.
+        assertNull(records.settled(commands[0]))
+        assertEquals(wasOff, records.of("a"))
+
+        assertNull(records.settled(off!!))
+        assertNull(records.of("a"))
+    }
+
+    @Test
+    fun aShowThatStartsBetweenTheTwoCommandsTakesTheRecordOver() {
+        val records = LightRecords()
+        val wasOff = a.copy(isOn = false)
+        records.take(listOf("a"), listOf(wasOff))
+        val back = records.release(listOf("a")).single()
+        val off = records.settled(back)!!
+
+        // The light has its old brightness and is still on. A show starts on it now.
+        records.take(listOf("a"), listOf(a.copy(isOn = true, brightness = 99.0)))
+        // The command that was to switch it off was dropped from the queue; had it gone out, it is too late.
+        assertNull(records.settled(off))
+
+        assertTrue(records.isHeld("a"))
+        assertEquals(wasOff, records.of("a"))
+    }
+
+    @Test
     fun aShowThatStartsOnALightOnItsWayBackTakesTheRecordOver() {
         val records = LightRecords()
         records.take(listOf("a"), listOf(a))

@@ -401,8 +401,10 @@ slow it down; with "Keep this Mac awake during shows" on, the Mac and its displa
 **Android: ongoing notification.** A show keeps playing when you leave the app or the device locks. It runs
 in a foreground service of the type `connectedDevice`, with a notification that says what is playing and
 where and has a Stop button. On Android 16 and later the notification asks to be shown as a Live Update;
-the system decides whether it is. If notifications are not allowed, the show pauses in the background, as
-on iOS. Closing the app from the recent apps stops the show. Live Sound always pauses in the background,
+the system decides whether it is. When the app can no longer play, because it was closed from the recent
+apps, or because notifications are not allowed and it left the screen, the Hue Bridge carries the show on
+by itself (see "A show goes on without the app" under "Android", below); with that switched off in
+Settings the show stops, or pauses, as it did before. Live Sound always pauses in the background,
 because it listens only while the app is on screen. With shows in several places there is still one
 notification: it names the show started last and its place with the number of the others ("Kitchen +1"),
 lists every place with its show when it is opened out, and its one button is "Stop all". While a show's
@@ -491,7 +493,8 @@ would be left out of it. The rules are in `ios/LightOfDot/UI/Layout.swift`, with
 
 - Shows are sent from the device. On iOS a show runs while the app is on screen and pauses when the app
   goes to the background, unless it has a sound, which keeps the app running. On Android it carries on in the background for as long as its notification is
-  showing, and on a Mac for as long as the app runs (see "While a show plays"). The screen is kept awake
+  showing, and when the app can no longer play, the Hue Bridge carries the show's colours on; on a Mac it
+  plays for as long as the app runs (see "While a show plays"). The screen is kept awake
   during a show unless you switch that off.
 - With many lights a show moves more slowly, because each light gets its turn within the bridge's rate
   limit. The Hue Entertainment streaming API, which would lift that limit, is not used.
@@ -811,6 +814,11 @@ On an emulator:
   be seen without them (see "Several bridges" below). It lasts for that run of the app, and a device that
   is paired with a bridge ignores it.
 
+**A tile under a pointer.** With a mouse, a trackpad or a pen that hovers (a tablet, a Chromebook, a
+desktop window), a show's tile on the home screen rises a little and lights up, and sinks while it is
+pressed. The rule is `spec/tiles.md`, and `ui/TileLook.kt` is what it comes to. A finger changes nothing,
+keyboard focus shows the same lighter edge, and with "Remove animations" on only the edge changes.
+
 **Several places at once.** A show plays in a place: a room, a zone or the whole home. More than one place
 can play at the same time, each with its own show; the rules are in `spec/rooms.md`. This is how the
 Android app looks with them:
@@ -903,13 +911,44 @@ asks before adding it. Nothing plays because a link arrived, and a show that is 
 not added twice. A link is a stranger's data: it goes through one decoder with fixed limits
 (`android/.../shows/ShareLink.kt`), and the decoder's tests read `spec/show-link-vectors.json`.
 
+**A show goes on without the app.** The rules are in `spec/on-the-bridge.md`; this is what the Android app
+does with them. Settings has the switch "Shows go on without the app", on unless it is switched off.
+
+- In every room or zone a show has played in, the app keeps one scene of its own on the bridge, named
+  "Light of Huedot" and marked as the app's in the scene's `appdata`. After a show's first changes have
+  gone out, the show's colours and pace are written into it (`playback/OnTheBridge.kt`, with the values of
+  `spec/bridge-shows.json` in `shows/ShowCatalog.kt`). The app never changes or deletes any other scene,
+  and disconnecting a bridge deletes the app's scenes on it.
+- When the app is about to stop playing without Stop having been pressed, it recalls that scene, one
+  request for each room, and the bridge lets the colours drift across the lights at the show's pace
+  (`playback/Handover.kt`). That happens when the app is closed from the recent apps, when its screens are
+  closed in another way, when the device shuts down, and when the app leaves the screen with no
+  notification to keep it playing. A show in all the lights of a bridge is handed over as its rooms, and
+  is its rooms from then on. A paused show and Live Sound are not handed over. Nothing can be handed over
+  when the system ends the app without telling it (Force stop, a crash, the app being updated): the lights
+  then stay as the show's last step left them.
+- A notification with a Stop button stays for what the bridge carries, and Stop there, in the app, from the
+  launcher shortcut and from an assistant ends it without the app's screens having to open: the lights
+  get the colour and brightness they had before the show, and a light that was off is then switched off
+  again. With putting back switched off in Settings, the scene is recalled once more as it stands.
+- When the app runs again it asks the bridge twice, for its scenes and its lights, and decides with the
+  function the spec gives (`OnTheBridge.takeOver`, checked against `spec/on-the-bridge-vectors.json`). A
+  show the bridge still plays is played by the app again, from its beginning. One that is over is
+  forgotten, and lights that still drift get their old colour and brightness without being switched. A
+  bridge that does not answer is asked again later, and its places stay listed as "On the bridge".
+- What was handed over is in `carried_places.json` in the folder Android keeps out of every backup
+  (`noBackupFilesDir`). If a bridge refuses the scene or the recall, the show stays with the app, and
+  Settings says that this bridge could not carry it on.
+- In demo mode there is no bridge: a show that was playing when the app was closed is playing when the app
+  is back.
+
 **The device's backup.** The shows made in the editor, each show's speed and brightness, and the settings
 are in one file of preferences, `light_of_dot_shows_and_settings`. That file is part of the device's backup,
 both Google's cloud backup and the transfer to a new phone: `allowBackup` is on, and
 `res/xml/data_extraction_rules.xml` (Android 12 and later) and `res/xml/backup_rules.xml` (earlier) include
 that one file and nothing else. The key of each bridge, the bridges' ids, addresses and certificates, the
-chosen place, demo mode and the recently played shows are in other files and stay on the device, and so do
-the sounds added to shows. After a restore the app therefore has the shows and the settings and no bridge:
+chosen place, demo mode, the recently played shows and what a bridge is carrying on are in other files and
+stay on the device, and so do the sounds added to shows. After a restore the app therefore has the shows and the settings and no bridge:
 it opens on the Connect screen, and after pairing again everything is as before, except that the sounds
 have to be chosen again. Settings says so under "Good to know". This is a backup that comes back
 when the app is installed on a device. It does not keep two devices in step while both are in use.

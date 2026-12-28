@@ -55,6 +55,8 @@ class BackupTest {
         storage.appearance = Appearance.DARK
         storage.restoreOnStop = false
         storage.keepAwake = false
+        storage.showsGoOn = false
+        storage.setCouldNotCarry(bridge.id, true)
     }
 
     // region What is in the file the backup takes
@@ -71,6 +73,7 @@ class BackupTest {
                 "settings.appearance",
                 "settings.restoreOnStop",
                 "settings.keepAwake",
+                "settings.showsGoOn",
                 "tuning.speed.${glow.id}",
                 "tuning.brightness.${glow.id}",
                 // That the show has a sound, what its file was called and how loud it plays. Not the file.
@@ -87,6 +90,8 @@ class BackupTest {
             setOf(
                 "bridges",
                 "bridges.${bridge.id}.host", "bridges.${bridge.id}.name", "bridges.${bridge.id}.fingerprint",
+                // That this bridge could not take a show is about the bridge, and stays on the device.
+                "bridges.${bridge.id}.couldNotCarry",
                 "target.place",
                 "demo", "asked.notifications", "recentShows",
             ),
@@ -108,8 +113,10 @@ class BackupTest {
         assertEquals(Appearance.DARK, storage.appearance)
         assertFalse(storage.restoreOnStop)
         assertFalse(storage.keepAwake)
+        assertFalse(storage.showsGoOn)
         assertEquals(1.5, storage.loadTuning(glow.id)!!.speed, 1e-6)
         assertEquals(listOf(bridge), storage.loadBridges())
+        assertTrue(storage.couldNotCarry(bridge.id))
         assertEquals(PlaceKey.of(bridge.id, room), storage.currentPlace)
         assertTrue(storage.demo)
         assertTrue(storage.askedToNotify)
@@ -139,6 +146,9 @@ class BackupTest {
         assertEquals(Appearance.DARK, storage.appearance)
         assertFalse(storage.restoreOnStop)
         assertFalse(storage.keepAwake)
+        // Whether shows go on without the app is a setting like the others, and comes along.
+        assertFalse(storage.showsGoOn)
+        assertFalse(storage.couldNotCarry(bridge.id))
         val tuning = storage.loadTuning(glow.id)!!
         assertEquals(1.5, tuning.speed, 1e-6)
         assertEquals(0.4, tuning.brightness, 1e-6)

@@ -10,6 +10,7 @@ import android.widget.Toast
 import com.lightofdot.app.MainActivity
 import com.lightofdot.app.l10n.L10n
 import com.lightofdot.app.playback.ShowRemote
+import com.lightofdot.app.playback.StoredShows
 
 /**
  * Where the launcher shortcuts, and the "open the app and play" answer given to assistants, arrive. It has no
@@ -34,9 +35,13 @@ class ShortcutActivity : Activity() {
         finish()
     }
 
-    /** "Stop the show" names no place, so it stops the shows of every place (spec/rooms.md). */
+    /**
+     * "Stop the show" names no place, so it stops the shows of every place (spec/rooms.md), and with them
+     * what the bridges carry on by themselves, which is all there is to stop while the app has no screen
+     * (spec/on-the-bridge.md).
+     */
     private fun stop() {
-        val stopped = ShowRemote.live?.stop() ?: 0
+        val stopped = (ShowRemote.live ?: StoredShows(this)).stop() ?: 0
         ShowShortcuts.reportStopUsed(this)
         // Nothing else appears on screen, so a short line says what happened.
         val line = when (stopped) {

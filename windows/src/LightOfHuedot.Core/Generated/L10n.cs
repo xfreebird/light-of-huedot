@@ -376,6 +376,12 @@ public static partial class L10n
     public static string ShowMicrophoneUnavailable => Text("show.microphone_unavailable");
     /// <summary>Stops this device from locking while a show plays.</summary>
     public static string SettingsKeepAwakeDetail => Text("settings.keep_awake_detail");
+    /// <summary>Shows go on without the app</summary>
+    public static string SettingsCarryOn => Text("settings.carry_on");
+    /// <summary>When the app can't keep playing, the Hue Bridge carries the show on: its colours drift across the lights at…</summary>
+    public static string SettingsCarryOnDetail => Text("settings.carry_on_detail");
+    /// <summary>{bridge} couldn't carry the show on. Shows there pause when the app can't keep playing.</summary>
+    public static string SettingsCarryOnRefused(string bridge) => Text("settings.carry_on_refused", bridge);
     /// <summary>Check that this PC is on the same network as the bridge and that the bridge is switched on, then search aga…</summary>
     public static string ConnectNoneFoundHelpWindows => Text("connect.none_found_help_windows");
     /// <summary>This show listens only while this window is on screen. It pauses when you minimise the window.</summary>
@@ -384,12 +390,6 @@ public static partial class L10n
     public static string ShowMicrophoneNeededTextWindows => Text("show.microphone_needed_text_windows");
     /// <summary>A show keeps playing while this window is open, also behind other windows. Closing the window quits the app…</summary>
     public static string SettingsBackgroundNoteWindows => Text("settings.background_note_windows");
-    /// <summary>Shows go on without the app</summary>
-    public static string SettingsCarryOn => Text("settings.carry_on");
-    /// <summary>When the app can't keep playing, the Hue Bridge carries the show on: its colours drift across the lights at…</summary>
-    public static string SettingsCarryOnDetail => Text("settings.carry_on_detail");
-    /// <summary>{bridge} couldn't carry the show on. Shows there pause when the app can't keep playing.</summary>
-    public static string SettingsCarryOnRefused(string bridge) => Text("settings.carry_on_refused", bridge);
     /// <summary>Continue</summary>
     public static string ImportContinue => Text("import.continue");
     /// <summary>The link is on the clipboard.</summary>
@@ -712,13 +712,13 @@ public static partial class L10n
             ["show.microphone_open_settings"] = "Open Settings",
             ["show.microphone_unavailable"] = "The microphone could not be opened, so the show was stopped. Another app may be using it.",
             ["settings.keep_awake_detail"] = "Stops this device from locking while a show plays.",
+            ["settings.carry_on"] = "Shows go on without the app",
+            ["settings.carry_on_detail"] = "When the app can't keep playing, the Hue Bridge carries the show on: its colours drift across the lights at the show's pace. Steps, flashes and beats come back when the app plays again. For this the app keeps a scene named Light of Huedot in each room it has played in. An assistant linked to your Hue account, such as Alexa, may announce that scene once.",
+            ["settings.carry_on_refused"] = "{0} couldn't carry the show on. Shows there pause when the app can't keep playing.",
             ["connect.none_found_help_windows"] = "Check that this PC is on the same network as the bridge and that the bridge is switched on, then search again. You can also type the bridge's IP address.",
             ["show.listening_note_windows"] = "This show listens only while this window is on screen. It pauses when you minimise the window.",
             ["show.microphone_needed_text_windows"] = "This show turns what the microphone hears into colour, so it cannot play without it. Allow microphone access for Light of Huedot in Windows Settings under Privacy & security, then press Play again. Sound is analysed on this PC; nothing is recorded or sent anywhere.",
             ["settings.background_note_windows"] = "A show keeps playing while this window is open, also behind other windows. Closing the window quits the app. With “Shows go on without the app” switched on, the Hue Bridge then carries the show on, as it does while the computer sleeps. With it switched off, and for Live Sound, closing the window stops the show.",
-            ["settings.carry_on"] = "Shows go on without the app",
-            ["settings.carry_on_detail"] = "When the app can't keep playing, the Hue Bridge carries the show on: its colours drift across the lights at the show's pace. Steps, flashes and beats come back when the app plays again. For this the app keeps a scene named Light of Huedot in each room it has played in. An assistant linked to your Hue account, such as Alexa, may announce that scene once.",
-            ["settings.carry_on_refused"] = "{0} couldn't carry the show on. Shows there pause when the app can't keep playing.",
             ["import.continue"] = "Continue",
             ["share.copied"] = "The link is on the clipboard.",
             ["catalog.aurora.name"] = "Aurora",

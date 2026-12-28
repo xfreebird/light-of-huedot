@@ -1,8 +1,16 @@
 package com.lightofdot.app.ui
 
+import androidx.compose.animation.core.EaseOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,11 +44,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -50,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.lightofdot.app.AppViewModel
 import com.lightofdot.app.R
 import com.lightofdot.app.Screen
@@ -129,7 +141,7 @@ fun HomeScreen(vm: AppViewModel, grid: LazyGridState) {
                 }
             }
 
-            if (vm.sessions.isNotEmpty()) {
+            if (vm.anythingPlays) {
                 // Across a wide window the bar would be a long empty strip, so it stays compact and centred.
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     NowPlayingPanel(vm = vm, modifier = Modifier.widthIn(max = ContentMaxWidth))
@@ -229,16 +241,45 @@ private fun ErrorBanner(
     }
 }
 
+/**
+ * A show's tile. Under a mouse, a trackpad or a pen that hovers it rises a little and lights up, and it
+ * sinks while it is pressed there (spec/tiles.md, [TileLook]); a finger changes nothing about it. Hovering
+ * starts nothing.
+ */
 @Composable
 private fun ShowCard(show: ShowConfig, playing: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(20.dp)
+    val interactions = remember { MutableInteractionSource() }
+    val hovered by interactions.collectIsHoveredAsState()
+    val pressed by interactions.collectIsPressedAsState()
+    val focused by interactions.collectIsFocusedAsState()
+    val look = TileLook.of(hovered, pressed, focused, animations = rememberAnimationsEnabled())
+    val change = tween<Float>(TileLook.CHANGE_MS, easing = EaseOut)
+    val scale by animateFloatAsState(look.scale, change, label = "tile size")
+    val light by animateFloatAsState(if (look.lit) TileLook.EDGE_MIX else 0f, change, label = "tile edge")
+    val lift by animateFloatAsState(if (look.raised) 1f else 0f, change, label = "tile shadow")
+    val edge = lerp(if (playing) DotColors.Accent else DotColors.Outline, DotColors.Text, light)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
+            // A tile that has grown lies over its neighbours.
+            .zIndex(if (look.scale > 1f || look.raised) 1f else 0f)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                shadowElevation = RAISED_SHADOW.toPx() * lift
+                this.shape = shape
+                clip = true
+            }
             .background(DotColors.Surface)
-            .border(1.5.dp, if (playing) DotColors.Accent else DotColors.Outline, shape)
-            .clickable(onClickLabel = L10n.homeOpenShow(show.name), role = Role.Button, onClick = onClick),
+            .border(1.5.dp, edge, shape)
+            .clickable(
+                interactionSource = interactions,
+                indication = LocalIndication.current,
+                onClickLabel = L10n.homeOpenShow(show.name),
+                role = Role.Button,
+                onClick = onClick,
+            ),
     ) {
         // The card's own clip rounds the picture's top corners.
         ShowIllustration(show = show, modifier = Modifier.fillMaxWidth())
@@ -250,6 +291,9 @@ private fun ShowCard(show: ShowConfig, playing: Boolean, onClick: () -> Unit) {
         )
     }
 }
+
+/** How deep the shadow of a tile under a pointer is. A tile at rest has none. */
+private val RAISED_SHADOW = 14.dp
 
 /** The name and a two-line second line, the same height on every card so the grid stays even. */
 @Composable
@@ -332,8 +376,14 @@ private fun ActionCard(icon: Int, title: String, line: String, clickLabel: Strin
  */
 @Composable
 private fun NowPlayingPanel(vm: AppViewModel, modifier: Modifier = Modifier) {
-    val sessions = vm.sessions
-    val plain = sessions.size == 1 && sessions[0].place.key == vm.currentPlace?.key
+    // What the app plays and what a bridge carries on by itself, in the order the shows were started.
+    val rows = (
+        vm.sessions.map { PlayingRow(it.place.key, vm.nameOf(it.place), it.config, it.startedAtMs, paused = it.pausedByUser) } +
+            vm.carried.mapNotNull { place ->
+                vm.showFor(place.showId)?.let { PlayingRow(place.key, place.placeName, it, place.startedAtMs, onBridge = true) }
+            }
+        ).sortedBy { it.startedAtMs }
+    val plain = rows.size == 1 && rows[0].placeKey == vm.currentPlace?.key
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -341,13 +391,13 @@ private fun NowPlayingPanel(vm: AppViewModel, modifier: Modifier = Modifier) {
             .clip(RoundedCornerShape(20.dp))
             .background(DotColors.SurfaceHigh),
     ) {
-        if (sessions.size > 1) {
+        if (rows.size > 1) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = L10n.playingInPlaces(sessions.size),
+                    text = L10n.playingInPlaces(rows.size),
                     style = MaterialTheme.typography.labelLarge,
                     color = DotColors.TextDim,
                     modifier = Modifier.weight(1f).semantics { heading() },
@@ -357,30 +407,45 @@ private fun NowPlayingPanel(vm: AppViewModel, modifier: Modifier = Modifier) {
         }
         // More places than fit scroll inside the panel, so the cards above keep their room.
         Column(Modifier.heightIn(max = 190.dp).verticalScroll(rememberScrollState())) {
-            for (session in sessions) {
-                key(session.place.key) {
-                    val place = vm.nameOf(session.place)
+            for (row in rows) {
+                key(row.placeKey) {
+                    // Where Playing or Paused would stand, a place its bridge carries on says so.
+                    val state = when {
+                        row.onBridge -> L10n.commonOnTheBridge
+                        row.paused -> L10n.commonPaused
+                        else -> null
+                    }
                     NowPlayingRow(
-                        show = session.config,
+                        show = row.show,
                         label = when {
-                            plain -> if (session.pausedByUser) L10n.commonPaused else L10n.homeNowPlaying
-                            session.pausedByUser -> L10n.commonTwoParts(place, L10n.commonPaused)
-                            else -> place
+                            plain -> state ?: L10n.homeNowPlaying
+                            state != null -> L10n.commonTwoParts(row.place, state)
+                            else -> row.place
                         },
-                        paused = session.pausedByUser,
-                        stopLabel = L10n.playingStopIn(session.config.name, place),
+                        paused = row.paused,
+                        stopLabel = L10n.playingStopIn(row.show.name, row.place),
                         onOpen = {
                             // The show's screen acts on the current place, so the place it plays in becomes that.
-                            vm.choosePlace(session.place.key)
-                            vm.open(Screen.Show(session.config.id))
+                            vm.choosePlace(row.placeKey)
+                            vm.open(Screen.Show(row.show.id))
                         },
-                        onStop = { vm.stopShow(session.place.key) },
+                        onStop = { vm.stopShow(row.placeKey) },
                     )
                 }
             }
         }
     }
 }
+
+/** One place with a show: played by the app, paused by the person, or carried on by its bridge. */
+private class PlayingRow(
+    val placeKey: String,
+    val place: String,
+    val show: ShowConfig,
+    val startedAtMs: Long,
+    val paused: Boolean = false,
+    val onBridge: Boolean = false,
+)
 
 @Composable
 private fun NowPlayingRow(

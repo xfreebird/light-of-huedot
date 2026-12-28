@@ -655,7 +655,9 @@ Which place plays what, and whose record of a light it is, is `PlayingPlaces` wi
 
 **A sound for a show.** A show's screen has "Add a sound" (`spec/show-sound.md`). The system's file picker
 chooses an audio file, so the app asks for no access to storage; the app copies the file into its own
-storage and plays the copy in a loop for as long as the show plays, with its own volume.
+storage and plays the copy in a loop for as long as the show plays, with its own volume. A show that has
+a sound shows the file's name, a volume slider and two small buttons, one to choose another file and one
+to remove the sound; they are kept to one row so that Play stays on the screen under them.
 
 - The player is ExoPlayer from AndroidX Media3, the one library added for this. It decodes what the device
   decodes (MP3, AAC/M4A, WAV, Ogg, FLAC and more). A file it cannot play, or one over 100 MB, is refused
@@ -663,8 +665,8 @@ storage and plays the copy in a loop for as long as the show plays, with its own
 - While a sound plays, the foreground service has the type `mediaPlayback` beside `connectedDevice`, and
   the notification is a media notification with a media session: the notification shade and the lock
   screen show the show's name with Pause and Stop, and the system's chooser of speakers and headphones is
-  on it. On Android 14 and later "Choose speakers" on the show's screen opens the same chooser. A media
-  notification cannot be a Live Update.
+  on it. On Android 14 and later a third small button beside the sound, "Choose speakers", opens the same
+  chooser from the show's screen while the sound plays. A media notification cannot be a Live Update.
 - Pause there pauses the show together with its sound, and the show's screen then offers "Carry on".
 - The chooser has the device's speaker and wired and Bluetooth outputs. There is no Cast: a Cast device
   fetches what it plays over the network, and the sound is a file that stays on the device.

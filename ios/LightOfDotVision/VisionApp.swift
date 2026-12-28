@@ -10,7 +10,14 @@ struct LightOfDotVisionApp: App {
     init() {
         let store = ICloudShowStore()
         let cloud = AppCloud.forApp(beside: store)
-        let model = AppModel(cloud: cloud.store, cloudAccount: cloud.hasAccount, sounds: cloud.library, soundCloud: cloud.sounds)
+        let model = AppModel(
+            // What the Hue Bridge carries on is remembered in a file no backup takes along.
+            storage: Storage(handOvers: HandOverFile.standard),
+            cloud: cloud.store, cloudAccount: cloud.hasAccount, sounds: cloud.library, soundCloud: cloud.sounds
+        )
+        // visionOS may start the app without a window, for Siri, and suspends it when its window is closed.
+        model.beginsOffScreen()
+        model.finishing = { BackgroundTime.run($0) }
         model.soundOutput = ShowSoundPlayer.shared
         model.soundFetcher = WebSoundFetcher()
         store.start { [weak model] in model?.syncShows() }

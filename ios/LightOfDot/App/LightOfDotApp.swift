@@ -13,13 +13,21 @@ struct LightOfDotApp: App {
     init() {
         let store = ICloudShowStore()
         let cloud = AppCloud.forApp(beside: store)
-        let model = AppModel(cloud: cloud.store, cloudAccount: cloud.hasAccount, sounds: cloud.library, soundCloud: cloud.sounds)
+        let model = AppModel(
+            // What the Hue Bridge carries on is remembered in a file no backup takes along.
+            storage: Storage(handOvers: HandOverFile.standard),
+            cloud: cloud.store, cloudAccount: cloud.hasAccount, sounds: cloud.library, soundCloud: cloud.sounds
+        )
         model.soundOutput = ShowSoundPlayer.shared
         model.soundFetcher = WebSoundFetcher()
         store.start { [weak model] in model?.syncShows() }
         _model = State(initialValue: model)
         SiriSupport.connect(model)
         #if os(iOS)
+        // iOS may start the app without showing it, for Siri, a widget's button or the watch, and
+        // suspends it soon after it leaves the screen.
+        model.beginsOffScreen()
+        model.finishing = { BackgroundTime.run($0) }
         liveActivity = ShowActivityController.connect(model)
         // The Apple Watch app is a remote for this one (Watch/WatchLink.swift).
         WatchLink.connect(model)

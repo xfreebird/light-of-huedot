@@ -8,8 +8,9 @@ import AppKit
 /// The few things an iPhone, a Mac and a Vision Pro do differently, apart from how the screens look.
 @MainActor
 enum Platform {
-    /// Whether a show goes on while the app is not in front. iOS suspends an app that leaves the screen, so
-    /// a show pauses there. A Mac lets it run behind other windows and with its window closed.
+    /// Whether the app itself plays a show while it is not in front. iOS suspends an app that leaves the
+    /// screen, so there the Hue Bridge carries the show on, or the show pauses. A Mac lets the app run
+    /// behind other windows and with its window closed.
     #if os(macOS)
     static let playsInBackground = true
     #else

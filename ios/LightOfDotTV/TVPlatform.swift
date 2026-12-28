@@ -9,7 +9,7 @@ import UIKit
 /// The few things an Apple TV does differently from an iPhone and a Mac, apart from how the screens look.
 @MainActor
 enum Platform {
-    /// tvOS suspends an app that leaves the screen, as iOS does, so a show pauses there.
+    /// tvOS suspends an app that leaves the screen, as iOS does, so the app plays no show there.
     static let playsInBackground = false
 
     /// Call when a show starts or ends. An Apple TV left alone starts its screen saver and then sleeps,

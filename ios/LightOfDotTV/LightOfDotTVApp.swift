@@ -11,6 +11,10 @@ struct LightOfDotTVApp: App {
         let cloud = AppCloud.forApp(beside: store)
         let model = TVCloud.model(reading: cloud.store, sounds: cloud.library, soundCloud: cloud.sounds)
         model.soundOutput = ShowSoundPlayer.shared
+        // tvOS suspends the app soon after it leaves the screen: handing the shows over to the Hue
+        // Bridge is given the time it takes.
+        model.beginsOffScreen()
+        model.finishing = { BackgroundTime.run($0) }
         // Whenever iCloud says another device wrote something, the shows and their sounds are brought up to date.
         store.start { [weak model] in model?.syncShows() }
         _model = State(initialValue: model)
@@ -47,7 +51,7 @@ enum TVCloud {
         sounds: SoundLibrary? = nil, soundCloud: (any SoundCloud)? = nil
     ) -> AppModel {
         let model = AppModel(storage: storage, cloud: cloud, cloudWrites: false, now: now, sounds: sounds, soundCloud: soundCloud)
-        // tvOS stops an app's sound when the app leaves the screen, where the show pauses too.
+        // tvOS stops an app's sound when the app leaves the screen. The show is the Hue Bridge's from then on.
         model.soundPausesOffScreen = true
         return model
     }

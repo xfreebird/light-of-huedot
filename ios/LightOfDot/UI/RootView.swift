@@ -75,12 +75,20 @@ struct RootView: View {
             model.linkNotice ?? "",
             isPresented: Binding(get: { model.linkNotice != nil }, set: { if !$0 { model.linkNotice = nil } })
         ) {}
+        .onAppear {
+            // The app starts off screen as far as the model knows (see LightOfDotApp): the system may
+            // have started it for Siri or the watch. With a window that is to be seen, it is on screen.
+            if !Platform.playsInBackground, scenePhase != .background {
+                model.setForeground(true)
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
             // Back in front: what the person's other devices did to the shows in the meantime is taken in.
             if phase == .active {
                 model.syncShows()
             }
-            // A Mac does not suspend an app behind other windows, so a show carries on there.
+            // A Mac does not suspend an app behind other windows, so the app plays on there. Elsewhere
+            // the Hue Bridge carries the shows on while the app is away (spec/on-the-bridge.md).
             guard !Platform.playsInBackground else { return }
             switch phase {
             case .active: model.setForeground(true)

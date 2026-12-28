@@ -15,17 +15,49 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
         if let model = Self.model {
             Platform.apply(model.appearance)
         }
+        watchSleep()
+    }
+
+    /// A Mac that goes to sleep takes the app with it: the shows are handed over to the Hue Bridge
+    /// first, and taken over again when the Mac wakes (spec/on-the-bridge.md, section 4). The system
+    /// waits with sleeping until everyone who listens for this has returned, for half a minute at most;
+    /// the app keeps it waiting for as long as the hand-over takes, and never longer than quitting waits.
+    private func watchSleep() {
+        let center = NSWorkspace.shared.notificationCenter
+        center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                guard let model = Self.model, model.isPlaying else { return }
+                let bound = AppModel.quitBound(places: model.sessions.count)
+                model.setAsleep(true)
+                var settled = false
+                Task { @MainActor in
+                    await model.bridgeSettled(within: bound)
+                    settled = true
+                }
+                // The requests run on this thread's run loop, which is kept turning meanwhile.
+                let deadline = Date().addingTimeInterval(bound + 0.5)
+                while !settled, Date() < deadline {
+                    RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.05))
+                }
+            }
+        }
+        center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                Self.model?.setAsleep(false)
+            }
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         Self.model?.isPlaying != true
     }
 
-    /// Quitting in the middle of a show stops every show first and waits until the lights have been put back.
+    /// Quitting in the middle of a show waits until the Hue Bridge has taken the shows it can carry on,
+    /// and until every other show is stopped and its lights are put back (`AppModel.quit`).
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let model = Self.model, model.isPlaying else { return .terminateNow }
         Task { @MainActor in
-            _ = await model.stopAndSettle()
+            await model.quit()
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater

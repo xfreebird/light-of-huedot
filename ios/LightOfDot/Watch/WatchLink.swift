@@ -19,7 +19,8 @@ extension WCSession: WatchSession {
 
 /// The iPhone app's side of the Apple Watch app (the form of the messages is in Shared/WatchMessage.swift).
 ///
-/// It tells the watch which shows there are and what is playing, and it answers what the watch asks for.
+/// It tells the watch which shows there are and what is playing in which place, and it answers what the
+/// watch asks for.
 /// What the watch sends is a request. The link checks each one: a show is started only while this app is
 /// on screen, so nothing ever starts to play because a message arrived in the background; a show the app
 /// does not have is refused; brightness and speed are brought into range.
@@ -67,7 +68,9 @@ final class WatchLink {
 
     var state: WatchState {
         let ready = model.phase == .ready && !model.needsPairing
-        let playing = model.activeShowID
+        // Where there is room for one: the show of the current place, or else the one started last.
+        let lead = model.leadingSession
+        let playing = lead?.show.id
         let tuning = playing.map(model.tuning(for:)) ?? ShowTuning()
         return WatchState(
             shows: (ShowCatalog.all + model.customShows.map(\.config)).map {
@@ -76,11 +79,22 @@ final class WatchLink {
             link: !ready ? .noBridge : model.isDemo ? .demo : .ready,
             isOnScreen: isOnScreen,
             playingID: playing,
-            isPaused: playing != nil && (model.engine?.isPaused ?? false),
+            isPaused: lead?.isPaused ?? false,
             brightness: Int((tuning.clamped.brightness * 100).rounded()),
             speed: Int((tuning.clamped.speed * 100).rounded()),
             place: model.isDemo ? nil : model.selectedGroup?.name,
-            lights: model.targetLights.count
+            lights: model.targetLights.count,
+            sessions: model.sessions.map { session in
+                let tuning = model.tuning(for: session.show.id).clamped
+                return WatchState.Playing(
+                    placeID: session.place.id,
+                    place: session.place.name,
+                    showID: session.show.id,
+                    isPaused: session.isPaused,
+                    brightness: Int((tuning.brightness * 100).rounded()),
+                    speed: Int((tuning.speed * 100).rounded())
+                )
+            }
         ).bounded
     }
 
@@ -133,24 +147,38 @@ final class WatchLink {
             case .unreachable: return .refused(.unreachable, state)
             case .noLights: return .refused(.noLights, state)
             case .unknownShow: return .refused(.unknownShow, state)
+            // The watch names no place, so this does not come; if it did, there would be nothing to play on.
+            case .unknownPlace: return .refused(.noLights, state)
             case .microphoneDenied: return .refused(.microphoneDenied, state)
             }
 
-        case .stop:
-            // Stopping is always allowed: it ends what this app is doing and starts nothing.
-            model.stopShow()
+        case .stop(let place):
+            // Stopping is always allowed: it ends what this app is doing and starts nothing. Without a
+            // place it ends every show; a place where nothing plays ends nothing.
+            if let place {
+                model.stop(placeID: place)
+            } else {
+                model.stopAll()
+            }
             return .done(state)
 
-        case .brightness(let percent):
-            guard model.activeShowID != nil else { return .refused(.notPlaying, state) }
-            _ = model.setBrightness(percent: WatchWire.clamp(percent, to: WatchWire.brightnessRange), showID: nil)
+        case .brightness(let percent, let show):
+            guard let id = playingShow(show) else { return .refused(.notPlaying, state) }
+            _ = model.setBrightness(percent: WatchWire.clamp(percent, to: WatchWire.brightnessRange), showID: id)
             return .done(state)
 
-        case .speed(let percent):
-            guard model.activeShowID != nil else { return .refused(.notPlaying, state) }
-            _ = model.setSpeed(percent: WatchWire.clamp(percent, to: WatchWire.speedRange), showID: nil)
+        case .speed(let percent, let show):
+            guard let id = playingShow(show) else { return .refused(.notPlaying, state) }
+            _ = model.setSpeed(percent: WatchWire.clamp(percent, to: WatchWire.speedRange), showID: id)
             return .done(state)
         }
+    }
+
+    /// Brightness and speed belong to a show that plays: the one named, if it plays somewhere, or else
+    /// the one of the current place. Nil when that is none.
+    private func playingShow(_ named: String?) -> String? {
+        guard let named else { return model.leadingSession?.show.id }
+        return model.isPlaying(showID: named) ? named : nil
     }
 
     // MARK: - Keeping up

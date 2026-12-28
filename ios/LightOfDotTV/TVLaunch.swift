@@ -4,6 +4,10 @@ import Foundation
 /// in demo mode: this is for taking the store's pictures and for tests, where nobody holds a remote.
 ///
 ///     -demo YES -screen home|show|settings -show aurora -autoplay YES -storeshots YES -sampleshow YES
+///     -place room|kitchen|bedroom -playing kitchen=campfire,bedroom=ocean
+///
+/// `-place` makes one of demo mode's three places the current one; `-playing` starts shows in demo places
+/// before anything else, in the order given.
 enum TVLaunch {
     /// The pictures for the store must not say "demo".
     static var isForStorePictures: Bool {
@@ -14,12 +18,17 @@ enum TVLaunch {
         #endif
     }
 
-    /// A room's name as the screens show it. In the store's pictures demo mode's one room has a name a
+    /// A room's name as the screens show it. In the store's pictures demo mode's places have names a
     /// person could have given theirs.
     static func name(of group: HueGroup) -> String {
         #if DEBUG
-        if isForStorePictures, group.id == "demo" {
-            return "Living room"
+        if isForStorePictures {
+            switch group.id {
+            case DemoPlace.room.groupID: return "Living room"
+            case DemoPlace.kitchen.groupID: return "Kitchen"
+            case DemoPlace.bedroom.groupID: return "Bedroom"
+            default: break
+            }
         }
         #endif
         return group.name
@@ -41,6 +50,14 @@ enum TVLaunch {
                 TimelineStep(durationMs: 4_000, fadeMs: 2_000, colors: [StepColor(hue: 0.95, saturation: 0.6, brightness: 0.85)]),
                 TimelineStep(durationMs: 4_000, fadeMs: 2_000, colors: [StepColor(hue: 0.75, saturation: 0.7, brightness: 0.8)]),
             ]))
+        }
+        if let place = defaults.string(forKey: "place").flatMap({ DemoPlace(rawValue: $0.lowercased()) }) {
+            model.select(groupID: place.groupID)
+        }
+        for (place, showID) in DemoPlace.plays(from: defaults.string(forKey: "playing") ?? "") {
+            if let playing = model.show(id: showID), playing.pattern != .sound {
+                await model.start(playing, in: place.groupID, announce: false)
+            }
         }
         let show = defaults.string(forKey: "show").flatMap(model.show(id:))
         switch defaults.string(forKey: "screen") {

@@ -48,6 +48,10 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         NSLocalNetworkUsageDescription: Light of Huedot looks for your Hue Bridge on this network and sends light shows to it.
         NSMicrophoneUsageDescription: Light of Huedot listens to sound around this device to set the colours of the Live Sound show. Nothing is recorded or sent anywhere.
+        # The sound of a show plays on with the screen locked, and for as long as it does the show is sent too
+        # (spec/show-sound.md, section 3).
+        UIBackgroundModes:
+          - audio
         NSBonjourServices:
           - _hue._tcp
         NSAppTransportSecurity:
@@ -150,8 +154,8 @@ targets:
               - lightofhuedot
     settings:
       # Two files of entitlements, both kept by hand in LightOfDotMac/: the sandbox, the network (to reach
-      # the bridge) and the microphone (for the Live Sound show) in both, and iCloud's key-value store in
-      # the Release one only. A Debug build is signed to run on this Mac without a team or a profile, and
+      # the bridge), the microphone (for the Live Sound show) and reading a file the person picks (the
+      # sound of a show) in both, and iCloud's key-value store in the Release one only. A Debug build is signed to run on this Mac without a team or a profile, and
       # macOS does not start such an app when it asks for iCloud.
       configs:
         Debug:
@@ -263,6 +267,8 @@ targets:
           - MotionTests.swift
           - OutputTests.swift
           - PatternTests.swift
+          - PlaceBoardTests.swift
+          - PlacesTests.swift
           - SchedulerTests.swift
           # The shows that arrive through iCloud are merged by the same code on an Apple TV.
           - ShowSyncTests.swift
@@ -375,6 +381,9 @@ targets:
           - INAlternativeAppName: Light of Hue Dot
         NSLocalNetworkUsageDescription: Light of Huedot looks for your Hue Bridge on this network and sends light shows to it.
         NSMicrophoneUsageDescription: Light of Huedot listens to sound around this device to set the colours of the Live Sound show. Nothing is recorded or sent anywhere.
+        # The sound of a show plays on when the window is closed (spec/show-sound.md, section 3).
+        UIBackgroundModes:
+          - audio
         NSBonjourServices:
           - _hue._tcp
         NSAppTransportSecurity:

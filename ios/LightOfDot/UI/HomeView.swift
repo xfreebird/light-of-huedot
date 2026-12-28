@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// The built-in shows, the user's own shows, the room they play in, and what is playing now.
+/// The built-in shows, the user's own shows, the place they play in, and what is playing now, in one
+/// place or in several.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
-    @State private var showingGroups = false
     @State private var space = ScreenSpace()
 
     private var width: CGFloat { space.size.width }
@@ -14,6 +14,7 @@ struct HomeView: View {
     }
 
     var body: some View {
+        @Bindable var model = model
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 #if os(iOS)
@@ -61,8 +62,8 @@ struct HomeView: View {
         }
         #endif
         .safeAreaInset(edge: .bottom) {
-            if let show = model.activeShow {
-                NowPlayingBar(config: show)
+            if model.isPlaying {
+                NowPlayingBar(showPlaces: { model.showsPlaces = true })
                     .frame(maxWidth: Layout.columnWidth)
                     .frame(maxWidth: .infinity)
             }
@@ -70,15 +71,16 @@ struct HomeView: View {
         .refreshable {
             await model.refresh()
         }
-        .sheet(isPresented: $showingGroups) {
-            GroupPicker()
+        .sheet(isPresented: $model.showsPlaces) {
+            PlacePicker()
                 .presentationDetents([.medium, .large])
         }
     }
 
     private func card(for config: ShowConfig) -> some View {
         NavigationLink(value: Route.show(config.id)) {
-            ShowCard(config: config, isPlaying: model.activeShowID == config.id)
+            // A show is marked wherever it plays; the bar at the bottom says in which place.
+            ShowCard(config: config, isPlaying: model.isPlaying(showID: config.id))
         }
         .buttonStyle(.plain)
         .cardHover()
@@ -132,7 +134,7 @@ struct HomeView: View {
                         .font(.title3)
                         .foregroundStyle(Theme.accent)
                         .frame(width: 44, height: 44)
-                        .background(Theme.surface, in: Circle())
+                        .floatingControl(in: Circle())
                 }
                 .accessibilityLabel(L10n.assistantTitle)
             }
@@ -141,7 +143,7 @@ struct HomeView: View {
                     .font(.title3)
                     .foregroundStyle(Theme.text)
                     .frame(width: 44, height: 44)
-                    .background(Theme.surface, in: Circle())
+                    .floatingControl(in: Circle())
             }
             .accessibilityLabel(L10n.settingsTitle)
         }
@@ -151,7 +153,7 @@ struct HomeView: View {
 
     private var targetChip: some View {
         Button {
-            showingGroups = true
+            model.showsPlaces = true
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: "lightbulb.fill")
@@ -165,7 +167,7 @@ struct HomeView: View {
             }
             .padding(.horizontal, 16)
             .frame(minHeight: 44)
-            .background(Theme.surface, in: Capsule())
+            .floatingControl(in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityHint(L10n.homeChoosePlaceHint)
@@ -268,46 +270,113 @@ private struct ActionCard: View {
     }
 }
 
+/// What plays, over the bottom of the home screen. With one place it is one row, as it always was. With
+/// several it lists them in the order they were started, each with its own Stop, under a line that says
+/// how many there are and stops them all. More than three are cut to the three started last, and the
+/// list of places has the rest.
 private struct NowPlayingBar: View {
     @Environment(AppModel.self) private var model
-    let config: ShowConfig
+    /// Opens the list of places, where every playing place is.
+    let showPlaces: () -> Void
+
+    private static let maxRows = 3
 
     var body: some View {
-        HStack(spacing: 12) {
-            NavigationLink(value: Route.show(config.id)) {
+        let sessions = model.sessions
+        let several = sessions.count > 1
+        VStack(spacing: several ? 8 : 0) {
+            if several {
                 HStack(spacing: 12) {
-                    PaletteDots(config: config, size: 10)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(config.name)
-                            .font(.headline)
-                            .foregroundStyle(Theme.text)
-                        Text(L10n.homePlayingIn(model.selectedGroup?.name ?? L10n.homeYourLights))
-                            .font(.caption)
-                            .foregroundStyle(Theme.secondaryText)
-                    }
+                    Text(L10n.playingInPlaces(sessions.count))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.text)
                     Spacer(minLength: 0)
+                    Button {
+                        model.stopAll()
+                    } label: {
+                        Text(L10n.playingStopAll)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.accent)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 36)
+                            .background(Theme.accent.opacity(0.14), in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .drawnByTheApp(in: .capsule)
+                    .accessibilityIdentifier("stop-all")
                 }
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-
-            Button {
-                model.stopShow()
-            } label: {
-                Image(systemName: "stop.fill")
-                    .font(.headline)
-                    .foregroundStyle(Theme.onAccent)
-                    .frame(width: 48, height: 48)
-                    .background(Theme.accent, in: Circle())
+            ForEach(sessions.suffix(Self.maxRows)) { session in
+                NowPlayingRow(session: session, compact: several)
             }
-            .drawnByTheApp(in: .circle)
-            .accessibilityLabel(L10n.homeStopNamed(config.name))
+            if sessions.count > Self.maxRows {
+                Button(action: showPlaces) {
+                    Text(L10n.playingMore(sessions.count - Self.maxRows))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .frame(maxWidth: .infinity, minHeight: 28)
+                        .contentShape(Rectangle())
+                }
+                .wordsOnly()
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .floatingPanel(cornerRadius: 28)
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
+        .animation(.default, value: sessions.map(\.id))
+    }
+}
+
+/// One playing place in the bar: its show and where it plays. A tap makes the place the current one and
+/// opens the show's screen, which then shows what plays there; the button stops this place only.
+private struct NowPlayingRow: View {
+    @Environment(AppModel.self) private var model
+    let session: PlaySession
+    /// With several rows the stop buttons are smaller.
+    let compact: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button {
+                model.select(groupID: session.place.id)
+                model.path.append(.show(session.show.id))
+            } label: {
+                HStack(spacing: 12) {
+                    PaletteDots(config: session.show, size: 10)
+                        // Shows have three to five colours; the names beside them start in one line.
+                        .frame(width: compact ? 68 : nil, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(session.show.name)
+                            .font(.headline)
+                            .foregroundStyle(Theme.text)
+                            .lineLimit(1)
+                        Text(session.isPaused ? L10n.commonTwoParts(first: session.place.name, second: L10n.commonPaused) : L10n.homePlayingIn(session.place.name))
+                            .font(.caption)
+                            .foregroundStyle(Theme.secondaryText)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("now-playing-\(session.place.id)")
+
+            Button {
+                model.stop(placeID: session.place.id)
+            } label: {
+                Image(systemName: "stop.fill")
+                    .font(compact ? .subheadline : .headline)
+                    .foregroundStyle(Theme.onAccent)
+                    .frame(width: compact ? 40 : 48, height: compact ? 40 : 48)
+                    .background(Theme.accent, in: Circle())
+            }
+            .drawnByTheApp(in: .circle)
+            .accessibilityLabel(compact ? L10n.playingStopIn(name: session.show.name, place: session.place.name) : L10n.homeStopNamed(session.show.name))
+            .accessibilityIdentifier("stop-\(session.place.id)")
+        }
     }
 }
 
@@ -339,68 +408,5 @@ private struct ConnectionBanner: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.warning.opacity(0.16), in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
         .overlay(RoundedRectangle(cornerRadius: Theme.cornerRadius).stroke(Theme.warning.opacity(0.5), lineWidth: 1))
-    }
-}
-
-/// The sheet that chooses which room, zone or whole home a show plays in.
-private struct GroupPicker: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            List {
-                if model.groups.isEmpty {
-                    Text(L10n.homeNoDimmableLights)
-                        .foregroundStyle(Theme.secondaryText)
-                        .listRowBackground(Theme.surface)
-                }
-                ForEach(model.groups) { group in
-                    Button {
-                        model.select(groupID: group.id)
-                        dismiss()
-                    } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(group.name)
-                                    .font(.headline)
-                                    .foregroundStyle(Theme.text)
-                                Text(L10n.commonTwoParts(first: kindName(group.kind), second: lightCount(group.lightIDs.count, demo: model.isDemo)))
-                                    .font(.subheadline)
-                                    .foregroundStyle(Theme.secondaryText)
-                            }
-                            Spacer()
-                            if group.id == model.selectedGroup?.id {
-                                Image(systemName: "checkmark")
-                                    .foregroundStyle(Theme.accent)
-                                    .accessibilityLabel(L10n.commonSelected)
-                            }
-                        }
-                    }
-                    .listRowBackground(Theme.surface)
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .background(Theme.background)
-            .tint(Theme.accent)
-            .navigationTitle(L10n.homePlacePickerTitle)
-            .inlineTitle()
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(L10n.commonDone, systemImage: "checkmark") {
-                        dismiss()
-                    }
-                }
-                .worksInSideBar()
-            }
-        }
-    }
-
-    private func kindName(_ kind: HueGroup.Kind) -> String {
-        switch kind {
-        case .home: return L10n.placeWholeHome
-        case .room: return L10n.placeRoom
-        case .zone: return L10n.placeZone
-        }
     }
 }

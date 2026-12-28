@@ -1,9 +1,11 @@
 Light of Huedot plays light shows on Philips Hue lights through a Hue Bridge on the local network.
 
-To review it without a bridge: on the first screen choose "Try demo mode". Every show then plays on screen on six demo lights, and all features work except pairing. Demo mode can be left under Settings.
+To review it without a bridge: on the first screen choose "Try demo mode". Every show then plays on screen on demo lights, in three demo rooms that can play different shows at the same time, and all features work except pairing. Demo mode can be left under Settings.
 
 Permissions:
 - Local network: to find the Hue Bridge (Bonjour service _hue._tcp) and to send it light commands. Nothing else on the network is contacted.
 - Microphone: asked for only when the show "Live Sound" is played. The sound is analysed in memory on the device to choose colours; it is not recorded, stored or sent anywhere.
+
+Background audio (UIBackgroundModes: audio, iPhone, iPad and Vision Pro): a show can be given an audio file as its sound, on the show's screen under "Add a sound"; the file is picked in the system's file picker and copied into the app. The sound plays in a loop for as long as the show plays, also with the screen locked or the app in the background, and can be sent to AirPlay speakers with the button beside it. Control Centre and the Lock Screen show the show's name and can pause and stop it. The app runs in the background only while such a sound is audibly playing, and uses that time to keep the lights of the same show going. A show without a sound, or with its sound turned down to nothing, plays nothing in the background and pauses when the app leaves the screen. To try it in demo mode: open a show, add any audio file, press Play, lock the device.
 
 There is no account and no sign-in. The on-device assistant appears only on devices with Apple Intelligence.

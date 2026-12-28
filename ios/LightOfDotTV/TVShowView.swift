@@ -30,6 +30,7 @@ struct TVShowView: View {
                     .padding(.top, 6)
             }
             .frame(width: 700, alignment: .leading)
+            .glassButtons()
         }
         .padding(.top, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -108,6 +109,7 @@ struct TVShowView: View {
                 Label(isActive ? L10n.commonStop : playTitle, systemImage: isActive ? "stop.fill" : "play.fill")
                     .frame(maxWidth: .infinity)
             }
+            .mainGlassButton()
             .focused($focus, equals: .play)
             .disabled(!isActive && (targetCount == 0 || isStarting))
             .accessibilityIdentifier("play-button")
@@ -144,9 +146,9 @@ struct TVShowView: View {
         }
     }
 
+    /// Names the place, in demo mode as well: there are several, and their names say that they are demo places.
     private var playTitle: String {
         if targetCount == 0 { return L10n.showNoLights }
-        if model.isDemo && !TVLaunch.isForStorePictures { return L10n.showPlayInDemo }
         return L10n.showPlayIn(model.selectedGroup.map(TVLaunch.name(of:)) ?? L10n.homeYourLights)
     }
 
@@ -177,7 +179,9 @@ struct TVShowView: View {
 
     private func playOrStop() {
         if isActive {
-            model.stopShow()
+            if let place = model.selectedGroup {
+                model.stop(placeID: place.id)
+            }
         } else if targetCount > 0, !isStarting {
             isStarting = true
             Task {

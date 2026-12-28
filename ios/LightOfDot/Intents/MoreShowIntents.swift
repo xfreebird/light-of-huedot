@@ -1,6 +1,7 @@
 import AppIntents
 
-/// "What's playing in Light of Huedot?" Hands the show on to the next step of a shortcut.
+/// "What's playing in Light of Huedot?" Hands the show on to the next step of a shortcut: the show of the
+/// place that is named, or of the current place, or else the one that was started last.
 struct GetPlayingShowIntent: AppIntent {
     static let title: LocalizedStringResource = "Get Playing Light Show"
     static let description = IntentDescription(
@@ -10,14 +11,28 @@ struct GetPlayingShowIntent: AppIntent {
     )
     static let openAppWhenRun = false
 
+    @Parameter(title: "Place", description: "Leave empty for the place chosen in Light of Huedot.")
+    var place: PlaceEntity?
+
     @Dependency private var model: AppModel
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<ShowEntity?> & ProvidesDialog {
-        guard let config = model.activeShow else {
+        if let place {
+            await model.bootstrap()
+            guard model.knows(placeID: place.id) else { throw ShowIntentError.unknownPlace }
+        }
+        // A place that is named and plays nothing gives nothing; it never means another place.
+        let session = place.map { model.session(in: $0.id) } ?? model.leadingSession
+        guard let session else {
             return .result(value: nil, dialog: "No show is playing.")
         }
-        return .result(value: ShowEntity(config), dialog: "\(L10n.intentPlayingIsPlaying(config.name))")
+        let name = session.show.name
+        // With one room there is nothing to tell apart, and demo mode plays on the screen.
+        if place != nil || model.sessions.count > 1 {
+            return .result(value: ShowEntity(session.show), dialog: "\(L10n.intentPlayingIsPlayingIn(name: name, place: session.place.name))")
+        }
+        return .result(value: ShowEntity(session.show), dialog: "\(L10n.intentPlayingIsPlaying(name))")
     }
 }
 
@@ -49,7 +64,7 @@ struct SetShowSpeedIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let target = show.map { model.show(id: $0.id) } ?? model.activeShow
+        let target = show.map { model.show(id: $0.id) } ?? model.leadingSession?.show
         if let target, target.pattern == .sound {
             throw ShowIntentError.noSpeed(target.name)
         }

@@ -47,3 +47,26 @@ enum Route: Hashable {
 func lightCount(_ count: Int, demo: Bool) -> String {
     demo ? L10n.countDots(count) : L10n.countLights(count)
 }
+
+extension View {
+    /// The buttons of a screen as Liquid Glass, which tvOS 26 brought: the bar at the top of the home
+    /// screen, and what a show's screen is steered with. Before that they are as tvOS drew them.
+    @ViewBuilder
+    func glassButtons() -> some View {
+        if #available(tvOS 26.0, *) {
+            buttonStyle(.glass)
+        } else {
+            self
+        }
+    }
+
+    /// The main button of a screen: glass in the tint from tvOS 26.
+    @ViewBuilder
+    func mainGlassButton() -> some View {
+        if #available(tvOS 26.0, *) {
+            buttonStyle(.glassProminent)
+        } else {
+            self
+        }
+    }
+}

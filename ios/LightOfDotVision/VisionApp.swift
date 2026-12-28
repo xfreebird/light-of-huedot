@@ -9,7 +9,8 @@ struct LightOfDotVisionApp: App {
 
     init() {
         let cloud = ICloudShowStore()
-        let model = AppModel(cloud: cloud)
+        let model = AppModel(cloud: cloud, sounds: SoundLibrary())
+        model.soundOutput = ShowSoundPlayer.shared
         cloud.start { [weak model] in model?.syncShows() }
         _model = State(initialValue: model)
         SiriSupport.connect(model)

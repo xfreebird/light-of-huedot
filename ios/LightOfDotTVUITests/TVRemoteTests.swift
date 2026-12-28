@@ -46,7 +46,7 @@ final class TVRemoteTests: XCTestCase {
         expectFocus(on: "play-button")
         let caption = app.staticTexts["stage-caption"]
         XCTAssertEqual(caption.label, "Preview")
-        XCTAssertEqual(play.label, "Play in demo")
+        XCTAssertEqual(play.label, "Play in Demo room")
 
         // Play/Pause on the remote starts the show.
         remote.press(.playPause)

@@ -45,8 +45,15 @@ final class HueShowOutput: ShowOutput {
         }
     }
 
+    /// Whether `command` is for one of this output's lights or for its group.
+    func owns(_ command: HueCommand) -> Bool {
+        command.isGroup ? command.id == groupedLightID : lights.contains { $0.id == command.id }
+    }
+
     /// Call when a command did not reach the bridge, so the next one for that target is complete again.
+    /// A command for a light or a group of another place changes nothing here.
     func forget(_ command: HueCommand) {
+        guard owns(command) else { return }
         if command.isGroup {
             sent.removeAll()
         } else {

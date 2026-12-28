@@ -663,6 +663,50 @@ public class OnTheBridgeTests
     }
 
     [Fact]
+    public void WakingBeforeTheNetworkIsBackTheAppWaitsForTheBridgeAndThenPlaysOn()
+    {
+        var (net, home, model) = PlayingInTheOffice();
+        home.SilentAboutScenes = true;
+        model.OnSuspend();
+        net.Scheduler.AdvanceBy(1_500);
+
+        // Awake again, and the network is not: nothing is sent into the void, and no show is lost to it.
+        home.SilentAboutScenes = false;
+        home.Unreachable = true;
+        home.Calls.Clear();
+        model.OnResume();
+        net.Scheduler.AdvanceBy(5_000);
+        Assert.True(Assert.Single(model.Playing).OnTheBridge);
+        Assert.Empty(home.Puts);
+
+        home.Unreachable = false;
+        net.Scheduler.AdvanceBy(12_000);
+        var playing = Assert.Single(model.Playing);
+        Assert.False(playing.OnTheBridge);
+        Assert.Equal(net.WallStartMs, playing.StartedAtMs);
+        Assert.NotEmpty(home.Puts);
+        // Time ran out before sleeping: that says nothing against the bridge.
+        Assert.False(Assert.Single(model.Bridges).CarryRefused);
+        Assert.False(model.Sending);
+    }
+
+    [Fact]
+    public void ABridgeThatRefusesBeforeSleepIsNamedAndTheShowPlaysOnAfterIt()
+    {
+        var (net, home, model) = PlayingInTheOffice();
+        home.RefusesScenes = true;
+        model.OnSuspend();
+        net.Scheduler.AdvanceBy(2_000);
+        Assert.True(Assert.Single(model.Bridges).CarryRefused);
+        Assert.False(Assert.Single(net.Storage.LoadCarried()).Handed);
+
+        model.OnResume();
+        net.Scheduler.AdvanceBy(3_000);
+        Assert.False(Assert.Single(model.Playing).OnTheBridge);
+        Assert.Empty(net.Storage.LoadCarried());
+    }
+
+    [Fact]
     public void DisconnectingABridgeDeletesTheAppsScenesOnItAndNoOther()
     {
         var (net, home, model) = PlayingInTheOffice();

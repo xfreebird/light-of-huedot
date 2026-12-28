@@ -176,6 +176,7 @@ internal sealed class Shell
         {
             (_, Screen.Pairing) => "pair",
             (Phase.Connect, _) => "connect",
+            (_, Screen.AddBridge) => "add-bridge",
             (_, Screen.Settings) => "settings",
             (_, Screen.Show show) => "show:" + show.ShowId,
             (_, Screen.Editor) => "editor",
@@ -190,6 +191,7 @@ internal sealed class Shell
             {
                 Screen.Pairing => new PairScreen(_ui),
                 _ when model.Phase == Phase.Connect => new ConnectScreen(_ui),
+                Screen.AddBridge => new ConnectScreen(_ui, adding: true),
                 Screen.Settings => new SettingsScreen(_ui),
                 Screen.Show show => new ShowScreen(_ui, show.ShowId),
                 Screen.Editor => new EditorScreen(_ui),

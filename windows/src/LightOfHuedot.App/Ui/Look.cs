@@ -344,4 +344,5 @@ internal static class Glyph
     public const string Check = "\uE73E";
     public const string Close = "\uE711";
     public const string Save = "\uE74E";
+    public const string Sound = "\uE8D6";
 }

@@ -93,7 +93,10 @@ public sealed partial class AppModel
             var names = PlaceList.BridgeNames(_links.Select(link => (link.Id, link.Bridge.Name)).ToList());
             return _links
                 .Select(link => new BridgeInfo(
-                    link.Bridge, names[link.Id], link.State, link.Problem, link.Lights.Count, CarryOn && _storage.CarryRefused(link.Id)))
+                    link.Bridge, names[link.Id], link.State, link.Problem,
+                    // The lights a show can use: a plug that only switches is none.
+                    link.Lights.Count(light => light.SupportsDimming),
+                    CarryOn && _storage.CarryRefused(link.Id)))
                 .ToList();
         }
     }
@@ -184,13 +187,13 @@ public sealed partial class AppModel
             (command, error) =>
             {
                 OnCommandFailed(link, command, error);
-                Answer(link, command, taken: false);
+                Answer(link, command.Key, taken: false);
             },
             command =>
             {
                 link.FailureStreak = 0;
                 _playing.CommandSent(command, link.Id);
-                Answer(link, command, taken: true);
+                Answer(link, command.Key, taken: true);
             });
     }
 

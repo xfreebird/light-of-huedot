@@ -23,6 +23,12 @@ public sealed partial class AppModel
     /// <summary>For each show the app plays: the writing of its scene, done or still on its way.</summary>
     private readonly Dictionary<PlaceSession, Task<bool>> _sceneWrites = [];
 
+    /// <summary>
+    /// Places that were being handed over when the computer went to sleep, and whose bridge was never heard to
+    /// take them: the app plays on in them as soon as their bridge answers again.
+    /// </summary>
+    private readonly HashSet<PlaceSession> _playOn = [];
+
     /// <summary>How many places are being handed over right now; the app does not exit before they are.</summary>
     private int _handingOver;
 
@@ -207,9 +213,9 @@ public sealed partial class AppModel
         return done.Task;
     }
 
-    private static void Answer(BridgeLink link, HueCommand command, bool taken)
+    private static void Answer(BridgeLink link, string commandKey, bool taken)
     {
-        if (!link.Awaited.Remove(command.Key, out var waiting)) return;
+        if (!link.Awaited.Remove(commandKey, out var waiting)) return;
         foreach (var done in waiting) done.TrySetResult(taken);
     }
 
@@ -274,16 +280,24 @@ public sealed partial class AppModel
         _ = Leave(quitting: false);
     }
 
-    /// <summary>The computer woke: the app takes the places over again that the bridge still has.</summary>
+    /// <summary>
+    /// The computer woke: the app takes the places over again that the bridge still has. A bridge is asked as
+    /// soon as it can be reached, which after a sleep is often a few seconds later than the waking.
+    /// </summary>
     public void OnResume()
     {
         if (Demo) return;
         foreach (var (session, record) in _carried.ToList())
         {
             if (record.Handed || LinkOf(session.Place.BridgeId) is not { } link) continue;
-            // The bridge was never heard to take this one, so the app simply plays on, as before all this.
-            link.Queue?.Drop(SceneKeys(link, session.Place));
-            TakeBack(session, link);
+            // The bridge was never heard to take this one: the time before sleeping ran out. Whatever reached
+            // it, the app simply plays on there, as it did before all this. What was still waiting is not sent.
+            _playOn.Add(session);
+            foreach (var key in SceneKeys(link, session.Place))
+            {
+                link.Queue?.Drop([key]);
+                Answer(link, key, taken: false);
+            }
         }
         foreach (var link in _links.ToList()) _ = TakeOverOn(link);
     }
@@ -327,10 +341,16 @@ public sealed partial class AppModel
                 handing.Add(HandOver(written, carried, link));
             }
             var taken = await Task.WhenAll(handing);
-            // Settings says so when a bridge could not take a show, until it takes every show it is given.
+            // Settings says so when a bridge could not take a show, until it takes every show it is given. A
+            // place the app plays on in (the computer woke before the bridge had answered) says nothing about
+            // its bridge.
             foreach (var bridgeId in bridges.Distinct())
             {
-                _storage.SetCarryRefused(bridgeId, Enumerable.Range(0, taken.Length).Any(at => bridges[at] == bridgeId && !taken[at]));
+                var judged = Enumerable.Range(0, taken.Length)
+                    .Where(at => bridges[at] == bridgeId &&
+                        (taken[at] || quitting || parts[at].Any(part => _carried.ContainsKey(part) && !_playOn.Contains(part))))
+                    .ToList();
+                if (judged.Count > 0) _storage.SetCarryRefused(bridgeId, judged.Any(at => !taken[at]));
             }
             Touch();
             if (!quitting) return;
@@ -444,14 +464,29 @@ public sealed partial class AppModel
         link.TakingOver = true;
         try
         {
-            var scenes = await client.FetchScenes();
+            IReadOnlyList<HueScene> scenes = [];
+            var listed = true;
+            try
+            {
+                scenes = await client.FetchScenes();
+            }
+            catch (HueException.Api)
+            {
+                // It answers, and will not list its scenes. Then no scene is seen, and what the lights do decides.
+                listed = false;
+            }
             var lights = await client.FetchLights();
             if (!ReferenceEquals(link.Api, client) || !_links.Contains(link)) return;
             link.Lights = lights;
-            KeepScenes(link, scenes, tidy: false);
+            if (listed) KeepScenes(link, scenes, tidy: false);
             var byId = lights.ToDictionary(light => light.Id, StringComparer.Ordinal);
             foreach (var session in _carried.Keys.Where(Waiting).ToList())
             {
+                if (_playOn.Remove(session))
+                {
+                    TakeBack(session, link);
+                    continue;
+                }
                 var record = _carried[session];
                 var place = session.Place;
                 var mine = scenes.Where(scene => scene.GroupId == place.Id && IsOurs(scene))
@@ -535,6 +570,7 @@ public sealed partial class AppModel
     private void OnCarriedEnded(PlaceSession session, IReadOnlyList<string> left, bool restore)
     {
         var known = _carried.Remove(session, out var record);
+        _playOn.Remove(session);
         if (known) SaveCarried();
         if (restore || Demo || LinkOf(session.Place.BridgeId) is not { Queue: { } queue } link) return;
         // A place the bridge was never heard to take has nothing to end.

@@ -48,6 +48,9 @@ internal static partial class AppPaths
 
     public static string SettingsFile => Path.Combine(DataFolder, "settings.json");
 
+    /// <summary>Where the copies of the shows' sounds are kept (spec/show-sound.md): beside the settings, never anywhere else.</summary>
+    public static string SoundFolder => Path.Combine(DataFolder, "sounds");
+
     public static string LogFile => Path.Combine(DataFolder, "last-error.txt");
 
     [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]

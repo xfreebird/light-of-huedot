@@ -19,8 +19,10 @@ windows/
     Sound/      the analyser of Live Sound
     Hue/        the Hue API v2 client and its certificate check, finding a bridge (mDNS, the cloud lookup,
                 a typed address), pairing, and the queue that keeps to the bridge's rate limit
-    Playback/   the clock everything runs on, and when a show may play
-    Data/       what the app remembers (a JSON file; the bridge key is not in it)
+    Playback/   the clock everything runs on, when a show may play, the places that play at once
+                (spec/rooms.md) on however many bridges (spec/bridges.md), a show's sound
+                (spec/show-sound.md), and whether a show the bridge carried still plays (spec/on-the-bridge.md)
+    Data/       what the app remembers (a JSON file; no bridge key is in it)
     App/        AppModel: the state of the whole app, the same as Android's view model; what the app was
                 started with; and where everything in the intro is at a moment (spec/intro.md)
     Text/, Generated/   the texts and the show pictures, written by tools (see below)
@@ -61,7 +63,8 @@ That is the unpackaged app: a plain folder that runs where it lies.
 
 | Argument | What it does |
 | --- | --- |
-| `--demo` | Starts in demo mode: six lights on screen, no bridge, nothing remembered from it |
+| `--demo` | Starts in demo mode: three places with six, four and three lights on screen, and no bridge. The app does not stay in demo mode because of it |
+| `--demo-bridges 2` | With `--demo`: demo mode with two bridges, for checks and pictures. The first has the demo room and the demo kitchen, the second the demo bedroom |
 | `--link <text>` | Opens a show link, as if it had been pressed in a browser |
 | `--no-intro` | Starts on the first screen at once, without the intro |
 | `--intro-at <seconds>` | Builds made for development (Debug) only: holds the intro still at that moment, to compare it with the other apps'. `--intro-at 2.2` is the scene at rest |
@@ -74,6 +77,25 @@ their pictures, speed and brightness for each show, the room, zone or whole home
 shows shared as links and added from a link, the settings, the light and the dark appearance with the same
 indigo tint, and demo mode. Texts come from `strings/strings.json`.
 
+**A show for each place** (`spec/rooms.md`). Several places play at once, each with its own show. The place
+the screens act on is chosen on Home and on a show's screen; choosing never stops anything. Home lists what
+plays where, with a Stop for each place and one for all, and the window's title says it to Windows: the show
+started last and its place, with the number of the others.
+
+**Several Hue Bridges** (`spec/bridges.md`). "Add a bridge" in Settings opens the search again. Each bridge
+has its own connection, queue and budget; the places are listed bridge by bridge; a bridge that does not
+answer, or wants to be paired again, is listed with what is wrong and the way out. An app that knew one
+bridge keeps it, its key and the chosen place.
+
+**A sound for a show** (`spec/show-sound.md`, sections 1 to 3). An audio file picked on the show's screen is
+copied into `sounds` beside the settings and plays in a loop while the show plays, at the show's own volume;
+one sound is heard at a time.
+
+**A show goes on without the app** (`spec/on-the-bridge.md`). The app keeps one scene named Light of Huedot
+in each room it has played in and hands the playing places over to their bridges when it is quit and when
+the computer goes to sleep; it takes them over again when it starts and when the computer wakes. The switch
+is in Settings and is on by default.
+
 **The intro** (`spec/intro.md`) plays once when the app starts: the icon's scene comes together on a dark
 field that fills the window, whatever the appearance, and then the first screen fades in. A click or a key
 ends it, a show link ends it at once, and a start with a link has none. With "Animation effects" switched
@@ -83,9 +105,17 @@ off in Windows nothing moves: the scene fades in at rest. It is drawn with XAML 
 
 Different, because Windows is:
 
-- **A show plays for as long as the window is open**, also behind other windows and while it is minimised.
-  Closing the window stops the show and puts the lights back before the app ends. There is no notification
-  for the show that is playing, and nothing runs once the window is closed.
+- **The app plays for as long as the window is open**, also behind other windows and while it is minimised.
+  Closing the window quits the app, and nothing of it runs afterwards: the bridge carries the shows on, or,
+  with "Shows go on without the app" switched off, the shows stop and the lights are put back before the
+  app ends. There is no notification for what plays; the window's title says it.
+- **Sleep.** Windows gives an app about two seconds before the computer sleeps. A bridge takes one request
+  about a scene a second, so with many places playing not every one is handed over in that time. A place
+  whose bridge was not heard to take it plays on when the computer wakes, as it did before.
+- **Where a show's sound is heard.** On the default output of Windows; the volume mixer has it under the
+  app's name, and that is also where another output can be chosen for this app. Windows gives an app no
+  button for choosing speakers, so the show's screen has none. The sound is kept out of the media keys and
+  the media overlay of Windows: they would pause the sound and leave the lights running.
 - **Live Sound** listens while the window is open and waits while it is minimised. Windows asks for the
   microphone in its own settings (Privacy & security > Microphone), not in a dialog of the app; when it is
   switched off there, the show says so and offers to open that page.
@@ -94,8 +124,8 @@ Different, because Windows is:
   uses such a link.
 - **Sharing** opens the Share window of Windows. Where that is not available the link is copied to the
   clipboard, and the app says so.
-- **The bridge key** is kept in the Windows credential store (Credential Manager > Web Credentials,
-  "LightOfHuedot"), never in a file. The other settings are in `%LOCALAPPDATA%\LightOfHuedot\settings.json`,
+- **The bridge keys** are kept in the Windows credential store (Credential Manager > Web Credentials,
+  "LightOfHuedot"), one for each bridge under the bridge's id, never in a file. The other settings are in `%LOCALAPPDATA%\LightOfHuedot\settings.json`,
   or in the package's own folder when the app was installed from a package.
 
 Not on Windows: launcher shortcuts, the functions Android offers to an assistant, and anything that keeps

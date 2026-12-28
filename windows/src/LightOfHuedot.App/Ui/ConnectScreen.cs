@@ -8,6 +8,8 @@ namespace LightOfHuedot.App.Ui;
 /// <summary>
 /// The first screen: the app looks for Hue Bridges on the network and lists what it finds. A bridge that
 /// does not show up can be reached by its address, and the app can be tried without any bridge.
+/// The same search is what "Add a bridge" in Settings opens, for one more bridge: there it has a way back and
+/// no demo, and a bridge that is already paired is shown as paired and cannot be chosen (spec/bridges.md).
 /// </summary>
 internal sealed class ConnectScreen : IScreen
 {
@@ -17,11 +19,14 @@ internal sealed class ConnectScreen : IScreen
     private readonly TextBlock _help;
     private readonly StackPanel _bridges = new() { Spacing = 8 };
     private readonly Button _again;
+    private readonly bool _adding;
     private string _listed = "";
 
-    public ConnectScreen(AppUi ui)
+    /// <param name="adding">True when it was opened from Settings for one more bridge.</param>
+    public ConnectScreen(AppUi ui, bool adding = false)
     {
         _ui = ui;
+        _adding = adding;
         var model = ui.Model;
         var name = Look.Text(L10n.AppName, 30, bold: true, wrap: false);
         name.HorizontalAlignment = HorizontalAlignment.Center;
@@ -45,8 +50,8 @@ internal sealed class ConnectScreen : IScreen
         var column = Look.Column(
             14,
             _dot,
-            name,
-            intro,
+            adding ? null : name,
+            adding ? null : intro,
             new Border { Height = 8 },
             _status,
             _help,
@@ -54,11 +59,23 @@ internal sealed class ConnectScreen : IScreen
             new Border { Height = 4 },
             _again,
             address,
-            demo);
+            adding ? null : demo);
         column.MaxWidth = 440;
-        column.Margin = new Thickness(28, 36, 28, 36);
+        column.Margin = new Thickness(28, adding ? 12 : 36, 28, 36);
         column.VerticalAlignment = VerticalAlignment.Center;
-        View = new ScrollViewer { Content = column, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var scroll = new ScrollViewer { Content = column, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        if (!adding)
+        {
+            View = scroll;
+            return;
+        }
+        var page = new Grid();
+        page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        page.Children.Add(Look.TopBar(L10n.SettingsAddBridge, () => model.Back()));
+        Grid.SetRow(scroll, 1);
+        page.Children.Add(scroll);
+        View = page;
     }
 
     public FrameworkElement View { get; }
@@ -72,7 +89,7 @@ internal sealed class ConnectScreen : IScreen
         _help.Visibility = found.Count == 0 && !model.Scanning ? Visibility.Visible : Visibility.Collapsed;
         _again.Visibility = model.Scanning ? Visibility.Collapsed : Visibility.Visible;
 
-        var listed = string.Join("|", found.Select(bridge => $"{bridge.Id}@{bridge.Host}@{bridge.Name}"));
+        var listed = string.Join("|", found.Select(bridge => $"{bridge.Id}@{bridge.Host}@{bridge.Name}@{model.IsPaired(bridge.Id)}"));
         if (listed == _listed) return;
         _listed = listed;
         _bridges.Children.Clear();
@@ -86,7 +103,11 @@ internal sealed class ConnectScreen : IScreen
         var name = bridge.Name ?? L10n.HueBridge;
         var detail = L10n.CommonTwoParts(bridge.Host, tail.ToUpperInvariant());
         var words = Look.Column(2, Look.Text(name, 15, bold: true, wrap: false), Look.Text(detail, 13, Look.Dim(Look.Palette.Surface), wrap: false));
-        var row = Look.Split(words, Look.Icon(Glyph.Later, 12, Look.Dim(Look.Palette.Surface)));
+        // A bridge this device is paired with already is shown as paired and cannot be chosen.
+        var paired = _ui.Model.IsPaired(bridge.Id);
+        var row = Look.Split(
+            words,
+            paired ? Look.Text(L10n.ConnectPaired, 13, Look.Dim(Look.Palette.Surface), wrap: false) : Look.Icon(Glyph.Later, 12, Look.Dim(Look.Palette.Surface)));
         var button = new Button
         {
             Content = row,
@@ -95,7 +116,8 @@ internal sealed class ConnectScreen : IScreen
             Padding = new Thickness(18, 12, 16, 12),
             CornerRadius = new CornerRadius(16),
         };
-        AutomationProperties.SetName(button, L10n.CommonTwoParts(name, detail));
+        AutomationProperties.SetName(button, paired ? L10n.CommonTwoParts(L10n.CommonTwoParts(name, detail), L10n.ConnectPaired) : L10n.CommonTwoParts(name, detail));
+        button.IsEnabled = !paired;
         button.Click += (_, _) => _ui.Model.BeginPairing(bridge);
         return Look.Tint(button, Look.Palette.Surface, Look.Palette.Text, border: Look.Palette.Outline);
     }

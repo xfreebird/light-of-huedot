@@ -263,6 +263,8 @@ final class CarryOnTests: XCTestCase {
         await wait("\(showID) is in the scene of \(placeID)") {
             bridge.sceneRequests.filter { $0.method != "GET" && !$0.isRecall }.count > written
         }
+        // All the lights of a bridge go into the scenes of several rooms, and a bridge may need asking twice.
+        await model.sceneSettled(placeID: placeID)
     }
 
     /// The app leaves the screen, and whatever that leads to with the bridge is through.
@@ -449,8 +451,14 @@ final class CarryOnTests: XCTestCase {
         await model.start(show("zen"), in: "living", announce: false)
         await leave(model)
         let requests = bridge.sceneRequests
-        XCTAssertEqual(requests.map(\.method), ["GET", "POST", "POST", "PUT", "PUT"], "read once, a scene made for each room, a recall for each")
+        XCTAssertEqual(requests.first?.method, "GET", "read once")
+        XCTAssertEqual(requests.map(\.method).sorted(), ["GET", "POST", "POST", "PUT", "PUT"], "a scene made for each room, a recall for each")
         XCTAssertEqual(requests.filter(\.isRecall).count, 2)
+        // A room is handed over as soon as its show is in its scene, whatever the other room waits for.
+        for recall in requests.filter(\.isRecall) {
+            let scene = try XCTUnwrap(bridge.now.scenes.first { $0.id == recall.target })
+            XCTAssertEqual(scene.lights.count, 3, "recalled with the show in it")
+        }
         for (earlier, later) in zip(requests, requests.dropFirst()) {
             XCTAssertGreaterThanOrEqual(later.at - earlier.at, 0.95, "\(earlier.method) and \(later.method) a second apart")
         }

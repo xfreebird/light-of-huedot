@@ -1761,6 +1761,11 @@ final class AppModel {
     }
 
     #if DEBUG
+    /// For tests: waits until the show of a place is in its scene, or the bridge would not have it.
+    func sceneSettled(placeID: String) async {
+        _ = await runs[placeID]?.sceneTask?.value
+    }
+
     /// Shows a place as one the bridge carries on, for the app's pictures in demo mode, where no bridge
     /// carries anything (see `PictureArguments`). Nothing is remembered of it beyond this run.
     func showAsCarried(showID: String, in placeID: String) {

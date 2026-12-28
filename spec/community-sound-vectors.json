@@ -1,0 +1,1431 @@
+{
+ "about": "Test vectors for the sound a link names beside its show, written by tools/show_link.py. See spec/community-sound.md, section 3. Every text in \"read\" holds \"token\": a reader finds that token in it and reads \"show\" from it (numbers within 0.0005), whatever comes after the token. \"sound\" in a case is what must be read beside the show: the file's name, its size in bytes and its SHA-256, or null for a link without a sound. \"refuse\" holds texts that are no link at all, with or without a sound. \"make\" holds the links the website writes; the apps never write a sound into a link.",
+ "reading": [
+  "Find the token as spec/show-link.md says. A sound never changes which token is found or what show it holds.",
+  "The parameters open straight after the token: with & when the token was found after /show/# (a web link), with ? when it was found after import/ (an app link). Any other character there, or the end of the text, is a link without a sound. A bare token has no parameters.",
+  "The parameters are the characters after that & or ?, up to the first one that is not a small letter a to z, a digit 0 to 9, a full stop, a hyphen, = or &. Full stops at their end are then dropped, so that a sentence may end after a link.",
+  "They are split at every &, and each piece at its first = into a name and a value. A piece whose name is not sound, size or sum is passed over. One of those three names twice is a link without a sound.",
+  "sound is at most 64 characters and matches [a-z0-9]+(-[a-z0-9]+)*\\.(mp3|m4a) as a whole. size matches [1-9][0-9]{0,6} as a whole and is at most 5242880. sum matches [0-9a-f]{64} as a whole. All three must be there and as written here; otherwise it is a link without a sound.",
+  "Nothing is decoded and nothing is trimmed: %2D is three characters and not a hyphen, and a capital is not a small letter.",
+  "The file is fetched from \"soundsAt\" followed by the name, and from nowhere else."
+ ],
+ "webPrefix": "https://xfreebird.github.io/light-of-huedot/show/#",
+ "appPrefix": "lightofhuedot://import/",
+ "soundsAt": "https://xfreebird.github.io/light-of-huedot/community/sounds/",
+ "limits": {
+  "nameCharacters": 64,
+  "bytes": 5242880,
+  "sumCharacters": 64
+ },
+ "token": "1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA",
+ "show": {
+  "name": "Forest walk",
+  "steps": [
+   {
+    "durationMs": 7000.0,
+    "fadeMs": 5000.0,
+    "colors": [
+     {
+      "h": 0.333,
+      "s": 0.75,
+      "b": 0.62
+     },
+     {
+      "h": 0.264,
+      "s": 0.7,
+      "b": 0.45
+     }
+    ]
+   },
+   {
+    "durationMs": 7000.0,
+    "fadeMs": 5000.0,
+    "colors": [
+     {
+      "h": 0.189,
+      "s": 0.62,
+      "b": 0.88
+     }
+    ]
+   }
+  ]
+ },
+ "make": [
+  {
+   "what": "a show with a sound",
+   "token": "1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   },
+   "web": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "app": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+  },
+  {
+   "what": "a show without one, as before",
+   "token": "1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA",
+   "sound": null,
+   "web": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA",
+   "app": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA"
+  }
+ ],
+ "read": [
+  {
+   "what": "the three parameters as the website writes them",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "the three parameters as the website writes them",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "another order",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d&sound=forest-walk.mp3&size=412345",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "another order",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d&sound=forest-walk.mp3&size=412345",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "yet another order",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d&sound=forest-walk.mp3",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "yet another order",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d&sound=forest-walk.mp3",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "an M4A file",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.m4a&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": {
+    "file": "forest-walk.m4a",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "an M4A file",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.m4a&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": {
+    "file": "forest-walk.m4a",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "a name of one character",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=a.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": {
+    "file": "a.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "a name of one character",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=a.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": {
+    "file": "a.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "a name with digits and hyphens",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=2-am-rain-v2.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": {
+    "file": "2-am-rain-v2.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "a name with digits and hyphens",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=2-am-rain-v2.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": {
+    "file": "2-am-rain-v2.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "a name of 64 characters, the longest",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": {
+    "file": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "a name of 64 characters, the longest",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": {
+    "file": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "the smallest size",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=1&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 1,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "the smallest size",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=1&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 1,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "the largest size",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=5242880&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 5242880,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "the largest size",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=5242880&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 5242880,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "a parameter this reader does not know is passed over",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d&later=1",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "a parameter this reader does not know is passed over",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d&later=1",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "an unknown parameter first",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&v=2&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "an unknown parameter first",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?v=2&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "an empty piece between two & is passed over",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "an empty piece between two & is passed over",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "a piece without = is passed over",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&loop&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "a piece without = is passed over",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&loop&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "an & at the end",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d&",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "an & at the end",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d&",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "nothing after the character that opens the parameters",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&",
+   "sound": null
+  },
+  {
+   "what": "nothing after the character that opens the parameters",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?",
+   "sound": null
+  },
+  {
+   "what": "no name",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "no name",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "no size",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "no size",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "no sum",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345",
+   "sound": null
+  },
+  {
+   "what": "no sum",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345",
+   "sound": null
+  },
+  {
+   "what": "the name alone",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3",
+   "sound": null
+  },
+  {
+   "what": "the name alone",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3",
+   "sound": null
+  },
+  {
+   "what": "the name twice, the same both times",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "the name twice, the same both times",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "the name twice, two names",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d&sound=other.mp3",
+   "sound": null
+  },
+  {
+   "what": "the name twice, two names",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d&sound=other.mp3",
+   "sound": null
+  },
+  {
+   "what": "the size twice",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d&size=412345",
+   "sound": null
+  },
+  {
+   "what": "the size twice",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d&size=412345",
+   "sound": null
+  },
+  {
+   "what": "the sum twice",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "the sum twice",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a name without a value",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a name without a value",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a name without =",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a name without =",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "the names of the parameters in capitals",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&Sound=forest-walk.mp3&Size=412345&Sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "the names of the parameters in capitals",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?Sound=forest-walk.mp3&Size=412345&Sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "the name of one parameter in capitals",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&SIZE=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "the name of one parameter in capitals",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&SIZE=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "; where & belongs",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3;size=412345;sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "; where & belongs",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3;size=412345;sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "&amp; where & belongs, as in the source of a page",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&amp;size=412345&amp;sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "&amp; where & belongs, as in the source of a page",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&amp;size=412345&amp;sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "%26 and %3D where & and = belong",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound%3Dforest-walk.mp3%26size%3D412345%26sum%3Dd7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "%26 and %3D where & and = belong",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound%3Dforest-walk.mp3%26size%3D412345%26sum%3Dd7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a second ? among the parameters",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345?sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a second ? among the parameters",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345?sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a capital in the name",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=Forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a capital in the name",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=Forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "the name in capitals",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=FOREST-WALK.MP3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "the name in capitals",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=FOREST-WALK.MP3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "the ending in capitals",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.MP3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "the ending in capitals",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.MP3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a second dot in the name",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest.walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a second dot in the name",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest.walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a dot before the name",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=.forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a dot before the name",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=.forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a folder before the name",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=sounds/forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a folder before the name",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=sounds/forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "the folder above",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=../forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "the folder above",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=../forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "the folder above, written %2E%2E%2F",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=%2E%2E%2Fforest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "the folder above, written %2E%2E%2F",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=%2E%2E%2Fforest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "two dots and nothing else",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=..&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "two dots and nothing else",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=..&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a backslash in the name",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=sounds\\forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a backslash in the name",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=sounds\\forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a whole address for a name",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=https://xfreebird.github.io/light-of-huedot/community/sounds/forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a whole address for a name",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=https://xfreebird.github.io/light-of-huedot/community/sounds/forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a hyphen first",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=-forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a hyphen first",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=-forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a hyphen last",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk-.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a hyphen last",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk-.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "two hyphens together",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest--walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "two hyphens together",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest--walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "an underscore",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest_walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "an underscore",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest_walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a space, written %20",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest%20walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a space, written %20",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest%20walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a space, written +",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest+walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a space, written +",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest+walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a hyphen written %2D is not a hyphen",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest%2Dwalk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a hyphen written %2D is not a hyphen",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest%2Dwalk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a letter outside a to z",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forêt.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a letter outside a to z",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forêt.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "no ending",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "no ending",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "an ending and no name",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "an ending and no name",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a WAV file",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.wav&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a WAV file",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.wav&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "an OGG file",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.ogg&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "an OGG file",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.ogg&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "an MP4 file",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp4&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "an MP4 file",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp4&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "an ending that only starts as mp3",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3x&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "an ending that only starts as mp3",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3x&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "two endings",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3.m4a&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "two endings",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3.m4a&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a name of 65 characters",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a name of 65 characters",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "size 0",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=0&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "size 0",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=0&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "one byte too large",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=5242881&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "one byte too large",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=5242881&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "eight digits",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=10000000&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "eight digits",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=10000000&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "more digits than a number holds",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=999999999999999999999999999999&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "more digits than a number holds",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=999999999999999999999999999999&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a zero before the size",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=0412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a zero before the size",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=0412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a size with a minus",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=-412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a size with a minus",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=-412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a size with a plus",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=+412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a size with a plus",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=+412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a size with a decimal point",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345.0&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a size with a decimal point",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345.0&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a size with a comma",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412,345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a size with a comma",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412,345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a size with an exponent",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=4e5&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a size with an exponent",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=4e5&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a size in hexadecimal",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=0x64ab9&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a size in hexadecimal",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=0x64ab9&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a size in hexadecimal digits alone",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=64ab9&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a size in hexadecimal digits alone",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=64ab9&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a size in digits that are not 0 to 9",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=٤١٢٣٤٥&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a size in digits that are not 0 to 9",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=٤١٢٣٤٥&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a size in words",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=large&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a size in words",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=large&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a size with its unit",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345b&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a size with its unit",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345b&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "no value for the size",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "no value for the size",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a sum of 63 digits",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0",
+   "sound": null
+  },
+  {
+   "what": "a sum of 63 digits",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0",
+   "sound": null
+  },
+  {
+   "what": "a sum of 65 digits",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d0",
+   "sound": null
+  },
+  {
+   "what": "a sum of 65 digits",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d0",
+   "sound": null
+  },
+  {
+   "what": "a sum in capitals",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=D7BA8B93FC1E157715FF12E62A2C025E8F8E3546EABFE1EC36EE26DC4F09AA0D",
+   "sound": null
+  },
+  {
+   "what": "a sum in capitals",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345&sum=D7BA8B93FC1E157715FF12E62A2C025E8F8E3546EABFE1EC36EE26DC4F09AA0D",
+   "sound": null
+  },
+  {
+   "what": "one capital in the sum",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=D7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "one capital in the sum",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345&sum=D7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a letter after f in the sum",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=g7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a letter after f in the sum",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345&sum=g7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a sum that starts with 0x",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=0xd7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a sum that starts with 0x",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345&sum=0xd7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a sum with hyphens in it",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=d7ba8b93-fc1e1577-15ff12e6-2a2c025e-8f8e3546-eabfe1ec-36ee26dc-4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a sum with hyphens in it",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345&sum=d7ba8b93-fc1e1577-15ff12e6-2a2c025e-8f8e3546-eabfe1ec-36ee26dc-4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a sum written in base64",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=17qLk/weFXcV/xLmKiwCXo+ONUbqv+HsNu4m3E8Jqg0=",
+   "sound": null
+  },
+  {
+   "what": "a sum written in base64",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345&sum=17qLk/weFXcV/xLmKiwCXo+ONUbqv+HsNu4m3E8Jqg0=",
+   "sound": null
+  },
+  {
+   "what": "an MD5 sum",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=a7bf2e7c01b3d604d233184c57c60f60",
+   "sound": null
+  },
+  {
+   "what": "an MD5 sum",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345&sum=a7bf2e7c01b3d604d233184c57c60f60",
+   "sound": null
+  },
+  {
+   "what": "no value for the sum",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=",
+   "sound": null
+  },
+  {
+   "what": "no value for the sum",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345&sum=",
+   "sound": null
+  },
+  {
+   "what": "a web link as the apps share it, without parameters",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA",
+   "sound": null
+  },
+  {
+   "what": "an app link without parameters",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA",
+   "sound": null
+  },
+  {
+   "what": "? where a web link has &",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "& where an app link has ?",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "/ between the token and the parameters",
+   "form": "web",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA/&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "/ between the token and the parameters",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA/?sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "# between the token and the parameters",
+   "form": "app",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA#sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a web link inside a message",
+   "form": "text",
+   "text": "Look at this: https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d (made tonight)",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "an app link inside a message",
+   "form": "text",
+   "text": "Open lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d on your phone",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "spaces and a new line around the link",
+   "form": "text",
+   "text": "  https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d \n",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "a full stop ends the sentence after the link",
+   "form": "text",
+   "text": "Try this show: https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d.",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "three full stops after the link",
+   "form": "text",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d...",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "a full stop and a new sentence",
+   "form": "text",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d. It has a sound.",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "the link in brackets",
+   "form": "text",
+   "text": "(https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d)",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "the link in quotation marks",
+   "form": "text",
+   "text": "“https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d”",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "a comma after the link",
+   "form": "text",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d, for the app",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "a new line after the link",
+   "form": "text",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d\nSee you",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "a capital straight after the link ends the parameters",
+   "form": "text",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0dThanks",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "small letters straight after the link are taken for the last value",
+   "form": "text",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0dthanks",
+   "sound": null
+  },
+  {
+   "what": "a full stop and small letters straight after the link",
+   "form": "text",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d.thanks",
+   "sound": null
+  },
+  {
+   "what": "a space between the token and the parameters",
+   "form": "text",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA &sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "the parameters on the next line",
+   "form": "text",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA\n?sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": null
+  },
+  {
+   "what": "a web link without the site's name",
+   "form": "text",
+   "text": "/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "an app link without its scheme",
+   "form": "text",
+   "text": "import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "a web link with a sound, then an app link without one: the web link is the one that is read",
+   "form": "text",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA",
+   "sound": {
+    "file": "forest-walk.mp3",
+    "size": 412345,
+    "sum": "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+   }
+  },
+  {
+   "what": "an app link with a sound, then a web link without one: the web link is the one that is read",
+   "form": "text",
+   "text": "lightofhuedot://import/1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d https://xfreebird.github.io/light-of-huedot/show/#1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA",
+   "sound": null
+  },
+  {
+   "what": "a bare token has no sound",
+   "form": "text",
+   "text": "  1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA\n",
+   "sound": null
+  }
+ ],
+ "refuse": [
+  {
+   "what": "a bare token with & and parameters after it is not a token",
+   "text": "1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+  },
+  {
+   "what": "a bare token with ? and parameters after it is not a token",
+   "text": "1q1bKU7JScssvSi0uUShPzMlW0lEqVrKKjjY3MDDQMQUR0dEGesbGxjoGeuamQMLMKFYHKGJkZgISAWIT09hYoBCqBkMLS7BaIGFhAZSPrQUA?sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+  },
+  {
+   "what": "parameters and no token",
+   "text": "https://xfreebird.github.io/light-of-huedot/show/#&sound=forest-walk.mp3&size=412345&sum=d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"
+  },
+  {
+   "what": "a sound's address is not a link to a show",
+   "text": "https://xfreebird.github.io/light-of-huedot/community/sounds/forest-walk.mp3"
+  }
+ ]
+}

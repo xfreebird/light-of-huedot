@@ -61,8 +61,9 @@ struct RootView: View {
             // one, it never starts one.
             if let id = DeepLink.showID(from: url) {
                 Task { _ = await model.reveal(showID: id, placeID: DeepLink.placeID(from: url)) }
-            } else if let token = DeepLink.sharedShowToken(from: url) {
-                Task { await model.receive(link: token) }
+            } else if let link = DeepLink.sharedShowLink(from: url) {
+                // The link as it is written: a community show's sound is named after the token.
+                Task { await model.receive(link: link) }
             }
         }
         .sheet(item: $model.linkEntry, onDismiss: { model.linkSheetClosed() }) { entry in

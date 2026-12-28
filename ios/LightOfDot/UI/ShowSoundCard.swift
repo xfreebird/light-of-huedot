@@ -4,6 +4,10 @@ import UniformTypeIdentifiers
 
 /// The sound of a show, on the show's screen (spec/show-sound.md): the way to pick an audio file, and
 /// for a show that has one its name, its volume, the AirPlay button and the ways to change or remove it.
+///
+/// A show without a sound may be waiting for one: the sound a community show came with, which is being
+/// fetched from the website or could not be (spec/community-sound.md, section 4), or a sound the person's
+/// other devices have, which is on its way from iCloud. The card says so above the way to pick a file.
 struct ShowSoundCard: View {
     @Environment(AppModel.self) private var model
     let config: ShowConfig
@@ -19,6 +23,12 @@ struct ShowSoundCard: View {
             if let sound {
                 chosen(sound)
             } else {
+                if let offer = model.soundOffer(for: config.id) {
+                    offered(offer)
+                } else if model.awaitedSound(for: config.id) != nil {
+                    waiting(L10n.showSoundAwaited)
+                        .accessibilityIdentifier("sound-awaited")
+                }
                 empty
             }
         }
@@ -59,8 +69,63 @@ struct ShowSoundCard: View {
             .drawnByTheApp(in: .capsule)
             .disabled(isAdding)
             .accessibilityIdentifier("sound-add")
-            Text(L10n.showSoundHint)
+            Text(model.soundsGoToCloud ? L10n.showSoundHintCloud : L10n.showSoundHint)
                 .font(.footnote)
+                .foregroundStyle(Theme.secondaryText)
+        }
+    }
+
+    /// The sound this show came with, which is not here: on its way, or it could not be fetched. Then
+    /// the person tries again or leaves it; until one of the two, the card goes on saying so.
+    @ViewBuilder
+    private func offered(_ state: AppModel.SoundOfferState) -> some View {
+        switch state {
+        case .fetching:
+            waiting(L10n.showSoundFetching)
+                .accessibilityIdentifier("sound-fetching")
+        case .failed:
+            VStack(alignment: .leading, spacing: 12) {
+                Label(L10n.showSoundFetchFailed, systemImage: "exclamationmark.triangle.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.warning)
+                    .accessibilityIdentifier("sound-fetch-failed")
+                HStack(spacing: 12) {
+                    Button {
+                        model.fetchOfferedSound(for: config.id)
+                    } label: {
+                        choice(L10n.showSoundFetchAgain)
+                    }
+                    .drawnByTheApp(in: .capsule)
+                    .accessibilityIdentifier("sound-fetch-again")
+                    Button {
+                        model.leaveOfferedSound(for: config.id)
+                    } label: {
+                        choice(L10n.showSoundFetchLeave)
+                    }
+                    .drawnByTheApp(in: .capsule)
+                    .accessibilityIdentifier("sound-fetch-leave")
+                }
+            }
+            .padding(.bottom, 4)
+        }
+    }
+
+    private func choice(_ title: String) -> some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Theme.accent)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 40)
+            .floatingControl(in: Capsule(), fill: Theme.surfaceRaised)
+            .contentShape(Capsule())
+    }
+
+    private func waiting(_ text: String) -> some View {
+        HStack(spacing: 10) {
+            ProgressView()
+                .controlSize(.small)
+            Text(text)
+                .font(.subheadline)
                 .foregroundStyle(Theme.secondaryText)
         }
     }

@@ -202,8 +202,8 @@ enum L10n {
     static var tvShowRemoteHint: String { text("tv.show.remote_hint", "Play/Pause on the remote starts and stops the show.") }
     /// On Apple TV
     static var tvSettingsReadOnlyTitle: String { text("tv.settings.read_only_title", "On Apple TV") }
-    /// Here you play shows. You make and change them on iPhone, iPad or Mac, and they appear here through iCloud.
-    static var tvSettingsReadOnlyNote: String { text("tv.settings.read_only_note", "Here you play shows. You make and change them on iPhone, iPad or Mac, and they appear here through iCloud.") }
+    /// Here you play shows. You make and change them on iPhone, iPad or Mac, and they appear here through iCloud, …
+    static var tvSettingsShowsAndSoundsNote: String { text("tv.settings.shows_and_sounds_note", "Here you play shows. You make and change them on iPhone, iPad or Mac, and they appear here through iCloud, with the sounds you gave them.") }
     /// A show runs while Light of Huedot is on screen, and the Apple TV stays awake for as long as one plays. It p…
     static var tvSettingsAwakeNote: String { text("tv.settings.awake_note", "A show runs while Light of Huedot is on screen, and the Apple TV stays awake for as long as one plays. It pauses when you leave the app.") }
     /// Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes. Abrupt changes are kept below three per seco…
@@ -266,6 +266,8 @@ enum L10n {
     static var showSoundAdd: String { text("show.sound.add", "Add a sound") }
     /// An audio file that plays in a loop for as long as the show plays. It stays on this device.
     static var showSoundHint: String { text("show.sound.hint", "An audio file that plays in a loop for as long as the show plays. It stays on this device.") }
+    /// An audio file that plays in a loop for as long as the show plays. It goes with the show to your other Apple…
+    static var showSoundHintCloud: String { text("show.sound.hint_cloud", "An audio file that plays in a loop for as long as the show plays. It goes with the show to your other Apple devices, through your iCloud.") }
     /// Choose another file
     static var showSoundReplace: String { text("show.sound.replace", "Choose another file") }
     /// Remove the sound
@@ -282,6 +284,18 @@ enum L10n {
     static var showSoundSpeakers: String { text("show.sound.speakers", "Choose speakers") }
     /// While the sound plays, the show carries on with the screen locked.
     static var showSoundLockedNote: String { text("show.sound.locked_note", "While the sound plays, the show carries on with the screen locked.") }
+    /// The sound of this show is on its way from iCloud. The show can play meanwhile.
+    static var showSoundAwaited: String { text("show.sound.awaited", "The sound of this show is on its way from iCloud. The show can play meanwhile.") }
+    /// Plays with a sound: {name}
+    static func showSoundPlaysWith(_ name: String) -> String { text("show.sound.plays_with", "Plays with a sound: %@", name) }
+    /// Fetching the sound…
+    static var showSoundFetching: String { text("show.sound.fetching", "Fetching the sound…") }
+    /// The sound of this show could not be fetched.
+    static var showSoundFetchFailed: String { text("show.sound.fetch_failed", "The sound of this show could not be fetched.") }
+    /// Try again
+    static var showSoundFetchAgain: String { text("show.sound.fetch_again", "Try again") }
+    /// Leave it
+    static var showSoundFetchLeave: String { text("show.sound.fetch_leave", "Leave it") }
     /// Carry on
     static var showCarryOn: String { text("show.carry_on", "Carry on") }
     /// Silence
@@ -658,16 +672,28 @@ enum L10n {
     static var importInvalid: String { text("import.invalid", "This link does not hold a show that Light of Huedot can read.") }
     /// You already have this show.
     static var importAlready: String { text("import.already", "You already have this show.") }
+    /// This show comes with a sound ({size}). It is downloaded from the Light of Huedot website if you add the sho…
+    static func importSoundNote(_ size: String) -> String { text("import.sound_note", "This show comes with a sound (%@). It is downloaded from the Light of Huedot website if you add the show with its sound.", size) }
+    /// Add with its sound
+    static var importAddWithSound: String { text("import.add_with_sound", "Add with its sound") }
+    /// Add without the sound
+    static var importAddWithoutSound: String { text("import.add_without_sound", "Add without the sound") }
     /// iCloud
     static var syncTitle: String { text("sync.title", "iCloud") }
     /// Keep my shows in iCloud
     static var syncToggle: String { text("sync.toggle", "Keep my shows in iCloud") }
     /// Shows you make appear on your other Apple devices that use the same iCloud account. The bridge key stays on…
     static var syncNote: String { text("sync.note", "Shows you make appear on your other Apple devices that use the same iCloud account. The bridge key stays on this device.") }
+    /// Shows you make, and the sounds you give to shows, appear on your other Apple devices that use the same iClo…
+    static var syncNoteWithSounds: String { text("sync.note_with_sounds", "Shows you make, and the sounds you give to shows, appear on your other Apple devices that use the same iCloud account. The bridge key stays on this device.") }
     /// Sign in to iCloud on this device to use this.
     static var syncUnavailable: String { text("sync.unavailable", "Sign in to iCloud on this device to use this.") }
     /// Your shows no longer fit in iCloud. They stay on this device.
     static var syncFull: String { text("sync.full", "Your shows no longer fit in iCloud. They stay on this device.") }
+    /// Your iCloud storage has no room for the sound of a show. It stays on this device.
+    static var syncSoundsNoRoom: String { text("sync.sounds_no_room", "Your iCloud storage has no room for the sound of a show. It stays on this device.") }
+    /// A sound larger than 50 MB is not kept in iCloud. It stays on this device.
+    static var syncSoundsTooLarge: String { text("sync.sounds_too_large", "A sound larger than 50 MB is not kept in iCloud. It stays on this device.") }
 
     private static func text(_ key: String, _ fallback: String) -> String {
         Bundle.main.localizedString(forKey: key, value: fallback, table: nil)

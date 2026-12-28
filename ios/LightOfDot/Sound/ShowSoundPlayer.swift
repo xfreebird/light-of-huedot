@@ -1,5 +1,3 @@
-// An Apple TV has no way to pick a file, so its app has no sounds (spec/show-sound.md, section 1).
-#if os(iOS) || os(macOS) || os(visionOS)
 import AVFoundation
 import MediaPlayer
 
@@ -12,6 +10,9 @@ import MediaPlayer
 ///   and can pause and stop it. What they ask for goes to the app, which pauses or stops the show.
 /// - When the system takes the sound away (a phone call, another app that plays, headphones pulled
 ///   out), it says so; after a call the sound comes back by itself.
+/// - On an Apple TV the sound plays through the television's output while the app is on screen, and
+///   that is all: the remote's Play/Pause button already belongs to the show's screen, so nothing is
+///   handed to the system's controls there.
 @MainActor
 final class ShowSoundPlayer: ShowSoundOutput {
     /// The app's one player. On a Mac the AirPlay button has to be told which player it is for.
@@ -235,15 +236,27 @@ final class ShowSoundPlayer: ShowSoundOutput {
 
     private func takeSession() -> Bool {
         #if os(iOS) || os(visionOS)
-        AudioSessionDesk.shared.setPlays(true)
+        return AudioSessionDesk.shared.setPlays(true)
+        #elseif os(tvOS)
+        // An Apple TV has no microphone to share the session with: it is set up for playing, and that is all.
+        let session = AVAudioSession.sharedInstance()
+        do {
+            try session.setCategory(.playback, mode: .default, options: [])
+            try session.setActive(true)
+            return true
+        } catch {
+            return false
+        }
         #else
-        true
+        return true
         #endif
     }
 
     private func releaseSession() {
         #if os(iOS) || os(visionOS)
         AudioSessionDesk.shared.setPlays(false)
+        #elseif os(tvOS)
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         #endif
     }
 
@@ -294,6 +307,7 @@ final class ShowSoundPlayer: ShowSoundOutput {
     // MARK: - The system's controls
 
     private func connectSystemControls() {
+        #if !os(tvOS)
         let commands = MPRemoteCommandCenter.shared()
         let asks: [(MPRemoteCommand, ShowSoundEvent)] = [
             (commands.playCommand, .playAsked),
@@ -315,11 +329,13 @@ final class ShowSoundPlayer: ShowSoundOutput {
         for command in [commands.nextTrackCommand, commands.previousTrackCommand, commands.changePlaybackPositionCommand] {
             command.isEnabled = false
         }
+        #endif
     }
 
     /// Says what plays to Control Centre and the Lock Screen: the show's name, where it plays, and
     /// whether it is paused. With no sound there is nothing to say, and the controls go away.
     private func tellSystem() {
+        #if !os(tvOS)
         let commands = MPRemoteCommandCenter.shared()
         for command in [commands.playCommand, commands.pauseCommand, commands.togglePlayPauseCommand, commands.stopCommand] {
             command.isEnabled = hasCue
@@ -344,6 +360,6 @@ final class ShowSoundPlayer: ShowSoundOutput {
         #if os(macOS)
         center.playbackState = isPlaying ? .playing : .paused
         #endif
+        #endif
     }
 }
-#endif

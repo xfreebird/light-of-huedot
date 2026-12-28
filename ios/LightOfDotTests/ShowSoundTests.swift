@@ -634,9 +634,9 @@ final class ShowSoundTests: XCTestCase {
         model.stopAll()
     }
 
-    // MARK: - The sound stays on the device
+    // MARK: - The sound is not part of the show
 
-    func testTheSoundIsNotInALinkAndNotInWhatGoesToICloud() async throws {
+    func testTheSoundIsNotInALinkAndNotAmongTheShowsInICloud() async throws {
         final class Cloud: CloudStore {
             var values: [String: Data] = [:]
             func data(forKey key: String) -> Data? { values[key] }
@@ -644,6 +644,7 @@ final class ShowSoundTests: XCTestCase {
         }
         let cloud = Cloud()
         let defaults = UserDefaults(suiteName: "sound-\(UUID().uuidString)")!
+        // An app that has no place for sounds in iCloud: each stays on the device it was added on.
         let model = AppModel(storage: Storage(defaults: defaults), cloud: cloud, cloudAccount: { true }, sounds: library)
         let output = FakeOutput()
         model.soundOutput = output
@@ -652,17 +653,19 @@ final class ShowSoundTests: XCTestCase {
         _ = await model.setSound(from: try audioFile("A very private recording.wav"), for: own.id)
         model.setSoundVolume(0.25, for: own.id)
         model.syncShows()
+        await model.soundsSettled()
         let kept = try XCTUnwrap(model.sound(for: own.id))
 
         let link = try XCTUnwrap(ShowLink.webLink(for: own))
         guard case .already = model.read(link: link) else { return XCTFail("the link no longer holds the show as it is") }
         XCTAssertFalse(ShowLink.json(for: own).contains("private"))
+        XCTAssertNil(ShowLink.sound(in: link), "a link the app makes never names a sound")
+        XCTAssertEqual(Array(cloud.values.keys), [ShowSync.key], "the show itself did go, and nothing else")
         for data in cloud.values.values {
             let text = String(decoding: data, as: UTF8.self)
-            XCTAssertFalse(text.contains("private recording"), "the file's name went to iCloud")
+            XCTAssertFalse(text.contains("private recording"), "the file's name went to iCloud with the show")
             XCTAssertFalse(text.contains(kept.file), "the copy's name went to iCloud")
         }
-        XCTAssertFalse(cloud.values.isEmpty, "the show itself did go")
         // Nor is it among the settings that a backup of the device takes along.
         for (key, value) in defaults.dictionaryRepresentation() {
             let text = (value as? Data).map { String(decoding: $0, as: UTF8.self) } ?? "\(value)"
@@ -677,7 +680,7 @@ final class ShowSoundTests: XCTestCase {
         var theirs = own
         theirs.name = "Evening, shared"
         let link = try XCTUnwrap(ShowLink.webLink(for: theirs))
-        guard case .offer(let offered) = model.read(link: link) else { return XCTFail("the link was not read") }
+        guard case .offer(let offered, _) = model.read(link: link) else { return XCTFail("the link was not read") }
         let added = model.add(shared: offered)
         XCTAssertNil(model.sound(for: added.id))
         XCTAssertNotNil(model.sound(for: own.id))

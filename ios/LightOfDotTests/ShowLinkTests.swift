@@ -260,7 +260,7 @@ final class ShowLinkTests: XCTestCase {
 
         await model.receive(link: try XCTUnwrap(vector.app))
 
-        guard case .offer(let offered)? = model.linkEntry else {
+        guard case .offer(let offered, _)? = model.linkEntry else {
             return XCTFail("the person is not asked")
         }
         assertSame(offered, vector.show, "the show on offer")
@@ -275,7 +275,7 @@ final class ShowLinkTests: XCTestCase {
         let vector = try vectors().decode[0]
         let model = demoModel()
         await model.receive(link: vector.token)
-        guard case .offer(let offered)? = model.linkEntry else { return XCTFail("no offer") }
+        guard case .offer(let offered, _)? = model.linkEntry else { return XCTFail("no offer") }
 
         let added = model.add(shared: offered)
 
@@ -295,7 +295,7 @@ final class ShowLinkTests: XCTestCase {
         let model = AppModel(storage: Storage(defaults: UserDefaults(suiteName: "link-\(UUID().uuidString)")!))
         await model.receive(link: vector.token)
         XCTAssertNotEqual(model.phase, .ready)
-        guard case .offer(let offered)? = model.linkEntry else { return XCTFail("no offer") }
+        guard case .offer(let offered, _)? = model.linkEntry else { return XCTFail("no offer") }
 
         let added = model.add(shared: offered)
 
@@ -348,13 +348,13 @@ final class ShowLinkTests: XCTestCase {
         let unnamed = try XCTUnwrap(try vectors().clean.first { $0.show.name.isEmpty })
         let model = demoModel()
 
-        guard case .offer(let first) = model.read(link: unnamed.token) else { return XCTFail("no offer") }
+        guard case .offer(let first, _) = model.read(link: unnamed.token) else { return XCTFail("no offer") }
         XCTAssertEqual(first.name, "My show")
         model.add(shared: first)
         guard case .already = model.read(link: unnamed.token) else { return XCTFail("the same unnamed show is offered twice") }
 
         // Another show without a name, while "My show" is taken.
-        guard case .offer(let second) = model.read(link: try token(json: #"{"s":[[2000,0,[[0.5,1,1]]]]}"#)) else { return XCTFail("no offer") }
+        guard case .offer(let second, _) = model.read(link: try token(json: #"{"s":[[2000,0,[[0.5,1,1]]]]}"#)) else { return XCTFail("no offer") }
         XCTAssertEqual(second.name, "My show 2")
     }
 
@@ -391,7 +391,7 @@ final class ShowLinkTests: XCTestCase {
 
         await model.receive(link: vector.token)
 
-        guard case .offer(let offered)? = model.linkEntry else { return XCTFail("no offer") }
+        guard case .offer(let offered, _)? = model.linkEntry else { return XCTFail("no offer") }
         let added = model.add(shared: offered)
         XCTAssertEqual(model.customShows.map(\.id), [added.id])
         XCTAssertTrue(model.path.isEmpty, "there is no home screen to open a show on yet")

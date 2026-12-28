@@ -61,7 +61,7 @@ struct TVSettingsView: View {
                     .font(.caption)
                     .foregroundStyle(Theme.secondaryText)
             }
-            note(L10n.tvSettingsReadOnlyTitle, L10n.tvSettingsReadOnlyNote)
+            note(L10n.tvSettingsReadOnlyTitle, L10n.tvSettingsShowsAndSoundsNote)
             note(L10n.settingsShowsSection, L10n.tvSettingsAwakeNote)
             note(L10n.settingsFlashingSection, L10n.tvSettingsFlashingNote)
         }

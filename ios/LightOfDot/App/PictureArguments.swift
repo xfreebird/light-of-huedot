@@ -15,6 +15,10 @@ import Foundation
 ///     -sound <path>    gives the show of `-show` the audio file at this path as its sound, as if it had
 ///                      been picked; `tone` for a short tone the app makes itself; `none` takes the
 ///                      show's sound away
+///     -linksound <path>  stands in for the website: with `-screen import` the show on offer comes with
+///                      the audio file at this path as its sound; with `-screen show` the show of `-show`
+///                      is as if it had just been added with it. `offline` for a website that does not
+///                      answer, `none` to take such an offer away again (see `StandInSoundSite`)
 ///
 /// They go beside `-demo YES`, `-appearance light|dark|system` and `-storeshots YES`. Only a build made for
 /// development listens to them, and only in demo mode, where a show plays on the screen and nowhere else:
@@ -40,10 +44,12 @@ struct PictureArguments: Equatable {
     var playing: String?
     /// What `-sound` named: a path, `tone` or `none`; nil when it was not given.
     var sound: String?
+    /// What `-linksound` named: a path, `offline` or `none`; nil when it was not given.
+    var linkSound: String?
 
     init(
         screen: Screen = .home, show: String? = nil, autoplay: Bool = false, place: DemoPlace? = nil,
-        playing: String? = nil, sound: String? = nil
+        playing: String? = nil, sound: String? = nil, linkSound: String? = nil
     ) {
         self.screen = screen
         self.show = show
@@ -51,6 +57,7 @@ struct PictureArguments: Equatable {
         self.place = place
         self.playing = playing
         self.sound = sound
+        self.linkSound = linkSound
     }
 
     /// The arguments the app was started with; nil when none of them was given. A screen that does not
@@ -62,14 +69,16 @@ struct PictureArguments: Equatable {
         let place = defaults.string(forKey: "place")
         let playing = defaults.string(forKey: "playing")
         let sound = defaults.string(forKey: "sound")
-        guard screen != nil || show != nil || autoplay || place != nil || playing != nil || sound != nil else { return nil }
+        let linkSound = defaults.string(forKey: "linksound")
+        guard screen != nil || show != nil || autoplay || place != nil || playing != nil || sound != nil || linkSound != nil else { return nil }
         self.init(
             screen: screen.flatMap(Screen.init(rawValue:)) ?? .home,
             show: show,
             autoplay: autoplay,
             place: place.flatMap { DemoPlace(rawValue: $0.lowercased()) },
             playing: playing,
-            sound: sound
+            sound: sound,
+            linkSound: linkSound
         )
     }
 
@@ -114,6 +123,11 @@ struct PictureArguments: Equatable {
         }
         // A name that is no show's is passed over, like no name at all.
         let config = named ?? ShowCatalog.all.first
+        // In place of the website, for this run of the app: no start argument ever asks the real one.
+        let site = linkSound.flatMap { $0 == StandInSoundSite.none ? nil : StandInSoundSite($0) }
+        if let site {
+            model.soundFetcher = site
+        }
         switch screen {
         case .home:
             model.path = []
@@ -128,7 +142,7 @@ struct PictureArguments: Equatable {
         case .settings:
             model.path = [.settings]
         case .link:
-            model.linkEntry = .offer(Self.sample)
+            model.linkEntry = .offer(Self.sample, sound: site?.sound)
         case .places:
             model.path = []
             model.showsPlaces = true
@@ -138,6 +152,13 @@ struct PictureArguments: Equatable {
         }
         if let sound, let config {
             await Self.give(sound, to: config, in: model)
+        }
+        if screen != .link, let config {
+            if linkSound == StandInSoundSite.none {
+                model.leaveOfferedSound(for: config.id)
+            } else if let offered = site?.sound {
+                model.fetchSound(offered, for: config.id)
+            }
         }
         // The show that follows sound is left out: it would ask for the microphone and listen.
         for (place, showID) in DemoPlace.plays(from: playing ?? "") {

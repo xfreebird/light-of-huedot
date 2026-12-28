@@ -12,20 +12,32 @@ struct ShowSound: Codable, Equatable, Sendable {
     var file: String
     /// From 0 to 1.
     var volume = 1.0
+    /// The copy's SHA-256, as 64 hexadecimal digits in lower case, and its size in bytes. By these the
+    /// person's devices tell whether they have the same file (section 4). Nil for a copy from before
+    /// they were kept, until the app has worked them out.
+    var sum: String?
+    var size: Int?
 
     var clamped: ShowSound {
         var result = self
         result.volume = min(max(volume.isFinite ? volume : 1, Self.volumeRange.lowerBound), Self.volumeRange.upperBound)
         return result
     }
+
+    /// A SHA-256 as it is written wherever the apps write one: 64 hexadecimal digits in lower case.
+    static func isSum(_ text: String) -> Bool {
+        text.utf8.count == 64 && text.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+    }
 }
 
 /// The copies of the audio files, and what the shows keep about them, in a folder of the app's own.
 ///
-/// The sound stays on the device: the folder is left out of every backup, nothing in it goes to iCloud,
-/// and a show link does not know that a show has a sound. That is also why what a show keeps about its
-/// sound is written here and not beside the shows' other settings, which a backup takes along: after a
-/// restore on another device there is no sound, and nothing that says there should be one.
+/// The folder is left out of every backup, and a show link does not know that a show has a sound. That
+/// is also why what a show keeps about its sound is written here and not beside the shows' other
+/// settings, which a backup takes along: after a restore on another device there is no sound, and nothing
+/// on the device that says there should be one. On Apple devices the sounds travel another way, through
+/// the person's own iCloud (`SoundSync`); what a device remembers for that is kept in this folder too, so
+/// that it never speaks of files that are not here.
 struct SoundLibrary: Sendable {
     enum Refusal: Error, Equatable {
         /// Larger than `ShowSound.maxBytes`.
@@ -41,9 +53,16 @@ struct SoundLibrary: Sendable {
     }
 
     /// Beside the app's other data, in a folder with the app's name on it: where an app is not kept in a
-    /// container of its own, the folder for such data is one that all apps share.
+    /// container of its own, the folder for such data is one that all apps share. An Apple TV lets an app
+    /// keep files among its caches only, and may empty those when it needs the room; the sounds are
+    /// fetched again then (spec/show-sound.md, section 4).
     static var standardDirectory: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        #if os(tvOS)
+        let place = FileManager.SearchPathDirectory.cachesDirectory
+        #else
+        let place = FileManager.SearchPathDirectory.applicationSupportDirectory
+        #endif
+        let base = FileManager.default.urls(for: place, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         return base
             .appendingPathComponent(Bundle.main.bundleIdentifier ?? "lightofhuedot", isDirectory: true)
@@ -51,6 +70,10 @@ struct SoundLibrary: Sendable {
     }
 
     private var index: URL { directory.appendingPathComponent("sounds.json") }
+    /// What `SoundSync` remembers on this device.
+    private var syncState: URL { directory.appendingPathComponent("sync.json") }
+    /// The sounds of community shows that are still to be fetched (`CommunitySound`).
+    private var offers: URL { directory.appendingPathComponent("offers.json") }
 
     /// What each show keeps about its sound, by the show's id. Anything unreadable counts as no sound.
     func load() -> [String: ShowSound] {
@@ -65,6 +88,34 @@ struct SoundLibrary: Sendable {
         if sounds.isEmpty, !FileManager.default.fileExists(atPath: directory.path) { return }
         guard prepare(), let data = try? JSONEncoder().encode(sounds) else { return }
         try? data.write(to: index, options: .atomic)
+    }
+
+    /// What the syncing of sounds remembers between launches; nil when there is nothing yet.
+    func loadSyncState() -> Data? {
+        try? Data(contentsOf: syncState)
+    }
+
+    func saveSyncState(_ state: Data) {
+        guard prepare() else { return }
+        try? state.write(to: syncState, options: .atomic)
+    }
+
+    /// The sounds that came with community shows and are not here yet, by the show's id. They are kept
+    /// on this device only. Whatever is not as a link could have written it is dropped.
+    func loadOffers() -> [String: CommunitySound] {
+        guard let data = try? Data(contentsOf: offers),
+              let decoded = try? JSONDecoder().decode([String: CommunitySound].self, from: data)
+        else { return [:] }
+        return decoded.compactMapValues { CommunitySound(file: $0.file, size: String($0.size), sum: $0.sum) }
+    }
+
+    func saveOffers(_ kept: [String: CommunitySound]) {
+        if kept.isEmpty {
+            try? FileManager.default.removeItem(at: offers)
+            return
+        }
+        guard prepare(), let data = try? JSONEncoder().encode(kept) else { return }
+        try? data.write(to: offers, options: .atomic)
     }
 
     func url(for sound: ShowSound) -> URL {
@@ -84,7 +135,7 @@ struct SoundLibrary: Sendable {
         guard let size else { throw Refusal.unreadable }
         guard size <= Int64(ShowSound.maxBytes) else { throw Refusal.tooLarge }
         guard size > 0, prepare() else { throw Refusal.unreadable }
-        let sound = ShowSound(
+        var sound = ShowSound(
             name: source.lastPathComponent,
             file: Self.fileName(showID: showID, extension: source.pathExtension, token: UUID().uuidString)
         )
@@ -93,6 +144,40 @@ struct SoundLibrary: Sendable {
         } catch {
             throw Refusal.unreadable
         }
+        // Of the copy, which is what the app plays and what goes to the person's other devices.
+        sound.sum = SoundSum.of(url(for: sound))
+        sound.size = Int(size)
+        return sound
+    }
+
+    /// The same sound with the sum and size of its copy worked out, for a copy from before they were
+    /// kept. Nil when the copy cannot be read.
+    func measured(_ sound: ShowSound) -> ShowSound? {
+        guard holds(sound), let sum = SoundSum.of(url(for: sound)),
+              let size = (try? FileManager.default.attributesOfItem(atPath: url(for: sound).path)[.size] as? NSNumber)?.intValue
+        else { return nil }
+        var result = sound
+        result.sum = sum
+        result.size = size
+        return result
+    }
+
+    /// Takes in a file that iCloud brought for a show: it is copied into the folder only if its SHA-256
+    /// is the one the devices agreed on. `name` is the name the file had where it was picked; the copy
+    /// gets its extension, by which the system knows the file's kind. Nil when the file is not that one,
+    /// or cannot be read.
+    func adopt(fetched source: URL, named name: String, sum: String, for showID: String) -> ShowSound? {
+        guard SoundSum.of(source) == sum, prepare(),
+              let size = (try? FileManager.default.attributesOfItem(atPath: source.path)[.size] as? NSNumber)?.intValue
+        else { return nil }
+        let kind = URL(fileURLWithPath: name).pathExtension
+        let sound = ShowSound(
+            name: name,
+            file: Self.fileName(showID: showID, extension: kind, token: UUID().uuidString),
+            sum: sum,
+            size: size
+        )
+        guard (try? FileManager.default.copyItem(at: source, to: url(for: sound))) != nil else { return nil }
         return sound
     }
 
@@ -104,7 +189,8 @@ struct SoundLibrary: Sendable {
 
     /// Deletes every copy that no show keeps: what a removal that was cut short left behind.
     func discardAll(except sounds: [String: ShowSound]) {
-        let kept = Set(sounds.values.map(\.file)).union([index.lastPathComponent])
+        let kept = Set(sounds.values.map(\.file))
+            .union([index, syncState, offers].map(\.lastPathComponent))
         let found = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
         for name in found where !kept.contains(name) {
             try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
@@ -275,8 +361,7 @@ enum ShowSoundEvent: Equatable, Sendable {
     case pauseAsked, playAsked, toggleAsked, stopAsked
 }
 
-/// Plays the sound of a show. The app has one where the platform can play a file (the Apple TV app has
-/// none); tests put a stand-in here.
+/// Plays the sound of a show. Every app that has sounds puts its player here; tests put a stand-in.
 @MainActor
 protocol ShowSoundOutput: AnyObject {
     /// Whether this device can play the file.

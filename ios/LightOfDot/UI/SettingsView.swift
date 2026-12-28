@@ -167,10 +167,23 @@ struct SettingsView: View {
                         .font(.subheadline)
                         .foregroundStyle(Theme.warning)
                 }
+                // A sound that iCloud did not take stays on this device, and nothing else changes.
+                if model.keepsShowsInCloud, model.cloudSoundsHaveNoRoom {
+                    Label(L10n.syncSoundsNoRoom, systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.warning)
+                        .accessibilityIdentifier("sync-sounds-no-room")
+                }
+                if model.keepsShowsInCloud, model.cloudSoundsTooLarge {
+                    Label(L10n.syncSoundsTooLarge, systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.warning)
+                        .accessibilityIdentifier("sync-sounds-too-large")
+                }
             } header: {
                 Text(L10n.syncTitle)
             } footer: {
-                Text(L10n.syncNote)
+                Text(model.syncsSounds ? L10n.syncNoteWithSounds : L10n.syncNote)
             }
             .listRowBackground(Theme.surface)
 

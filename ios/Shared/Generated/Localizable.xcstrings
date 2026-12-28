@@ -2755,6 +2755,30 @@
         }
       }
     },
+    "import.add_with_sound" : {
+      "comment" : "The main button of that sheet when the show comes with a sound: adds the show and downloads the sound.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add with its sound"
+          }
+        }
+      }
+    },
+    "import.add_without_sound" : {
+      "comment" : "The second button of that sheet: adds the show and downloads nothing.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add without the sound"
+          }
+        }
+      }
+    },
     "import.already" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2806,6 +2830,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paste a show link"
+          }
+        }
+      }
+    },
+    "import.sound_note" : {
+      "comment" : "The sheet that offers a show from the community gallery which comes with a sound. {size} is the file's size as the platform writes sizes, such as 403 KB.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This show comes with a sound (%@). It is downloaded from the Light of Huedot website if you add the show with its sound."
           }
         }
       }
@@ -3815,6 +3851,66 @@
         }
       }
     },
+    "show.sound.awaited" : {
+      "comment" : "On a show's screen: the person's other devices have a sound for this show, and its file is still being fetched from their cloud storage.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sound of this show is on its way from iCloud. The show can play meanwhile."
+          }
+        }
+      }
+    },
+    "show.sound.fetch_again" : {
+      "comment" : "Button: download the sound of the show once more.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
+          }
+        }
+      }
+    },
+    "show.sound.fetch_failed" : {
+      "comment" : "On the screen of a show from the community gallery: the download of its sound failed, or what arrived was not the file the link named. Two buttons follow: show.sound.fetch_again and show.sound.fetch_leave.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sound of this show could not be fetched."
+          }
+        }
+      }
+    },
+    "show.sound.fetch_leave" : {
+      "comment" : "Button beside \"Try again\": the person does not want the sound after all. The show stays, without a sound.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave it"
+          }
+        }
+      }
+    },
+    "show.sound.fetching" : {
+      "comment" : "On the screen of a show from the community gallery, while the sound it came with is downloaded from the website.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fetching the sound…"
+          }
+        }
+      }
+    },
     "show.sound.hint" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3822,6 +3918,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "An audio file that plays in a loop for as long as the show plays. It stays on this device."
+          }
+        }
+      }
+    },
+    "show.sound.hint_cloud" : {
+      "comment" : "Under \"Add a sound\" where the sound of a show is kept in the person's own cloud storage and follows the show to their other devices. Where it stays on the device, show.sound.hint is shown instead.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An audio file that plays in a loop for as long as the show plays. It goes with the show to your other Apple devices, through your iCloud."
           }
         }
       }
@@ -3845,6 +3953,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The sound is missing, so the show plays without it. Choose the file again, or remove the sound."
+          }
+        }
+      }
+    },
+    "show.sound.plays_with" : {
+      "comment" : "On the screen of a show where the sound cannot be changed (Apple TV). {name} is the name the audio file had, such as Rain on the roof.m4a.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plays with a sound: %@"
           }
         }
       }
@@ -4065,6 +4185,42 @@
         }
       }
     },
+    "sync.note_with_sounds" : {
+      "comment" : "Settings, under the switch \"Keep my shows in iCloud\", in an app that keeps the sounds of shows there as well. sync.note is the same without the sounds.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows you make, and the sounds you give to shows, appear on your other Apple devices that use the same iCloud account. The bridge key stays on this device."
+          }
+        }
+      }
+    },
+    "sync.sounds_no_room" : {
+      "comment" : "Settings, under the switch: the person's own cloud storage is full, so an audio file was not sent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your iCloud storage has no room for the sound of a show. It stays on this device."
+          }
+        }
+      }
+    },
+    "sync.sounds_too_large" : {
+      "comment" : "Settings, under the switch: an audio file is larger than the cloud storage takes for one file.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A sound larger than 50 MB is not kept in iCloud. It stays on this device."
+          }
+        }
+      }
+    },
     "sync.title" : {
       "comment" : "Settings: the heading over the switch that keeps shows in iCloud.",
       "extractionState" : "manual",
@@ -4168,17 +4324,6 @@
         }
       }
     },
-    "tv.settings.read_only_note" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Here you play shows. You make and change them on iPhone, iPad or Mac, and they appear here through iCloud."
-          }
-        }
-      }
-    },
     "tv.settings.read_only_title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4186,6 +4331,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "On Apple TV"
+          }
+        }
+      }
+    },
+    "tv.settings.shows_and_sounds_note" : {
+      "comment" : "Apple TV, Settings, under the heading \"On Apple TV\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Here you play shows. You make and change them on iPhone, iPad or Mac, and they appear here through iCloud, with the sounds you gave them."
           }
         }
       }

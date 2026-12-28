@@ -69,6 +69,11 @@ targets:
       properties:
         # The shows a person made, kept the same on their devices (spec/show-link.md, section 6).
         com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)com.xfreebird.lightofhuedot
+        # The sounds of shows, as records in the person's private iCloud database (spec/show-sound.md, section 4).
+        com.apple.developer.icloud-container-identifiers:
+          - iCloud.com.xfreebird.lightofhuedot
+        com.apple.developer.icloud-services:
+          - CloudKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.xfreebird.lightofhuedot
@@ -103,6 +108,9 @@ targets:
       - LightOfDotTests
       # The links every app must read the same way; the file stays where the other apps find it too.
       - path: ../spec/show-link-vectors.json
+        buildPhase: resources
+      # The sound a link may name beside its show (spec/community-sound.md), read the same by every app.
+      - path: ../spec/community-sound-vectors.json
         buildPhase: resources
       # The intro's moments, the same for every app (spec/intro.md).
       - path: ../spec/intro-vectors.json
@@ -155,8 +163,10 @@ targets:
     settings:
       # Two files of entitlements, both kept by hand in LightOfDotMac/: the sandbox, the network (to reach
       # the bridge), the microphone (for the Live Sound show) and reading a file the person picks (the
-      # sound of a show) in both, and iCloud's key-value store in the Release one only. A Debug build is signed to run on this Mac without a team or a profile, and
-      # macOS does not start such an app when it asks for iCloud.
+      # sound of a show) in both, and iCloud in the Release one only: its key-value store for the shows,
+      # and CloudKit with the app's container for their sounds. A Debug build is signed to run on this Mac
+      # without a team or a profile, and macOS does not start such an app when it asks for iCloud; the app
+      # looks at what it was signed with before it touches CloudKit (CloudEntitlement).
       configs:
         Debug:
           CODE_SIGN_ENTITLEMENTS: LightOfDotMac/LightOfDotMac.entitlements
@@ -179,6 +189,9 @@ targets:
     sources:
       - LightOfDotTests
       - path: ../spec/show-link-vectors.json
+        buildPhase: resources
+      # The sound a link may name beside its show (spec/community-sound.md), read the same by every app.
+      - path: ../spec/community-sound-vectors.json
         buildPhase: resources
       - path: ../spec/intro-vectors.json
         buildPhase: resources
@@ -243,6 +256,11 @@ targets:
       properties:
         # The shows a person made arrive through iCloud's key-value store; this app only reads them.
         com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)com.xfreebird.lightofhuedot
+        # Their sounds are fetched from the person's private iCloud database (spec/show-sound.md, section 4).
+        com.apple.developer.icloud-container-identifiers:
+          - iCloud.com.xfreebird.lightofhuedot
+        com.apple.developer.icloud-services:
+          - CloudKit
     settings:
       base:
         # The same id as the iOS app: one App Store record.
@@ -272,6 +290,9 @@ targets:
           - SchedulerTests.swift
           # The shows that arrive through iCloud are merged by the same code on an Apple TV.
           - ShowSyncTests.swift
+          # And so are their sounds.
+          - SoundFakes.swift
+          - SoundSyncTests.swift
           - SoundTests.swift
           - StringsTests.swift
           - ThemeTests.swift
@@ -400,6 +421,11 @@ targets:
       properties:
         # The shows a person made, kept the same on their devices (spec/show-link.md, section 6).
         com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)com.xfreebird.lightofhuedot
+        # The sounds of shows, as records in the person's private iCloud database (spec/show-sound.md, section 4).
+        com.apple.developer.icloud-container-identifiers:
+          - iCloud.com.xfreebird.lightofhuedot
+        com.apple.developer.icloud-services:
+          - CloudKit
     settings:
       base:
         # The same id as the iOS app: one App Store record.
@@ -417,6 +443,9 @@ targets:
     sources:
       - LightOfDotTests
       - path: ../spec/show-link-vectors.json
+        buildPhase: resources
+      # The sound a link may name beside its show (spec/community-sound.md), read the same by every app.
+      - path: ../spec/community-sound-vectors.json
         buildPhase: resources
       - path: ../spec/intro-vectors.json
         buildPhase: resources

@@ -74,4 +74,16 @@ enum DeepLink {
         guard url.scheme?.lowercased() == scheme, url.host?.lowercased() == "import" else { return nil }
         return url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
     }
+
+    /// `url` as it is written, when it is a link that brings a show someone shared; nil when it is not.
+    /// `ShowLink` reads the show from it, and beside it the sound of a community show that comes with
+    /// one, which the link names after its token (spec/community-sound.md, section 3).
+    static func sharedShowLink(from url: URL) -> String? {
+        guard sharedShowToken(from: url) != nil else { return nil }
+        // Nothing is decoded or put in order: what follows the token is read as it was written. Only the
+        // link's beginning, where capitals mean nothing, is written the way the reader knows it.
+        let text = url.absoluteString
+        let start = text.prefix(ShowLink.appPrefix.count)
+        return start.lowercased() == ShowLink.appPrefix ? ShowLink.appPrefix + text.dropFirst(start.count) : text
+    }
 }

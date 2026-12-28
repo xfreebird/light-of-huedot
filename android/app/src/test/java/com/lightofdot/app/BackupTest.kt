@@ -1,9 +1,11 @@
 package com.lightofdot.app
 
 import com.lightofdot.app.core.Appearance
+import com.lightofdot.app.data.SoundFiles
 import com.lightofdot.app.data.StartState
 import com.lightofdot.app.data.Storage
 import com.lightofdot.app.hue.PairedBridge
+import com.lightofdot.app.playback.ShowSoundInfo
 import com.lightofdot.app.shows.CustomShow
 import com.lightofdot.app.shows.ShowTuning
 import com.lightofdot.app.shows.StepColor
@@ -47,6 +49,7 @@ class BackupTest {
         storage.recentShowIds = listOf("aurora", glow.id)
         storage.saveCustomShows(listOf(glow))
         storage.saveTuning(glow.id, ShowTuning(speed = 1.5, brightness = 0.4))
+        storage.saveSound(glow.id, ShowSoundInfo(name = "Rain on the roof.m4a", volume = 0.6))
         storage.appearance = Appearance.DARK
         storage.restoreOnStop = false
         storage.keepAwake = false
@@ -68,6 +71,9 @@ class BackupTest {
                 "settings.keepAwake",
                 "tuning.speed.${glow.id}",
                 "tuning.brightness.${glow.id}",
+                // That the show has a sound, what its file was called and how loud it plays. Not the file.
+                "tuning.soundName.${glow.id}",
+                "tuning.soundVolume.${glow.id}",
             ),
             kept.values.keys,
         )
@@ -132,6 +138,10 @@ class BackupTest {
         val tuning = storage.loadTuning(glow.id)!!
         assertEquals(1.5, tuning.speed, 1e-6)
         assertEquals(0.4, tuning.brightness, 1e-6)
+        // The show still knows it had a sound, so its screen can say that the file is missing.
+        val sound = storage.loadSound(glow.id)!!
+        assertEquals("Rain on the roof.m4a", sound.name)
+        assertEquals(0.6, sound.volume, 1e-6)
 
         assertNull(storage.loadBridge())
         assertNull(storage.selectedGroupId)
@@ -150,6 +160,48 @@ class BackupTest {
         assertEquals(StartState.Ready(bridge, "key"), StartState.from(demo = false, bridge = bridge, key = "key"))
         assertEquals(StartState.Demo, StartState.from(demo = true, bridge = null, key = null))
         assertEquals(StartState.Demo, StartState.from(demo = true, bridge = bridge, key = "key"))
+    }
+
+    // endregion
+
+    // region The sound of a show
+
+    @Test
+    fun aShowsSoundIsRememberedWithItsNameAndVolumeAndForgottenWhenRemoved() {
+        val storage = Storage(FakePreferences(), FakePreferences())
+        assertNull(storage.loadSound("aurora"))
+
+        storage.saveSound("aurora", ShowSoundInfo(name = "Waves.mp3", volume = 0.25))
+        storage.saveSound("lava", ShowSoundInfo(name = "Fire.wav"))
+
+        assertEquals(ShowSoundInfo("Waves.mp3", 0.25), storage.loadSound("aurora"))
+        assertEquals(1.0, storage.loadSound("lava")!!.volume, 1e-6)
+
+        storage.removeSound("aurora")
+        assertNull(storage.loadSound("aurora"))
+        assertEquals("Fire.wav", storage.loadSound("lava")!!.name)
+    }
+
+    @Test
+    fun aVolumeFromABackupIsBroughtBackIntoRange() {
+        val kept = FakePreferences()
+        val storage = Storage(kept, FakePreferences())
+        storage.saveSound("aurora", ShowSoundInfo(name = "Waves.mp3", volume = 0.5))
+
+        kept.values["tuning.soundVolume.aurora"] = 7.5f
+        assertEquals(1.0, storage.loadSound("aurora")!!.volume, 1e-6)
+        kept.values["tuning.soundVolume.aurora"] = -2f
+        assertEquals(0.0, storage.loadSound("aurora")!!.volume, 1e-6)
+    }
+
+    @Test
+    fun theSoundFilesAreKeptWhereNoBackupLooks() {
+        // The rules below name one file of settings to take. The sounds are in a folder of their own, and
+        // the app puts that folder in the part of its storage the system never backs up or transfers.
+        assertEquals("sounds", SoundFiles.FOLDER)
+        val source = RepoFiles.androidMain("java/com/lightofdot/app/data/SoundFiles.kt").readText()
+        assertTrue(source.contains("noBackupFilesDir"))
+        assertFalse(source.contains("filesDir,") || source.contains("getFilesDir"))
     }
 
     // endregion

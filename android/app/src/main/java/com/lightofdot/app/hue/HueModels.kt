@@ -32,7 +32,18 @@ data class HueGroup(
     val kind: GroupKind,
     val lightIds: List<String>,
     val groupedLightId: String?,
-)
+) {
+    /** The keys ([HueCommand.key]) of every command a show here can send: one per light, one for the group. */
+    val commandKeys: List<String>
+        get() = lightIds.map { "${HueCommand.LIGHT}/$it" } +
+            listOfNotNull(groupedLightId?.let { "${HueCommand.GROUPED_LIGHT}/$it" })
+
+    /** Whether a light belongs to both places, as with a zone inside a room, or the whole home and any room. */
+    fun sharesLightsWith(other: HueGroup): Boolean {
+        val theirs = other.lightIds.toSet()
+        return lightIds.any { it in theirs }
+    }
+}
 
 /** What a bridge says about itself without being asked for a key. [bridgeId] is lowercase. */
 data class BridgeConfig(

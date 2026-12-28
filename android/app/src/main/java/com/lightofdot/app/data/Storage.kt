@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import com.lightofdot.app.core.Appearance
 import com.lightofdot.app.hue.PairedBridge
 import com.lightofdot.app.l10n.L10n
+import com.lightofdot.app.playback.ShowSoundInfo
 import com.lightofdot.app.shows.CustomShow
 import com.lightofdot.app.shows.CustomShowJson
 import com.lightofdot.app.shows.ShowTuning
@@ -12,9 +13,10 @@ import com.lightofdot.app.shows.ShowTuning
 /**
  * Everything the app remembers that is not secret, in two files.
  *
- * [kept] holds what belongs to the person: the shows they made, how each show is tuned, and the settings.
- * It is the one file the device's backup takes (`res/xml/data_extraction_rules.xml` and `backup_rules.xml`
- * name it), so it comes back after a restore and moves to a new phone.
+ * [kept] holds what belongs to the person: the shows they made, how each show is tuned (its speed, its
+ * brightness, and the name and volume of its sound), and the settings. It is the one file the device's
+ * backup takes (`res/xml/data_extraction_rules.xml` and `backup_rules.xml` name it), so it comes back after
+ * a restore and moves to a new phone.
  *
  * [device] holds what belongs to this device and its network: which bridge it is paired with, where shows
  * run, demo mode, and what has been asked or played here. It is never backed up. Neither is the bridge key,
@@ -128,6 +130,31 @@ class Storage(private val kept: SharedPreferences, private val device: SharedPre
         kept.edit().remove(SPEED + showId).remove(BRIGHTNESS + showId).apply()
     }
 
+    /**
+     * What a show keeps about its sound, next to its speed and brightness: the name its file had and how
+     * loud it plays. The file itself is not here and not in any backup ([SoundFiles]), so after a restore
+     * the show still says which sound it had, and that it is missing.
+     */
+    fun loadSound(showId: String): ShowSoundInfo? {
+        val name = kept.getString(SOUND_NAME + showId, null) ?: return null
+        return ShowSoundInfo(
+            name = name,
+            volume = kept.getFloat(SOUND_VOLUME + showId, ShowSoundInfo.DEFAULT_VOLUME.toFloat()).toDouble()
+                .coerceIn(ShowSoundInfo.MIN_VOLUME, ShowSoundInfo.MAX_VOLUME),
+        )
+    }
+
+    fun saveSound(showId: String, sound: ShowSoundInfo) {
+        kept.edit()
+            .putString(SOUND_NAME + showId, sound.name)
+            .putFloat(SOUND_VOLUME + showId, sound.volume.toFloat())
+            .apply()
+    }
+
+    fun removeSound(showId: String) {
+        kept.edit().remove(SOUND_NAME + showId).remove(SOUND_VOLUME + showId).apply()
+    }
+
     /** The shows made in the editor, oldest first. */
     fun loadCustomShows(): List<CustomShow> = CustomShowJson.decode(kept.getString(CUSTOM_SHOWS, null))
 
@@ -176,6 +203,8 @@ class Storage(private val kept: SharedPreferences, private val device: SharedPre
         private const val TUNING = "tuning."
         private const val SPEED = TUNING + "speed."
         private const val BRIGHTNESS = TUNING + "brightness."
+        private const val SOUND_NAME = TUNING + "soundName."
+        private const val SOUND_VOLUME = TUNING + "soundVolume."
 
         private const val BRIDGE_ID = "bridge.id"
         private const val BRIDGE_HOST = "bridge.host"

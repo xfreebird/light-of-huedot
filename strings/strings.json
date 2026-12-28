@@ -60,6 +60,8 @@
     "error.no_playable_lights": {"en": "There are no lights here that can play a show.", "only": ["android", "windows"]},
 
     "demo.room": {"en": "Demo room"},
+    "demo.kitchen": {"en": "Demo kitchen", "note": "Demo mode's second place, with four dots. Demo mode has three places, so that shows in several rooms at once can be tried without a bridge.", "only": "android"},
+    "demo.bedroom": {"en": "Demo bedroom", "note": "Demo mode's third place, with three dots.", "only": "android"},
     "demo.dot_name": {"en": "Dot {number:d}", "only": "ios"},
 
     "connect.intro": {"en": "Light shows for your Philips Hue lights. Start by connecting to your Hue Bridge."},
@@ -112,6 +114,11 @@
     "home.no_dimmable_lights": {"en": "No dimmable lights were found on this bridge.", "only": "ios"},
     "home.place_picker_title": {"en": "Where should shows play?"},
 
+    "playing.in_places": {"en": {"one": "Playing in {count:d} place", "other": "Playing in {count:d} places"}, "note": "Above the list of what plays where, when shows play in several rooms at once.", "only": "android"},
+    "playing.stop_all": {"en": "Stop all", "note": "Stops the shows of every place at once.", "only": "android"},
+    "playing.stop_in": {"en": "Stop {name} in {place}", "note": "Read aloud by the screen reader for the Stop button of one place. {name} is a show.", "only": "android"},
+    "playing.place_and_others": {"en": "{place} +{count:d}", "note": "Where there is room for one place only: the place whose show was started last, and how many more places play.", "only": "android"},
+
     "step.slower": {"en": "Slower", "note": "Apple TV and Apple Watch: what the button that lowers a show's speed by one step is called for VoiceOver.", "only": "ios"},
     "step.faster": {"en": "Faster", "only": "ios"},
     "step.dimmer": {"en": "Dimmer", "note": "Apple TV: the button that lowers a show's brightness by one step.", "only": "ios"},
@@ -156,6 +163,20 @@
     "show.preview_of": {"en": "Preview of {what}", "note": "Read aloud by the screen reader. {what} is a show's name or a count of lights."},
     "show.preview_reduced_motion": {"en": "Preview is off because Reduce Motion is on", "only": "ios"},
     "show.flashes_note": {"en": "Contains flashes. Skip this show if flashing lights affect you or anyone in the room.", "only": "ios"},
+    "show.sound.title": {"en": "Sound", "note": "Heading on a show's screen, over the audio file that plays with the show.", "only": "android"},
+    "show.sound.add": {"en": "Add a sound", "note": "Button: pick an audio file that plays with the show. On Android it opens the system's file picker.", "only": "android"},
+    "show.sound.hint": {"en": "An audio file that plays in a loop for as long as the show plays. It stays on this device.", "only": "android"},
+    "show.sound.replace": {"en": "Choose another file", "only": "android"},
+    "show.sound.remove": {"en": "Remove the sound", "only": "android"},
+    "show.sound.volume": {"en": "Volume", "only": "android"},
+    "show.sound.missing": {"en": "The sound is missing, so the show plays without it. Choose the file again, or remove the sound.", "only": "android"},
+    "show.sound.too_large": {"en": "That file is larger than 100 MB. Choose a smaller one.", "only": "android"},
+    "show.sound.unplayable": {"en": "This device cannot play that file. Choose an MP3, AAC or WAV file.", "only": "android"},
+    "show.sound.speakers": {"en": "Choose speakers", "note": "Read aloud for the AirPlay button beside a show's sound. On Android, the button that opens the system's list of speakers and headphones.", "only": "android"},
+    "show.sound.taken_over": {"en": "Something else started to play, so the sound stopped. The show carries on without it.", "note": "Android, under a show's sound: another app took the device's sound, or the headphones were unplugged.", "only": "android"},
+    "show.sound.play_again": {"en": "Play the sound again", "note": "Android: the button under the text before this one.", "only": "android"},
+    "show.carry_on": {"en": "Carry on", "note": "Button on the screen of a show that was paused from the system's controls. On Android also the button for it on the notification of the sound.", "only": "android"},
+    "show.pause": {"en": "Pause", "note": "Android: pauses a show and its sound, on the notification of the sound.", "only": "android"},
     "show.flashes_title": {"en": "Contains flashes", "only": ["android", "windows"]},
     "show.flashes_detail": {"en": "This show has sudden changes in light. Skip it if flashing lights affect you or anyone in the room.", "only": ["android", "windows"]},
 
@@ -296,6 +317,7 @@
     "intent.stop.description": {"en": "Stops the show that is playing and puts the lights back the way they were.", "only": "ios", "ios": {"key": "Stops the show that is playing and puts the lights back the way they were."}},
     "intent.stop.short_title": {"en": "Stop Show", "only": "ios", "ios": {"key": "Stop Show"}},
     "intent.stop.stopped": {"en": "Stopped {name}.", "note": "Siri says this.", "only": "ios"},
+    "intent.stop.stopped_several": {"en": {"one": "Stopped {count:d} show.", "other": "Stopped {count:d} shows."}, "note": "Siri says this. On Android it is the short message after the launcher's Stop shortcut stopped shows in several places.", "only": "android"},
     "intent.nothing_playing": {"en": "No show is playing.", "note": "Siri says this.", "only": "ios", "ios": {"key": "No show is playing."}},
     "intent.open.title": {"en": "Open Light Show", "only": "ios", "ios": {"key": "Open Light Show"}},
     "intent.open.description": {"en": "Opens a show in Light of Huedot without starting it.", "only": "ios", "ios": {"key": "Opens a show in Light of Huedot without starting it."}},
@@ -327,6 +349,7 @@
     "intent.error.unreachable": {"en": "Light of Huedot can't reach the Hue Bridge. Check that this device is on the same Wi-Fi network.", "note": "Siri says this.", "only": "ios"},
     "intent.error.no_lights": {"en": "There are no lights to play on. Choose a room with lights in Light of Huedot.", "note": "Siri says this.", "only": "ios"},
     "intent.error.unknown_show": {"en": "That show no longer exists.", "note": "Siri says this.", "only": "ios"},
+    "intent.error.unknown_place": {"en": "Your Hue Bridge has no such room or zone.", "note": "Siri says this. On Android it is shown when a request to play names a place the bridge does not have.", "only": "android"},
     "intent.error.nothing_to_adjust": {"en": "No show is playing. Say which show to change.", "note": "Siri says this.", "only": "ios"},
     "intent.error.no_speed": {"en": "{name} follows sound as fast as the lights allow, so it has no speed to set.", "note": "Siri says this. {name} is a show.", "only": "ios"},
     "intent.error.microphone_denied": {"en": "Live Sound needs the microphone. Allow it for Light of Huedot in Settings, then try again.", "note": "Siri says this.", "only": "ios"},
@@ -357,7 +380,6 @@
     "notification.channel_name": {"en": "Show playing", "note": "The notification that stays up while a show plays. Its title is the name of the show.", "only": "android"},
     "notification.channel_description": {"en": "Says which light show is playing and lets you stop it.", "only": "android"},
     "notification.playing_in_room": {"en": "Playing in {place} · {lights}", "note": "{lights} is a count, such as “3 lights”.", "only": "android"},
-    "notification.playing_in_demo": {"en": "Playing in demo", "only": "android"},
     "notification.paused_listening": {"en": "Paused. It listens only while the app is on screen.", "only": "android"},
 
     "shortcut.stop_short_label": {"en": "Stop the show", "only": "android"},
@@ -454,7 +476,7 @@
     "sync.note": {"en": "Shows you make appear on your other Apple devices that use the same iCloud account. The bridge key stays on this device.", "only": "ios"},
     "sync.unavailable": {"en": "Sign in to iCloud on this device to use this.", "only": "ios"},
     "sync.full": {"en": "Your shows no longer fit in iCloud. They stay on this device.", "only": "ios"},
-    "backup.note": {"en": "Your shows and settings are part of this device's backup when backup is on. The bridge key is not: pair again after restoring.", "only": "android"},
+    "backup.note": {"en": "Your shows and settings are part of this device's backup when backup is on. The bridge key and the sounds you added to shows are not: after restoring, pair again and choose the sounds again.", "only": "android"},
     "common.ok": {"en": "OK", "note": "The one button under a short message.", "only": "android"}
   }
 }

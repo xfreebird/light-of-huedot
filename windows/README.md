@@ -91,10 +91,50 @@ bridge keeps it, its key and the chosen place.
 copied into `sounds` beside the settings and plays in a loop while the show plays, at the show's own volume;
 one sound is heard at a time.
 
+**The sounds that come with the app, and silence** (`spec/show-sound.md`, section 5). Every built-in show
+but Live Sound has the sound of `sounds/builtin` as its own. The app's project links those files in from
+where they are in the repository; they are `Sounds\<show id>.mp3` beside the exe and inside the package,
+and `scripts/package-windows.ps1` stops when a package lacks one. A built-in show's screen has a switch for
+its sound, "Choose a file of your own" and, with such a file, "Go back to the sound that came with the app",
+which deletes the copy. "Play sounds with shows" in Settings silences every show and changes no show's
+sound; it is kept on this computer.
+
+**The sound of a community show** (`spec/community-sound.md`, sections 3 and 4). A link from the gallery can
+name a sound beside its show. The sheet that offers the show then says so and how large the file is, and
+offers the show with its sound or without it. With it, the show is added and the file is fetched from the
+website's folder of sounds and from nowhere else: over HTTPS, without cookies, never onward to another host,
+and not a byte beyond the size the link gave. It is kept only when its size and SHA-256 are the link's and
+Windows can play it. If not, the show's screen offers "Try again" and "Leave it" until one is chosen. This is
+the only time the app asks the website for anything; the tests put a stand-in in its place.
+
 **A show goes on without the app** (`spec/on-the-bridge.md`). The app keeps one scene named Light of Huedot
 in each room it has played in and hands the playing places over to their bridges when it is quit and when
 the computer goes to sleep; it takes them over again when it starts and when the computer wakes. The switch
 is in Settings and is on by default.
+
+**A show's tile under a pointer** (`spec/tiles.md`). On Home a tile under a mouse or a hovering pen grows to
+1.03, its edge gets lighter and it casts a shadow, within 150 ms; pressed there it sinks to 0.98. With
+"Animation effects" switched off in Windows only the edge changes, keyboard focus shows that same edge, and a
+finger changes nothing. This stands in place of the fill WinUI gives a button under a pointer
+(`Ui/TilePointer.cs`; the look itself is `TileLook` in Core, with tests). Hovering starts nothing.
+
+**With a keyboard alone** (`spec/keyboard.md`). Tab and Shift+Tab go through a screen in reading order; a
+grid of tiles, the steps and the colours of the editor are one stop each, and the arrow keys move inside
+them, as they do in the lists (what plays, the places, the bridges). Enter or Space presses, Escape goes
+back or closes what is open on top, and a dialog that deletes has Cancel on both Escape and Enter. The
+screens build parts of themselves again as things change, so `Ui/FocusKeeper.cs` gives the focus to the
+control that stands where the one that went away stood, puts it back where it was on a screen one returns
+to, and on a new screen's first control. A step is moved with "Move earlier" and "Move later".
+
+| Keys | What |
+|---|---|
+| Ctrl+, | Settings |
+| Ctrl+N | A new show of one's own |
+| Ctrl+Enter | Play the show on screen, or stop it if it plays here |
+| Ctrl+. | Stop every show |
+
+The tooltips of the buttons that do the same name the keys. Ctrl+F is left out: no screen of this app has
+a search field. Escape, Alt+Left and the Back key go back, as before.
 
 **The intro** (`spec/intro.md`) plays once when the app starts: the icon's scene comes together on a dark
 field that fills the window, whatever the appearance, and then the first screen fades in. A click or a key

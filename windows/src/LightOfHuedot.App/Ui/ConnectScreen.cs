@@ -93,6 +93,7 @@ internal sealed class ConnectScreen : IScreen
         if (listed == _listed) return;
         _listed = listed;
         _bridges.Children.Clear();
+        Keys.Arrows(_bridges);
         foreach (var bridge in found) _bridges.Children.Add(BridgeRow(bridge));
     }
 
@@ -291,8 +292,20 @@ internal static class ImportDialogs
         ui.Model.OfferImport(box.Text);
     }
 
-    /// <summary>Shows what a link holds (its name, its steps, how it looks) and asks whether to keep it.</summary>
-    public static async Task<bool> Confirm(AppUi ui, CustomShow show)
+    /// <summary>What the person answered to a show a link brought.</summary>
+    public enum Choice
+    {
+        Cancel,
+        Add,
+        AddWithSound,
+    }
+
+    /// <summary>
+    /// Shows what a link holds (its name, its steps, how it looks) and asks whether to keep it. When the link
+    /// names a sound beside the show, it says so and how large the file is, and offers the show with its sound
+    /// or without it; nothing is fetched before that choice (spec/community-sound.md, section 4).
+    /// </summary>
+    public static async Task<Choice> Confirm(AppUi ui, CustomShow show, CommunitySound? sound)
     {
         var config = show.ToConfig();
         // Small dots, so six of them stand in one row of the dialog.
@@ -303,17 +316,53 @@ internal static class ImportDialogs
         var name = Look.Text(show.Name.Length > 0 ? show.Name : CustomShow.DefaultName, 18, bold: true);
         var facts = Look.Text(config.Tagline, 14, Look.Dim(Look.Palette.Surface));
         var note = Look.Text(L10n.ImportNote, 13, Look.Dim(Look.Palette.Surface));
+        // With a sound there are two ways to add the show. Three buttons in the dialog's own row are a third of
+        // its width each, which cuts their texts; the two stand in the sheet instead, one under the other.
+        var choice = Choice.Cancel;
+        ContentDialog? asked = null;
+        void Choose(Choice chosen)
+        {
+            choice = chosen;
+            asked?.Hide();
+        }
+        Grid? comesWith = null;
+        StackPanel? ways = null;
+        if (sound is not null)
+        {
+            var icon = Look.Icon(Glyph.Sound, 16, Look.Dim(Look.Palette.Surface));
+            icon.VerticalAlignment = VerticalAlignment.Top;
+            icon.Margin = new Thickness(0, 2, 8, 0);
+            var says = Look.Text(L10n.ImportSoundNote(AppModel.SizeText(sound.Size)), 13, Look.Dim(Look.Palette.Surface));
+            Grid.SetColumn(says, 1);
+            comesWith = new Grid();
+            comesWith.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            comesWith.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            comesWith.Children.Add(icon);
+            comesWith.Children.Add(says);
+            var with = Look.Primary(L10n.ImportAddWithSound, () => Choose(Choice.AddWithSound));
+            var without = Look.Tonal(L10n.ImportAddWithoutSound, () => Choose(Choice.Add));
+            with.HorizontalAlignment = HorizontalAlignment.Stretch;
+            without.HorizontalAlignment = HorizontalAlignment.Stretch;
+            ways = Look.Column(8, with, without);
+            ways.Margin = new Thickness(0, 4, 0, 0);
+        }
         var dialog = new ContentDialog
         {
             Title = L10n.ImportTitle,
-            Content = Look.Column(12, stage, name, facts, note),
-            PrimaryButtonText = L10n.ImportAdd,
+            Content = Look.Column(12, stage, name, facts, comesWith, note, ways),
             CloseButtonText = L10n.CommonCancel,
-            DefaultButton = ContentDialogButton.Primary,
         };
+        if (sound is null)
+        {
+            dialog.PrimaryButtonText = L10n.ImportAdd;
+            dialog.DefaultButton = ContentDialogButton.Primary;
+        }
+        asked = dialog;
         try
         {
-            return await ui.Ask(dialog) == ContentDialogResult.Primary;
+            var answer = await ui.Ask(dialog);
+            if (sound is null) return answer == ContentDialogResult.Primary ? Choice.Add : Choice.Cancel;
+            return choice;
         }
         finally
         {

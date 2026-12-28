@@ -137,6 +137,9 @@ public sealed class Storage(ISettingsStore store)
     private const string CarriedDemoKey = "carried.demo";
     private const string SoundName = "tuning.soundName.";
     private const string SoundVolume = "tuning.soundVolume.";
+    private const string SoundOffKey = "tuning.soundOff.";
+    private const string PlaySoundsKey = "settings.playSounds";
+    private const string SoundOffersKey = "sound.offers";
     private const string BridgesKey = "bridges";
     private const string FormerBridgeKey = "bridges.former";
     private const string CurrentPlaceKey = "target.place";
@@ -309,6 +312,72 @@ public sealed class Storage(ISettingsStore store)
             ? Math.Clamp(kept, ShowSound.MinVolume, ShowSound.MaxVolume)
             : ShowSound.MaxVolume;
         return new ShowSound(name, volume);
+    }
+
+    /// <summary>The volume kept for a show's sound whichever it is: a file of the person's own or the one that came with the app.</summary>
+    public double? LoadSoundVolume(string showId) =>
+        double.TryParse(store.Get(SoundVolume + showId), NumberStyles.Float, CultureInfo.InvariantCulture, out var kept) && double.IsFinite(kept)
+            ? Math.Clamp(kept, ShowSound.MinVolume, ShowSound.MaxVolume)
+            : null;
+
+    public void SaveSoundVolume(string showId, double? volume) =>
+        Write((SoundVolume + showId, volume?.ToString("R", CultureInfo.InvariantCulture)));
+
+    /// <summary>Whether a show's sound is switched off (spec/show-sound.md, section 5).</summary>
+    public bool SoundOff(string showId) => Flag(SoundOffKey + showId, false);
+
+    public void SetSoundOff(string showId, bool off) => Write((SoundOffKey + showId, off ? "true" : null));
+
+    /// <summary>"Play sounds with shows": on by default. It belongs to this device.</summary>
+    public bool PlaySounds
+    {
+        get => Flag(PlaySoundsKey, true);
+        set => Write((PlaySoundsKey, value ? null : "false"));
+    }
+
+    /// <summary>
+    /// The sounds of community shows that are still wanted and not there: being fetched, or failed and
+    /// waiting for "Try again" or "Leave it" (spec/community-sound.md, section 4). Kept on this device only.
+    /// </summary>
+    public IReadOnlyDictionary<string, CommunitySound> LoadSoundOffers()
+    {
+        var offers = new Dictionary<string, CommunitySound>(StringComparer.Ordinal);
+        try
+        {
+            if (store.Get(SoundOffersKey) is not { Length: > 0 } text) return offers;
+            using var document = System.Text.Json.JsonDocument.Parse(text);
+            foreach (var each in document.RootElement.EnumerateObject())
+            {
+                var sound = CommunitySound.Checked(
+                    each.Value.GetProperty("file").GetString(),
+                    each.Value.GetProperty("size").GetInt32().ToString(CultureInfo.InvariantCulture),
+                    each.Value.GetProperty("sum").GetString());
+                if (sound is not null) offers[each.Name] = sound;
+            }
+        }
+        catch (Exception error) when (error is System.Text.Json.JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
+        {
+            // What cannot be read is no offer.
+        }
+        return offers;
+    }
+
+    public void SaveSoundOffers(IReadOnlyDictionary<string, CommunitySound> offers)
+    {
+        if (offers.Count == 0)
+        {
+            Write((SoundOffersKey, null));
+            return;
+        }
+        var json = new System.Text.StringBuilder("{");
+        foreach (var (showId, sound) in offers)
+        {
+            if (json.Length > 1) json.Append(',');
+            json.Append(HueJson.Quote(showId)).Append(":{\"file\":").Append(HueJson.Quote(sound.File))
+                .Append(",\"size\":").Append(sound.Size.ToString(CultureInfo.InvariantCulture))
+                .Append(",\"sum\":").Append(HueJson.Quote(sound.Sum)).Append('}');
+        }
+        Write((SoundOffersKey, json.Append('}').ToString()));
     }
 
     public void SaveSound(string showId, ShowSound? sound) => Write(

@@ -6,7 +6,8 @@ namespace LightOfHuedot.Core;
 /// What a show keeps about its sound, next to its speed and brightness (spec/show-sound.md, section 1): the
 /// name the file had, which is only for showing, and a volume from 0 to 1.
 /// </summary>
-public sealed record ShowSound(string FileName, double Volume = 1.0)
+/// <param name="CameWithApp">True for the sound a built-in show comes with (section 5); it has no file name to show.</param>
+public sealed record ShowSound(string FileName, double Volume = 1.0, bool CameWithApp = false)
 {
     public const double MinVolume = 0.0;
     public const double MaxVolume = 1.0;
@@ -142,6 +143,32 @@ public sealed class SoundFiles(string folder, bool inBackground = true)
         }
 
         return inBackground ? await Task.Run(Copy) : Copy();
+    }
+
+    /// <summary>
+    /// Writes what was fetched for a show beside the copy the show has now, as <see cref="CopyIn"/> does with
+    /// a picked file. Returns where it is, or null when it could not be written.
+    /// </summary>
+    public async Task<string?> TakeIn(string showId, byte[] bytes, string nameOnTheWebsite)
+    {
+        string? Write()
+        {
+            string? target = null;
+            try
+            {
+                Directory.CreateDirectory(folder);
+                target = Path.Combine(folder, FileName(showId) + IncomingMark + Extension(nameOnTheWebsite));
+                File.WriteAllBytes(target, bytes);
+                return target;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+            {
+                if (target is not null) Discard(target);
+                return null;
+            }
+        }
+
+        return inBackground ? await Task.Run(Write) : Write();
     }
 
     /// <summary>The new copy becomes the show's sound, in place of the one it had. Returns where it is now.</summary>

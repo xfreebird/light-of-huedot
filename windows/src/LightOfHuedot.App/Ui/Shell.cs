@@ -110,6 +110,20 @@ internal sealed class Shell
     private IDisposable? _toastTimer;
     private CustomShow? _offered;
     private bool _waitingForWindow;
+    private readonly FocusKeeper _focus;
+    private bool _covered;
+
+    /// <summary>True while the intro lies over the screens: it has the keys, and the screen under it waits for the focus.</summary>
+    public bool Covered
+    {
+        get => _covered;
+        set
+        {
+            if (_covered == value) return;
+            _covered = value;
+            if (!value) _focus.Entered(_key);
+        }
+    }
 
     public Shell(Grid root, AppUi ui)
     {
@@ -118,7 +132,13 @@ internal sealed class Shell
         ui.Root = root;
         ui.Toast = ShowToast;
         // A show that arrived while another dialog was open is offered when that one has closed.
-        ui.AfterAsk = () => root.DispatcherQueue.TryEnqueue(OfferImport);
+        ui.AfterAsk = () => root.DispatcherQueue.TryEnqueue(() =>
+        {
+            OfferImport();
+            // A dialog gives the focus back to the control it came from; when that control is gone, the screen finds another.
+            _focus!.Look();
+        });
+        _focus = new FocusKeeper(_host, () => _covered || ui.Asking);
         _toastText = new TextBlock { TextWrapping = TextWrapping.WrapWholeWords, FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
         _toast = new Border
         {
@@ -139,6 +159,11 @@ internal sealed class Shell
         root.KeyboardAccelerators.Add(BackKey(VirtualKey.Escape, VirtualKeyModifiers.None));
         root.KeyboardAccelerators.Add(BackKey(VirtualKey.Left, VirtualKeyModifiers.Menu));
         root.KeyboardAccelerators.Add(BackKey(VirtualKey.GoBack, VirtualKeyModifiers.None));
+        // The shortcuts every app has (spec/keyboard.md). The search field's is left out: no screen here has one.
+        root.KeyboardAccelerators.Add(Shortcut(Keys.Comma, AppShortcut.Settings));
+        root.KeyboardAccelerators.Add(Shortcut(VirtualKey.N, AppShortcut.NewShow));
+        root.KeyboardAccelerators.Add(Shortcut(VirtualKey.Enter, AppShortcut.PlayOrStop));
+        root.KeyboardAccelerators.Add(Shortcut(Keys.FullStop, AppShortcut.StopAll));
         root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
         root.PointerPressed += (_, pressed) =>
         {
@@ -155,10 +180,41 @@ internal sealed class Shell
         var accelerator = new KeyboardAccelerator { Key = key, Modifiers = modifiers };
         accelerator.Invoked += (_, invoked) =>
         {
-            if (_ui.Asking) return;
+            // Escape closes what is open on top (a dialog, a flyout) and nothing else happens.
+            if (_ui.Asking || _covered || SomethingOpen()) return;
             invoked.Handled = GoBack();
         };
         return accelerator;
+    }
+
+    private KeyboardAccelerator Shortcut(VirtualKey key, AppShortcut shortcut)
+    {
+        var accelerator = new KeyboardAccelerator { Key = key, Modifiers = VirtualKeyModifiers.Control };
+        accelerator.Invoked += (_, invoked) =>
+        {
+            if (_ui.Asking || _covered || SomethingOpen()) return;
+            // The editor asks before it lets go of changes; Settings may lie over it, and a second editor may not.
+            invoked.Handled = _ui.Model.Press(shortcut);
+        };
+        return accelerator;
+    }
+
+    /// <summary>Whether a flyout or a dialog is open over the screen. A tooltip is not one.</summary>
+    private bool SomethingOpen()
+    {
+        if (_root.XamlRoot is not { } xamlRoot) return false;
+        try
+        {
+            foreach (var popup in Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(xamlRoot))
+            {
+                if (popup.Child is not ToolTip) return true;
+            }
+        }
+        catch (Exception error)
+        {
+            AppLog.Write(error);
+        }
+        return false;
     }
 
     public bool GoBack()
@@ -199,6 +255,7 @@ internal sealed class Shell
             };
             _host.Children.Clear();
             _host.Children.Add(_screen.View);
+            if (!_covered) _focus.Entered(key);
         }
         _screen.Update();
         ShowNotice();
@@ -251,10 +308,42 @@ internal sealed class Shell
             return;
         }
         _offered = show;
-        var add = await ImportDialogs.Confirm(_ui, show);
+        var choice = await ImportDialogs.Confirm(_ui, show, model.PendingImportSound);
         _offered = null;
         if (!ReferenceEquals(model.PendingImport, show)) return;
-        if (add) model.AcceptImport();
-        else model.DeclineImport();
+        if (choice == ImportDialogs.Choice.Cancel) model.DeclineImport();
+        else model.AcceptImport(withSound: choice == ImportDialogs.Choice.AddWithSound);
+    }
+}
+
+/// <summary>The keys of the shortcuts, and how a button says which one presses it.</summary>
+internal static class Keys
+{
+    /// <summary>The comma and the full stop of the main block of keys.</summary>
+    public const VirtualKey Comma = (VirtualKey)188;
+    public const VirtualKey FullStop = (VirtualKey)190;
+
+    public const string Settings = "Ctrl+,";
+    public const string NewShow = "Ctrl+N";
+    public const string PlayOrStop = "Ctrl+Enter";
+    public const string StopAll = "Ctrl+.";
+
+    /// <summary>The button's tooltip names the shortcut that does the same, and so does what a screen reader says of it.</summary>
+    public static T Says<T>(T button, string name, string keys) where T : FrameworkElement
+    {
+        ToolTipService.SetToolTip(button, $"{name} ({keys})");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAcceleratorKey(button, keys);
+        return button;
+    }
+
+    /// <summary>
+    /// The arrow keys move between the items of a grid or a list. With <paramref name="oneStop"/> Tab stops at
+    /// it once and goes on, as it does at a list, and the arrows do the rest.
+    /// </summary>
+    public static T Arrows<T>(T group, bool oneStop = false) where T : UIElement
+    {
+        group.XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Enabled;
+        if (oneStop) group.TabFocusNavigation = KeyboardNavigationMode.Once;
+        return group;
     }
 }

@@ -313,6 +313,12 @@ internal sealed class Net
 
     public FakePlayer Player { get; } = new();
 
+    /// <summary>Where the sounds the built-in shows come with are, when a test has them.</summary>
+    public string? BuiltInFolder { get; set; }
+
+    /// <summary>What stands in for the website. No test ever asks the real one.</summary>
+    public FakeFetcher Fetcher { get; } = new();
+
     public AppModel Start(bool demo = false, int demoBridges = 1)
     {
         // Whatever is awaited finishes on the thread that moves the clock, in the order the test says.
@@ -328,7 +334,9 @@ internal sealed class Net
             demoBridges: demoBridges,
             wallClock: () => WallMs,
             sounds: SoundFolder is null ? null : new SoundFiles(SoundFolder, inBackground: false),
-            soundPlayer: Player);
+            soundPlayer: Player,
+            builtInSounds: BuiltInFolder,
+            soundFetcher: Fetcher);
         Scheduler.RunCurrent();
         return model;
     }
@@ -374,6 +382,29 @@ internal sealed class FakePlayer : ISoundPlayer
 
     /// <summary>The file that plays turns out to be damaged.</summary>
     public void Fail() => _failed?.Invoke();
+}
+
+/// <summary>A website that is not there: it writes down what it was asked for and answers what a test says.</summary>
+internal sealed class FakeFetcher : ISoundFetcher
+{
+    /// <summary>Every address asked for, with the limit given.</summary>
+    public List<string> Asked { get; } = [];
+
+    /// <summary>What the website answers; until a test says otherwise, that the file is not there.</summary>
+    public Func<string, Task<byte[]>> Answer { get; set; } = _ => throw new SoundFetchRefused(SoundFetchRefused.Reason.NotFound);
+
+    public Task<byte[]> Fetch(string address, int limit, CancellationToken cancel = default)
+    {
+        Asked.Add($"{address} {limit}");
+        try
+        {
+            return Answer(address);
+        }
+        catch (SoundFetchRefused refused)
+        {
+            return Task.FromException<byte[]>(refused);
+        }
+    }
 }
 
 /// <summary>A folder of its own for one test, gone when the test is over.</summary>

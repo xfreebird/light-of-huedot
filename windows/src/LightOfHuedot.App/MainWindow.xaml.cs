@@ -160,10 +160,13 @@ public sealed partial class MainWindow : Window
             if (_intro is null) return;
             Root.Children.Remove(_intro.View);
             _intro = null;
+            // The keys were the intro's; now the first screen has the focus.
+            _shell.Covered = false;
             PictureClock.Suspended = _minimised;
             ColourTitleBar();
         });
         Root.Children.Add(_intro.View);
+        _shell.Covered = true;
         // The show pictures under the intro stand still for as long as it covers them.
         PictureClock.Suspended = true;
         // A key ends the intro and does nothing else.

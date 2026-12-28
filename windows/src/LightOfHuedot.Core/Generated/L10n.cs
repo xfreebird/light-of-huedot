@@ -216,6 +216,24 @@ public static partial class L10n
     public static string ShowSoundTooLarge => Text("show.sound.too_large");
     /// <summary>This device cannot play that file. Choose an MP3, AAC or WAV file.</summary>
     public static string ShowSoundUnplayable => Text("show.sound.unplayable");
+    /// <summary>Fetching the sound…</summary>
+    public static string ShowSoundFetching => Text("show.sound.fetching");
+    /// <summary>The sound of this show could not be fetched.</summary>
+    public static string ShowSoundFetchFailed => Text("show.sound.fetch_failed");
+    /// <summary>Try again</summary>
+    public static string ShowSoundFetchAgain => Text("show.sound.fetch_again");
+    /// <summary>Leave it</summary>
+    public static string ShowSoundFetchLeave => Text("show.sound.fetch_leave");
+    /// <summary>The sound that came with the app</summary>
+    public static string ShowSoundCameWithApp => Text("show.sound.came_with_app");
+    /// <summary>Play this show's sound</summary>
+    public static string ShowSoundOn => Text("show.sound.on");
+    /// <summary>Choose a file of your own</summary>
+    public static string ShowSoundUseOwn => Text("show.sound.use_own");
+    /// <summary>Go back to the sound that came with the app</summary>
+    public static string ShowSoundBackToOwn => Text("show.sound.back_to_own");
+    /// <summary>Sounds are switched off in Settings.</summary>
+    public static string ShowSoundOffInSettings => Text("show.sound.off_in_settings");
     /// <summary>Contains flashes</summary>
     public static string ShowFlashesTitle => Text("show.flashes_title");
     /// <summary>This show has sudden changes in light. Skip it if flashing lights affect you or anyone in the room.</summary>
@@ -382,6 +400,10 @@ public static partial class L10n
     public static string SettingsCarryOnDetail => Text("settings.carry_on_detail");
     /// <summary>{bridge} couldn't carry the show on. Shows there pause when the app can't keep playing.</summary>
     public static string SettingsCarryOnRefused(string bridge) => Text("settings.carry_on_refused", bridge);
+    /// <summary>Play sounds with shows</summary>
+    public static string SettingsPlaySounds => Text("settings.play_sounds");
+    /// <summary>When this is off, no show makes a sound. Each show keeps its sound for when you switch it on again.</summary>
+    public static string SettingsPlaySoundsDetail => Text("settings.play_sounds_detail");
     /// <summary>Check that this PC is on the same network as the bridge and that the bridge is switched on, then search aga…</summary>
     public static string ConnectNoneFoundHelpWindows => Text("connect.none_found_help_windows");
     /// <summary>This show listens only while this window is on screen. It pauses when you minimise the window.</summary>
@@ -516,6 +538,12 @@ public static partial class L10n
     public static string ImportInvalid => Text("import.invalid");
     /// <summary>You already have this show.</summary>
     public static string ImportAlready => Text("import.already");
+    /// <summary>This show comes with a sound ({size}). It is downloaded from the Light of Huedot website if you add the sho…</summary>
+    public static string ImportSoundNote(string size) => Text("import.sound_note", size);
+    /// <summary>Add with its sound</summary>
+    public static string ImportAddWithSound => Text("import.add_with_sound");
+    /// <summary>Add without the sound</summary>
+    public static string ImportAddWithoutSound => Text("import.add_without_sound");
 
     private const string SourceLanguage = "en";
 
@@ -631,6 +659,15 @@ public static partial class L10n
             ["show.sound.missing"] = "The sound is missing, so the show plays without it. Choose the file again, or remove the sound.",
             ["show.sound.too_large"] = "That file is larger than 100 MB. Choose a smaller one.",
             ["show.sound.unplayable"] = "This device cannot play that file. Choose an MP3, AAC or WAV file.",
+            ["show.sound.fetching"] = "Fetching the sound…",
+            ["show.sound.fetch_failed"] = "The sound of this show could not be fetched.",
+            ["show.sound.fetch_again"] = "Try again",
+            ["show.sound.fetch_leave"] = "Leave it",
+            ["show.sound.came_with_app"] = "The sound that came with the app",
+            ["show.sound.on"] = "Play this show's sound",
+            ["show.sound.use_own"] = "Choose a file of your own",
+            ["show.sound.back_to_own"] = "Go back to the sound that came with the app",
+            ["show.sound.off_in_settings"] = "Sounds are switched off in Settings.",
             ["show.flashes_title"] = "Contains flashes",
             ["show.flashes_detail"] = "This show has sudden changes in light. Skip it if flashing lights affect you or anyone in the room.",
             ["editor.edit_show"] = "Edit show",
@@ -715,6 +752,8 @@ public static partial class L10n
             ["settings.carry_on"] = "Shows go on without the app",
             ["settings.carry_on_detail"] = "When the app can't keep playing, the Hue Bridge carries the show on: its colours drift across the lights at the show's pace. Steps, flashes and beats come back when the app plays again. For this the app keeps a scene named Light of Huedot in each room it has played in. An assistant linked to your Hue account, such as Alexa, may announce that scene once.",
             ["settings.carry_on_refused"] = "{0} couldn't carry the show on. Shows there pause when the app can't keep playing.",
+            ["settings.play_sounds"] = "Play sounds with shows",
+            ["settings.play_sounds_detail"] = "When this is off, no show makes a sound. Each show keeps its sound for when you switch it on again.",
             ["connect.none_found_help_windows"] = "Check that this PC is on the same network as the bridge and that the bridge is switched on, then search again. You can also type the bridge's IP address.",
             ["show.listening_note_windows"] = "This show listens only while this window is on screen. It pauses when you minimise the window.",
             ["show.microphone_needed_text_windows"] = "This show turns what the microphone hears into colour, so it cannot play without it. Allow microphone access for Light of Huedot in Windows Settings under Privacy & security, then press Play again. Sound is analysed on this PC; nothing is recorded or sent anywhere.",
@@ -782,6 +821,9 @@ public static partial class L10n
             ["import.add"] = "Add to my shows",
             ["import.invalid"] = "This link does not hold a show that Light of Huedot can read.",
             ["import.already"] = "You already have this show.",
+            ["import.sound_note"] = "This show comes with a sound ({0}). It is downloaded from the Light of Huedot website if you add the show with its sound.",
+            ["import.add_with_sound"] = "Add with its sound",
+            ["import.add_without_sound"] = "Add without the sound",
         },
     };
 }

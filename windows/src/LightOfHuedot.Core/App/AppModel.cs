@@ -121,6 +121,8 @@ public sealed partial class AppModel
     /// <param name="wallClock">The time of day in milliseconds since 1970; the device's clock when left out.</param>
     /// <param name="sounds">Where the copies of the shows' sounds are kept; without it no show can have a sound.</param>
     /// <param name="soundPlayer">What plays a show's sound.</param>
+    /// <param name="builtInSounds">The folder that holds the sounds the built-in shows come with; null when there is none.</param>
+    /// <param name="soundFetcher">What fetches the sound of a community show from the website; null when nothing may be fetched.</param>
     public AppModel(
         IScheduler scheduler,
         Storage storage,
@@ -132,7 +134,9 @@ public sealed partial class AppModel
         int demoBridges = 1,
         Func<long>? wallClock = null,
         SoundFiles? sounds = null,
-        ISoundPlayer? soundPlayer = null)
+        ISoundPlayer? soundPlayer = null,
+        string? builtInSounds = null,
+        ISoundFetcher? soundFetcher = null)
     {
         _scheduler = scheduler;
         _storage = storage;
@@ -143,6 +147,8 @@ public sealed partial class AppModel
         _wallClock = wallClock ?? (() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         _demoBridges = Math.Clamp(demoBridges, 1, DemoPlaces.MaxBridges);
         _soundFiles = sounds;
+        _builtInSounds = sounds is null ? new Dictionary<string, string>() : BuiltInSounds.In(builtInSounds);
+        _soundFetcher = soundFetcher;
         _soundPlayer = soundPlayer ?? new NoSoundPlayer();
         _playing = new PlayingPlaces(
             scheduler,
@@ -564,6 +570,8 @@ public sealed partial class AppModel
         }
         if (OpenIfAlreadyThere(candidate)) return ImportOutcome.AlreadyThere;
         Notice = null;
+        // Reading the link asks nobody anything: the sound is only named here, and fetched when the person says so.
+        PendingImportSound = _soundFiles is not null && _soundFetcher is not null ? ShowLinkCodec.SoundOf(text) : null;
         PendingImport = candidate;
         return ImportOutcome.Offered;
     }
@@ -573,16 +581,24 @@ public sealed partial class AppModel
     /// Before a bridge or demo mode is chosen there is no screen to open it on, and nothing on the Connect
     /// screen would tell that the show was kept; then <see cref="Notice"/> says so.
     /// </summary>
-    public void AcceptImport()
+    /// <param name="withSound">Whether the sound the link names is fetched for the show; without one in the link it changes nothing.</param>
+    public void AcceptImport(bool withSound = false)
     {
         if (PendingImport is not { } show) return;
+        var sound = withSound ? PendingImportSound : null;
         PendingImport = null;
+        PendingImportSound = null;
         if (OpenIfAlreadyThere(show)) return;
         SaveCustomShow(show);
         if (!OpenShow(show.Id)) Notice = L10n.ImportNote;
+        if (sound is not null) _ = FetchSound(show.Id, sound);
     }
 
-    public void DeclineImport() => PendingImport = null;
+    public void DeclineImport()
+    {
+        PendingImportSound = null;
+        PendingImport = null;
+    }
 
     public void ClearNotice() => Notice = null;
 
@@ -590,6 +606,7 @@ public sealed partial class AppModel
     {
         if (CustomShows.FirstOrDefault(show => show.HasSameContentAs(candidate)) is not { } existing) return false;
         PendingImport = null;
+        PendingImportSound = null;
         Notice = L10n.ImportAlready;
         OpenShow(existing.Id);
         return true;

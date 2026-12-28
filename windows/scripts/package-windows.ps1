@@ -127,6 +127,42 @@ function Get-DistPath([IO.FileInfo] $File) {
     return $File.FullName.Substring($Dist.Length).TrimStart('\', '/').Replace('\', '/')
 }
 
+# The sounds the built-in shows come with (spec/show-sound.md, section 5), as sounds/builtin/sounds.json lists
+# them. The app's project links them in as Sounds\<file>; every package made here is checked for all of them.
+function Get-BuiltInSounds {
+    $list = Get-Content -Raw (Join-Path $RepoRoot 'sounds/builtin/sounds.json') | ConvertFrom-Json
+    $files = @($list.sounds | ForEach-Object { $_.file })
+    if ($files.Count -eq 0) { throw 'sounds/builtin/sounds.json lists no sounds' }
+    return $files
+}
+
+function Assert-FolderHasSounds([string] $Folder, [string] $What) {
+    foreach ($file in Get-BuiltInSounds) {
+        $inFolder = Join-Path $Folder "Sounds/$file"
+        $inRepo = Join-Path $RepoRoot "sounds/builtin/$file"
+        if (-not (Test-Path $inFolder)) { throw "$What has no Sounds/$file" }
+        if ((Get-FileHash $inFolder -Algorithm SHA256).Hash -ne (Get-FileHash $inRepo -Algorithm SHA256).Hash) {
+            throw "Sounds/$file in $What is not the file of sounds/builtin"
+        }
+    }
+}
+
+function Assert-PackageHasSounds([string] $Msix, [string] $What) {
+    $zip = [IO.Compression.ZipFile]::OpenRead($Msix)
+    try {
+        $sizes = @{}
+        foreach ($entry in $zip.Entries) { $sizes[$entry.FullName.Replace('\', '/')] = $entry.Length }
+        foreach ($file in Get-BuiltInSounds) {
+            $size = (Get-Item (Join-Path $RepoRoot "sounds/builtin/$file")).Length
+            if (-not $sizes.ContainsKey("Sounds/$file")) { throw "$What has no Sounds/$file" }
+            if ($sizes["Sounds/$file"] -ne $size) { throw "Sounds/$file in $What is not as long as the file of sounds/builtin" }
+        }
+    }
+    finally {
+        $zip.Dispose()
+    }
+}
+
 function Get-ProjectVersion {
     $xml = [xml](Get-Content -Raw $BuildProps)
     $node = $xml.SelectSingleNode('/Project/PropertyGroup/Version')
@@ -263,6 +299,7 @@ try {
             "-p:FileVersion=$PackageVersion", "-p:AppxPackageDir=$msixOut/", '-nologo', '-v:minimal')
         $package = Get-ChildItem $msixOut -Recurse -Filter *.msix | Sort-Object LastWriteTime -Descending | Select-Object -First 1
         if ($null -eq $package) { throw "No .msix under $msixOut" }
+        Assert-PackageHasSounds $package.FullName "The package for $rid"
         $unsigned[$platform] = $package.FullName
 
         if ($PortableZip) {
@@ -279,6 +316,7 @@ try {
             foreach ($needed in 'LightOfHuedot.exe', 'LightOfHuedot.pri', 'Assets/AppIcon.ico') {
                 if (-not (Test-Path (Join-Path $folder $needed))) { throw "The app's folder for $rid has no $needed" }
             }
+            Assert-FolderHasSounds $folder "The app's folder for $rid"
             New-Zip -Folder $folder -Zip (Join-Path $Dist "LightOfHuedot-$Label-windows-$platform.zip") -WithFolder
         }
     }

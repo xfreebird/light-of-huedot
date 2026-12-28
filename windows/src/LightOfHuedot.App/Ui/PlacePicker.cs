@@ -20,7 +20,8 @@ internal static class PlacePicker
         var places = model.Places;
         var current = model.CurrentPlace?.Key;
         var bridges = model.Bridges.ToDictionary(bridge => bridge.Bridge.Id, StringComparer.Ordinal);
-        var list = Look.Column(4);
+        // Up and down go from place to place, as in a list.
+        var list = Keys.Arrows(Look.Column(4));
         var flyout = new Flyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft };
         var title = Look.Text(L10n.HomePlacePickerTitle, 16, bold: true);
         AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);

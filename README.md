@@ -787,13 +787,18 @@ identifier is a new app as far as a device is concerned, and it has to be paired
   `tools/show_link.py` is the reference for a show's link and for the sound a link names beside the show,
   and writes the vectors every app tests against (`spec/show-link-vectors.json`,
   `spec/community-sound-vectors.json`). The sounds of the twelve starter shows are made by
-  `tools/starter_sounds.py`. [`CONTRIBUTING.md`](CONTRIBUTING.md) says how to add a show or a sound.
+  `tools/starter_sounds.py community`. [`CONTRIBUTING.md`](CONTRIBUTING.md) says how to add a show or a sound.
+- **The sounds of the built-in shows** are in `sounds/builtin/`, one MP3 for each show but Live Sound, which
+  listens and has none, named after the show's id; `sounds/builtin/sounds.json` lists them with their length,
+  size and SHA-256 and a line about each. They are made by `python3 tools/starter_sounds.py builtin`, which
+  needs LAME; nothing else does, the files are committed. `python3 tools/starter_sounds.py check` fails when
+  the list and the files do not agree or a built-in show has no sound.
 
 ## Licence
 
-The code, the pictures drawn for the app and the shows in `community/` are under the MIT licence: see
-[`LICENSE`](LICENSE). You may use, change and pass on all of it, as long as the copyright line and the
-licence text stay with it. The licence gives no right to the name Philips Hue.
+The code, the pictures drawn for the app, the shows in `community/` and the sounds in `sounds/builtin/` are
+under the MIT licence: see [`LICENSE`](LICENSE). You may use, change and pass on all of it, as long as the
+copyright line and the licence text stay with it. The licence gives no right to the name Philips Hue.
 
 A sound in `community/sounds/` is under the licence its show's file names for it: MIT like the rest, unless
 that file says CC0-1.0 or CC-BY-4.0, and then with the credit given there.

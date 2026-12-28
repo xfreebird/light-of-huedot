@@ -32,6 +32,8 @@ jobs:
       # A community show must be one the apps take as it stands, its sound the file the list says it is, and the website must load nothing from elsewhere.
       - run: python3 tools/community.py check
       - run: python3 tools/site.py check
+      # The sounds the built-in shows come with must be the files sounds/builtin/sounds.json says they are, one for each show but Live Sound.
+      - run: python3 tools/starter_sounds.py check
 
   android:
     name: Android build and tests

@@ -12,6 +12,16 @@ final class ThemeTests: XCTestCase {
         [("background", palette.background), ("surface", palette.surface), ("raised surface", palette.surfaceRaised)]
     }
 
+    /// Liquid Glass came with the systems numbered 26, and a Vision Pro has a glass of its own.
+    func testLiquidGlassIsUsedFromTheSystemsThatHaveIt() {
+        let major = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+        #if os(visionOS)
+        XCTAssertFalse(LiquidGlass.isAvailable)
+        #else
+        XCTAssertEqual(LiquidGlass.isAvailable, major >= 26)
+        #endif
+    }
+
     func testContrastIsMeasuredTheWayWCAGDoes() {
         XCTAssertEqual(RGB.white.contrast(with: .black), 21, accuracy: 0.001)
         XCTAssertEqual(RGB.black.contrast(with: .white), 21, accuracy: 0.001)

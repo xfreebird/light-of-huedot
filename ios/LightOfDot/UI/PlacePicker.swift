@@ -21,7 +21,7 @@ struct PlacePicker: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(Theme.background)
+            .sheetBackground()
             .tint(Theme.accent)
             .navigationTitle(L10n.homePlacePickerTitle)
             .inlineTitle()

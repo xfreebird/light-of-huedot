@@ -134,7 +134,7 @@ struct HomeView: View {
                         .font(.title3)
                         .foregroundStyle(Theme.accent)
                         .frame(width: 44, height: 44)
-                        .background(Theme.surface, in: Circle())
+                        .floatingControl(in: Circle())
                 }
                 .accessibilityLabel(L10n.assistantTitle)
             }
@@ -143,7 +143,7 @@ struct HomeView: View {
                     .font(.title3)
                     .foregroundStyle(Theme.text)
                     .frame(width: 44, height: 44)
-                    .background(Theme.surface, in: Circle())
+                    .floatingControl(in: Circle())
             }
             .accessibilityLabel(L10n.settingsTitle)
         }
@@ -167,7 +167,7 @@ struct HomeView: View {
             }
             .padding(.horizontal, 16)
             .frame(minHeight: 44)
-            .background(Theme.surface, in: Capsule())
+            .floatingControl(in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityHint(L10n.homeChoosePlaceHint)

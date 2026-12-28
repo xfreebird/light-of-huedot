@@ -73,6 +73,8 @@ final class AppModel {
     private(set) var cloudIsFull = false
     /// The list of places on the home screen, while it is up.
     var showsPlaces = false
+    /// The next show's screen opens moved up to the show's sound. Pictures of the app ask for it.
+    var opensAtSound = false
     /// The sheet that adds a show from a link, while it is up.
     var linkEntry: LinkEntry?
     /// A short message about a link that came in, shown once.

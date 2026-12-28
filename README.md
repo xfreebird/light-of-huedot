@@ -217,6 +217,40 @@ this is how the Apple apps look with them.
 The bookkeeping (which place plays what, and whose record of a light it is) is `PlaceBoard` in
 `ios/LightOfDot/Shows/PlaceBoard.swift`; `AppModel` keeps one engine for each playing place.
 
+## A sound for a show (Apple apps)
+
+A show can have a sound: an audio file that plays in a loop for as long as the show plays. The rules are
+in `spec/show-sound.md`; this is how iPhone, iPad, Mac and Vision Pro do it. Apple TV has no way to pick a
+file and so has no sounds.
+
+- **On a show's screen**, under speed and brightness, "Add a sound" opens the system's file picker for
+  audio files. The app copies the file into a folder of its own and plays the copy, so the original can be
+  moved or deleted. A file over 100 MB, or one the device cannot play, is refused with a message. With a
+  sound the card shows the file's name, a volume, "Choose another file" and a button that removes it. Live
+  Sound has no such card: it listens, and would hear itself.
+- **It starts and stops with the show**, fades in and out over half a second, and loops without a gap.
+  One sound at a time: with several places playing, it is the sound of the show started last among those
+  that have one, and when that show stops the one before it comes back from its beginning.
+- **AirPlay.** Beside the sound, iPhone, iPad and Mac have the system's button for choosing speakers.
+  visionOS has no such button for apps; there the speakers are chosen in Control Centre.
+- **The system's controls** (Control Centre, the Lock Screen, the Mac's Now Playing) show the show's name
+  and where it plays, and can pause and stop it. Pausing there pauses the show in that place as well; its
+  screen then says "Paused" and has "Carry on".
+- **In the background.** While a sound plays, iOS and visionOS keep the app running, so the lights carry
+  on with the screen locked (`UIBackgroundModes: audio`). A show without a sound pauses there, as before,
+  and so does one whose sound is turned down to nothing, or whose sound another app has taken over. A
+  phone call pauses the sound, and it comes back afterwards.
+- **The sound stays on the device.** The copies and what is kept about them (name, volume) are in
+  `Application Support/<bundle id>/Sounds`, which no backup takes along. Nothing of it is in a show link,
+  in iCloud or in the app's settings. Deleting a show deletes its sound.
+- **A sound that is gone or damaged** does not stop the show: it plays silently and its screen says that
+  the sound is missing.
+
+What decides which sound plays is `SoundDirector`, and what is kept is `SoundLibrary`, both in
+`ios/LightOfDot/Shows/ShowSound.swift` and free of any audio framework; the player is
+`ios/LightOfDot/Sound/ShowSoundPlayer.swift`. The microphone of Live Sound and the player share one audio
+session on iOS, which `AudioSessionDesk` sets up for whichever of them is in use.
+
 ## Siri, Shortcuts and the assistant (iOS and macOS)
 
 The iOS app offers its shows to Siri, Spotlight, the Shortcuts app and the Action button through App
@@ -283,7 +317,9 @@ macOS 14; newer systems add to them:
 **iOS: Live Activity.** Starting a show starts a Live Activity, on the Lock Screen and in the Dynamic
 Island: the show's name and colours, where it plays, and a Stop button that works without opening the app.
 A show pauses when the app leaves the screen, and the Live Activity then says "Paused. Open the app to
-carry on." It ends when the last show stops. With shows in several places there is still one Live
+carry on." A show with a sound is the exception: for as long as its sound plays the app keeps running,
+and every show that plays carries on with the screen locked (see "A sound for a show"). It ends when the
+last show stops. With shows in several places there is still one Live
 Activity: the Lock Screen lists up to three places, the ones started last, each with its own Stop button,
 under "Playing in 2 places" and "Stop all"; the Dynamic Island, which has room for one, shows the place
 started last with the number of the others ("Kitchen +1") and a button that stops all. A tap on a place
@@ -326,6 +362,19 @@ Settings has an Appearance choice: System follows the device, Light and Dark ove
 blue indigo, darker on a light page (`#3D4ED8`) and lighter on a dark one (`#8C9EFF`) so text and buttons
 keep at least 4.5:1 contrast. The stage that previews the lights and the show pictures stay dark in both,
 because lights glow on dark.
+
+**Liquid Glass.** On iOS 26, macOS 26 and tvOS 26 or later the apps use the system's glass where the
+system itself has it. The bars and their buttons are the system's and need nothing. What the app draws to
+lie over the page or to be pressed is glass too: the bar that says what plays, Play and Stop and the
+button for the place beside them (which float over the page on a phone), the chip for the place and the
+two buttons of the home screen's heading, and the buttons of a show's sound, the AirPlay button among
+them. A sheet that leaves part of the screen free, such as the list of places, is left as the pane of
+glass the system makes it. On Apple TV the buttons of the home screen's bar and of a show's screen are
+glass. Cards, the stage and the pictures are what the page is about and stay as they were. Earlier systems
+(iOS 17 to 18, macOS 14 and 15, tvOS 17 and 18) look exactly as before, and a Vision Pro has a glass of its
+own. With Reduce Transparency on, the system makes its glass solid and the strip behind the play button
+is back. The few helpers are at the end of `ios/LightOfDot/UI/Theme.swift`, each behind
+`#available(iOS 26.0, macOS 26.0, tvOS 26.0, *)`.
 
 To start an app in one appearance without touching the setting: the launch argument `-appearance light`
 (or `dark`, `system`) on iOS and macOS; on Android the app follows the device while System is chosen, so
@@ -373,7 +422,7 @@ would be left out of it. The rules are in `ios/LightOfDot/UI/Layout.swift`, with
 ## Things to know
 
 - Shows are sent from the device. On iOS a show runs while the app is on screen and pauses when the app
-  goes to the background. On Android it carries on in the background for as long as its notification is
+  goes to the background, unless it has a sound, which keeps the app running. On Android it carries on in the background for as long as its notification is
   showing, and on a Mac for as long as the app runs (see "While a show plays"). The screen is kept awake
   during a show unless you switch that off.
 - With many lights a show moves more slowly, because each light gets its turn within the bridge's rate
@@ -449,11 +498,12 @@ taken without a hand on the device. They work the same way in the Mac app and th
 
 | Argument | What it does |
 | --- | --- |
-| `-screen home\|show\|editor\|settings\|import\|places` | The screen the app opens on. `import` is the sheet that offers a show which came in a link; `places` is the home screen with the list of places up. |
+| `-screen home\|show\|editor\|settings\|import\|places\|sound` | The screen the app opens on. `import` is the sheet that offers a show which came in a link; `places` is the home screen with the list of places up; `sound` is a show's screen moved up to its sound. |
 | `-show <id>` | The show for that screen: a built-in one by its id (`aurora`, `ocean`, …), or `custom` for a sample show of the kind people make. The sample is on the screens for that run only; it is not stored and does not go to iCloud. |
 | `-autoplay YES` | The show is playing when the app is up, in the current place. Live Sound is left out, because it would ask for the microphone. |
 | `-place room\|kitchen\|bedroom` | Which of demo mode's three places is the current one. Without it, the demo room. |
 | `-playing kitchen=campfire,bedroom=ocean` | Shows that play in demo places when the app is up, started in the order given, before `-autoplay`. Live Sound is left out here too. |
+| `-sound <path>\|tone\|none` | Gives the show of `-show` the audio file at that path as its sound, as if it had been picked. `tone` is a short tone the app makes itself, for where no file can be reached; `none` takes the show's sound away. With `-autoplay YES` the sound is heard. |
 
 For example `-demo YES -storeshots YES -appearance dark -screen show -show ocean -autoplay YES`,
 `-demo YES -screen editor -show custom`, or, for two places playing behind the home screen,
@@ -485,8 +535,9 @@ open "build/DerivedData/Build/Products/Debug/Light of Huedot.app" --args -demo Y
 
 The tests are the same files as the iOS tests, run on the Mac itself, so they need no simulator.
 
-The app is sandboxed. It may make outgoing network connections (to reach the bridge) and use the
-microphone (for Live Sound), and nothing else. The first time it looks for a bridge, macOS asks whether it
+The app is sandboxed. It may make outgoing network connections (to reach the bridge), use the
+microphone (for Live Sound) and read a file the person picks (the audio file for a show's sound, which it
+copies), and nothing else. The first time it looks for a bridge, macOS asks whether it
 may find devices on the local network. As generated, the target is signed to run on this Mac only; choose
 your team under Signing & Capabilities before giving it to anyone (the App Store build is signed by the
 `mac_release` lane, see `fastlane/SIGNING.md`). A build signed that way gets a new
@@ -541,6 +592,7 @@ What it does not have:
   Apple TV, so the shows are there at the next launch before iCloud has answered. While there are none,
   "Your shows" says where they come from, or to sign in to iCloud when the Apple TV is not;
 - Live Sound: an Apple TV has no microphone, so the show is not listed;
+- a sound for a show: an Apple TV has no way to pick a file;
 - Siri, Shortcuts, a Live Activity or anything outside the app's own screens.
 
 `ios/LightOfDotTV/TVPlatform.swift` stands in for `ios/LightOfDot/App/Platform.swift` and for the `Route`
@@ -639,6 +691,9 @@ and the assistant.
   which holds nothing else; and the setting that keeps the screen awake (the displays are on for as long
   as the device is worn). A show pauses when the window is closed or the device is taken off, and Settings
   says so.
+- **A show's sound** is there as on iPhone, and keeps the app and its shows running when the window is
+  closed, for as long as it plays. There is no AirPlay button: visionOS has none for apps, and the
+  speakers are chosen in Control Centre.
 - **visionOS 26 or later**, which every Apple Vision Pro runs. It is the first visionOS with everything
   the shared code asks of iOS 26, so that code needs no conditions of its own for a Vision Pro.
 

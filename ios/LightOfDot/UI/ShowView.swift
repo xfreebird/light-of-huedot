@@ -80,24 +80,27 @@ struct ShowView: View {
 
     /// One column: the stage, the words, the settings, and the play button fixed at the bottom.
     private var narrowBody: some View {
-        ScrollView {
-            VStack(spacing: 24) {
-                stage(fillsPane: false)
-                details
-                controls
-                soundCard
+        ScrollViewReader { page in
+            ScrollView {
+                VStack(spacing: 24) {
+                    stage(fillsPane: false)
+                    details
+                    controls
+                    soundCard
+                        .id(Self.soundPlace)
+                }
+                .padding(20)
+                .frame(maxWidth: Layout.columnWidth)
+                .frame(maxWidth: .infinity)
             }
-            .padding(20)
-            .frame(maxWidth: Layout.columnWidth)
-            .frame(maxWidth: .infinity)
+            .onAppear { openAtSound(page) }
         }
-        .safeAreaInset(edge: .bottom) {
+        .bottomBar {
             playBar
                 .frame(maxWidth: Layout.columnWidth)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
-                .background(Theme.bar)
         }
     }
 
@@ -215,6 +218,18 @@ struct ShowView: View {
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
     }
 
+    private static let soundPlace = "sound"
+
+    /// Moves the page up to the show's sound when the screen was asked for that way, once.
+    private func openAtSound(_ page: ScrollViewProxy) {
+        guard model.opensAtSound else { return }
+        model.opensAtSound = false
+        // After the page is laid out; before that there is nowhere to move to.
+        Task { @MainActor in
+            page.scrollTo(Self.soundPlace, anchor: .bottom)
+        }
+    }
+
     /// The show's sound, where a show can have one: not the show that listens, which would hear itself.
     @ViewBuilder
     private var soundCard: some View {
@@ -251,8 +266,7 @@ struct ShowView: View {
                         .font(.headline)
                         .foregroundStyle(Theme.accent)
                         .frame(width: 52, height: 52)
-                        .background(Theme.surface, in: Circle())
-                        .overlay(Circle().stroke(Theme.hairline, lineWidth: 1))
+                        .floatingControl(in: Circle(), outlined: true)
                         .contentShape(Circle())
                 }
                 .drawnByTheApp(in: .circle)

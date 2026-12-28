@@ -6,7 +6,7 @@ import Foundation
 /// Start arguments that open the app on one screen, so that its pictures for the stores can be taken
 /// without a hand on the device:
 ///
-///     -screen home|show|editor|settings|import|places
+///     -screen home|show|editor|settings|import|places|sound
 ///     -show <id>       a built-in show (`aurora`, `ocean`, …), or `custom` for a show of the kind people make
 ///     -autoplay YES    the show is playing when the app is up
 ///     -place <name>    the place the screens act on: `room`, `kitchen` or `bedroom`, demo mode's three
@@ -26,6 +26,8 @@ struct PictureArguments: Equatable {
         case link = "import"
         /// The home screen with the list of places up.
         case places
+        /// A show's screen, moved up to its sound.
+        case sound
     }
 
     var screen = Screen.home
@@ -115,8 +117,9 @@ struct PictureArguments: Equatable {
         switch screen {
         case .home:
             model.path = []
-        case .show:
+        case .show, .sound:
             if let config {
+                model.opensAtSound = screen == .sound
                 model.path = [.show(config.id)]
             }
         case .editor:

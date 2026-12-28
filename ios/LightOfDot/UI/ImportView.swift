@@ -52,7 +52,7 @@ struct ImportShowView: View {
             .keyboardGoesWithScrolling()
             .pageBackground()
             // The button that adds the show stays in view however much there is above it.
-            .safeAreaInset(edge: .bottom) {
+            .bottomBar {
                 if let show = offered {
                     Button(L10n.importAdd) {
                         stopPreview()
@@ -63,7 +63,6 @@ struct ImportShowView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 12)
-                    .background(Theme.bar)
                 }
             }
             .navigationTitle(offered == nil ? L10n.importAction : L10n.importTitle)

@@ -45,6 +45,7 @@ struct TVHomeView: View {
             .accessibilityLabel(L10n.settingsTitle)
             .accessibilityIdentifier("settings-button")
         }
+        .glassButtons()
         // From any card, up leads to the buttons here.
         .focusSection()
     }

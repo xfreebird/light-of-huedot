@@ -30,6 +30,7 @@ struct TVShowView: View {
                     .padding(.top, 6)
             }
             .frame(width: 700, alignment: .leading)
+            .glassButtons()
         }
         .padding(.top, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -108,6 +109,7 @@ struct TVShowView: View {
                 Label(isActive ? L10n.commonStop : playTitle, systemImage: isActive ? "stop.fill" : "play.fill")
                     .frame(maxWidth: .infinity)
             }
+            .mainGlassButton()
             .focused($focus, equals: .play)
             .disabled(!isActive && (targetCount == 0 || isStarting))
             .accessibilityIdentifier("play-button")

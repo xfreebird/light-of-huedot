@@ -51,10 +51,12 @@ struct ShowSoundCard: View {
                 }
                 .font(.headline)
                 .foregroundStyle(Theme.accent)
-                .frame(minHeight: 32)
-                .contentShape(Rectangle())
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                .floatingControl(in: Capsule(), fill: Theme.surfaceRaised)
+                .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .drawnByTheApp(in: .capsule)
             .disabled(isAdding)
             .accessibilityIdentifier("sound-add")
             Text(L10n.showSoundHint)
@@ -73,7 +75,8 @@ struct ShowSoundCard: View {
             #if os(iOS) || os(macOS)
             // visionOS has no such button; there the speakers are chosen in Control Centre.
             AirPlayButton()
-                .frame(width: 36, height: 36)
+                .frame(width: 40, height: 40)
+                .floatingControl(in: Circle(), fill: Theme.surfaceRaised)
                 .accessibilityLabel(L10n.showSoundSpeakers)
                 .accessibilityIdentifier("sound-speakers")
             #endif
@@ -117,10 +120,12 @@ struct ShowSoundCard: View {
                 Text(L10n.showSoundReplace)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.accent)
-                    .frame(minHeight: 32)
-                    .contentShape(Rectangle())
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 40)
+                    .floatingControl(in: Capsule(), fill: Theme.surfaceRaised)
+                    .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .drawnByTheApp(in: .capsule)
             .disabled(isAdding)
             if isAdding {
                 ProgressView()
@@ -134,10 +139,11 @@ struct ShowSoundCard: View {
                     .labelStyle(.iconOnly)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.warning)
-                    .frame(width: 36, height: 32)
-                    .contentShape(Rectangle())
+                    .frame(width: 40, height: 40)
+                    .floatingControl(in: Circle(), fill: Theme.surfaceRaised)
+                    .contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .drawnByTheApp(in: .circle)
             .accessibilityIdentifier("sound-remove")
         }
         #if os(iOS)

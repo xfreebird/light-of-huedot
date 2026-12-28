@@ -142,6 +142,17 @@ final class PictureArgumentsTests: XCTestCase {
         model.stopAll()
     }
 
+    @MainActor
+    func testAShowsScreenCanOpenAtItsSound() async {
+        let model = demoModel()
+        await PictureArguments(screen: .show, show: "ocean").apply(to: model)
+        XCTAssertFalse(model.opensAtSound)
+        await PictureArguments(screen: .sound, show: "ocean").apply(to: model)
+        XCTAssertTrue(model.opensAtSound)
+        XCTAssertEqual(model.path, [.show("ocean")])
+        XCTAssertFalse(model.isPlaying)
+    }
+
     // MARK: - The sample show
 
     @MainActor

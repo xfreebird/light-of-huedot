@@ -1,11 +1,19 @@
 Light of Huedot plays light shows on Philips Hue lights through a Hue Bridge on the local network.
 
-To review it without a bridge: on the first screen choose "Try demo mode". Every show then plays on screen on demo lights, in three demo rooms that can play different shows at the same time, and all features work except pairing. Demo mode can be left under Settings.
+To review it without a bridge: on the first screen choose "Try demo mode". Every show then plays on screen on demo lights, in three demo rooms that can play different shows at the same time, and all features work except pairing. Demo mode can be left under Settings. Nothing is sent to any device in demo mode.
 
 Permissions:
 - Local network: to find the Hue Bridge (Bonjour service _hue._tcp) and to send it light commands. Nothing else on the network is contacted.
 - Microphone: asked for only when the show "Live Sound" is played. The sound is analysed in memory on the device to choose colours; it is not recorded, stored or sent anywhere.
 
-Background audio (UIBackgroundModes: audio, iPhone, iPad and Vision Pro): a show can be given an audio file as its sound, on the show's screen under "Add a sound"; the file is picked in the system's file picker and copied into the app. The sound plays in a loop for as long as the show plays, also with the screen locked or the app in the background, and can be sent to AirPlay speakers with the button beside it. Control Centre and the Lock Screen show the show's name and can pause and stop it. The app runs in the background only while such a sound is audibly playing, and uses that time to keep the lights of the same show going. A show without a sound, or with its sound turned down to nothing, plays nothing in the background and pauses when the app leaves the screen. To try it in demo mode: open a show, add any audio file, press Play, lock the device.
+Background audio (UIBackgroundModes: audio, iPhone, iPad and Vision Pro): every show except Live Sound comes with a sound of its own, and the user can pick an audio file instead on the show's screen. The sound plays in a loop for as long as the show plays, also with the screen locked or the app in the background, and can be sent to AirPlay speakers with the button beside it. Control Centre and the Lock Screen show the show's name and can pause and stop it. The app runs in the background only while such a sound is audibly playing, and uses that time to keep the lights of the same show going. To try it in demo mode: open Campfire, press Play, lock the device: the fire keeps crackling.
+
+A show without an audible sound (its sound switched off, or "Play sounds with shows" off in Settings) plays nothing in the background. Instead, when the app leaves the screen, it asks the Hue Bridge to carry the show on: the bridge then drifts the show's colours across the lights by itself, from a scene named "Light of Huedot" that the app keeps in each room it has played in. No background execution is used for this. In demo mode this is imitated on screen: the show is playing again when the app is opened.
+
+iCloud: the user's own shows are kept in the iCloud key-value store, and the audio files they picked for shows in the private CloudKit database of the container iCloud.com.xfreebird.lightofhuedot, so that they reach the user's other devices. This can be switched off in Settings ("Keep my shows in iCloud"). Nothing is stored in a public database and we cannot read any of it.
+
+The only other connection beyond the local network: when the user adds a community show from the app's website together with its sound, that one audio file is downloaded over HTTPS from the website (xfreebird.github.io/light-of-huedot), after the user chose "Add with its sound". No personal data is sent.
 
 There is no account and no sign-in. The on-device assistant appears only on devices with Apple Intelligence.
+
+"Philips Hue" is used only to say which lights the app works with. The app is independent and says so in its description and on its website.

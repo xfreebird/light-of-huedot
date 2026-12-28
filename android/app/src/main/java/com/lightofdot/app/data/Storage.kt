@@ -7,6 +7,7 @@ import com.lightofdot.app.hue.PairedBridge
 import com.lightofdot.app.hue.PlaceKey
 import com.lightofdot.app.l10n.L10n
 import com.lightofdot.app.playback.ShowSoundInfo
+import com.lightofdot.app.shows.CommunitySound
 import com.lightofdot.app.shows.CustomShow
 import com.lightofdot.app.shows.CustomShowJson
 import com.lightofdot.app.shows.ShowTuning
@@ -187,6 +188,61 @@ class Storage(private val kept: SharedPreferences, private val device: SharedPre
         kept.edit().remove(SOUND_NAME + showId).remove(SOUND_VOLUME + showId).apply()
     }
 
+    /**
+     * How loud the sound plays that a built-in show came with (spec/show-sound.md, section 5). It is kept
+     * where a picked file's volume is, without a name beside it.
+     */
+    fun loadCameWithAppVolume(showId: String): Double =
+        kept.getFloat(SOUND_VOLUME + showId, ShowSoundInfo.DEFAULT_VOLUME.toFloat()).toDouble()
+            .coerceIn(ShowSoundInfo.MIN_VOLUME, ShowSoundInfo.MAX_VOLUME)
+
+    fun saveCameWithAppVolume(showId: String, volume: Double) {
+        kept.edit().putFloat(SOUND_VOLUME + showId, volume.toFloat()).apply()
+    }
+
+    /** Whether the sound of a built-in show is switched off. Whatever sound the show has stays as it is. */
+    fun soundOff(showId: String): Boolean = kept.getBoolean(SOUND_OFF + showId, false)
+
+    fun setSoundOff(showId: String, off: Boolean) {
+        val edit = kept.edit()
+        if (off) edit.putBoolean(SOUND_OFF + showId, true) else edit.remove(SOUND_OFF + showId)
+        edit.apply()
+    }
+
+    /**
+     * "Play sounds with shows", in Settings: off, no show makes a sound on this device. It belongs to the
+     * device and is in no backup.
+     */
+    var playSounds: Boolean
+        get() = device.getBoolean(PLAY_SOUNDS, true)
+        set(value) {
+            device.edit().putBoolean(PLAY_SOUNDS, value).apply()
+        }
+
+    /**
+     * The sounds of community shows that were asked for and are not there yet (spec/community-sound.md,
+     * section 4): the show's id with what its link said about the file. One stays until its sound has
+     * arrived or the person chose to leave it. It is kept on the device only.
+     */
+    fun loadAwaitedSounds(): Map<String, CommunitySound> {
+        val awaited = LinkedHashMap<String, CommunitySound>()
+        for ((key, value) in device.all) {
+            if (!key.startsWith(AWAITED_SOUND) || value !is String) continue
+            val parts = value.split(SEPARATOR)
+            if (parts.size != 3) continue
+            CommunitySound.of(parts[0], parts[1], parts[2])?.let { awaited[key.removePrefix(AWAITED_SOUND)] = it }
+        }
+        return awaited
+    }
+
+    fun saveAwaitedSound(showId: String, sound: CommunitySound) {
+        device.edit().putString(AWAITED_SOUND + showId, listOf(sound.file, sound.size, sound.sum).joinToString(SEPARATOR)).apply()
+    }
+
+    fun removeAwaitedSound(showId: String) {
+        if (device.contains(AWAITED_SOUND + showId)) device.edit().remove(AWAITED_SOUND + showId).apply()
+    }
+
     /** The shows made in the editor, oldest first. */
     fun loadCustomShows(): List<CustomShow> = CustomShowJson.decode(kept.getString(CUSTOM_SHOWS, null))
 
@@ -265,6 +321,9 @@ class Storage(private val kept: SharedPreferences, private val device: SharedPre
         private const val BRIGHTNESS = TUNING + "brightness."
         private const val SOUND_NAME = TUNING + "soundName."
         private const val SOUND_VOLUME = TUNING + "soundVolume."
+        private const val SOUND_OFF = TUNING + "soundOff."
+        private const val PLAY_SOUNDS = "sounds.play"
+        private const val AWAITED_SOUND = "sounds.awaited."
 
         private const val BRIDGES = "bridges"
         private const val FORMER_BRIDGE = "bridges.former"

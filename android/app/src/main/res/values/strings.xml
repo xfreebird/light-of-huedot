@@ -154,6 +154,14 @@
     <string name="show_sound_taken_over">Something else started to play, so the sound stopped. The show carries on without it.</string>
     <!-- Android: the button under the text before this one. -->
     <string name="show_sound_play_again">Play the sound again</string>
+    <!-- On the screen of a show from the community gallery, while the sound it came with is downloaded from the website. -->
+    <string name="show_sound_fetching">Fetching the sound…</string>
+    <!-- On the screen of a show from the community gallery: the download of its sound failed, or what arrived was not the file the link named. Two buttons follow: show.sound.fetch_again and show.sound.fetch_leave. -->
+    <string name="show_sound_fetch_failed">The sound of this show could not be fetched.</string>
+    <!-- Button: download the sound of the show once more. -->
+    <string name="show_sound_fetch_again">Try again</string>
+    <!-- Button beside "Try again": the person does not want the sound after all. The show stays, without a sound. -->
+    <string name="show_sound_fetch_leave">Leave it</string>
     <!-- Button on the screen of a show that was paused from the system's controls. On Android also the button for it on the notification of the sound. -->
     <string name="show_carry_on">Carry on</string>
     <!-- Android: pauses a show and its sound, on the notification of the sound. -->
@@ -297,6 +305,22 @@
     <string name="settings_notifications_off_note_carried">Notifications are off for Light of Huedot, so the app stops playing when you leave it. The Hue Bridge carries the show on until you come back.</string>
     <!-- Settings, Good to know, in demo mode while Shows go on without the app is switched on. Demo mode has no bridge to carry a show on. -->
     <string name="settings_background_note_demo">A show keeps playing when you leave the app or the device locks. A notification says what is playing and has a Stop button. A show that was playing when you closed the app from the recent apps plays again when you open the app.</string>
+    <!-- Settings: the switch that silences every show's sound on this device. On by default. -->
+    <string name="settings_play_sounds">Play sounds with shows</string>
+    <!-- Settings, under that switch. -->
+    <string name="settings_play_sounds_detail">When this is off, no show makes a sound. Each show keeps its sound for when you switch it on again.</string>
+    <!-- On a built-in show's screen, where a picked file's name would stand. -->
+    <string name="show_sound_came_with_app">The sound that came with the app</string>
+    <!-- The switch on a built-in show's screen that turns its sound off and on. -->
+    <string name="show_sound_on">Play this show\'s sound</string>
+    <!-- Button on a built-in show's screen: pick an audio file in place of the sound that came with the app. -->
+    <string name="show_sound_use_own">Choose a file of your own</string>
+    <!-- Button on a built-in show's screen, while a file of the person's own is its sound. It deletes that copy. -->
+    <string name="show_sound_back_to_own">Go back to the sound that came with the app</string>
+    <!-- On a built-in show's screen: the file the person picked for it is gone, as after a restore. For a show of the person's own, show.sound.missing stands there. -->
+    <string name="show_sound_missing_own">Your file for this show is missing, so the show plays without a sound. Choose the file again, or go back to the sound that came with the app.</string>
+    <!-- Under a show's sound while Play sounds with shows is off in Settings. -->
+    <string name="show_sound_all_off">Sounds are switched off in Settings, so the show plays without its sound.</string>
     <!-- The name of a built-in show. -->
     <string name="catalog_aurora_name">Aurora</string>
     <string name="catalog_aurora_tagline">Slow northern lights</string>
@@ -378,6 +402,12 @@
     <string name="import_add">Add to my shows</string>
     <string name="import_invalid">This link does not hold a show that Light of Huedot can read.</string>
     <string name="import_already">You already have this show.</string>
+    <!-- The sheet that offers a show from the community gallery which comes with a sound. {size} is the file's size as the platform writes sizes, such as 403 KB. -->
+    <string name="import_sound_note">This show comes with a sound (%1$s). It is downloaded from the Light of Huedot website if you add the show with its sound.</string>
+    <!-- The main button of that sheet when the show comes with a sound: adds the show and downloads the sound. -->
+    <string name="import_add_with_sound">Add with its sound</string>
+    <!-- The second button of that sheet: adds the show and downloads nothing. -->
+    <string name="import_add_without_sound">Add without the sound</string>
     <string name="backup_note">Your shows and settings are part of this device\'s backup when backup is on. The bridge key and the sounds you added to shows are not: after restoring, pair again and choose the sounds again.</string>
     <!-- The one button under a short message. -->
     <string name="common_ok">OK</string>

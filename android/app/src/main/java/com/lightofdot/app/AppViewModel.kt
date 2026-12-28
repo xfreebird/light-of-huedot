@@ -41,10 +41,13 @@ import com.lightofdot.app.hue.HueLight
 import com.lightofdot.app.hue.PairedBridge
 import com.lightofdot.app.hue.PlaceKey
 import com.lightofdot.app.l10n.L10n
+import com.lightofdot.app.playback.AwaitedSound
 import com.lightofdot.app.playback.BridgePlaces
+import com.lightofdot.app.playback.BuiltInSounds
 import com.lightofdot.app.playback.CarriedPlace
 import com.lightofdot.app.playback.CarriedPlaces
 import com.lightofdot.app.playback.CarryingBridge
+import com.lightofdot.app.playback.CommunitySounds
 import com.lightofdot.app.playback.DemoPlaces
 import com.lightofdot.app.playback.Handover
 import com.lightofdot.app.playback.LivePlayer
@@ -65,12 +68,15 @@ import com.lightofdot.app.playback.ShowSound
 import com.lightofdot.app.playback.ShowSoundInfo
 import com.lightofdot.app.playback.SoundCue
 import com.lightofdot.app.playback.SoundRules
+import com.lightofdot.app.playback.SoundSetting
 import com.lightofdot.app.playback.SoundState
 import com.lightofdot.app.playback.SoundStatus
+import com.lightofdot.app.playback.WebSoundFetcher
 import com.lightofdot.app.playback.describe
 import com.lightofdot.app.playback.find
 import com.lightofdot.app.playback.named
 import com.lightofdot.app.playback.showMayRun
+import com.lightofdot.app.shows.CommunitySound
 import com.lightofdot.app.shows.CustomShow
 import com.lightofdot.app.shows.ShareLink
 import com.lightofdot.app.shows.SharedShow
@@ -78,6 +84,9 @@ import com.lightofdot.app.shows.ShowCatalog
 import com.lightofdot.app.shows.ShowConfig
 import com.lightofdot.app.shows.ShowTuning
 import com.lightofdot.app.sound.Microphone
+import java.io.File
+import java.io.IOException
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -89,9 +98,6 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
-import java.io.IOException
-import java.util.UUID
 
 /** Whether the app still needs a bridge (or demo mode), or is ready to play shows. */
 enum class Phase { CONNECT, READY }
@@ -184,6 +190,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
     /** What each show keeps about its sound: the name its file had, and its volume. */
     val sounds = mutableStateMapOf<String, ShowSoundInfo>()
 
+    /** The built-in shows whose sound is switched off (spec/show-sound.md, section 5). */
+    private val soundsOff = mutableStateMapOf<String, Boolean>()
+
+    /** How loud the sound plays that a built-in show came with, where the person changed that. */
+    private val cameWithAppVolumes = mutableStateMapOf<String, Double>()
+
+    /** "Play sounds with shows", in Settings. Off, no show makes a sound on this device. */
+    var playSounds by mutableStateOf(true)
+        private set
+
+    /**
+     * The sounds of community shows that are on their way from the website, or could not be fetched
+     * (spec/community-sound.md), by the show's id.
+     */
+    val awaitedSounds = mutableStateMapOf<String, AwaitedSound>()
+
     /** The shows whose sound cannot be played, because the copy is gone or damaged. They play silently. */
     var missingSounds by mutableStateOf<Set<String>>(emptySet())
         private set
@@ -249,6 +271,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
     var incomingShow by mutableStateOf<SharedShow?>(null)
         private set
 
+    /**
+     * The sound the link named beside that show, when it is a community show that comes with one. Nothing is
+     * fetched while the show waits here: only the answer "with its sound" asks the website for the file.
+     */
+    var incomingSound by mutableStateOf<CommunitySound?>(null)
+        private set
+
     /** One plain message to show once, such as that a link could not be read. */
     var notice by mutableStateOf<String?>(null)
         private set
@@ -310,6 +339,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
 
     /** Counts the sounds added to each show, so that a show's new sound is not taken for the one before. */
     private val soundVersions = HashMap<String, Int>()
+
+    /** Fetches, checks and keeps the sound of a community show. It asks the website, and only when told to. */
+    private val communitySounds = CommunitySounds(WebSoundFetcher(), soundFiles) { file -> ShowSound.canPlay(application, file) }
+    private val soundFetches = HashMap<String, Job>()
     private var scanJob: Job? = null
     private var pairJob: Job? = null
     private var startJob: Job? = null
@@ -385,6 +418,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         for (id in ShowCatalog.all.map { it.id } + customShows.map { it.id }) {
             storage.loadTuning(id)?.let { tunings[id] = it }
             storage.loadSound(id)?.let { sounds[id] = it }
+        }
+        playSounds = storage.playSounds
+        for (builtIn in BuiltInSounds.all) {
+            val id = builtIn.showId
+            if (storage.soundOff(id)) soundsOff[id] = true
+            if (sounds[id] == null) {
+                storage.loadCameWithAppVolume(id).takeIf { it != ShowSoundInfo.DEFAULT_VOLUME }?.let { cameWithAppVolumes[id] = it }
+            }
+        }
+        // A sound that was on its way when the app was closed did not arrive: its show offers to try again.
+        for ((id, wanted) in storage.loadAwaitedSounds()) {
+            if (customShows.any { it.id == id } && sounds[id] == null) {
+                awaitedSounds[id] = AwaitedSound(wanted, fetching = false)
+            } else {
+                storage.removeAwaitedSound(id)
+            }
         }
         soundFiles.clearLeftovers()
         refreshMissingSounds()
@@ -1114,10 +1163,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         val existing = customShows.firstOrNull { ShareLink.same(it, arriving) }
         if (existing != null) {
             incomingShow = null
+            incomingSound = null
             openShow(existing.id)
             notice = L10n.importAlready
         } else {
             incomingShow = shared
+            // Read from the link and shown. Nothing is asked of the website here.
+            incomingSound = ShareLink.soundIn(text)
         }
         return true
     }
@@ -1131,17 +1183,70 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
      * Before a bridge or demo mode is chosen there is no screen to open it on, and nothing on the Connect
      * screen would tell that the show was kept; then [notice] says so.
      */
-    fun addIncomingShow() {
+    fun addIncomingShow(withSound: Boolean = false) {
         val shared = incomingShow ?: return
+        val itsSound = incomingSound.takeIf { withSound }
         incomingShow = null
+        incomingSound = null
         // A new id made here: a link never replaces a show.
         val added = shared.toCustomShow(CustomShow.ID_PREFIX + UUID.randomUUID(), CustomShow.DEFAULT_NAME)
         saveCustomShow(added)
+        // The show is there first, and can be played while its sound is on the way.
+        if (itsSound != null) fetchSound(added.id, itsSound)
         if (!openShow(added.id)) notice = L10n.importNote
     }
 
     fun dismissIncomingShow() {
         incomingShow = null
+        incomingSound = null
+    }
+
+    /**
+     * Fetches the sound a community show comes with, from the website, because the person chose to have it
+     * (spec/community-sound.md, section 4). When it has arrived and is the file the link named, it is the
+     * show's sound as if the person had picked it. When not, the show stays without one, and its screen
+     * offers to try again or to leave it; that offer is remembered on this device until one is chosen.
+     */
+    private fun fetchSound(showId: String, wanted: CommunitySound) {
+        storage.saveAwaitedSound(showId, wanted)
+        awaitedSounds[showId] = AwaitedSound(wanted, fetching = true)
+        soundFetches.remove(showId)?.cancel()
+        soundFetches[showId] = viewModelScope.launch {
+            val arrived = communitySounds.fetch(showId, wanted)
+            soundFetches.remove(showId)
+            if (!arrived) {
+                awaitedSounds[showId] = AwaitedSound(wanted, fetching = false)
+                return@launch
+            }
+            awaitedSounds.remove(showId)
+            storage.removeAwaitedSound(showId)
+            // Under the name the link gave the file, at full volume.
+            val info = ShowSoundInfo(wanted.file, ShowSoundInfo.DEFAULT_VOLUME)
+            sounds[showId] = info
+            storage.saveSound(showId, info)
+            soundVersions[showId] = (soundVersions[showId] ?: 0) + 1
+            sound.forgive(showId)
+            refreshMissingSounds()
+            // If the show is playing, it is as if the sound had just been added.
+            if (sessions.isNotEmpty()) settle()
+        }
+    }
+
+    /** "Try again", under a sound that could not be fetched. */
+    fun fetchSoundAgain(showId: String) {
+        val awaited = awaitedSounds[showId] ?: return
+        if (!awaited.fetching) fetchSound(showId, awaited.sound)
+    }
+
+    /** "Leave it": the person does not want the sound after all. The show stays, without one. */
+    fun leaveSound(showId: String) = forgetAwaitedSound(showId)
+
+    private fun forgetAwaitedSound(showId: String): Job? {
+        val fetching = soundFetches.remove(showId)
+        fetching?.cancel()
+        awaitedSounds.remove(showId)
+        storage.removeAwaitedSound(showId)
+        return fetching
     }
 
     fun dismissNotice() {
@@ -1327,7 +1432,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
     private fun aboutToStart(config: ShowConfig) {
         notificationDismissed = false
         microphoneBlocked = false
-        if (sounds[config.id] != null) {
+        if (soundSetting(config.id).heard(playSounds)) {
             sound.forgive(config.id)
             sound.wake()
             refreshMissingSounds()
@@ -1690,23 +1795,41 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
     // region The sound of a show
 
     /**
-     * The one sound to be heard (spec/show-sound.md): that of the show started last among those that have
-     * one. It waits while its show waits. A show whose copy is gone or cannot be played counts as having none.
+     * What the show [showId] has for a sound and how it is set: the sound it came with, a file of the
+     * person's own, switched off or not.
+     */
+    fun soundSetting(showId: String): SoundSetting {
+        val cameWithApp = BuiltInSounds.of(showId)
+        return SoundSetting(
+            own = sounds[showId],
+            cameWithApp = cameWithApp,
+            off = cameWithApp != null && soundsOff[showId] == true,
+            cameWithAppVolume = cameWithAppVolumes[showId] ?: ShowSoundInfo.DEFAULT_VOLUME,
+        )
+    }
+
+    /**
+     * The one sound to be heard (spec/show-sound.md): that of the show started last among those whose sound
+     * is really heard. It waits while its show waits. A show whose sound is switched off or turned down to
+     * nothing, every show while sounds are off in Settings, and a show whose copy is gone or cannot be
+     * played, count as having none: then there are no media controls, the device's sound is not asked for,
+     * and the notification and the service are those of a show without a sound.
      */
     private fun soundCue(all: List<PlaceSession>): SoundCue? {
         val broken = sound.state.value.failed
         val owner = SoundRules.owner(all) { session ->
             val id = session.config.id
-            sounds[id] != null && id !in broken && soundFiles.has(id)
+            val setting = soundSetting(id)
+            setting.heard(playSounds) && id !in broken && (setting.own == null || soundFiles.has(id))
         } ?: return null
         val id = owner.config.id
-        val info = sounds[id] ?: return null
+        val setting = soundSetting(id)
         return SoundCue(
             key = "${owner.order}/${soundVersions[id] ?: 0}",
             showId = id,
             placeId = owner.place.key,
-            path = soundFiles.fileFor(id).path,
-            volume = info.volume,
+            uri = setting.uri(ownUri = Uri.fromFile(soundFiles.fileFor(id)).toString()) ?: return null,
+            volume = setting.volume,
             playing = !owner.engine.isPaused,
         )
     }
@@ -1718,23 +1841,55 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         sound.follow(heard, words?.let { ShowSound.About(it.title, it.text, it.stopLabel) })
     }
 
-    /** A show's sound is missing when it has one and the copy is gone, or could not be played. */
+    /** A show's sound is missing when the person's file for it is gone, or the sound could not be played. */
     private fun refreshMissingSounds() {
         val broken = sound.state.value.failed
-        val missing = sounds.keys.filter { it in broken || !soundFiles.has(it) }.toSet()
+        val missing = (sounds.keys.filter { !soundFiles.has(it) } + broken.filter { soundSetting(it).has }).toSet()
         if (missing != missingSounds) missingSounds = missing
     }
 
     /** Changes how loud a show's sound is, at once if it is the one that is heard. */
     fun setSoundVolume(showId: String, volume: Double) {
-        val info = sounds[showId] ?: return
-        sounds[showId] = info.copy(volume = volume.coerceIn(ShowSoundInfo.MIN_VOLUME, ShowSoundInfo.MAX_VOLUME))
-        if (cue?.showId == showId) settle()
+        val value = volume.coerceIn(ShowSoundInfo.MIN_VOLUME, ShowSoundInfo.MAX_VOLUME)
+        val own = sounds[showId]
+        when {
+            own != null -> sounds[showId] = own.copy(volume = value)
+            BuiltInSounds.of(showId) != null -> cameWithAppVolumes[showId] = value
+            else -> return
+        }
+        // A sound turned down to nothing is not playing; turned up again, it is.
+        if (sessions.any { it.config.id == showId }) settle()
     }
 
     /** Remembers the volume for next time; called when the slider is let go. */
     fun saveSoundVolume(showId: String) {
-        sounds[showId]?.let { storage.saveSound(showId, it) }
+        val own = sounds[showId]
+        if (own != null) {
+            storage.saveSound(showId, own)
+        } else {
+            cameWithAppVolumes[showId]?.let { storage.saveCameWithAppVolume(showId, it) }
+        }
+    }
+
+    /** Switches the sound of a built-in show off or on. Whatever sound the show has is left as it is. */
+    fun setSoundOn(showId: String, on: Boolean) {
+        if (BuiltInSounds.of(showId) == null) return
+        if (on) soundsOff.remove(showId) else soundsOff[showId] = true
+        storage.setSoundOff(showId, !on)
+        if (on) {
+            sound.forgive(showId)
+            sound.wake()
+            refreshMissingSounds()
+        }
+        if (sessions.isNotEmpty()) settle()
+    }
+
+    /** "Play sounds with shows": off, no show makes a sound, and every show's sound is left as it is. */
+    fun updatePlaySounds(enabled: Boolean) {
+        playSounds = enabled
+        storage.playSounds = enabled
+        if (enabled) sound.wake()
+        if (sessions.isNotEmpty()) settle()
     }
 
     /**
@@ -1747,9 +1902,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         // A show that listens has no sound of its own: it would hear itself.
         if (addingSound || show.listens) return
         addingSound = true
+        // The person has chosen: a sound that was still to be fetched for this show is no longer wanted.
+        val fetching = forgetAwaitedSound(showId)
         viewModelScope.launch {
             var copy: File? = null
             try {
+                fetching?.join()
                 val name = withContext(Dispatchers.IO) { nameOf(picked) }
                 copy = withContext(Dispatchers.IO) { copyOf(showId, picked) }
                 val incoming = copy
@@ -1760,7 +1918,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
                         notice = L10n.showSoundUnplayable
                     }
                     else -> {
-                        val info = ShowSoundInfo(name, sounds[showId]?.volume ?: ShowSoundInfo.DEFAULT_VOLUME)
+                        val info = ShowSoundInfo(name, soundSetting(showId).volume)
                         sounds[showId] = info
                         storage.saveSound(showId, info)
                         soundVersions[showId] = (soundVersions[showId] ?: 0) + 1
@@ -1799,12 +1957,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         return stream.use { soundFiles.copyIn(showId, it) }
     }
 
-    /** Takes the sound away from a show and deletes the copy. */
+    /**
+     * Takes the person's file away from a show and deletes the copy. A show of their own then has no sound.
+     * A built-in show goes back to the sound that came with the app, at full volume.
+     */
     fun removeSound(showId: String) {
+        forgetAwaitedSound(showId)
         val had = sounds.remove(showId) != null
+        cameWithAppVolumes.remove(showId)
         storage.removeSound(showId)
         soundFiles.delete(showId)
         if (!had) return
+        soundVersions[showId] = (soundVersions[showId] ?: 0) + 1
         sound.forgive(showId)
         refreshMissingSounds()
         if (sessions.isNotEmpty()) settle()

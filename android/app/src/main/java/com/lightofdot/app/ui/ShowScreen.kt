@@ -26,14 +26,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,6 +54,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -62,6 +66,7 @@ import com.lightofdot.app.R
 import com.lightofdot.app.core.DotColor
 import com.lightofdot.app.l10n.L10n
 import com.lightofdot.app.playback.PlaceSession
+import com.lightofdot.app.playback.AwaitedSound
 import com.lightofdot.app.playback.ShowSoundInfo
 import com.lightofdot.app.shows.DotState
 import com.lightofdot.app.shows.DotVisual
@@ -428,19 +433,26 @@ private fun ShowDetails(
 }
 
 /**
- * The sound of the show (spec/show-sound.md): an audio file the person picks, which loops for as long as the
- * show plays. The system's own picker is what chooses the file, so the app asks for no access to storage.
+ * The sound of the show (spec/show-sound.md). A built-in show comes with one, which can be switched off, or
+ * given up for a file of the person's own and taken back. A show of the person's own has the audio file
+ * they pick, or, when it came from the community gallery with a sound, the one fetched for it. The system's
+ * own picker is what chooses a file, so the app asks for no access to storage.
  */
 @Composable
 private fun SoundSection(vm: AppViewModel, config: ShowConfig) {
     val context = LocalContext.current
-    val info = vm.sounds[config.id]
+    val setting = vm.soundSetting(config.id)
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked ->
         if (picked != null) vm.addSound(config.id, picked)
     }
     val choose = { pick.launch(SOUND_TYPES) }
 
-    if (info == null) {
+    if (!setting.has) {
+        val awaited = vm.awaitedSounds[config.id]
+        if (awaited != null) {
+            AwaitedSoundCard(vm, config.id, awaited)
+            Spacer(Modifier.height(10.dp))
+        }
         OutlinedButton(onClick = choose, enabled = !vm.addingSound, modifier = Modifier.fillMaxWidth()) {
             Icon(painter = painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
@@ -451,6 +463,8 @@ private fun SoundSection(vm: AppViewModel, config: ShowConfig) {
         return
     }
 
+    val own = setting.own
+    val cameWithApp = setting.cameWithApp != null
     val shape = RoundedCornerShape(14.dp)
     Column(
         modifier = Modifier
@@ -464,11 +478,11 @@ private fun SoundSection(vm: AppViewModel, config: ShowConfig) {
             Column(Modifier.weight(1f)) {
                 Text(text = L10n.showSoundTitle, style = MaterialTheme.typography.labelSmall, color = DotColors.TextDim)
                 Text(
-                    text = info.name,
+                    text = own?.name ?: L10n.showSoundCameWithApp,
                     style = MaterialTheme.typography.labelLarge,
                     color = DotColors.Text,
-                    maxLines = 1,
-                    overflow = TextOverflow.MiddleEllipsis,
+                    maxLines = if (own != null) 1 else 2,
+                    overflow = if (own != null) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
                 )
             }
             val heard = vm.soundIsOf(config.id) && !vm.soundState.takenOver
@@ -476,31 +490,100 @@ private fun SoundSection(vm: AppViewModel, config: ShowConfig) {
                 // The system's own choice of speakers and headphones, the one the notification has too.
                 SoundAction(R.drawable.ic_speaker, L10n.showSoundSpeakers) { chooseSpeakers(context) }
             }
-            SoundAction(R.drawable.ic_folder, L10n.showSoundReplace, enabled = !vm.addingSound, onClick = choose)
-            SoundAction(R.drawable.ic_delete, L10n.showSoundRemove, enabled = !vm.addingSound) {
-                vm.removeSound(config.id)
+            SoundAction(
+                icon = R.drawable.ic_folder,
+                label = if (own != null) L10n.showSoundReplace else L10n.showSoundUseOwn,
+                enabled = !vm.addingSound,
+                onClick = choose,
+            )
+            when {
+                own == null -> Unit
+                // Deletes the person's copy, and the show has the sound it came with again.
+                cameWithApp -> SoundAction(R.drawable.ic_undo, L10n.showSoundBackToOwn, enabled = !vm.addingSound) {
+                    vm.removeSound(config.id)
+                }
+                else -> SoundAction(R.drawable.ic_delete, L10n.showSoundRemove, enabled = !vm.addingSound) {
+                    vm.removeSound(config.id)
+                }
             }
         }
         Column(Modifier.padding(end = 10.dp)) {
-            if (config.id in vm.missingSounds) {
-                // The copy is gone, as after the device's backup was restored. The show plays without it.
-                Text(text = L10n.showSoundMissing, style = MaterialTheme.typography.bodySmall, color = DotColors.Warning)
-            } else {
-                LabeledSlider(
-                    label = L10n.showSoundVolume,
-                    valueText = L10n.commonPercent((info.volume * 100).roundToInt()),
-                    value = info.volume.toFloat(),
-                    range = ShowSoundInfo.MIN_VOLUME.toFloat()..ShowSoundInfo.MAX_VOLUME.toFloat(),
-                    onChange = { vm.setSoundVolume(config.id, it.toDouble()) },
-                    onFinished = { vm.saveSoundVolume(config.id) },
-                )
-                if (vm.soundIsOf(config.id) && vm.soundState.takenOver) {
-                    Text(text = L10n.showSoundTakenOver, style = MaterialTheme.typography.bodySmall, color = DotColors.TextDim)
-                    // Moved left by the button's own inner margin, so that its words line up with the text.
-                    TextButton(onClick = { vm.playSoundAgain() }, modifier = Modifier.offset(x = (-12).dp)) {
-                        Text(L10n.showSoundPlayAgain)
+            if (cameWithApp) {
+                // The whole row is the switch, as in Settings.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(value = !setting.off, role = Role.Switch, onValueChange = { vm.setSoundOn(config.id, it) }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = L10n.showSoundOn,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = DotColors.Text,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(checked = !setting.off, onCheckedChange = null)
+                }
+            }
+            when {
+                config.id in vm.missingSounds -> {
+                    // The copy is gone, as after the device's backup was restored. The show plays without it.
+                    Text(
+                        text = if (cameWithApp && own != null) L10n.showSoundMissingOwn else L10n.showSoundMissing,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DotColors.Warning,
+                    )
+                }
+                setting.off -> Unit
+                else -> {
+                    LabeledSlider(
+                        label = L10n.showSoundVolume,
+                        valueText = L10n.commonPercent((setting.volume * 100).roundToInt()),
+                        value = setting.volume.toFloat(),
+                        range = ShowSoundInfo.MIN_VOLUME.toFloat()..ShowSoundInfo.MAX_VOLUME.toFloat(),
+                        onChange = { vm.setSoundVolume(config.id, it.toDouble()) },
+                        onFinished = { vm.saveSoundVolume(config.id) },
+                    )
+                    if (!vm.playSounds) {
+                        Text(text = L10n.showSoundAllOff, style = MaterialTheme.typography.bodySmall, color = DotColors.TextDim)
+                    } else if (vm.soundIsOf(config.id) && vm.soundState.takenOver) {
+                        Text(text = L10n.showSoundTakenOver, style = MaterialTheme.typography.bodySmall, color = DotColors.TextDim)
+                        // Moved left by the button's own inner margin, so that its words line up with the text.
+                        TextButton(onClick = { vm.playSoundAgain() }, modifier = Modifier.offset(x = (-12).dp)) {
+                            Text(L10n.showSoundPlayAgain)
+                        }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The sound a community show comes with is on its way from the website, or could not be fetched
+ * (spec/community-sound.md, section 4). The show can be played meanwhile. When it could not be fetched, the
+ * person tries again or leaves it; until then this stays.
+ */
+@Composable
+private fun AwaitedSoundCard(vm: AppViewModel, showId: String, awaited: AwaitedSound) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(DotColors.Surface)
+            .padding(start = 14.dp, top = 10.dp, end = 6.dp, bottom = if (awaited.fetching) 10.dp else 2.dp),
+    ) {
+        if (awaited.fetching) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = DotColors.Accent)
+                Spacer(Modifier.width(10.dp))
+                Text(text = L10n.showSoundFetching, style = MaterialTheme.typography.bodyMedium, color = DotColors.Text)
+            }
+        } else {
+            Text(text = L10n.showSoundFetchFailed, style = MaterialTheme.typography.bodyMedium, color = DotColors.Warning)
+            Row(Modifier.offset(x = (-12).dp)) {
+                TextButton(onClick = { vm.fetchSoundAgain(showId) }) { Text(L10n.showSoundFetchAgain) }
+                TextButton(onClick = { vm.leaveSound(showId) }) { Text(L10n.showSoundFetchLeave) }
             }
         }
     }

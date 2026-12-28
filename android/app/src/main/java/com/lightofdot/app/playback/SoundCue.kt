@@ -13,6 +13,38 @@ data class ShowSoundInfo(val name: String, val volume: Double = DEFAULT_VOLUME) 
 }
 
 /**
+ * What a show has for a sound and how it is set (spec/show-sound.md, sections 1 and 5). A built-in show comes
+ * with a sound; the person may put a file of their own in its place, and may switch the show's sound off. A
+ * show of the person's own has the file they gave it, or none.
+ */
+data class SoundSetting(
+    /** The file the person picked, or that was fetched for a community show. */
+    val own: ShowSoundInfo? = null,
+    /** The sound the show came with; null for a show of the person's own and for Live Sound. */
+    val cameWithApp: BuiltInSound? = null,
+    /** Switched off for this show. Whatever sound it has is left as it is. */
+    val off: Boolean = false,
+    /** How loud the sound that came with the app plays. A file of the person's own has its own volume. */
+    val cameWithAppVolume: Double = ShowSoundInfo.DEFAULT_VOLUME,
+) {
+    /** Whether the show has a sound at all, heard or not. */
+    val has: Boolean get() = own != null || cameWithApp != null
+
+    val volume: Double get() = own?.volume ?: cameWithAppVolume
+
+    /** Where the player finds the sound; [ownUri] is where the person's file is kept. */
+    fun uri(ownUri: String): String? = if (own != null) ownUri else cameWithApp?.uri
+
+    /**
+     * Whether the sound is really heard while its show plays: sounds are switched on ([playSounds], in
+     * Settings), this show's is, and it is not turned down to nothing. Only then does the show count as one
+     * with a sound: for the media controls, for the device's sound and for what the notification is. A sound
+     * that is off or silent is no sound.
+     */
+    fun heard(playSounds: Boolean): Boolean = playSounds && has && !off && volume > 0.0
+}
+
+/**
  * The one sound to be heard right now, as the player is told. [key] names this playing of it: the same key
  * carries on, another key starts from the beginning.
  */
@@ -21,8 +53,8 @@ data class SoundCue(
     val showId: String,
     /** The place whose show it belongs to. */
     val placeId: String,
-    /** The app's own copy of the file. */
-    val path: String,
+    /** Where the sound is: the app's own copy of a file, or a sound that came with the app. */
+    val uri: String,
     /** 0..1. */
     val volume: Double,
     /** False while the show is paused: the sound waits where it is. */

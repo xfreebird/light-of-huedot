@@ -233,6 +233,14 @@ object L10n {
     val showSoundTakenOver: String get() = text(R.string.show_sound_taken_over, "Something else started to play, so the sound stopped. The show carries on without it.")
     /** Play the sound again */
     val showSoundPlayAgain: String get() = text(R.string.show_sound_play_again, "Play the sound again")
+    /** Fetching the sound… */
+    val showSoundFetching: String get() = text(R.string.show_sound_fetching, "Fetching the sound…")
+    /** The sound of this show could not be fetched. */
+    val showSoundFetchFailed: String get() = text(R.string.show_sound_fetch_failed, "The sound of this show could not be fetched.")
+    /** Try again */
+    val showSoundFetchAgain: String get() = text(R.string.show_sound_fetch_again, "Try again")
+    /** Leave it */
+    val showSoundFetchLeave: String get() = text(R.string.show_sound_fetch_leave, "Leave it")
     /** Carry on */
     val showCarryOn: String get() = text(R.string.show_carry_on, "Carry on")
     /** Pause */
@@ -445,6 +453,22 @@ object L10n {
     val settingsNotificationsOffNoteCarried: String get() = text(R.string.settings_notifications_off_note_carried, "Notifications are off for Light of Huedot, so the app stops playing when you leave it. The Hue Bridge carries the show on until you come back.")
     /** A show keeps playing when you leave the app or the device locks. A notification says what is playing and ha… */
     val settingsBackgroundNoteDemo: String get() = text(R.string.settings_background_note_demo, "A show keeps playing when you leave the app or the device locks. A notification says what is playing and has a Stop button. A show that was playing when you closed the app from the recent apps plays again when you open the app.")
+    /** Play sounds with shows */
+    val settingsPlaySounds: String get() = text(R.string.settings_play_sounds, "Play sounds with shows")
+    /** When this is off, no show makes a sound. Each show keeps its sound for when you switch it on again. */
+    val settingsPlaySoundsDetail: String get() = text(R.string.settings_play_sounds_detail, "When this is off, no show makes a sound. Each show keeps its sound for when you switch it on again.")
+    /** The sound that came with the app */
+    val showSoundCameWithApp: String get() = text(R.string.show_sound_came_with_app, "The sound that came with the app")
+    /** Play this show's sound */
+    val showSoundOn: String get() = text(R.string.show_sound_on, "Play this show's sound")
+    /** Choose a file of your own */
+    val showSoundUseOwn: String get() = text(R.string.show_sound_use_own, "Choose a file of your own")
+    /** Go back to the sound that came with the app */
+    val showSoundBackToOwn: String get() = text(R.string.show_sound_back_to_own, "Go back to the sound that came with the app")
+    /** Your file for this show is missing, so the show plays without a sound. Choose the file again, or go back to… */
+    val showSoundMissingOwn: String get() = text(R.string.show_sound_missing_own, "Your file for this show is missing, so the show plays without a sound. Choose the file again, or go back to the sound that came with the app.")
+    /** Sounds are switched off in Settings, so the show plays without its sound. */
+    val showSoundAllOff: String get() = text(R.string.show_sound_all_off, "Sounds are switched off in Settings, so the show plays without its sound.")
     /** Aurora */
     val catalogAuroraName: String get() = text(R.string.catalog_aurora_name, "Aurora")
     /** Slow northern lights */
@@ -567,6 +591,12 @@ object L10n {
     val importInvalid: String get() = text(R.string.import_invalid, "This link does not hold a show that Light of Huedot can read.")
     /** You already have this show. */
     val importAlready: String get() = text(R.string.import_already, "You already have this show.")
+    /** This show comes with a sound ({size}). It is downloaded from the Light of Huedot website if you add the sho… */
+    fun importSoundNote(size: String): String = text(R.string.import_sound_note, "This show comes with a sound (%1\$s). It is downloaded from the Light of Huedot website if you add the show with its sound.", size)
+    /** Add with its sound */
+    val importAddWithSound: String get() = text(R.string.import_add_with_sound, "Add with its sound")
+    /** Add without the sound */
+    val importAddWithoutSound: String get() = text(R.string.import_add_without_sound, "Add without the sound")
     /** Your shows and settings are part of this device's backup when backup is on. The bridge key and the sounds y… */
     val backupNote: String get() = text(R.string.backup_note, "Your shows and settings are part of this device's backup when backup is on. The bridge key and the sounds you added to shows are not: after restoring, pair again and choose the sounds again.")
     /** OK */

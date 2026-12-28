@@ -17,5 +17,11 @@ object RepoFiles {
     /** The intro's moments, the same for every app (spec/intro.md). */
     val introVectors: File get() = File(root, "spec/intro-vectors.json")
 
+    /** Links that name a sound beside their show, and what each must be read as (spec/community-sound.md). */
+    val communitySoundVectors: File get() = File(root, "spec/community-sound-vectors.json")
+
+    /** The sounds the built-in shows come with, and the list of them (spec/show-sound.md, section 5). */
+    val builtInSounds: File get() = File(root, "sounds/builtin")
+
     fun androidMain(path: String): File = File(root, "android/app/src/main/$path")
 }

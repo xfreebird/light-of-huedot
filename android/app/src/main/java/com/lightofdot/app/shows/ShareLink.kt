@@ -152,6 +152,42 @@ object ShareLink {
         return trimmed.trimEnd('=').takeIf { TOKEN.matches(it) }
     }
 
+    /**
+     * The sound a link names beside its show, or null (spec/community-sound.md, section 3). It never refuses:
+     * a link whose sound is incomplete or badly written is a link without a sound, and its show is read as
+     * before.
+     *
+     * The parameters open straight after the token, with "&" in a web link and "?" in an app link. They are
+     * the characters from there up to the first that is not a small letter, a digit, ".", "-", "=" or "&",
+     * without the full stops at their end: a sentence may end after a link. Nothing is decoded and nothing
+     * is trimmed, so "%2D" is not a hyphen. A bare token has no parameters.
+     */
+    fun soundIn(text: String?): CommunitySound? {
+        val trimmed = text?.trim() ?: return null
+        for (marker in MARKERS) {
+            val at = trimmed.indexOf(marker)
+            if (at < 0) continue
+            val token = TOKEN.matchAt(trimmed, at + marker.length) ?: continue
+            val rest = trimmed.substring(token.range.last + 1)
+            val opener = if (marker.endsWith("#")) '&' else '?'
+            if (rest.isEmpty() || rest[0] != opener) return null
+            val parameters = rest.substring(1).takeWhile { it in PARAMETER_CHARS }.trimEnd('.')
+            val given = HashMap<String, String>()
+            for (piece in parameters.split('&')) {
+                val name = piece.substringBefore('=')
+                // Any other name is passed over.
+                if (name != "sound" && name != "size" && name != "sum") continue
+                // Each once.
+                if (name in given) return null
+                given[name] = piece.substringAfter('=', "")
+            }
+            return CommunitySound.of(given["sound"], given["size"], given["sum"])
+        }
+        return null
+    }
+
+    private const val PARAMETER_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789.=&-"
+
     /** The show a token holds, or null when the token is refused. */
     fun decode(token: String): SharedShow? {
         if (token.length > MAX_TOKEN_CHARS || token.isEmpty() || token[0] != VERSION) return null

@@ -120,6 +120,12 @@ fun SettingsScreen(vm: AppViewModel) {
                     onChange = { vm.updateKeepAwake(it) },
                 )
                 SwitchRow(
+                    title = L10n.settingsPlaySounds,
+                    detail = L10n.settingsPlaySoundsDetail,
+                    checked = vm.playSounds,
+                    onChange = { vm.updatePlaySounds(it) },
+                )
+                SwitchRow(
                     title = L10n.settingsCarryOn,
                     detail = L10n.settingsCarryOnDetail,
                     checked = vm.showsGoOn,

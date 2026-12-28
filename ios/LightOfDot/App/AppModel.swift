@@ -511,14 +511,18 @@ final class AppModel {
     }
 
     /// Adds a show that came in a link as a new show of this device, and opens its screen. It does not play.
+    /// Before a bridge or demo mode is chosen there is no screen to open it on, and nothing on the Connect
+    /// screen would tell that the show was kept; then a message says so.
     @discardableResult
     func add(shared show: CustomShow) -> CustomShow {
         var copy = show
         copy.id = Self.newShowID()
         let saved = save(copy)
-        linkEntry = nil
         if phase == .ready {
+            linkEntry = nil
             path = [.show(saved.id)]
+        } else {
+            tell(L10n.importNote)
         }
         return saved
     }

@@ -289,6 +289,27 @@ final class ShowLinkTests: XCTestCase {
     }
 
     @MainActor
+    func testAShowAddedBeforeABridgeIsKnownIsKeptAndTheAppSaysSo() async throws {
+        let vector = try vectors().decode[0]
+        // No bridge and no demo mode: the Connect screen is up, and it lists no shows.
+        let model = AppModel(storage: Storage(defaults: UserDefaults(suiteName: "link-\(UUID().uuidString)")!))
+        await model.receive(link: vector.token)
+        XCTAssertNotEqual(model.phase, .ready)
+        guard case .offer(let offered)? = model.linkEntry else { return XCTFail("no offer") }
+
+        let added = model.add(shared: offered)
+
+        XCTAssertEqual(model.customShows.map(\.id), [added.id], "the show is kept")
+        XCTAssertNil(model.linkEntry, "the sheet closes")
+        XCTAssertTrue(model.path.isEmpty, "there is no screen to open it on yet")
+        XCTAssertNil(model.linkNotice, "the message waits for the sheet to be gone")
+        model.linkSheetClosed()
+        XCTAssertEqual(model.linkNotice, "It is added to your shows. Nothing plays until you press Play.")
+        XCTAssertNil(model.activeShowID)
+        XCTAssertNil(model.engine)
+    }
+
+    @MainActor
     func testAShowThePersonAlreadyHasIsOpenedAndNotAddedAgain() async throws {
         let vector = try vectors().decode[0]
         let model = demoModel()

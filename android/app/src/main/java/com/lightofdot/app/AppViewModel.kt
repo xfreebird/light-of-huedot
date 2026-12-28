@@ -622,14 +622,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
     fun incomingAsShow(shared: SharedShow): CustomShow =
         shared.toCustomShow(CustomShow.ID_PREFIX + "incoming", CustomShow.DEFAULT_NAME)
 
-    /** Keeps the show that arrived as a new show of the user's own, and opens its screen. It does not play. */
+    /**
+     * Keeps the show that arrived as a new show of the user's own, and opens its screen. It does not play.
+     * Before a bridge or demo mode is chosen there is no screen to open it on, and nothing on the Connect
+     * screen would tell that the show was kept; then [notice] says so.
+     */
     fun addIncomingShow() {
         val shared = incomingShow ?: return
         incomingShow = null
         // A new id made here: a link never replaces a show.
         val added = shared.toCustomShow(CustomShow.ID_PREFIX + UUID.randomUUID(), CustomShow.DEFAULT_NAME)
         saveCustomShow(added)
-        openShow(added.id)
+        if (!openShow(added.id)) notice = L10n.importNote
     }
 
     fun dismissIncomingShow() {

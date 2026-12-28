@@ -36,11 +36,14 @@ every app does about it.
 ## 3. Where it is heard
 
 - The sound plays through the device's own output, as music does, and goes on with the screen locked.
-- **iPhone, iPad, Vision Pro, Mac:** the show's screen has an AirPlay button for choosing speakers. The
-  system's own controls (Control Centre, the Lock Screen) show the show's name and can pause and stop it.
+- **iPhone, iPad, Mac:** the show's screen has an AirPlay button for choosing speakers. **Vision Pro** has
+  none: visionOS gives apps no such button, and the speakers are chosen in its Control Centre. On all four
+  the system's own controls (Control Centre, the Lock Screen) show the show's name and can pause and stop
+  it; pausing there pauses the show in that place, and the show's screen has a button to carry on.
 - **iPhone, iPad, Vision Pro:** while a show's sound plays, the system lets the app keep running with the
   screen locked, so the lights carry on too. A show without a sound still pauses when the app leaves the
-  screen, as before, and the Live Activity says so.
+  screen, as before, and the Live Activity says so. A sound turned down to nothing is not playing, and
+  keeps nothing running: an app may not stay awake on silence.
 - **Android:** the sound belongs to the show's ongoing notification, as media, so the notification and
   the lock screen show the show's name and can pause and stop it. The system's output chooser is used, from
   the notification and from the show's screen: the device's speaker, and wired and Bluetooth headphones and

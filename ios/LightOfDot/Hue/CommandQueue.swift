@@ -62,6 +62,13 @@ struct CommandScheduler {
     mutating func clear() {
         pending.removeAll()
     }
+
+    /// Drops the waiting commands for these targets (`HueCommand.key`). The commands for every other
+    /// target stay, each in its place in line: a show that starts or stops in one place takes nothing
+    /// from the shows in the others.
+    mutating func drop(_ keys: Set<String>) {
+        pending.removeAll { keys.contains($0.key) }
+    }
 }
 
 /// Sends commands to the bridge no faster than it can pass them on to the lamps.
@@ -106,6 +113,18 @@ final class CommandQueue {
         wake?.cancel()
         wake = nil
     }
+
+    /// Drops what has not been sent yet for these targets only (see `CommandScheduler.drop`).
+    func drop(_ keys: Set<String>) {
+        scheduler.drop(keys)
+        if scheduler.pending.isEmpty {
+            wake?.cancel()
+            wake = nil
+        }
+    }
+
+    /// The targets of the commands that wait, in line.
+    var pendingKeys: [String] { scheduler.pending.map(\.key) }
 
     private func pump() {
         while true {

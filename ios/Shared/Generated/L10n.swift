@@ -94,6 +94,10 @@ enum L10n {
     static var errorBridgeLost: String { text("error.bridge_lost", "The Hue Bridge stopped answering, so the show was stopped.") }
     /// Demo room
     static var demoRoom: String { text("demo.room", "Demo room") }
+    /// Demo kitchen
+    static var demoKitchen: String { text("demo.kitchen", "Demo kitchen") }
+    /// Demo bedroom
+    static var demoBedroom: String { text("demo.bedroom", "Demo bedroom") }
     /// Dot {number:d}
     static func demoDotName(_ number: Int) -> String { text("demo.dot_name", "Dot %lld", number) }
     /// Light shows for your Philips Hue lights. Start by connecting to your Hue Bridge.
@@ -170,6 +174,16 @@ enum L10n {
     static var homeNoDimmableLights: String { text("home.no_dimmable_lights", "No dimmable lights were found on this bridge.") }
     /// Where should shows play?
     static var homePlacePickerTitle: String { text("home.place_picker_title", "Where should shows play?") }
+    /// Playing in {count:d} places
+    static func playingInPlaces(_ count: Int) -> String { plural("playing.in_places", "Playing in %lld place", "Playing in %lld places", count) }
+    /// Stop all
+    static var playingStopAll: String { text("playing.stop_all", "Stop all") }
+    /// Stop {name} in {place}
+    static func playingStopIn(name: String, place: String) -> String { text("playing.stop_in", "Stop %1$@ in %2$@", name, place) }
+    /// {place} +{count:d}
+    static func playingPlaceAndOthers(place: String, count: Int) -> String { text("playing.place_and_others", "%1$@ +%2$lld", place, count) }
+    /// {count:d} more
+    static func playingMore(_ count: Int) -> String { plural("playing.more", "%lld more", "%lld more", count) }
     /// Slower
     static var stepSlower: String { text("step.slower", "Slower") }
     /// Faster
@@ -232,8 +246,6 @@ enum L10n {
     static var watchRefusedFailed: String { text("watch.refused.failed", "That did not work. Try again.") }
     /// OK
     static var watchOk: String { text("watch.ok", "OK") }
-    /// Play in demo
-    static var showPlayInDemo: String { text("show.play_in_demo", "Play in demo") }
     /// Play in {place}
     static func showPlayIn(_ place: String) -> String { text("show.play_in", "Play in %@", place) }
     /// No lights to play on
@@ -248,6 +260,30 @@ enum L10n {
     static var showPreviewReducedMotion: String { text("show.preview_reduced_motion", "Preview is off because Reduce Motion is on") }
     /// Contains flashes. Skip this show if flashing lights affect you or anyone in the room.
     static var showFlashesNote: String { text("show.flashes_note", "Contains flashes. Skip this show if flashing lights affect you or anyone in the room.") }
+    /// Sound
+    static var showSoundTitle: String { text("show.sound.title", "Sound") }
+    /// Add a sound
+    static var showSoundAdd: String { text("show.sound.add", "Add a sound") }
+    /// An audio file that plays in a loop for as long as the show plays. It stays on this device.
+    static var showSoundHint: String { text("show.sound.hint", "An audio file that plays in a loop for as long as the show plays. It stays on this device.") }
+    /// Choose another file
+    static var showSoundReplace: String { text("show.sound.replace", "Choose another file") }
+    /// Remove the sound
+    static var showSoundRemove: String { text("show.sound.remove", "Remove the sound") }
+    /// Volume
+    static var showSoundVolume: String { text("show.sound.volume", "Volume") }
+    /// The sound is missing, so the show plays without it. Choose the file again, or remove the sound.
+    static var showSoundMissing: String { text("show.sound.missing", "The sound is missing, so the show plays without it. Choose the file again, or remove the sound.") }
+    /// That file is larger than 100 MB. Choose a smaller one.
+    static var showSoundTooLarge: String { text("show.sound.too_large", "That file is larger than 100 MB. Choose a smaller one.") }
+    /// This device cannot play that file. Choose an MP3, AAC or WAV file.
+    static var showSoundUnplayable: String { text("show.sound.unplayable", "This device cannot play that file. Choose an MP3, AAC or WAV file.") }
+    /// Choose speakers
+    static var showSoundSpeakers: String { text("show.sound.speakers", "Choose speakers") }
+    /// While the sound plays, the show carries on with the screen locked.
+    static var showSoundLockedNote: String { text("show.sound.locked_note", "While the sound plays, the show carries on with the screen locked.") }
+    /// Carry on
+    static var showCarryOn: String { text("show.carry_on", "Carry on") }
     /// Silence
     static var soundSilence: String { text("sound.silence", "Silence") }
     /// No clear note
@@ -397,7 +433,7 @@ enum L10n {
     /// Keep screen awake during shows
     static var settingsKeepAwake: String { text("settings.keep_awake", "Keep screen awake during shows") }
     /// Shows are sent from this device, so they run while Light of Huedot is open and pause when it goes to the ba…
-    static var settingsBackgroundNoteIos: String { text("settings.background_note_ios", "Shows are sent from this device, so they run while Light of Huedot is open and pause when it goes to the background. While a show is paused, the Lock Screen says so and has a Stop button.") }
+    static var settingsBackgroundNoteIos: String { text("settings.background_note_ios", "Shows are sent from this device, so they run while Light of Huedot is open and pause when it goes to the background. A show with a sound carries on for as long as its sound plays. While a show is paused, the Lock Screen says so and has a Stop button.") }
     /// A show keeps playing behind other windows and after this window is closed. While one plays, the menu bar sh…
     static var settingsBackgroundNoteMac: String { text("settings.background_note_mac", "A show keeps playing behind other windows and after this window is closed. While one plays, the menu bar shows what it is and has a Stop command. Quitting Light of Huedot stops the show and puts the lights back.") }
     /// Keep this Mac awake during shows
@@ -444,6 +480,10 @@ enum L10n {
     static var macMenuShow: String { text("mac.menu.show", "Show") }
     /// Stop Show
     static var macMenuStop: String { text("mac.menu.stop", "Stop Show") }
+    /// Stop in {place}
+    static func macMenuStopIn(_ place: String) -> String { text("mac.menu.stop_in", "Stop in %@", place) }
+    /// Stop All Shows
+    static var macMenuStopAll: String { text("mac.menu.stop_all", "Stop All Shows") }
     /// Open Light of Huedot
     static var macMenuOpen: String { text("mac.menu.open", "Open Light of Huedot") }
     /// Settings…
@@ -462,12 +502,18 @@ enum L10n {
     static func intentPlayPlayingOnScreen(_ name: String) -> String { text("intent.play.playing_on_screen", "Playing %@ on screen. Connect a Hue Bridge to see it on your lights.", name) }
     /// Stopped {name}.
     static func intentStopStopped(_ name: String) -> String { text("intent.stop.stopped", "Stopped %@.", name) }
+    /// Stopped {count:d} shows.
+    static func intentStopStoppedSeveral(_ count: Int) -> String { plural("intent.stop.stopped_several", "Stopped %lld show.", "Stopped %lld shows.", count) }
+    /// No show is playing in {place}.
+    static func intentStopNothingIn(_ place: String) -> String { text("intent.stop.nothing_in", "No show is playing in %@.", place) }
     /// {show} is now at {percent:d} percent brightness.
     static func intentBrightnessDone(show: String, percent: Int) -> String { text("intent.brightness.done", "%1$@ is now at %2$lld percent brightness.", show, percent) }
     /// {show} now plays at {percent:d} percent speed.
     static func intentSpeedDone(show: String, percent: Int) -> String { text("intent.speed.done", "%1$@ now plays at %2$lld percent speed.", show, percent) }
     /// {name} is playing.
     static func intentPlayingIsPlaying(_ name: String) -> String { text("intent.playing.is_playing", "%@ is playing.", name) }
+    /// {name} is playing in {place}.
+    static func intentPlayingIsPlayingIn(name: String, place: String) -> String { text("intent.playing.is_playing_in", "%1$@ is playing in %2$@.", name, place) }
     /// Light of Huedot is not connected to a Hue Bridge yet. Open the app to connect it.
     static var intentErrorNotConnected: String { text("intent.error.not_connected", "Light of Huedot is not connected to a Hue Bridge yet. Open the app to connect it.") }
     /// Light of Huedot can't reach the Hue Bridge. Check that this device is on the same Wi-Fi network.
@@ -476,6 +522,8 @@ enum L10n {
     static var intentErrorNoLights: String { text("intent.error.no_lights", "There are no lights to play on. Choose a room with lights in Light of Huedot.") }
     /// That show no longer exists.
     static var intentErrorUnknownShow: String { text("intent.error.unknown_show", "That show no longer exists.") }
+    /// Your Hue Bridge has no such room or zone.
+    static var intentErrorUnknownPlace: String { text("intent.error.unknown_place", "Your Hue Bridge has no such room or zone.") }
     /// No show is playing. Say which show to change.
     static var intentErrorNothingToAdjust: String { text("intent.error.nothing_to_adjust", "No show is playing. Say which show to change.") }
     /// {name} follows sound as fast as the lights allow, so it has no speed to set.
@@ -487,7 +535,7 @@ enum L10n {
     /// Open Settings
     static var showMicrophoneOpenSettings: String { text("show.microphone_open_settings", "Open Settings") }
     /// Shows are sent from this device, so they run while Light of Huedot is open and pause when its window is clo…
-    static var settingsBackgroundNoteVision: String { text("settings.background_note_vision", "Shows are sent from this device, so they run while Light of Huedot is open and pause when its window is closed or the device is taken off.") }
+    static var settingsBackgroundNoteVision: String { text("settings.background_note_vision", "Shows are sent from this device, so they run while Light of Huedot is open and pause when its window is closed or the device is taken off. A show with a sound carries on for as long as its sound plays.") }
     /// Aurora
     static var catalogAuroraName: String { text("catalog.aurora.name", "Aurora") }
     /// Slow northern lights

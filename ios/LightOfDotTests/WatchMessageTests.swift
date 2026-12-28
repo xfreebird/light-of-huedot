@@ -15,13 +15,18 @@ final class WatchMessageTests: XCTestCase {
         brightness: 60,
         speed: 150,
         place: "Living room",
-        lights: 4
+        lights: 4,
+        sessions: [
+            .init(placeID: "r-kitchen", place: "Kitchen", showID: "custom-1", isPaused: true, brightness: 35, speed: 75),
+            .init(placeID: "r-living", place: "Living room", showID: "aurora", brightness: 60, speed: 150),
+        ]
     )
 
     func testAStateComesBackAsItWent() {
         XCTAssertEqual(WatchState(dictionary: state.dictionary), state)
         var idle = state
         idle.playingID = nil
+        idle.sessions = []
         idle.place = nil
         idle.link = .demo
         XCTAssertEqual(WatchState(dictionary: idle.dictionary), idle)
@@ -32,15 +37,90 @@ final class WatchMessageTests: XCTestCase {
     func testAStateHoldsOnlyWhatWatchConnectivityCarries() {
         XCTAssertTrue(PropertyListSerialization.propertyList(state.dictionary, isValidFor: .binary))
         XCTAssertTrue(PropertyListSerialization.propertyList(WatchReply.refused(.notOnScreen, state).dictionary, isValidFor: .binary))
-        for command in [WatchCommand.state, .play("aurora"), .stop, .brightness(40), .speed(125)] {
+        for command in commands {
             XCTAssertTrue(PropertyListSerialization.propertyList(command.dictionary, isValidFor: .binary))
         }
     }
 
+    private let commands: [WatchCommand] = [
+        .state, .play("custom-1"), .stop(), .stop(place: "r-kitchen"), .brightness(40), .brightness(40, show: "aurora"),
+        .speed(125), .speed(125, show: "custom-1"),
+    ]
+
     func testCommandsComeBackAsTheyWent() {
-        for command in [WatchCommand.state, .play("custom-1"), .stop, .brightness(40), .speed(125)] {
+        for command in commands {
             XCTAssertEqual(WatchCommand(dictionary: command.dictionary), command)
         }
+    }
+
+    // MARK: - Several places
+
+    func testStopWithoutAPlaceMeansAllAndIsWhatAnEarlierWatchSends() {
+        XCTAssertEqual(WatchCommand(dictionary: ["v": 1, "do": "stop"]), .stop(place: nil))
+        XCTAssertNil(WatchCommand.stop().dictionary["place"])
+        XCTAssertEqual(WatchCommand.stop(place: "r-kitchen").dictionary["place"] as? String, "r-kitchen")
+    }
+
+    func testAPlaceThatCannotBeReadDoesNotTurnStopThisOneIntoStopAll() {
+        XCTAssertNil(WatchCommand(dictionary: ["v": 1, "do": "stop", "place": 7]))
+        XCTAssertNil(WatchCommand(dictionary: ["v": 1, "do": "stop", "place": ""]))
+        XCTAssertNil(WatchCommand(dictionary: ["v": 1, "do": "stop", "place": String(repeating: "x", count: 500)]))
+    }
+
+    func testBrightnessAndSpeedWithoutAShowAreWhatAnEarlierWatchSends() {
+        XCTAssertEqual(WatchCommand(dictionary: ["v": 1, "do": "brightness", "percent": 40]), .brightness(40, show: nil))
+        XCTAssertEqual(WatchCommand(dictionary: ["v": 1, "do": "speed", "percent": 125]), .speed(125, show: nil))
+    }
+
+    func testThePlayingPlacesTravelInTheOrderTheyWereStarted() {
+        let read = WatchState(dictionary: state.dictionary)
+        XCTAssertEqual(read?.sessions.map(\.placeID), ["r-kitchen", "r-living"])
+        XCTAssertEqual(read?.sessions.map(\.place), ["Kitchen", "Living room"])
+        XCTAssertEqual(read?.sessions.first, state.sessions.first)
+        XCTAssertEqual(read?.playing?.name, "Aurora", "where there is room for one")
+    }
+
+    func testAnEarlierWatchStillReadsTheOneShow() {
+        // It knows nothing of "places" and reads what it always read.
+        let sent = state.dictionary
+        XCTAssertEqual(sent["playing"] as? String, "aurora")
+        XCTAssertEqual(sent["brightness"] as? Int, 60)
+        XCTAssertEqual(sent["speed"] as? Int, 150)
+        XCTAssertEqual(sent["paused"] as? Bool, false)
+    }
+
+    func testAnEarlierIPhoneAppsOneShowIsTheOneSession() {
+        var sent = state.dictionary
+        sent["places"] = nil
+        let read = WatchState(dictionary: sent)
+        XCTAssertEqual(read?.sessions, [.init(placeID: "", place: "Living room", showID: "aurora", isPaused: false, brightness: 60, speed: 150)])
+        sent["playing"] = nil
+        XCTAssertEqual(WatchState(dictionary: sent)?.sessions, [])
+    }
+
+    func testPlayingPlacesAreBroughtIntoRangeWhenRead() {
+        var raw = state.dictionary
+        raw["places"] = [
+            ["id": "r1", "name": String(repeating: "K", count: 400), "show": "aurora", "brightness": 900, "speed": -4],
+            ["id": "r1", "name": "Twice", "show": "custom-1"],
+            ["id": "r2", "name": "No such show", "show": "gone"],
+            ["id": "", "name": "No id", "show": "aurora"],
+            ["name": "No id at all", "show": "aurora"],
+            ["id": "r3", "show": "custom-1"],
+        ] as [[String: Any]]
+        let read = WatchState(dictionary: raw)
+        XCTAssertEqual(read?.sessions.map(\.placeID), ["r1", "r3"])
+        XCTAssertEqual(read?.sessions.first?.place.count, WatchWire.nameLimit)
+        XCTAssertEqual(read?.sessions.first?.brightness, 100)
+        XCTAssertEqual(read?.sessions.first?.speed, 25)
+        XCTAssertEqual(read?.sessions.last, .init(placeID: "r3", place: "", showID: "custom-1"))
+    }
+
+    func testALongListOfPlacesIsCut() {
+        var many = state
+        many.sessions = (0..<40).map { .init(placeID: "r\($0)", place: "Room \($0)", showID: "aurora") }
+        XCTAssertEqual((many.dictionary["places"] as? [[String: Any]])?.count, WatchWire.placeLimit)
+        XCTAssertEqual(WatchState(dictionary: many.dictionary)?.sessions.count, WatchWire.placeLimit)
     }
 
     func testRepliesComeBackAsTheyWent() {
@@ -109,6 +189,7 @@ final class WatchMessageTests: XCTestCase {
         var long = state
         long.shows = (0..<500).map { .init(id: "custom-\($0)", name: "Show \($0)", colors: [0xFFFFFF], isCustom: true) }
         long.playingID = nil
+        long.sessions = []
         XCTAssertEqual((long.dictionary["shows"] as? [[String: Any]])?.count, WatchWire.showLimit)
         XCTAssertEqual(WatchState(dictionary: long.dictionary)?.shows.count, WatchWire.showLimit)
     }

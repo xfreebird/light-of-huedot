@@ -12,7 +12,8 @@ struct LightOfDotApp: App {
 
     init() {
         let cloud = ICloudShowStore()
-        let model = AppModel(cloud: cloud)
+        let model = AppModel(cloud: cloud, sounds: SoundLibrary())
+        model.soundOutput = ShowSoundPlayer.shared
         cloud.start { [weak model] in model?.syncShows() }
         _model = State(initialValue: model)
         SiriSupport.connect(model)
@@ -43,12 +44,12 @@ struct LightOfDotApp: App {
         }
 
         // There for as long as a show plays, as the Live Activity is on an iPhone.
-        MenuBarExtra(isInserted: Binding(get: { model.activeShowID != nil }, set: { _ in })) {
+        MenuBarExtra(isInserted: Binding(get: { model.isPlaying }, set: { _ in })) {
             NowPlayingMenu()
                 .environment(model)
         } label: {
             Image(systemName: "lightbulb.led.fill")
-                .accessibilityLabel(L10n.macMenuPlaying(model.activeShow?.name ?? L10n.appName))
+                .accessibilityLabel(NowPlayingMenu.label(for: model.playback))
         }
         #endif
     }

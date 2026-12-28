@@ -187,6 +187,70 @@ The movement is made to cost next to nothing:
 
 On both, a picture stops when it leaves the screen or the app leaves the foreground.
 
+## Several places at once (Apple apps)
+
+A show plays in a place: a room, a zone or the whole home. On iPhone, iPad, Mac, Apple TV and Vision Pro
+more than one place can play at the same time, each with its own show. The rules are in `spec/rooms.md`;
+this is how the Apple apps look with them.
+
+- **The current place.** The chip at the top of the home screen names the place the screens act on. Play
+  starts a show there. Choosing another place stops nothing.
+- **With one room nothing is new.** The bar at the bottom of the home screen shows the one show that plays
+  and stops it, as before. Only when the bridge has two places that share no light does a show's screen get
+  a small button beside Play that leads to the list of places.
+- **With shows in several places** the bar lists them in the order they were started, each with its own
+  Stop, under a line that says "Playing in 2 places" and has "Stop all". Tapping a row makes its place the
+  current one and opens the show's screen, which then shows what plays there. More than three are cut to
+  the three started last; the list of places has every one, each with what it plays and a button that
+  stops it.
+- **A light is driven by one show at most.** A zone and its room, or the whole home and any room, share
+  lights. Starting a show in a place stops the shows of the places that share a light with it; the lights
+  the new place did not take are put back, and the ones it took go back to what they were before any show
+  when the new place stops.
+- **One bridge, one budget.** There is still one queue of commands for the bridge. Every show paces its
+  fades by all the lights of all playing places, so with twice the lights each fade is twice as long, and
+  starting or stopping one place drops only what waited for that place's lights.
+- **Speed and brightness** belong to the show, so a show that plays in two places changes in both.
+- **Demo mode** has three places that share no dot: "Demo room" with six dots, "Demo kitchen" with four
+  and "Demo bedroom" with three.
+
+The bookkeeping (which place plays what, and whose record of a light it is) is `PlaceBoard` in
+`ios/LightOfDot/Shows/PlaceBoard.swift`; `AppModel` keeps one engine for each playing place.
+
+## A sound for a show (Apple apps)
+
+A show can have a sound: an audio file that plays in a loop for as long as the show plays. The rules are
+in `spec/show-sound.md`; this is how iPhone, iPad, Mac and Vision Pro do it. Apple TV has no way to pick a
+file and so has no sounds.
+
+- **On a show's screen**, under speed and brightness, "Add a sound" opens the system's file picker for
+  audio files. The app copies the file into a folder of its own and plays the copy, so the original can be
+  moved or deleted. A file over 100 MB, or one the device cannot play, is refused with a message. With a
+  sound the card shows the file's name, a volume, "Choose another file" and a button that removes it. Live
+  Sound has no such card: it listens, and would hear itself.
+- **It starts and stops with the show**, fades in and out over half a second, and loops without a gap.
+  One sound at a time: with several places playing, it is the sound of the show started last among those
+  that have one, and when that show stops the one before it comes back from its beginning.
+- **AirPlay.** Beside the sound, iPhone, iPad and Mac have the system's button for choosing speakers.
+  visionOS has no such button for apps; there the speakers are chosen in Control Centre.
+- **The system's controls** (Control Centre, the Lock Screen, the Mac's Now Playing) show the show's name
+  and where it plays, and can pause and stop it. Pausing there pauses the show in that place as well; its
+  screen then says "Paused" and has "Carry on".
+- **In the background.** While a sound plays, iOS and visionOS keep the app running, so the lights carry
+  on with the screen locked (`UIBackgroundModes: audio`). A show without a sound pauses there, as before,
+  and so does one whose sound is turned down to nothing, or whose sound another app has taken over. A
+  phone call pauses the sound, and it comes back afterwards.
+- **The sound stays on the device.** The copies and what is kept about them (name, volume) are in
+  `Application Support/<bundle id>/Sounds`, which no backup takes along. Nothing of it is in a show link,
+  in iCloud or in the app's settings. Deleting a show deletes its sound.
+- **A sound that is gone or damaged** does not stop the show: it plays silently and its screen says that
+  the sound is missing.
+
+What decides which sound plays is `SoundDirector`, and what is kept is `SoundLibrary`, both in
+`ios/LightOfDot/Shows/ShowSound.swift` and free of any audio framework; the player is
+`ios/LightOfDot/Sound/ShowSoundPlayer.swift`. The microphone of Live Sound and the player share one audio
+session on iOS, which `AudioSessionDesk` sets up for whichever of them is in use.
+
 ## Siri, Shortcuts and the assistant (iOS and macOS)
 
 The iOS app offers its shows to Siri, Spotlight, the Shortcuts app and the Action button through App
@@ -195,8 +259,8 @@ set up; the phrases work once the app has been opened:
 
 | Say | What happens |
 | --- | --- |
-| "Play Aurora in Light of Huedot" | Opens the app and starts the show in the chosen room |
-| "Stop Light of Huedot" | Stops the show and puts the lights back, without bringing the app forward |
+| "Play Aurora in Light of Huedot" | Opens the app and starts the show in the current place |
+| "Stop Light of Huedot" | Stops every show and puts the lights back, without bringing the app forward |
 | "Set Light of Huedot brightness" | Asks for 10 to 100 percent and applies it to the show that is playing |
 | "What is playing in Light of Huedot" | Says which show is playing and where |
 | "Ask Light of Huedot" | Asks what you would like and hands it to the assistant (below) |
@@ -209,6 +273,13 @@ device and runs only while the app is on screen.
 Brightness, Set Light Show Speed, Get Playing Light Show, Open Light Show and Ask for a Light Show. A show
 is a value there, with a name, a tagline and whether it was made in the editor, so a shortcut can find
 shows, filter and sort them, pass one from action to action, and start one from an automation.
+
+**Places.** Play Light Show, Stop Light Show and Get Playing Light Show take an optional Place: a room or
+zone of the bridge, found by its name. Without one, Play starts in the current place, Stop stops every
+show, and Get Playing answers for the current place, or else for the show that was started last. With
+one, Play starts there and makes it the current place, and Stop stops that place only. A place the bridge
+does not have is refused; a request never falls back to another place. Brightness and speed belong to a
+show, so those two actions name a show and no place.
 
 **The assistant.** "Ask for a show" (the sparkle button on the home screen, the Shortcuts action, or "Ask
 Light of Huedot") takes a request in your own words: "something calm for reading", "a sunset on the
@@ -249,13 +320,20 @@ macOS 14; newer systems add to them:
 **iOS: Live Activity.** Starting a show starts a Live Activity, on the Lock Screen and in the Dynamic
 Island: the show's name and colours, where it plays, and a Stop button that works without opening the app.
 A show pauses when the app leaves the screen, and the Live Activity then says "Paused. Open the app to
-carry on." It ends when the show stops. The views are in the widget extension, `ios/LightOfDotWidgets/`.
+carry on." A show with a sound is the exception: for as long as its sound plays the app keeps running,
+and every show that plays carries on with the screen locked (see "A sound for a show"). It ends when the
+last show stops. With shows in several places there is still one Live
+Activity: the Lock Screen lists up to three places, the ones started last, each with its own Stop button,
+under "Playing in 2 places" and "Stop all"; the Dynamic Island, which has room for one, shows the place
+started last with the number of the others ("Kitchen +1") and a button that stops all. A tap on a place
+opens its show in the app. The views are in the widget extension, `ios/LightOfDotWidgets/`.
 
 **macOS: menu bar item.** A Mac does not suspend an app behind other windows, so a show keeps playing
 there, also after the window is closed. For as long as a show plays, the menu bar has an item with the
-show's name, where it plays, Stop Show and Open Light of Huedot. Stop Show is in the Show menu as well
-(⌘.). Closing the window quits the app only when nothing is playing. Quitting in the middle of a show stops
-it first and waits until the lights have been put back. While a show plays the app asks the system not to
+show's name, where it plays, Stop Show and Open Light of Huedot. With shows in several places it lists
+each with "Stop in Kitchen", and has Stop All Shows. Stop Show is in the Show menu as well (⌘.), where it
+stops everything that plays. Closing the window quits the app only when nothing is playing. Quitting in
+the middle of a show stops every show first and waits until the lights have been put back. While a show plays the app asks the system not to
 slow it down; with "Keep this Mac awake during shows" on, the Mac and its display stay awake too.
 
 **Android: ongoing notification.** A show keeps playing when you leave the app or the device locks. It runs
@@ -290,6 +368,19 @@ Settings has an Appearance choice: System follows the device, Light and Dark ove
 blue indigo, darker on a light page (`#3D4ED8`) and lighter on a dark one (`#8C9EFF`) so text and buttons
 keep at least 4.5:1 contrast. The stage that previews the lights and the show pictures stay dark in both,
 because lights glow on dark.
+
+**Liquid Glass.** On iOS 26, macOS 26 and tvOS 26 or later the apps use the system's glass where the
+system itself has it. The bars and their buttons are the system's and need nothing. What the app draws to
+lie over the page or to be pressed is glass too: the bar that says what plays, Play and Stop and the
+button for the place beside them (which float over the page on a phone), the chip for the place and the
+two buttons of the home screen's heading, and the buttons of a show's sound, the AirPlay button among
+them. A sheet that leaves part of the screen free, such as the list of places, is left as the pane of
+glass the system makes it. On Apple TV the buttons of the home screen's bar and of a show's screen are
+glass. Cards, the stage and the pictures are what the page is about and stay as they were. Earlier systems
+(iOS 17 to 18, macOS 14 and 15, tvOS 17 and 18) look exactly as before, and a Vision Pro has a glass of its
+own. With Reduce Transparency on, the system makes its glass solid and the strip behind the play button
+is back. The few helpers are at the end of `ios/LightOfDot/UI/Theme.swift`, each behind
+`#available(iOS 26.0, macOS 26.0, tvOS 26.0, *)`.
 
 To start an app in one appearance without touching the setting: the launch argument `-appearance light`
 (or `dark`, `system`) on iOS and macOS; on Android the app follows the device while System is chosen, so
@@ -337,7 +428,7 @@ would be left out of it. The rules are in `ios/LightOfDot/UI/Layout.swift`, with
 ## Things to know
 
 - Shows are sent from the device. On iOS a show runs while the app is on screen and pauses when the app
-  goes to the background. On Android it carries on in the background for as long as its notification is
+  goes to the background, unless it has a sound, which keeps the app running. On Android it carries on in the background for as long as its notification is
   showing, and on a Mac for as long as the app runs (see "While a show plays"). The screen is kept awake
   during a show unless you switch that off.
 - With many lights a show moves more slowly, because each light gets its turn within the bridge's rate
@@ -406,20 +497,23 @@ The project file is generated by [XcodeGen](https://github.com/yonaskolb/XcodeGe
 After adding or removing source files, run `xcodegen generate` in `ios/`.
 
 Two launch arguments help with pictures: `-demo YES` starts the app in demo mode, and in a Debug build
-`-storeshots YES` leaves out the caption "Playing in demo mode" under the stage and lets the Play button
-name the room instead of saying "Play in demo". People always see both.
+`-storeshots YES` leaves out the caption "Playing in demo mode" under the stage. People always see it.
 
-In a Debug build and in demo mode, three more open the app on one screen, so that a picture of it can be
+In a Debug build and in demo mode, a few more open the app on one screen, so that a picture of it can be
 taken without a hand on the device. They work the same way in the Mac app and the Vision Pro app:
 
 | Argument | What it does |
 | --- | --- |
-| `-screen home\|show\|editor\|settings\|import` | The screen the app opens on. `import` is the sheet that offers a show which came in a link. |
+| `-screen home\|show\|editor\|settings\|import\|places\|sound` | The screen the app opens on. `import` is the sheet that offers a show which came in a link; `places` is the home screen with the list of places up; `sound` is a show's screen moved up to its sound. |
 | `-show <id>` | The show for that screen: a built-in one by its id (`aurora`, `ocean`, …), or `custom` for a sample show of the kind people make. The sample is on the screens for that run only; it is not stored and does not go to iCloud. |
-| `-autoplay YES` | The show is playing when the app is up. Live Sound is left out, because it would ask for the microphone. |
+| `-autoplay YES` | The show is playing when the app is up, in the current place. Live Sound is left out, because it would ask for the microphone. |
+| `-place room\|kitchen\|bedroom` | Which of demo mode's three places is the current one. Without it, the demo room. |
+| `-playing kitchen=campfire,bedroom=ocean` | Shows that play in demo places when the app is up, started in the order given, before `-autoplay`. Live Sound is left out here too. |
+| `-sound <path>\|tone\|none` | Gives the show of `-show` the audio file at that path as its sound, as if it had been picked. `tone` is a short tone the app makes itself, for where no file can be reached; `none` takes the show's sound away. With `-autoplay YES` the sound is heard. |
 
-For example `-demo YES -storeshots YES -appearance dark -screen show -show ocean -autoplay YES`, or
-`-demo YES -screen editor -show custom`. Outside demo mode and in the app people get they do nothing, so
+For example `-demo YES -storeshots YES -appearance dark -screen show -show ocean -autoplay YES`,
+`-demo YES -screen editor -show custom`, or, for two places playing behind the home screen,
+`-demo YES -playing kitchen=campfire -show aurora -autoplay YES`. Outside demo mode and in the app people get they do nothing, so
 no argument can start a show on real lights. They are in `ios/LightOfDot/App/PictureArguments.swift`.
 
 ## macOS
@@ -447,8 +541,9 @@ open "build/DerivedData/Build/Products/Debug/Light of Huedot.app" --args -demo Y
 
 The tests are the same files as the iOS tests, run on the Mac itself, so they need no simulator.
 
-The app is sandboxed. It may make outgoing network connections (to reach the bridge) and use the
-microphone (for Live Sound), and nothing else. The first time it looks for a bridge, macOS asks whether it
+The app is sandboxed. It may make outgoing network connections (to reach the bridge), use the
+microphone (for Live Sound) and read a file the person picks (the audio file for a show's sound, which it
+copies), and nothing else. The first time it looks for a bridge, macOS asks whether it
 may find devices on the local network. As generated, the target is signed to run on this Mac only; choose
 your team under Signing & Capabilities before giving it to anyone (the App Store build is signed by the
 `mac_release` lane, see `fastlane/SIGNING.md`). A build signed that way gets a new
@@ -483,13 +578,16 @@ has its own screens in `ios/LightOfDotTV/`, made for the remote:
 - the shows as a grid. The picture of the card the focus is on moves, the others stand still;
 - a show's screen with the stage, Play, and speed and brightness as steps to either side of the value (a
   quarter and a tenth), since a remote cannot drag a slider. With more than one room or zone, the place is
-  a menu there and at the top of the grid;
+  a menu there and at the top of the grid; a place that plays says what it plays there;
 - Settings: the bridge, whether the lights are put back when a show stops, the appearance, and the way out
   of demo mode.
 
-Play/Pause on the remote starts and stops a show, on the grid and on a show's screen. The Apple TV stays
-awake for as long as a show plays; left alone it would start its screen saver and then sleep. A show
-pauses when the app leaves the screen, as on iOS.
+Play/Pause on the remote starts and stops a show in the current place, on the grid and on a show's
+screen. Several places can play at once, as on iPhone (see "Several places at once"): choose another place
+in the menu and start a show there. The button at the top of the grid that leads to the show that plays
+becomes a menu then, "Playing in 2 places", with each place's show, a way to stop each, and Stop all. The
+Apple TV stays awake for as long as a show plays; left alone it would start its screen saver and then
+sleep. A show pauses when the app leaves the screen, as on iOS.
 
 What it does not have:
 
@@ -500,6 +598,7 @@ What it does not have:
   Apple TV, so the shows are there at the next launch before iCloud has answered. While there are none,
   "Your shows" says where they come from, or to sign in to iCloud when the Apple TV is not;
 - Live Sound: an Apple TV has no microphone, so the show is not listed;
+- a sound for a show: an Apple TV has no way to pick a file;
 - Siri, Shortcuts, a Live Activity or anything outside the app's own screens.
 
 `ios/LightOfDotTV/TVPlatform.swift` stands in for `ios/LightOfDot/App/Platform.swift` and for the `Route`
@@ -524,14 +623,15 @@ The first runs the tests of the shared code that make sense on an Apple TV and t
 (`ios/LightOfDotTVUITests/`): through the grid, into a show, Play/Pause, the speed steps, Settings.
 
 Debug builds read launch arguments, for pictures and tests: `-demo YES`, `-appearance light|dark|system`,
-`-screen home|show|settings`, `-show <id>`, `-autoplay YES`, `-sampleshow YES` (one show as if it had
-arrived through iCloud) and `-storeshots YES` (the screens as they are with a bridge, without the words
-"demo mode"). Never start the app without `-demo YES` on a network where the bridge must be left alone:
+`-screen home|show|settings`, `-show <id>`, `-autoplay YES`, `-place room|kitchen|bedroom` and
+`-playing kitchen=campfire,bedroom=ocean` (as on iOS), `-sampleshow YES` (one show as if it had arrived
+through iCloud) and `-storeshots YES` (the screens as they are with a bridge, without the words "demo
+mode", and with the demo places named Living room, Kitchen and Bedroom). Never start the app without `-demo YES` on a network where the bridge must be left alone:
 the first screen looks for it.
 
 ## Apple Watch
 
-The Apple Watch app is the `LightOfDotWatch` target (watchOS 10 or later). It is a remote for the show the
+The Apple Watch app is the `LightOfDotWatch` target (watchOS 10 or later). It is a remote for the shows the
 iPhone app plays, and it travels inside the iOS app: the `LightOfDot` scheme builds it and puts it there.
 
 It is a remote because a show runs on the iPhone only while the app is on screen, and a watch app is
@@ -539,17 +639,21 @@ suspended minutes after the wrist goes down. So the watch does not talk to the b
 iPhone app, over WatchConnectivity:
 
 - the iPhone app tells the watch which shows there are (the built-in ones and your own, with their
-  colours) and what is playing;
-- the watch lists them. Tap one to start it. The screen of the show that plays has Stop, brightness on
-  the Digital Crown, and slower and faster;
+  colours) and what is playing in which place;
+- the watch lists them. Tap one to start it in the iPhone app's current place. The screen of the show
+  that plays has Stop, brightness on the Digital Crown, and slower and faster;
+- with shows in several places the list starts with a row for each place, the one started last on top,
+  and "Stop all". A row opens that place's show, where Stop ends that place only;
 - when a show cannot be started, the first row of the list says why: the iPhone is not reachable, the
   iPhone app is not on screen ("Open Light of Huedot on your iPhone"), or no bridge is connected.
 
 What the watch sends is a request, and the iPhone app checks each one
 (`ios/LightOfDot/Watch/WatchLink.swift`). A show is started only while the iPhone app is on screen, with a
 bridge or in demo mode, so nothing ever starts to play because a message arrived in the background. A show
-the app does not have is refused, and brightness and speed are brought into range. Stop always works. The
-form of the messages is one file compiled into both apps, `ios/Shared/WatchMessage.swift`.
+the app does not have is refused, and brightness and speed are brought into range. Stop always works: with
+a place it stops that place, without one it stops every show. The form of the messages is one file
+compiled into both apps, `ios/Shared/WatchMessage.swift`; a watch app and an iPhone app from before
+several places could play still understand each other, for the one show they know.
 
 What it does not have:
 
@@ -571,7 +675,8 @@ xcodebuild -project LightOfDot.xcodeproj -scheme LightOfDotWatchUITests \
 The tests of the messages and of the iPhone's answers are part of the iOS tests (`WatchMessageTests`,
 `WatchLinkTests`). The UI tests (`ios/LightOfDotWatchUITests/`) tap through the watch app and turn the
 crown; they run it with `-demo YES`, which in debug builds gives it an iPhone that is not there
-(`-screen list|playing` chooses the screen). `PairedPhoneTests` in the same folder is for a watch
+(`-screen list|playing|places` chooses the screen; `places` is the list with a show in each of two
+places). `PairedPhoneTests` in the same folder is for a watch
 simulator paired with an iPhone simulator that has Light of Huedot on screen; it is skipped unless asked
 for, see the comment above it.
 
@@ -592,6 +697,9 @@ and the assistant.
   which holds nothing else; and the setting that keeps the screen awake (the displays are on for as long
   as the device is worn). A show pauses when the window is closed or the device is taken off, and Settings
   says so.
+- **A show's sound** is there as on iPhone, and keeps the app and its shows running when the window is
+  closed, for as long as it plays. There is no AirPlay button: visionOS has none for apps, and the
+  speakers are chosen in Control Centre.
 - **visionOS 26 or later**, which every Apple Vision Pro runs. It is the first visionOS with everything
   the shared code asks of iOS 26, so that code needs no conditions of its own for a Vision Pro.
 

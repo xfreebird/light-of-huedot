@@ -37,15 +37,7 @@ struct TVHomeView: View {
                 .font(.title3.bold())
                 .foregroundStyle(Theme.text)
             Spacer()
-            if let show = model.activeShow {
-                NavigationLink(value: Route.show(show.id)) {
-                    HStack(spacing: 16) {
-                        PaletteDots(config: show, size: 14)
-                        Text(L10n.commonTwoParts(first: show.name, second: L10n.commonPlaying))
-                    }
-                }
-                .accessibilityIdentifier("now-playing")
-            }
+            nowPlaying
             TVPlaceControl()
             NavigationLink(value: Route.settings) {
                 Image(systemName: "gearshape.fill")
@@ -53,13 +45,58 @@ struct TVHomeView: View {
             .accessibilityLabel(L10n.settingsTitle)
             .accessibilityIdentifier("settings-button")
         }
+        .glassButtons()
         // From any card, up leads to the buttons here.
         .focusSection()
     }
 
+    /// What plays. One place: a button that leads to its show, as it always was. Several: a menu that
+    /// lists them in the order they were started, with a way to stop each and one that stops them all.
+    @ViewBuilder
+    private var nowPlaying: some View {
+        let sessions = model.sessions
+        if sessions.count == 1, let session = sessions.first {
+            Button {
+                open(session)
+            } label: {
+                HStack(spacing: 16) {
+                    PaletteDots(config: session.show, size: 14)
+                    Text(L10n.commonTwoParts(first: session.show.name, second: session.isPaused ? L10n.commonPaused : L10n.commonPlaying))
+                }
+            }
+            .accessibilityIdentifier("now-playing")
+        } else if sessions.count > 1 {
+            Menu {
+                ForEach(sessions) { session in
+                    Button(L10n.commonTwoParts(first: session.show.name, second: TVLaunch.name(of: session.place))) {
+                        open(session)
+                    }
+                }
+                ForEach(sessions) { session in
+                    Button(L10n.playingStopIn(name: session.show.name, place: TVLaunch.name(of: session.place)), systemImage: "stop.fill") {
+                        model.stop(placeID: session.place.id)
+                    }
+                }
+                Button(L10n.playingStopAll, systemImage: "stop.fill", role: .destructive) {
+                    model.stopAll()
+                }
+            } label: {
+                Label(L10n.playingInPlaces(sessions.count), systemImage: "play.fill")
+            }
+            .accessibilityIdentifier("now-playing")
+        }
+    }
+
+    /// Opens the screen of a show that plays, with its place as the current one, so that the screen shows
+    /// what plays there.
+    private func open(_ session: PlaySession) {
+        model.select(groupID: session.place.id)
+        model.path.append(.show(session.show.id))
+    }
+
     private func card(for config: ShowConfig) -> some View {
         NavigationLink(value: Route.show(config.id)) {
-            TVShowCard(config: config, isPlaying: model.activeShowID == config.id)
+            TVShowCard(config: config, isPlaying: model.isPlaying(showID: config.id))
         }
         .buttonStyle(.card)
         .focused($focusedShow, equals: config.id)
@@ -88,17 +125,18 @@ struct TVHomeView: View {
         }
     }
 
-    /// Play/Pause on the remote: stops what plays, or starts the show the focus is on.
+    /// Play/Pause on the remote: stops what plays in the current place, or starts the show the focus is on there.
     private func playOrStop() {
-        if model.activeShowID != nil {
-            model.stopShow()
+        if let place = model.currentSession?.place {
+            model.stop(placeID: place.id)
         } else if let id = focusedShow, let config = model.show(id: id) {
             Task { await model.start(config) }
         }
     }
 }
 
-/// Where shows play. With more than one room or zone it is a menu; otherwise it only says where.
+/// Where shows play: the current place. With more than one room or zone it is a menu, in which a place
+/// that plays says what it plays; otherwise it only says where. Choosing a place stops nothing.
 struct TVPlaceControl: View {
     @Environment(AppModel.self) private var model
 
@@ -137,7 +175,10 @@ struct TVPlaceControl: View {
     }
 
     private func title(_ group: HueGroup) -> String {
-        L10n.commonTwoParts(
+        if let session = model.session(in: group.id), model.sessions.count > 1 || group.id != model.selectedGroup?.id {
+            return L10n.commonTwoParts(first: TVLaunch.name(of: group), second: session.show.name)
+        }
+        return L10n.commonTwoParts(
             first: TVLaunch.name(of: group),
             second: lightCount(group.lightIDs.count, demo: model.isDemo && !TVLaunch.isForStorePictures)
         )

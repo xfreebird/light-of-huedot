@@ -91,15 +91,14 @@ final class AssistantHands {
     }
 
     func stop() async -> String {
-        if let name = await model.stopAndSettle() {
-            return "Stopped \(name) and put the lights back."
-        }
-        return "No show was playing."
+        let names = await model.stopAndSettle()
+        guard !names.isEmpty else { return "No show was playing." }
+        return "Stopped \(names.joined(separator: " and ")) and put the lights back."
     }
 
     /// Changes the show that is playing. A value of 0 leaves that setting alone.
     func tune(brightness: Int, speed: Int) -> String {
-        guard let show = model.activeShow else {
+        guard let show = model.leadingSession?.show else {
             return "No show is playing, so nothing was changed. Start one first."
         }
         let name = show.name

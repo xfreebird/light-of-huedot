@@ -80,7 +80,7 @@ final class SiriTests: XCTestCase {
         XCTAssertEqual(outcome, .started(show: "Aurora", place: nil, lights: AppModel.demoDotCount))
         XCTAssertEqual(model.activeShowID, "aurora")
         XCTAssertEqual(model.path, [.show("aurora")])
-        model.stopShow()
+        model.stopAll()
     }
 
     @MainActor
@@ -102,7 +102,7 @@ final class SiriTests: XCTestCase {
         XCTAssertEqual(reported, [])
         await model.start(ShowCatalog.all[1])
         XCTAssertEqual(reported, [ShowCatalog.all[1].id], "one started by hand is")
-        model.stopShow()
+        model.stopAll()
     }
 
     @MainActor
@@ -110,11 +110,86 @@ final class SiriTests: XCTestCase {
         let model = AppModel(storage: storage())
         model.enterDemo()
         let nothing = await model.stopAndSettle()
-        XCTAssertNil(nothing)
+        XCTAssertEqual(nothing, [])
         _ = await model.play(showID: "ocean")
         let stopped = await model.stopAndSettle()
-        XCTAssertEqual(stopped, "Ocean Tide")
+        XCTAssertEqual(stopped, ["Ocean Tide"])
         XCTAssertNil(model.activeShowID)
+    }
+
+    // MARK: - Requests that name a place (spec/rooms.md, section 4)
+
+    @MainActor
+    func testARequestThatNamesAPlacePlaysThereAndMakesItTheCurrentPlace() async {
+        let model = AppModel(storage: storage())
+        model.enterDemo()
+        _ = await model.play(showID: "aurora")
+        let outcome = await model.play(showID: "ocean", placeID: DemoPlace.kitchen.groupID)
+        XCTAssertEqual(outcome, .started(show: "Ocean Tide", place: nil, lights: DemoPlace.kitchen.dotCount))
+        XCTAssertEqual(model.selectedGroup?.id, DemoPlace.kitchen.groupID)
+        XCTAssertEqual(model.sessions.map(\.show.id), ["aurora", "ocean"], "the first place plays on")
+        XCTAssertEqual(model.activeShowID, "ocean", "the screens now act on the kitchen")
+        model.stopAll()
+    }
+
+    @MainActor
+    func testARequestForAPlaceThatIsNotThereIsRefusedAndStartsNothing() async {
+        let model = AppModel(storage: storage())
+        model.enterDemo()
+        let outcome = await model.play(showID: "aurora", placeID: "no-such-place")
+        XCTAssertEqual(outcome, .unknownPlace)
+        XCTAssertFalse(model.isPlaying, "it never falls back to another place")
+        XCTAssertEqual(model.selectedGroup?.id, DemoPlace.room.groupID)
+        XCTAssertFalse(model.knows(placeID: "no-such-place"))
+        XCTAssertTrue(model.knows(placeID: DemoPlace.bedroom.groupID))
+    }
+
+    @MainActor
+    func testStopWithoutAPlaceStopsAllAndWithOneStopsThatOne() async {
+        let model = AppModel(storage: storage())
+        model.enterDemo()
+        _ = await model.play(showID: "aurora")
+        _ = await model.play(showID: "ocean", placeID: DemoPlace.kitchen.groupID)
+        _ = await model.play(showID: "campfire", placeID: DemoPlace.bedroom.groupID)
+
+        let one = await model.stopAndSettle(placeID: DemoPlace.kitchen.groupID)
+        XCTAssertEqual(one, ["Ocean Tide"])
+        XCTAssertEqual(model.sessions.map(\.show.id), ["aurora", "campfire"])
+        let none = await model.stopAndSettle(placeID: DemoPlace.kitchen.groupID)
+        XCTAssertEqual(none, [], "nothing plays there any more")
+        XCTAssertEqual(model.sessions.count, 2)
+
+        let all = await model.stopAndSettle()
+        XCTAssertEqual(all, ["Aurora", "Campfire"], "in the order they were started")
+        XCTAssertFalse(model.isPlaying)
+    }
+
+    @MainActor
+    func testWithoutAPlaceTheShowThatIsPlayingIsTheOneOfTheCurrentPlaceOrElseTheLastStarted() async {
+        let model = AppModel(storage: storage())
+        model.enterDemo()
+        await model.start(ShowCatalog.show(id: "aurora")!, in: DemoPlace.kitchen.groupID)
+        await model.start(ShowCatalog.show(id: "ocean")!, in: DemoPlace.bedroom.groupID)
+        XCTAssertNil(model.currentSession, "nothing plays in the current place")
+        XCTAssertEqual(model.leadingSession?.show.id, "ocean", "the one started last")
+        XCTAssertEqual(model.setBrightness(percent: 30, showID: nil)?.show, "Ocean Tide")
+
+        model.select(groupID: DemoPlace.kitchen.groupID)
+        XCTAssertEqual(model.leadingSession?.show.id, "aurora", "the one of the current place")
+        XCTAssertEqual(model.sessions.count, 2, "choosing a place stops nothing")
+        model.stopAll()
+    }
+
+    func testAPlaceIsFoundByItsName() {
+        func place(_ id: String, _ name: String) -> HueGroup {
+            HueGroup(id: id, name: name, kind: .room, lightIDs: ["l-" + id], groupedLightID: nil)
+        }
+        let places = [place("r1", "Living room"), place("r2", "Kitchen"), place("r3", "Room upstairs"), place("z1", "Kitchen island")]
+        XCTAssertEqual(PlaceEntityQuery.matching("kitchen", in: places).map(\.id), ["r2", "z1"], "the exact name first")
+        XCTAssertEqual(PlaceEntityQuery.matching("  LIVING ", in: places).map(\.id), ["r1"])
+        XCTAssertEqual(PlaceEntityQuery.matching("room", in: places).map(\.id), ["r3", "r1"], "a name that begins with it before one that holds it")
+        XCTAssertEqual(PlaceEntityQuery.matching("garage", in: places).map(\.id), [])
+        XCTAssertEqual(PlaceEntityQuery.matching("", in: places).map(\.id), [])
     }
 
     @MainActor
@@ -144,7 +219,7 @@ final class SiriTests: XCTestCase {
         XCTAssertEqual(playing?.show, "Aurora")
         XCTAssertEqual(playing?.percent, 10, "kept within what a show allows")
         XCTAssertNil(model.setBrightness(percent: 50, showID: "nope"))
-        model.stopShow()
+        model.stopAll()
     }
 
     @MainActor

@@ -13,6 +13,29 @@
         }
       }
     },
+    "%lld places" : {
+      "comment" : "How the Shortcuts app counts rooms and zones; %lld is the number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld places"
+          }
+        }
+      }
+    },
+    "A room or zone of your Hue Bridge. Leave empty to play in the place chosen in Light of Huedot." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A room or zone of your Hue Bridge. Leave empty to play in the place chosen in Light of Huedot."
+          }
+        }
+      }
+    },
     "Ask for ${request}" : {
       "comment" : "The line of the action in the Shortcuts app; ${request} is a field of the action.",
       "extractionState" : "manual",
@@ -137,6 +160,17 @@
         }
       }
     },
+    "Leave empty for the place chosen in Light of Huedot." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave empty for the place chosen in Light of Huedot."
+          }
+        }
+      }
+    },
     "Leave empty to change the show that is playing." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -144,6 +178,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Leave empty to change the show that is playing."
+          }
+        }
+      }
+    },
+    "Leave empty to stop the shows of every place." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave empty to stop the shows of every place."
           }
         }
       }
@@ -235,6 +280,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opens a show in Light of Huedot without starting it."
+          }
+        }
+      }
+    },
+    "Place" : {
+      "comment" : "A room or zone of the bridge, as an action's field and as the kind of value it takes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Place"
           }
         }
       }
@@ -408,13 +465,13 @@
         }
       }
     },
-    "Starts a light show in the room chosen in Light of Huedot. The app opens, because a show runs only while the app is on screen." : {
+    "Starts a light show in the room chosen in Light of Huedot, or in the one you name. The app opens to start it." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Starts a light show in the room chosen in Light of Huedot. The app opens, because a show runs only while the app is on screen."
+            "value" : "Starts a light show in the room chosen in Light of Huedot, or in the one you name. The app opens to start it."
           }
         }
       }
@@ -441,13 +498,13 @@
         }
       }
     },
-    "Stops the show that is playing and puts the lights back the way they were." : {
+    "Stops every show that is playing, or the one in the place you name, and puts the lights back the way they were." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stops the show that is playing and puts the lights back the way they were."
+            "value" : "Stops every show that is playing, or the one in the place you name, and puts the lights back the way they were."
           }
         }
       }
@@ -1889,6 +1946,18 @@
         }
       }
     },
+    "demo.bedroom" : {
+      "comment" : "Demo mode's third place, with three dots.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo bedroom"
+          }
+        }
+      }
+    },
     "demo.dot_name" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1896,6 +1965,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dot %lld"
+          }
+        }
+      }
+    },
+    "demo.kitchen" : {
+      "comment" : "Demo mode's second place, with four dots. Demo mode has three places, so that shows in several rooms at once can be tried without a bridge.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo kitchen"
           }
         }
       }
@@ -2824,6 +2905,18 @@
         }
       }
     },
+    "intent.error.unknown_place" : {
+      "comment" : "Siri says this. On Android it is shown when a request to play names a place the bridge does not have.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Hue Bridge has no such room or zone."
+          }
+        }
+      }
+    },
     "intent.error.unknown_show" : {
       "comment" : "Siri says this.",
       "extractionState" : "manual",
@@ -2884,6 +2977,18 @@
         }
       }
     },
+    "intent.playing.is_playing_in" : {
+      "comment" : "Siri says this.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ is playing in %2$@."
+          }
+        }
+      }
+    },
     "intent.speed.done" : {
       "comment" : "Siri says this.",
       "extractionState" : "manual",
@@ -2896,6 +3001,18 @@
         }
       }
     },
+    "intent.stop.nothing_in" : {
+      "comment" : "Siri says this.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No show is playing in %@."
+          }
+        }
+      }
+    },
     "intent.stop.stopped" : {
       "comment" : "Siri says this.",
       "extractionState" : "manual",
@@ -2904,6 +3021,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stopped %@."
+          }
+        }
+      }
+    },
+    "intent.stop.stopped_several" : {
+      "comment" : "Siri says this. On Android it is the short message after the launcher's Stop shortcut stopped shows in several places.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Stopped %lld show."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Stopped %lld shows."
+                }
+              }
+            }
           }
         }
       }
@@ -2987,6 +3128,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stop Show"
+          }
+        }
+      }
+    },
+    "mac.menu.stop_all" : {
+      "comment" : "The Mac app: a menu command.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop All Shows"
+          }
+        }
+      }
+    },
+    "mac.menu.stop_in" : {
+      "comment" : "The Mac app: a menu command, when shows play in several places.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop in %@"
           }
         }
       }
@@ -3091,6 +3256,90 @@
         }
       }
     },
+    "playing.in_places" : {
+      "comment" : "Above the list of what plays where, when shows play in several rooms at once.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Playing in %lld place"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Playing in %lld places"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "playing.more" : {
+      "comment" : "Under a list of playing places that shows the newest only: how many are left out.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "playing.place_and_others" : {
+      "comment" : "Where there is room for one place only: the place whose show was started last, and how many more places play.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ +%2$lld"
+          }
+        }
+      }
+    },
+    "playing.stop_all" : {
+      "comment" : "Stops the shows of every place at once.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop all"
+          }
+        }
+      }
+    },
+    "playing.stop_in" : {
+      "comment" : "Read aloud by the screen reader for the Stop button of one place. {name} is a show.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop %1$@ in %2$@"
+          }
+        }
+      }
+    },
     "settings.about_section" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3156,7 +3405,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shows are sent from this device, so they run while Light of Huedot is open and pause when it goes to the background. While a show is paused, the Lock Screen says so and has a Stop button."
+            "value" : "Shows are sent from this device, so they run while Light of Huedot is open and pause when it goes to the background. A show with a sound carries on for as long as its sound plays. While a show is paused, the Lock Screen says so and has a Stop button."
           }
         }
       }
@@ -3180,7 +3429,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shows are sent from this device, so they run while Light of Huedot is open and pause when its window is closed or the device is taken off."
+            "value" : "Shows are sent from this device, so they run while Light of Huedot is open and pause when its window is closed or the device is taken off. A show with a sound carries on for as long as its sound plays."
           }
         }
       }
@@ -3452,6 +3701,18 @@
         }
       }
     },
+    "show.carry_on" : {
+      "comment" : "Button on the screen of a show that was paused from the system's controls. On Android also the button for it on the notification of the sound.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carry on"
+          }
+        }
+      }
+    },
     "show.flashes_note" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3492,17 +3753,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Play in %@"
-          }
-        }
-      }
-    },
-    "show.play_in_demo" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Play in demo"
           }
         }
       }
@@ -3549,6 +3799,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Preview is off because Reduce Motion is on"
+          }
+        }
+      }
+    },
+    "show.sound.add" : {
+      "comment" : "Button: pick an audio file that plays with the show. On Android it opens the system's file picker.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a sound"
+          }
+        }
+      }
+    },
+    "show.sound.hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An audio file that plays in a loop for as long as the show plays. It stays on this device."
+          }
+        }
+      }
+    },
+    "show.sound.locked_note" : {
+      "comment" : "iPhone and iPad, under a show's sound.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "While the sound plays, the show carries on with the screen locked."
+          }
+        }
+      }
+    },
+    "show.sound.missing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sound is missing, so the show plays without it. Choose the file again, or remove the sound."
+          }
+        }
+      }
+    },
+    "show.sound.remove" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove the sound"
+          }
+        }
+      }
+    },
+    "show.sound.replace" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose another file"
+          }
+        }
+      }
+    },
+    "show.sound.speakers" : {
+      "comment" : "Read aloud for the AirPlay button beside a show's sound. On Android, the button that opens the system's list of speakers and headphones.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose speakers"
+          }
+        }
+      }
+    },
+    "show.sound.title" : {
+      "comment" : "Heading on a show's screen, over the audio file that plays with the show.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sound"
+          }
+        }
+      }
+    },
+    "show.sound.too_large" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That file is larger than 100 MB. Choose a smaller one."
+          }
+        }
+      }
+    },
+    "show.sound.unplayable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device cannot play that file. Choose an MP3, AAC or WAV file."
+          }
+        }
+      }
+    },
+    "show.sound.volume" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume"
           }
         }
       }

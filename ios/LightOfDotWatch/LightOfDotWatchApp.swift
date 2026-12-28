@@ -21,13 +21,16 @@ struct LightOfDotWatchApp: App {
 /// How the app was asked to start. `-demo YES` gives it an iPhone that is not there, in debug builds only:
 /// for the store's pictures and for tests.
 ///
-///     -demo YES -screen list|playing
+///     -demo YES -screen list|playing|places
+///
+/// `playing` opens on a show that plays; `places` on the list, with a show playing in each of two places.
 enum WatchLaunch {
     @MainActor
     static func link() -> WatchPhoneLink {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "demo") {
-            return WatchDemoPhone(playing: UserDefaults.standard.string(forKey: "screen") == "playing")
+            let screen = UserDefaults.standard.string(forKey: "screen")
+            return WatchDemoPhone(playing: screen == "playing", places: screen == "places")
         }
         #endif
         return WatchPhone()

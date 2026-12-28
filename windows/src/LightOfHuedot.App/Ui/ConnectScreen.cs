@@ -316,24 +316,53 @@ internal static class ImportDialogs
         var name = Look.Text(show.Name.Length > 0 ? show.Name : CustomShow.DefaultName, 18, bold: true);
         var facts = Look.Text(config.Tagline, 14, Look.Dim(Look.Palette.Surface));
         var note = Look.Text(L10n.ImportNote, 13, Look.Dim(Look.Palette.Surface));
-        var comesWith = sound is null ? null : Look.Row(8, Look.Icon(Glyph.Sound, 16, Look.Dim(Look.Palette.Surface)), Look.Text(L10n.ImportSoundNote(AppModel.SizeText(sound.Size)), 13, Look.Dim(Look.Palette.Surface)));
+        // With a sound there are two ways to add the show. Three buttons in the dialog's own row are a third of
+        // its width each, which cuts their texts; the two stand in the sheet instead, one under the other.
+        var choice = Choice.Cancel;
+        ContentDialog? asked = null;
+        void Choose(Choice chosen)
+        {
+            choice = chosen;
+            asked?.Hide();
+        }
+        Grid? comesWith = null;
+        StackPanel? ways = null;
+        if (sound is not null)
+        {
+            var icon = Look.Icon(Glyph.Sound, 16, Look.Dim(Look.Palette.Surface));
+            icon.VerticalAlignment = VerticalAlignment.Top;
+            icon.Margin = new Thickness(0, 2, 8, 0);
+            var says = Look.Text(L10n.ImportSoundNote(AppModel.SizeText(sound.Size)), 13, Look.Dim(Look.Palette.Surface));
+            Grid.SetColumn(says, 1);
+            comesWith = new Grid();
+            comesWith.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            comesWith.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            comesWith.Children.Add(icon);
+            comesWith.Children.Add(says);
+            var with = Look.Primary(L10n.ImportAddWithSound, () => Choose(Choice.AddWithSound));
+            var without = Look.Tonal(L10n.ImportAddWithoutSound, () => Choose(Choice.Add));
+            with.HorizontalAlignment = HorizontalAlignment.Stretch;
+            without.HorizontalAlignment = HorizontalAlignment.Stretch;
+            ways = Look.Column(8, with, without);
+            ways.Margin = new Thickness(0, 4, 0, 0);
+        }
         var dialog = new ContentDialog
         {
             Title = L10n.ImportTitle,
-            Content = Look.Column(12, stage, name, facts, comesWith, note),
-            PrimaryButtonText = sound is null ? L10n.ImportAdd : L10n.ImportAddWithSound,
+            Content = Look.Column(12, stage, name, facts, comesWith, note, ways),
             CloseButtonText = L10n.CommonCancel,
-            DefaultButton = ContentDialogButton.Primary,
         };
-        if (sound is not null) dialog.SecondaryButtonText = L10n.ImportAddWithoutSound;
+        if (sound is null)
+        {
+            dialog.PrimaryButtonText = L10n.ImportAdd;
+            dialog.DefaultButton = ContentDialogButton.Primary;
+        }
+        asked = dialog;
         try
         {
-            return await ui.Ask(dialog) switch
-            {
-                ContentDialogResult.Primary => sound is null ? Choice.Add : Choice.AddWithSound,
-                ContentDialogResult.Secondary => Choice.Add,
-                _ => Choice.Cancel,
-            };
+            var answer = await ui.Ask(dialog);
+            if (sound is null) return answer == ContentDialogResult.Primary ? Choice.Add : Choice.Cancel;
+            return choice;
         }
         finally
         {

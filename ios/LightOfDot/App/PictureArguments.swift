@@ -12,6 +12,10 @@ import Foundation
 ///     -place <name>    the place the screens act on: `room`, `kitchen` or `bedroom`, demo mode's three
 ///     -playing <list>  what plays in which place when the app is up, started in this order:
 ///                      `kitchen=campfire,bedroom=ocean`
+///     -carried <list>  the same, for places that are shown as the Hue Bridge carrying their show on
+///                      while the app could not play (spec/on-the-bridge.md). Demo mode has no bridge
+///                      that could, so this stands in for one; nothing of it is kept beyond the run
+///     -refused YES     Settings as it is after a bridge could not carry a show on
 ///     -sound <path>    gives the show of `-show` the audio file at this path as its sound, as if it had
 ///                      been picked; `tone` for a short tone the app makes itself; `none` takes the
 ///                      show's sound away
@@ -42,6 +46,10 @@ struct PictureArguments: Equatable {
     var place: DemoPlace?
     /// What `-playing` listed, as it was typed: the demo places that play when the app is up.
     var playing: String?
+    /// What `-carried` listed, as it was typed: the demo places shown as carried on by the bridge.
+    var carried: String?
+    /// `-refused YES`: Settings says that the bridge could not carry a show on.
+    var refused = false
     /// What `-sound` named: a path, `tone` or `none`; nil when it was not given.
     var sound: String?
     /// What `-linksound` named: a path, `offline` or `none`; nil when it was not given.
@@ -49,13 +57,15 @@ struct PictureArguments: Equatable {
 
     init(
         screen: Screen = .home, show: String? = nil, autoplay: Bool = false, place: DemoPlace? = nil,
-        playing: String? = nil, sound: String? = nil, linkSound: String? = nil
+        playing: String? = nil, carried: String? = nil, refused: Bool = false, sound: String? = nil, linkSound: String? = nil
     ) {
         self.screen = screen
         self.show = show
         self.autoplay = autoplay
         self.place = place
         self.playing = playing
+        self.carried = carried
+        self.refused = refused
         self.sound = sound
         self.linkSound = linkSound
     }
@@ -68,15 +78,21 @@ struct PictureArguments: Equatable {
         let autoplay = defaults.bool(forKey: "autoplay")
         let place = defaults.string(forKey: "place")
         let playing = defaults.string(forKey: "playing")
+        let carried = defaults.string(forKey: "carried")
+        let refused = defaults.bool(forKey: "refused")
         let sound = defaults.string(forKey: "sound")
         let linkSound = defaults.string(forKey: "linksound")
-        guard screen != nil || show != nil || autoplay || place != nil || playing != nil || sound != nil || linkSound != nil else { return nil }
+        guard screen != nil || show != nil || autoplay || place != nil || playing != nil || carried != nil || refused
+            || sound != nil || linkSound != nil
+        else { return nil }
         self.init(
             screen: screen.flatMap(Screen.init(rawValue:)) ?? .home,
             show: show,
             autoplay: autoplay,
             place: place.flatMap { DemoPlace(rawValue: $0.lowercased()) },
             playing: playing,
+            carried: carried,
+            refused: refused,
             sound: sound,
             linkSound: linkSound
         )
@@ -168,6 +184,13 @@ struct PictureArguments: Equatable {
         }
         if autoplay, let config, config.pattern != .sound {
             await model.start(config, announce: false)
+        }
+        // After everything that plays: a place that is carried is shown so, whatever was started there.
+        for (place, showID) in DemoPlace.plays(from: carried ?? "") {
+            model.showAsCarried(showID: showID, in: place.groupID)
+        }
+        if refused {
+            model.showCarryOnRefused()
         }
     }
 

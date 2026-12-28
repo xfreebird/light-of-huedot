@@ -61,7 +61,7 @@ struct TVHomeView: View {
             } label: {
                 HStack(spacing: 16) {
                     PaletteDots(config: session.show, size: 14)
-                    Text(L10n.commonTwoParts(first: session.show.name, second: session.isPaused ? L10n.commonPaused : L10n.commonPlaying))
+                    Text(L10n.commonTwoParts(first: session.show.name, second: session.stateWord))
                 }
             }
             .accessibilityIdentifier("now-playing")
@@ -96,7 +96,7 @@ struct TVHomeView: View {
 
     private func card(for config: ShowConfig) -> some View {
         NavigationLink(value: Route.show(config.id)) {
-            TVShowCard(config: config, isPlaying: model.isPlaying(showID: config.id))
+            TVShowCard(config: config, state: model.playingWord(showID: config.id))
         }
         .buttonStyle(.card)
         .focused($focusedShow, equals: config.id)
@@ -188,15 +188,17 @@ struct TVPlaceControl: View {
 /// One show in the grid. Its picture moves while the focus is on it and stands still otherwise.
 private struct TVShowCard: View {
     let config: ShowConfig
-    let isPlaying: Bool
+    /// "Playing", or "On the bridge" while the Hue Bridge carries the show on; nil when it plays nowhere.
+    let state: String?
+    private var isPlaying: Bool { state != nil }
     @Environment(\.isFocused) private var isFocused
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ShowIllustration(config: config, animated: isFocused)
                 .overlay(alignment: .topTrailing) {
-                    if isPlaying {
-                        Text(L10n.commonPlaying)
+                    if let state {
+                        Text(state)
                             .font(.caption.weight(.bold))
                             .foregroundStyle(Theme.onAccent)
                             .padding(.horizontal, 16)

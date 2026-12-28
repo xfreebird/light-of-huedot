@@ -49,7 +49,7 @@ struct PlacePicker: View {
                             .font(.headline)
                             .foregroundStyle(Theme.text)
                         if let session {
-                            Text(L10n.commonTwoParts(first: session.show.name, second: session.isPaused ? L10n.commonPaused : L10n.commonPlaying))
+                            Text(L10n.commonTwoParts(first: session.show.name, second: session.stateWord))
                                 .font(.subheadline)
                                 .foregroundStyle(Theme.accent)
                         } else {

@@ -174,6 +174,10 @@ struct TVShowView: View {
     }
 
     private var stageCaption: String {
+        // The app is back and has not yet heard from the bridge, or the bridge cannot be reached.
+        if isActive, model.currentSession?.isOnBridge == true {
+            return L10n.carriedNote
+        }
         if isActive {
             return model.isDemo && !TVLaunch.isForStorePictures
                 ? L10n.showPlayingInDemoMode

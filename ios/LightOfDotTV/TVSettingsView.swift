@@ -23,12 +23,28 @@ struct TVSettingsView: View {
                     }
                     .accessibilityIdentifier("appearance-picker")
                 }
-                Section(L10n.settingsShowsSection) {
+                Section {
+                    // The Hue Bridge carries a show on when the app leaves the screen (spec/on-the-bridge.md).
+                    Toggle(L10n.settingsCarryOn, isOn: Binding(
+                        get: { model.carriesOn },
+                        set: { model.setCarriesOn($0) }
+                    ))
+                    .accessibilityIdentifier("carry-on-toggle")
+                    if let bridge = model.carryOnRefusal {
+                        Label(L10n.settingsCarryOnRefused(bridge), systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(Theme.warning)
+                            .accessibilityIdentifier("carry-on-refused")
+                    }
                     Toggle(L10n.settingsRestoreLights, isOn: Binding(
                         get: { model.restoreOnStop },
                         set: { model.setRestoreOnStop($0) }
                     ))
                     .accessibilityIdentifier("restore-toggle")
+                } header: {
+                    Text(L10n.settingsShowsSection)
+                } footer: {
+                    Text(L10n.settingsCarryOnDetail)
                 }
             }
             .frame(width: 860)

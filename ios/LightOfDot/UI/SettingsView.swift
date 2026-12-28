@@ -133,6 +133,26 @@ struct SettingsView: View {
             }
             .listRowBackground(Theme.surface)
 
+            // The Hue Bridge carries a show on when the app cannot keep playing (spec/on-the-bridge.md).
+            Section {
+                Toggle(L10n.settingsCarryOn, isOn: Binding(
+                    get: { model.carriesOn },
+                    set: { model.setCarriesOn($0) }
+                ))
+                .accessibilityIdentifier("carry-on-toggle")
+                if let bridge = model.carryOnRefusal {
+                    Label(L10n.settingsCarryOnRefused(bridge), systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.warning)
+                        .accessibilityIdentifier("carry-on-refused")
+                }
+            } header: {
+                Text(L10n.settingsShowsSection)
+            } footer: {
+                Text(L10n.settingsCarryOnDetail)
+            }
+            .listRowBackground(Theme.surface)
+
             Section {
                 Toggle(L10n.settingsRestoreLights, isOn: Binding(
                     get: { model.restoreOnStop },
@@ -145,8 +165,6 @@ struct SettingsView: View {
                     set: { model.setKeepAwake($0) }
                 ))
                 #endif
-            } header: {
-                Text(L10n.settingsShowsSection)
             } footer: {
                 Text(backgroundNote)
             }

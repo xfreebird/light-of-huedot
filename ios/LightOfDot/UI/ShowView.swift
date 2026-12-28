@@ -316,6 +316,10 @@ struct ShowView: View {
         if isPaused {
             return L10n.commonPaused
         }
+        // The app is back and has not yet heard from the bridge, or the bridge cannot be reached.
+        if isActive, model.currentSession?.isOnBridge == true {
+            return L10n.carriedNote
+        }
         if isActive {
             guard model.isDemo else {
                 // With several places the stage says which one it shows.

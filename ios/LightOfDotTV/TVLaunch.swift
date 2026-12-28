@@ -5,11 +5,14 @@ import Foundation
 ///
 ///     -demo YES -screen home|show|settings -show aurora -autoplay YES -storeshots YES -sampleshow YES
 ///     -place room|kitchen|bedroom -playing kitchen=campfire,bedroom=ocean -sound tone|<path>|none
+///     -carried kitchen=campfire -refused YES
 ///
 /// `-place` makes one of demo mode's three places the current one; `-playing` starts shows in demo places
 /// before anything else, in the order given. `-sound` gives the show of `-show` a sound as iCloud would
 /// have brought it (`tone` is a short tone the app makes itself), or takes it away with `none`: an Apple
 /// TV has no other way to come by one without an iCloud account.
+/// `-carried` shows places as the Hue Bridge carrying their show on, and `-refused YES` shows Settings as
+/// it is after a bridge could not: demo mode has no bridge, so these stand in for one, for this run only.
 enum TVLaunch {
     /// The pictures for the store must not say "demo".
     static var isForStorePictures: Bool {
@@ -77,6 +80,14 @@ enum TVLaunch {
         }
         if defaults.bool(forKey: "autoplay"), let show, show.pattern != .sound {
             await model.start(show, announce: false)
+        }
+        // Places shown as the Hue Bridge carrying their show on, and Settings after a bridge could not
+        // (spec/on-the-bridge.md): demo mode has no bridge, so these stand in for one.
+        for (place, showID) in DemoPlace.plays(from: defaults.string(forKey: "carried") ?? "") {
+            model.showAsCarried(showID: showID, in: place.groupID)
+        }
+        if defaults.bool(forKey: "refused") {
+            model.showCarryOnRefused()
         }
     }
 

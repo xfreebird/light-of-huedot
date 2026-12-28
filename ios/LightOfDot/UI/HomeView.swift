@@ -80,7 +80,7 @@ struct HomeView: View {
     private func card(for config: ShowConfig) -> some View {
         NavigationLink(value: Route.show(config.id)) {
             // A show is marked wherever it plays; the bar at the bottom says in which place.
-            ShowCard(config: config, isPlaying: model.isPlaying(showID: config.id))
+            ShowCard(config: config, state: model.playingWord(showID: config.id))
         }
         .buttonStyle(.plain)
         .cardHover()
@@ -187,14 +187,16 @@ func lightCount(_ count: Int, demo: Bool) -> String {
 
 private struct ShowCard: View {
     let config: ShowConfig
-    let isPlaying: Bool
+    /// "Playing", or "On the bridge" while the Hue Bridge carries the show on; nil when it plays nowhere.
+    let state: String?
+    private var isPlaying: Bool { state != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ShowIllustration(config: config)
                 .overlay(alignment: .topTrailing) {
-                    if isPlaying {
-                        Text(L10n.commonPlaying)
+                    if let state {
+                        Text(state)
                             .font(.caption.weight(.bold))
                             .foregroundStyle(Theme.onAccent)
                             .padding(.horizontal, 10)
@@ -352,7 +354,11 @@ private struct NowPlayingRow: View {
                             .font(.headline)
                             .foregroundStyle(Theme.text)
                             .lineLimit(1)
-                        Text(session.isPaused ? L10n.commonTwoParts(first: session.place.name, second: L10n.commonPaused) : L10n.homePlayingIn(session.place.name))
+                        Text(
+                            session.isPaused || session.isOnBridge
+                                ? L10n.commonTwoParts(first: session.place.name, second: session.stateWord)
+                                : L10n.homePlayingIn(session.place.name)
+                        )
                             .font(.caption)
                             .foregroundStyle(Theme.secondaryText)
                             .lineLimit(1)

@@ -82,18 +82,30 @@ private struct WatchShowsView: View {
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("problem")
             }
-            if let playing = state.playing {
-                Button {
-                    remote.showsPlayer = true
-                } label: {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(state.isPaused ? L10n.commonPaused : L10n.watchNowPlaying)
-                            .font(.caption2)
-                            .foregroundStyle(WatchColors.accent)
-                        WatchShowLabel(show: playing)
+            // What plays on the iPhone, a row for each place, the one started last on top.
+            ForEach(Array(state.sessions.reversed().enumerated()), id: \.element.id) { index, session in
+                if let show = state.show(id: session.showID) {
+                    Button {
+                        remote.open(session)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(heading(session, among: state.sessions.count))
+                                .font(.caption2)
+                                .foregroundStyle(WatchColors.accent)
+                                .lineLimit(1)
+                            WatchShowLabel(show: show)
+                        }
                     }
+                    .accessibilityIdentifier(index == 0 ? "now-playing" : "now-playing-\(index)")
                 }
-                .accessibilityIdentifier("now-playing")
+            }
+            if state.sessions.count > 1 {
+                Button(role: .destructive) {
+                    remote.stopAll()
+                } label: {
+                    Label(L10n.playingStopAll, systemImage: "stop.fill")
+                }
+                .accessibilityIdentifier("stop-all")
             }
             Section {
                 ForEach(state.shows.filter { !$0.isCustom }) { show in
@@ -112,10 +124,19 @@ private struct WatchShowsView: View {
         .foregroundStyle(canPlay ? .primary : .secondary)
     }
 
+    /// What stands over a playing show's name: that it plays, or with several places where it plays.
+    private func heading(_ session: WatchState.Playing, among count: Int) -> String {
+        let status = session.isPaused ? L10n.commonPaused : L10n.watchNowPlaying
+        guard count > 1, !session.place.isEmpty else { return status }
+        return session.isPaused ? L10n.commonTwoParts(first: session.place, second: L10n.commonPaused) : session.place
+    }
+
     private func row(_ show: WatchState.Show, state: WatchState) -> some View {
-        Button {
-            if state.playingID == show.id {
-                remote.showsPlayer = true
+        // The place where this show plays, if it plays: the one started last when there are several.
+        let playing = state.sessions.last { $0.showID == show.id }
+        return Button {
+            if let playing {
+                remote.open(playing)
             } else {
                 remote.play(show)
             }
@@ -126,14 +147,14 @@ private struct WatchShowsView: View {
                 if remote.startingID == show.id {
                     ProgressView()
                         .frame(width: 20)
-                } else if state.playingID == show.id {
-                    Image(systemName: state.isPaused ? "pause.fill" : "play.fill")
+                } else if let playing {
+                    Image(systemName: playing.isPaused ? "pause.fill" : "play.fill")
                         .font(.caption)
                         .foregroundStyle(WatchColors.accent)
                 }
             }
         }
-        .disabled(!(remote.isReachable && state.canPlay) && state.playingID != show.id)
+        .disabled(!(remote.isReachable && state.canPlay) && playing == nil)
         .accessibilityIdentifier("show-\(show.id)")
     }
 
@@ -233,7 +254,8 @@ private struct WatchProblemRow: View {
     }
 }
 
-/// The show that plays: stop it, turn its brightness on the crown, make it slower or faster.
+/// The show that plays in one place: stop it, turn its brightness on the crown, make it slower or faster.
+/// With shows in several places it says under the name which place this is, and Stop ends this one only.
 ///
 /// Everything is on one screen, because the crown sets the brightness and so cannot scroll. The screen is
 /// the same on every watch and holds nothing that comes or goes with the room there is: a layout that
@@ -245,16 +267,26 @@ private struct WatchPlayerView: View {
 
     var body: some View {
         let state = remote.state
-        let brightness = state?.brightness ?? 100
-        let speed = state?.speed ?? 100
+        let shown = remote.shown
+        let show = shown.flatMap { state?.show(id: $0.showID) }
+        let brightness = shown?.brightness ?? 100
+        let speed = shown?.speed ?? 100
+        let isPaused = shown?.isPaused == true
         VStack(spacing: 5) {
-            WatchDots(colors: state?.playing?.colors ?? [], size: 12, glow: true)
+            WatchDots(colors: show?.colors ?? [], size: 12, glow: true)
                 .frame(height: 16)
-            Text(state?.playing?.name ?? "")
+            Text(show?.name ?? "")
                 .font(.headline)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .accessibilityIdentifier("playing-name")
+            if let shown, (state?.sessions.count ?? 0) > 1, !shown.place.isEmpty {
+                Text(shown.place)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .accessibilityIdentifier("playing-place")
+            }
             Spacer(minLength: 0)
             HStack(spacing: 6) {
                 Image(systemName: "sun.max.fill")
@@ -273,7 +305,7 @@ private struct WatchPlayerView: View {
             .accessibilityHint(L10n.watchCrownHint)
             .accessibilityIdentifier("brightness")
             Spacer(minLength: 0)
-            if state?.isPaused == true {
+            if isPaused {
                 // Speed means nothing while the show is held; this says how to carry on instead.
                 Text(L10n.watchPausedNote)
                     .font(.caption2)
@@ -332,7 +364,7 @@ private struct WatchPlayerView: View {
             isContinuous: false,
             isHapticFeedbackEnabled: true
         )
-        .navigationTitle(state?.isPaused == true ? L10n.commonPaused : L10n.commonPlaying)
+        .navigationTitle(isPaused ? L10n.commonPaused : L10n.commonPlaying)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             crown = Double(brightness)

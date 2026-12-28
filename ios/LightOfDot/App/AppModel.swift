@@ -17,11 +17,14 @@ final class AppModel {
         case unreachable
         case noLights
         case unknownShow
+        /// The request named a place the bridge does not have. Nothing is started anywhere else.
+        case unknownPlace
         /// The show follows sound and the person has not allowed the microphone.
         case microphoneDenied
     }
 
-    static let demoDotCount = 6
+    /// The dots of the first demo place, which is the one the screens act on to begin with.
+    static let demoDotCount = DemoPlace.room.dotCount
     /// A show is stopped when this many commands in a row fail to reach the bridge.
     static let failureLimit = 8
 
@@ -35,8 +38,10 @@ final class AppModel {
     private(set) var connectionError: String?
     /// The bridge refused the stored key or showed a different certificate; only pairing again helps.
     private(set) var needsPairing = false
-    private(set) var activeShowID: String?
-    private(set) var engine: ShowEngine?
+    /// Which places play which shows, and how their lights looked before (spec/rooms.md).
+    private(set) var board = PlaceBoard()
+    /// The running part of each playing place, by the place's id.
+    private var runs: [String: Run] = [:]
     private(set) var tunings: [String: ShowTuning]
     /// The shows made in the editor, oldest first.
     private(set) var customShows: [CustomShow]
@@ -61,9 +66,6 @@ final class AppModel {
     @ObservationIgnored private let storage: Storage
     @ObservationIgnored private var api: HueAPI?
     @ObservationIgnored private var queue: CommandQueue?
-    @ObservationIgnored private var output: HueShowOutput?
-    /// How the target lights looked before the first show of a session started.
-    @ObservationIgnored private var snapshot: [HueLight]?
     @ObservationIgnored private var consecutiveFailures = 0
     @ObservationIgnored private var startToken = 0
     @ObservationIgnored private var bootstrapTask: Task<Void, Never>?
@@ -73,10 +75,15 @@ final class AppModel {
     @ObservationIgnored var onShowsChanged: (() -> Void)?
     /// Called when a show was started from the app's own screens.
     @ObservationIgnored var onShowStarted: ((ShowConfig) -> Void)?
-    /// Called when a show starts, pauses, carries on or ends, with what is playing then (nil: nothing).
-    /// The Live Activity is kept up to date from here.
-    @ObservationIgnored var onPlaybackChanged: ((PlaybackStatus?) -> Void)?
-    @ObservationIgnored private var playingSince: Date?
+    /// Called when a show starts, pauses, carries on or ends in any place, with everything that plays
+    /// then, in the order it was started (empty: nothing). The Live Activity is kept up to date from here.
+    @ObservationIgnored var onPlaybackChanged: (([PlaybackStatus]) -> Void)?
+    /// What `onPlaybackChanged` was last told, so that it hears of changes only.
+    @ObservationIgnored private var reportedPlayback: [PlaybackStatus] = []
+    /// Whether the app is on screen. Only iOS, tvOS and visionOS ever say that it is not.
+    @ObservationIgnored private var isInFront = true
+    /// Where the bridge is reached. Tests put a stand-in here.
+    @ObservationIgnored private let transport: (PairedBridge) -> any HueHTTP
     /// Keeps the shows the same on the person's other devices. Nil where there is no store for that (tests).
     @ObservationIgnored private let sync: ShowSync?
     @ObservationIgnored private let cloudAccount: () -> Bool
@@ -92,10 +99,12 @@ final class AppModel {
         cloud: CloudStore? = nil,
         cloudWrites: Bool = true,
         cloudAccount: @escaping () -> Bool = { ICloudShowStore.isAccountAvailable },
-        now: @escaping () -> Date = Date.init
+        now: @escaping () -> Date = Date.init,
+        transport: @escaping (PairedBridge) -> any HueHTTP = { HueTransport(host: $0.host, pinnedFingerprint: $0.fingerprint) }
     ) {
         self.storage = storage
         self.cloudAccount = cloudAccount
+        self.transport = transport
         tunings = storage.tunings
         customShows = storage.customShows
         restoreOnStop = storage.restoreOnStop
@@ -119,29 +128,89 @@ final class AppModel {
         groups.first { $0.id == selectedGroupID } ?? groups.first { $0.kind == .room } ?? groups.first
     }
 
-    /// The lights the next show will drive, in dot order.
+    /// The lights the next show will drive, in dot order: those of the current place.
     var targetLights: [HueLight] {
-        guard let group = selectedGroup else { return [] }
+        selectedGroup.map(lights(in:)) ?? []
+    }
+
+    /// The lights of a place that a show can drive, in dot order.
+    func lights(in group: HueGroup) -> [HueLight] {
         let byID = Dictionary(lights.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return group.lightIDs.compactMap { byID[$0] }
     }
 
-    var activeShow: ShowConfig? {
-        activeShowID.flatMap(show(id:))
+    /// True when two places could play at the same time, because they share no light. With one room,
+    /// which the whole home repeats, there is nothing to tell apart and the screens stay as they were.
+    var hasSeveralPlaces: Bool {
+        groups.indices.contains { first in
+            groups[(first + 1)...].contains { !$0.lightIDs.isEmpty && !groups[first].lightIDs.isEmpty && !$0.sharesLights(with: groups[first]) }
+        }
     }
 
-    /// What is playing now, as it is told to the Lock Screen and the Dynamic Island; nil when nothing plays.
-    var playback: PlaybackStatus? {
-        guard let config = activeShow, let engine else { return nil }
-        return PlaybackStatus(
-            showID: config.id,
-            showName: config.name,
-            colors: Array(config.palette.prefix(PlaybackStatus.maxColors)),
-            place: isDemo ? nil : selectedGroup?.name,
-            lightCount: engine.count,
-            isPaused: engine.isPaused,
-            startedAt: playingSince ?? Date()
-        )
+    // MARK: - What plays where
+
+    /// The places that play, each with its show, in the order they were started.
+    var sessions: [PlaySession] {
+        board.playing.compactMap { entry in
+            guard let run = runs[entry.place.id] else { return nil }
+            return PlaySession(place: entry.place, show: run.config, engine: run.engine, startedAt: entry.startedAt)
+        }
+    }
+
+    var isPlaying: Bool { !board.isEmpty }
+
+    /// What plays in one place; nil when nothing does.
+    func session(in placeID: String?) -> PlaySession? {
+        guard let placeID else { return nil }
+        return sessions.first { $0.place.id == placeID }
+    }
+
+    /// What plays in the current place, the one the screens act on.
+    var currentSession: PlaySession? {
+        session(in: selectedGroup?.id)
+    }
+
+    /// The show that plays in the current place.
+    var activeShowID: String? { currentSession?.show.id }
+
+    var activeShow: ShowConfig? { currentSession?.show }
+
+    /// The engine of the show that plays in the current place.
+    var engine: ShowEngine? { currentSession?.engine }
+
+    /// Whether the bridge has a place with this id. A place that is gone from the bridge still counts for
+    /// as long as its show plays, so that it can be stopped.
+    func knows(placeID: String) -> Bool {
+        groups.contains { $0.id == placeID } || board.playing(in: placeID) != nil
+    }
+
+    /// Whether a show plays in any place.
+    func isPlaying(showID: String) -> Bool {
+        board.playing.contains { $0.showID == showID }
+    }
+
+    /// The session a request without a place means when it says "the show that is playing": the one of
+    /// the current place, or else the one started last.
+    var leadingSession: PlaySession? {
+        currentSession ?? sessions.last
+    }
+
+    /// Everything that plays, as it is told to the Lock Screen and the Dynamic Island, the Mac's menu bar
+    /// and the watch, in the order it was started; empty when nothing plays.
+    var playback: [PlaybackStatus] {
+        sessions.map { session in
+            PlaybackStatus(
+                placeID: session.place.id,
+                showID: session.show.id,
+                showName: session.show.name,
+                colors: Array(session.show.palette.prefix(PlaybackStatus.maxColors)),
+                place: session.place.name,
+                isOnScreenOnly: isDemo,
+                lightCount: session.place.lightIDs.count,
+                isPaused: session.isPaused,
+                startedAt: session.startedAt
+            )
+        }
     }
 
     /// A built-in show or one made in the editor.
@@ -189,7 +258,7 @@ final class AppModel {
 
     /// Called once the bridge has handed out a key.
     func completePairing(with found: DiscoveredBridge, appKey: String, fingerprint: String) async {
-        stopShow()
+        stopAll()
         let paired = PairedBridge(id: found.id, host: found.host, name: found.name, fingerprint: fingerprint)
         if let previous = bridge, previous.id != paired.id {
             KeychainStore.delete(account: previous.id)
@@ -206,27 +275,35 @@ final class AppModel {
     }
 
     func enterDemo() {
-        stopShow()
+        stopAll()
         isDemo = true
         storage.isDemo = true
         connectionError = nil
         needsPairing = false
-        lights = (1...Self.demoDotCount).map {
-            HueLight(
-                id: "demo-\($0)",
-                name: L10n.demoDotName($0),
-                deviceID: "demo-device-\($0)",
-                supportsDimming: true,
-                supportsColor: true,
-                supportsColorTemperature: true
-            )
+        // Three places that share no dot, so that several shows at once can be tried without a bridge.
+        var dots: [HueLight] = []
+        var places: [HueGroup] = []
+        for place in DemoPlace.allCases {
+            let own = (dots.count + 1...dots.count + place.dotCount).map {
+                HueLight(
+                    id: "demo-\($0)",
+                    name: L10n.demoDotName($0),
+                    deviceID: "demo-device-\($0)",
+                    supportsDimming: true,
+                    supportsColor: true,
+                    supportsColorTemperature: true
+                )
+            }
+            dots += own
+            places.append(HueGroup(id: place.groupID, name: place.name, kind: .room, lightIDs: own.map(\.id), groupedLightID: nil))
         }
-        groups = [HueGroup(id: "demo", name: L10n.demoRoom, kind: .room, lightIDs: lights.map(\.id), groupedLightID: nil)]
+        lights = dots
+        groups = places
         enter(.ready)
     }
 
     func leaveDemo() {
-        stopShow()
+        stopAll()
         isDemo = false
         storage.isDemo = false
         lights = []
@@ -236,7 +313,7 @@ final class AppModel {
 
     /// Goes back to the connect screen to pair again, keeping the remembered bridge until that succeeds.
     func beginPairingAgain() {
-        stopShow()
+        stopAll()
         enter(.onboarding)
     }
 
@@ -253,7 +330,7 @@ final class AppModel {
     }
 
     func disconnectBridge() {
-        stopShow()
+        stopAll()
         if let bridge {
             KeychainStore.delete(account: bridge.id)
         }
@@ -305,7 +382,7 @@ final class AppModel {
 
     private func connect(to paired: PairedBridge, key: String) {
         bridge = paired
-        let api = HueAPI(http: HueTransport(host: paired.host, pinnedFingerprint: paired.fingerprint), appKey: key)
+        let api = HueAPI(http: transport(paired), appKey: key)
         self.api = api
         let queue = CommandQueue { command in
             try await api.send(command)
@@ -331,20 +408,21 @@ final class AppModel {
 
     // MARK: - Target and settings
 
+    /// Makes a place the current one: the place the screens act on. Nothing stops because of it.
     func select(groupID: String) {
         guard groupID != selectedGroup?.id else { return }
-        stopShow()
         selectedGroupID = groupID
         storage.selectedGroupID = groupID
     }
 
+    /// Speed and brightness belong to the show, so a show that plays in two places changes in both.
     func setTuning(_ tuning: ShowTuning, for showID: String) {
         let clamped = tuning.clamped
         tunings[showID] = clamped
         storage.tunings = tunings
-        if activeShowID == showID {
-            engine?.speed = clamped.speed
-            engine?.brightness = clamped.brightness
+        for run in runs.values where run.config.id == showID {
+            run.engine?.speed = clamped.speed
+            run.engine?.brightness = clamped.brightness
         }
     }
 
@@ -393,9 +471,7 @@ final class AppModel {
     @discardableResult
     func save(_ show: CustomShow) -> CustomShow {
         let clean = show.sanitized
-        if activeShowID == clean.id {
-            stopShow()
-        }
+        stop(showID: clean.id)
         if let index = customShows.firstIndex(where: { $0.id == clean.id }) {
             customShows[index] = clean
         } else {
@@ -408,9 +484,7 @@ final class AppModel {
     }
 
     func deleteCustomShow(id: String) {
-        if activeShowID == id {
-            stopShow()
-        }
+        stop(showID: id)
         customShows.removeAll { $0.id == id }
         storage.customShows = customShows
         if tunings.removeValue(forKey: id) != nil {
@@ -432,8 +506,10 @@ final class AppModel {
         }
         guard merged != customShows else { return }
         // A show that was changed or deleted elsewhere while it plays here stops, as it does when it is edited here.
-        if let playing = activeShowID, let before = customShow(id: playing), merged.first(where: { $0.id == playing }) != before {
-            stopShow()
+        for playing in Set(board.playing.map(\.showID)) {
+            if let before = customShow(id: playing), merged.first(where: { $0.id == playing }) != before {
+                stop(showID: playing)
+            }
         }
         customShows = merged
         storage.customShows = merged
@@ -553,99 +629,130 @@ final class AppModel {
 
     // MARK: - Shows
 
+    /// Starts a show in a place: the one named, or the current one. A show that plays there is replaced
+    /// without putting the lights back in between; the shows of the other places that share a light with
+    /// it stop first (spec/rooms.md, section 1). A place the bridge does not have starts nothing.
+    ///
     /// `announce` is false when Siri or a shortcut asked for the show; the system already knows about those.
-    func start(_ config: ShowConfig, announce: Bool = true) async {
-        let targets = targetLights
+    func start(_ config: ShowConfig, in placeID: String? = nil, announce: Bool = true) async {
+        let wanted = placeID ?? selectedGroup?.id
+        guard let place = groups.first(where: { $0.id == wanted }) else { return }
+        let targets = lights(in: place)
         guard !targets.isEmpty else { return }
         // The microphone is asked for here, when Play is pressed. A no leaves whatever plays as it was.
         if config.pattern == .sound, !(await microphoneAllowed()) { return }
         startToken += 1
         let token = startToken
 
-        // Switching from one show to another keeps the original snapshot, so the lights are
-        // not flashed back to their old state in between.
-        engine?.stop()
-        engine = nil
-        output = nil
-        queue?.clear()
-        activeShowID = config.id
+        // The place as the show drives it: the lights the app knows, in dot order.
+        var driven = place
+        driven.lightIDs = targets.map(\.id)
+        let plan = board.start(showID: config.id, in: driven, at: Date())
+        for gone in plan.stopped + [plan.replaced].compactMap({ $0 }) {
+            runs[gone.place.id]?.engine?.stop()
+            runs[gone.place.id] = nil
+            queue?.drop(gone.place.commandKeys)
+        }
+        // Only what waits for this place's lights is dropped; the other places keep their turn.
+        queue?.drop(driven.commandKeys)
+        runs[place.id] = Run(config: config, token: token)
+        putBack(plan.putBack)
         consecutiveFailures = 0
-        updateIdleTimer()
-        updateMicrophone()
+        playbackChanged()
 
         var showOutput: HueShowOutput?
         if !isDemo, let api, let queue {
-            if snapshot == nil {
-                let ids = Set(targets.map(\.id))
+            if !plan.unrecorded.isEmpty {
+                // Replacing a show keeps the record, so the lights are not flashed back in between; so
+                // does taking lights over from another place. Only what no show drove yet is read.
                 let fresh = try? await api.lights()
-                guard token == startToken else { return }
-                snapshot = (fresh ?? targets).filter { ids.contains($0.id) }
+                guard runs[place.id]?.token == token else { return }
+                let unrecorded = Set(plan.unrecorded)
+                board.record((fresh ?? targets).filter { unrecorded.contains($0.id) })
             }
-            showOutput = HueShowOutput(lights: targets, groupedLightID: selectedGroup?.groupedLightID, queue: queue)
+            showOutput = HueShowOutput(lights: targets, groupedLightID: place.groupedLightID, queue: queue)
         }
 
         let engine = ShowEngine(
             config: config,
             count: targets.count,
-            groupAvailable: isDemo || selectedGroup?.groupedLightID != nil,
+            groupAvailable: isDemo || place.groupedLightID != nil,
             tuning: tuning(for: config.id)
         )
         engine.output = showOutput
         if config.pattern == .sound {
             engine.soundSource = { [microphone] in microphone.reading() }
         }
-        output = showOutput
-        self.engine = engine
+        runs[place.id]?.engine = engine
+        runs[place.id]?.output = showOutput
         engine.start()
-        updateMicrophone()
-        playingSince = Date()
-        onPlaybackChanged?(playback)
+        playbackChanged()
         if announce {
             onShowStarted?(config)
         }
     }
 
-    // MARK: - Requests from outside the app's screens (Siri, Shortcuts, Spotlight)
+    // MARK: - Requests from outside the app's screens (Siri, Shortcuts, Spotlight, the watch)
 
     /// Plays a show and brings its screen up. Waits for the app to be connected first, because the
-    /// request may be what launched it.
-    func play(showID: String) async -> PlayOutcome {
+    /// request may be what launched it. It plays in the current place unless the request names one, which
+    /// then becomes the current place; a place the bridge does not have is refused and never replaced by
+    /// another (spec/rooms.md, section 4).
+    func play(showID: String, placeID: String? = nil) async -> PlayOutcome {
         await bootstrap()
         guard phase == .ready, !needsPairing else { return .notConnected }
         guard let config = show(id: showID) else { return .unknownShow }
-        if targetLights.isEmpty {
+        // The bridge may have a room since the app last looked.
+        if targetLights.isEmpty || (placeID != nil && !groups.contains { $0.id == placeID }) {
             await refresh()
         }
-        guard !targetLights.isEmpty else {
+        if let placeID {
+            guard groups.contains(where: { $0.id == placeID }) else {
+                return connectionError == nil ? .unknownPlace : .unreachable
+            }
+            select(groupID: placeID)
+        }
+        guard let place = selectedGroup, !targetLights.isEmpty else {
             return connectionError == nil ? .noLights : .unreachable
         }
         path = [.show(config.id)]
-        await start(config, announce: false)
+        await start(config, in: place.id, announce: false)
         if config.pattern == .sound, microphoneDenied { return .microphoneDenied }
-        return .started(show: config.name, place: isDemo ? nil : selectedGroup?.name, lights: targetLights.count)
+        return .started(show: config.name, place: isDemo ? nil : place.name, lights: targetLights.count)
     }
 
     /// Opens a show's screen without starting it. False when there is no such show or the app is not set up.
-    func reveal(showID: String) async -> Bool {
+    /// A place that is named and that the bridge has becomes the current one; nothing stops or starts.
+    func reveal(showID: String, placeID: String? = nil) async -> Bool {
         await bootstrap()
         guard phase == .ready, show(id: showID) != nil else { return false }
+        if let placeID, groups.contains(where: { $0.id == placeID }) {
+            select(groupID: placeID)
+        }
         path = [.show(showID)]
         return true
     }
 
-    /// Stops the show and waits until the lights have been put back, for a caller the system may suspend
-    /// as soon as it has its answer. Returns the name of the show that was stopped, or nil if none played.
-    func stopAndSettle() async -> String? {
-        guard let name = activeShow?.name else { return nil }
-        stopShow()
+    /// Stops the show of one place, or with nil every show, and waits until the lights have been put
+    /// back, for a caller the system may suspend as soon as it has its answer. Returns the names of the
+    /// shows that were stopped, in the order they were started; empty if none played there.
+    @discardableResult
+    func stopAndSettle(placeID: String? = nil) async -> [String] {
+        let stopped = sessions.filter { placeID == nil || $0.place.id == placeID }.map(\.show.name)
+        guard !stopped.isEmpty else { return [] }
+        if let placeID {
+            stop(placeID: placeID)
+        } else {
+            stopAll()
+        }
         await queue?.settle(within: 5)
-        return name
+        return stopped
     }
 
     /// Sets how bright a show plays, in percent: the named show, or the one that is playing.
     /// Returns the show's name and the value that was kept, or nil when there is no such show.
     func setBrightness(percent: Int, showID: String?) -> (show: String, percent: Int)? {
-        guard let id = showID ?? activeShowID, let config = show(id: id) else { return nil }
+        guard let id = showID ?? leadingSession?.show.id, let config = show(id: id) else { return nil }
         var changed = tuning(for: id)
         changed.brightness = Double(percent) / 100
         setTuning(changed, for: id)
@@ -655,49 +762,85 @@ final class AppModel {
     /// Sets how fast a show plays, in percent of its own pace: the named show, or the one that is playing.
     /// Returns the show's name and the value that was kept, or nil when there is no such show.
     func setSpeed(percent: Int, showID: String?) -> (show: String, percent: Int)? {
-        guard let id = showID ?? activeShowID, let config = show(id: id) else { return nil }
+        guard let id = showID ?? leadingSession?.show.id, let config = show(id: id) else { return nil }
         var changed = tuning(for: id)
         changed.speed = Double(percent) / 100
         setTuning(changed, for: id)
         return (config.name, Int((tuning(for: id).speed * 100).rounded()))
     }
 
-    func stopShow() {
-        startToken += 1
-        engine?.stop()
-        engine = nil
-        output = nil
-        activeShowID = nil
-        queue?.clear()
-        if let snapshot, restoreOnStop, let queue {
-            for command in Self.restoreCommands(for: snapshot) {
-                queue.submit(command)
-            }
+    /// Stops the show of one place and puts that place's lights back. The other places play on.
+    func stop(placeID: String) {
+        guard let stopped = board.stop(placeID: placeID) else { return }
+        finish(stopped)
+        playbackChanged()
+    }
+
+    /// Stops every show and puts the lights back.
+    func stopAll() {
+        let stopped = board.stopAll()
+        guard !stopped.isEmpty else { return }
+        stopped.forEach(finish)
+        playbackChanged()
+    }
+
+    /// Stops a show wherever it plays: its steps are no longer the ones on the lights, or it is gone.
+    private func stop(showID: String) {
+        for entry in board.playing where entry.showID == showID {
+            stop(placeID: entry.place.id)
         }
-        snapshot = nil
-        updateIdleTimer()
-        updateMicrophone()
-        playbackEnded()
+    }
+
+    private func finish(_ stopped: PlaceBoard.Stop) {
+        let id = stopped.playing.place.id
+        runs[id]?.engine?.stop()
+        runs[id] = nil
+        queue?.drop(stopped.playing.place.commandKeys)
+        putBack(stopped.putBack)
+    }
+
+    /// Queues the commands that put lights back the way they were recorded, unless that is switched off.
+    private func putBack(_ recorded: [HueLight]) {
+        guard restoreOnStop, let queue else { return }
+        for command in Self.restoreCommands(for: recorded) {
+            queue.submit(command)
+        }
     }
 
     /// On iOS the app can only send commands while it is in front, so a show pauses in the background.
     /// On a Mac a show carries on, and this is never told that the app left the front.
     func setForeground(_ isForeground: Bool) {
-        if isForeground {
-            engine?.resume()
-        } else {
-            engine?.pause()
-        }
-        updateMicrophone()
-        if engine != nil {
-            onPlaybackChanged?(playback)
-        }
+        isInFront = isForeground
+        playbackChanged()
     }
 
-    private func playbackEnded() {
-        guard playingSince != nil else { return }
-        playingSince = nil
-        onPlaybackChanged?(nil)
+    /// Whether the show of a place is held: nothing is sent to its lights until it carries on.
+    private func isHeld(_ run: Run) -> Bool {
+        !isInFront
+    }
+
+    /// Call after anything that starts, stops, pauses or carries on a show. Brings everything that
+    /// depends on what plays up to date: each show's pace, the screen that stays awake, the microphone,
+    /// and what the system is told.
+    private func playbackChanged() {
+        // The bridge's budget is shared: each show paces itself by all the lights that are driven.
+        let driven = board.lightCount
+        for run in runs.values {
+            guard let engine = run.engine else { continue }
+            engine.drivenLights = driven
+            if isHeld(run) {
+                engine.pause()
+            } else {
+                engine.resume()
+            }
+        }
+        updateIdleTimer()
+        updateMicrophone()
+        let playback = playback
+        if playback != reportedPlayback {
+            reportedPlayback = playback
+            onPlaybackChanged?(playback)
+        }
     }
 
     /// Commands that put lights back the way a snapshot recorded them.
@@ -718,37 +861,38 @@ final class AppModel {
     }
 
     private func commandFailed(_ command: HueCommand, _ error: Error) {
-        output?.forget(command)
+        for run in runs.values {
+            run.output?.forget(command)
+        }
         let hueError = error as? HueError
         if hueError == .unauthorized || hueError == .identityChanged {
-            abandonShow()
+            abandonShows()
             fail((hueError ?? .unauthorized).localizedDescription, needsPairing: true)
             return
         }
         consecutiveFailures += 1
-        if consecutiveFailures >= Self.failureLimit, activeShowID != nil {
-            abandonShow()
+        // The bridge cannot be reached: every show stops, whichever place the commands were for.
+        if consecutiveFailures >= Self.failureLimit, isPlaying {
+            abandonShows()
             fail(L10n.errorBridgeLost, needsPairing: false)
         }
     }
 
-    /// Ends a show without trying to restore the lights, because the bridge is not listening.
-    private func abandonShow() {
+    /// Ends every show without trying to restore the lights, because the bridge is not listening.
+    private func abandonShows() {
         startToken += 1
-        engine?.stop()
-        engine = nil
-        output = nil
-        activeShowID = nil
+        for run in runs.values {
+            run.engine?.stop()
+        }
+        runs = [:]
+        board.abandon()
         queue?.clear()
-        snapshot = nil
         consecutiveFailures = 0
-        updateIdleTimer()
-        updateMicrophone()
-        playbackEnded()
+        playbackChanged()
     }
 
     private func updateIdleTimer() {
-        Platform.showIsPlaying(activeShowID != nil, keepAwake: keepAwake)
+        Platform.showIsPlaying(isPlaying, keepAwake: keepAwake)
     }
 
     // MARK: - Microphone
@@ -760,14 +904,96 @@ final class AppModel {
         return allowed
     }
 
-    /// The microphone is on only while a show that follows sound plays and is not paused (on iOS: while
-    /// the app is in front). It is taken and released here, after everything that starts, stops, pauses
-    /// or resumes a show.
+    /// The microphone is on only while a show that follows sound plays in some place and is not paused
+    /// (on iOS: while the app is in front). It is taken and released here, after everything that starts,
+    /// stops, pauses or resumes a show. Several places follow the same microphone.
     private func updateMicrophone() {
-        if let engine, engine.config.pattern == .sound, !engine.isPaused {
+        let listens = runs.values.contains { run in
+            guard let engine = run.engine else { return false }
+            return run.config.pattern == .sound && !engine.isPaused
+        }
+        if listens {
             microphone.start()
         } else {
             microphone.stop()
+        }
+    }
+
+    #if DEBUG
+    /// Connects to a bridge that answers through the model's `transport`, as the app is after pairing but
+    /// without the keychain. For tests, which hand the model a stand-in for the network.
+    func adopt(_ paired: PairedBridge, key: String = "test-key") async {
+        stopAll()
+        isDemo = false
+        connect(to: paired, key: key)
+        enter(.ready)
+        await refresh()
+    }
+
+    /// The targets of the commands that wait to be sent, in line. For tests.
+    var waitingCommandKeys: [String] { queue?.pendingKeys ?? [] }
+    #endif
+}
+
+/// The running part of one playing place.
+private struct Run {
+    let config: ShowConfig
+    /// Which start made it. A start that waited for the bridge goes on only if it is still the one.
+    let token: Int
+    /// Nil for the moment between Play and the first frame, while the lights' state is read.
+    var engine: ShowEngine?
+    var output: HueShowOutput?
+}
+
+/// One place that plays, as the screens see it.
+@MainActor
+struct PlaySession: Identifiable {
+    /// The room, the zone or the whole home, with the lights the show drives there.
+    let place: HueGroup
+    let show: ShowConfig
+    /// Nil for the moment between Play and the first frame, while the lights' state is read.
+    let engine: ShowEngine?
+    let startedAt: Date
+
+    nonisolated var id: String { place.id }
+
+    /// Nothing is being sent to the lights of this place until the show carries on.
+    var isPaused: Bool { engine?.isPaused ?? false }
+}
+
+/// The three places of demo mode, which share no dot, so that several shows at once can be tried without a
+/// bridge (spec/rooms.md, section 5).
+enum DemoPlace: String, CaseIterable, Sendable {
+    case room, kitchen, bedroom
+
+    /// The place's id among the model's groups. The first keeps the id demo mode's one room always had.
+    var groupID: String {
+        self == .room ? "demo" : "demo-" + rawValue
+    }
+
+    var dotCount: Int {
+        switch self {
+        case .room: 6
+        case .kitchen: 4
+        case .bedroom: 3
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .room: L10n.demoRoom
+        case .kitchen: L10n.demoKitchen
+        case .bedroom: L10n.demoBedroom
+        }
+    }
+
+    /// Reads what a start argument says plays where: `kitchen=campfire,bedroom=ocean`, in the order the
+    /// shows are to be started. A part that names no demo place, or no show, is passed over.
+    static func plays(from text: String) -> [(place: DemoPlace, showID: String)] {
+        text.split(separator: ",").compactMap { part in
+            let sides = part.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+            guard sides.count == 2, let place = DemoPlace(rawValue: sides[0].lowercased()), !sides[1].isEmpty else { return nil }
+            return (place, sides[1])
         }
     }
 }

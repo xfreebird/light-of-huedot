@@ -44,6 +44,48 @@ final class PictureArgumentsTests: XCTestCase {
         }
     }
 
+    func testReadsThePlaceAndWhatPlaysWhere() {
+        XCTAssertEqual(
+            PictureArguments(defaults: defaults(["place": "kitchen", "playing": "kitchen=campfire,bedroom=ocean"])),
+            PictureArguments(place: .kitchen, playing: "kitchen=campfire,bedroom=ocean")
+        )
+        XCTAssertEqual(PictureArguments(defaults: defaults(["place": "Bedroom"]))?.place, .bedroom)
+        XCTAssertEqual(PictureArguments(defaults: defaults(["place": "attic"])), PictureArguments(screen: .home), "no such demo place: the current one stays")
+        XCTAssertEqual(PictureArguments(defaults: defaults(["playing": "room=aurora"]))?.screen, .home)
+    }
+
+    // MARK: - Demo places
+
+    @MainActor
+    func testThePlaceBecomesTheCurrentOne() async {
+        let model = demoModel()
+        await PictureArguments(screen: .show, show: "ocean", place: .bedroom).apply(to: model)
+        XCTAssertEqual(model.selectedGroup?.id, DemoPlace.bedroom.groupID)
+        XCTAssertEqual(model.path, [.show("ocean")])
+        XCTAssertFalse(model.isPlaying)
+    }
+
+    @MainActor
+    func testShowsAreStartedInTheDemoPlacesThatAreNamedInThatOrder() async throws {
+        let sound = try XCTUnwrap(ShowCatalog.all.first { $0.pattern == .sound })
+        let model = demoModel()
+        await PictureArguments(playing: "kitchen=campfire,bedroom=ocean,room=\(sound.id),bedroom=no-such-show").apply(to: model)
+        XCTAssertEqual(model.sessions.map(\.place.id), [DemoPlace.kitchen.groupID, DemoPlace.bedroom.groupID])
+        XCTAssertEqual(model.sessions.map(\.show.id), ["campfire", "ocean"], "never the show that follows sound")
+        XCTAssertEqual(model.selectedGroup?.id, DemoPlace.room.groupID, "the current place stays")
+        XCTAssertEqual(model.path, [])
+        model.stopAll()
+    }
+
+    @MainActor
+    func testAutoplayPlaysInTheCurrentPlaceBesideWhatPlaysElsewhere() async {
+        let model = demoModel()
+        await PictureArguments(screen: .show, show: "aurora", autoplay: true, playing: "kitchen=campfire").apply(to: model)
+        XCTAssertEqual(model.sessions.map(\.show.id), ["campfire", "aurora"])
+        XCTAssertEqual(model.activeShowID, "aurora")
+        model.stopAll()
+    }
+
     // MARK: - Opening a screen
 
     @MainActor
@@ -67,7 +109,7 @@ final class PictureArgumentsTests: XCTestCase {
         await PictureArguments(screen: .home, show: "ocean", autoplay: true).apply(to: model)
         XCTAssertEqual(model.path, [])
         XCTAssertEqual(model.activeShowID, "ocean")
-        model.stopShow()
+        model.stopAll()
     }
 
     @MainActor
@@ -109,7 +151,7 @@ final class PictureArgumentsTests: XCTestCase {
         XCTAssertEqual(cloud.writes, writesBefore)
         XCTAssertEqual(Storage(defaults: stored).customShows, [])
         XCTAssertEqual(Storage(defaults: stored).showLedger, ShowLedger())
-        model.stopShow()
+        model.stopAll()
     }
 
     @MainActor

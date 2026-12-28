@@ -60,7 +60,7 @@ struct RootView: View {
             // A tap on the Live Activity (iOS), or a link from elsewhere: it opens a show or offers to add
             // one, it never starts one.
             if let id = DeepLink.showID(from: url) {
-                Task { _ = await model.reveal(showID: id) }
+                Task { _ = await model.reveal(showID: id, placeID: DeepLink.placeID(from: url)) }
             } else if let token = DeepLink.sharedShowToken(from: url) {
                 Task { await model.receive(link: token) }
             }

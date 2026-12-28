@@ -2,7 +2,8 @@
 import Foundation
 
 /// An iPhone that is not there: it answers as the iPhone app would in demo mode, with the built-in shows
-/// and one the person made. For the store's pictures and for tests (`-demo YES`).
+/// and one the person made. For the store's pictures and for tests (`-demo YES`). It plays nothing, one
+/// show, or with `places` true a show in each of two places.
 @MainActor
 final class WatchDemoPhone: WatchPhoneLink {
     var onState: ((WatchState) -> Void)?
@@ -10,7 +11,17 @@ final class WatchDemoPhone: WatchPhoneLink {
     let isReachable = true
     private var state: WatchState
 
-    init(playing: Bool) {
+    /// The place a show asked for from the watch plays in, as the iPhone app's current place.
+    private static let currentPlace = (id: "living", name: "Living room")
+
+    init(playing: Bool, places: Bool = false) {
+        var sessions: [WatchState.Playing] = []
+        if playing || places {
+            sessions.append(.init(placeID: Self.currentPlace.id, place: Self.currentPlace.name, showID: "sunset", brightness: 80))
+        }
+        if places {
+            sessions.append(.init(placeID: "kitchen", place: "Kitchen", showID: "campfire", brightness: 60))
+        }
         state = WatchState(
             shows: [
                 .init(id: "aurora", name: L10n.catalogAuroraName, colors: [0x00E5A0, 0x00B8D9, 0x7C4DFF, 0x1DE9B6, 0xB388FF], isCustom: false),
@@ -25,11 +36,12 @@ final class WatchDemoPhone: WatchPhoneLink {
             ],
             link: .ready,
             isOnScreen: true,
-            playingID: playing ? "sunset" : nil,
+            playingID: sessions.first?.showID,
             brightness: 80,
             speed: 100,
-            place: "Living room",
-            lights: 6
+            place: Self.currentPlace.name,
+            lights: 6,
+            sessions: sessions
         )
     }
 
@@ -44,16 +56,31 @@ final class WatchDemoPhone: WatchPhoneLink {
             break
         case .play(let id):
             guard state.shows.contains(where: { $0.id == id }) else { return .refused(.unknownShow, state) }
-            state.playingID = id
-        case .stop:
-            state.playingID = nil
-        case .brightness(let percent):
-            guard state.playingID != nil else { return .refused(.notPlaying, state) }
-            state.brightness = WatchWire.clamp(percent, to: WatchWire.brightnessRange)
-        case .speed(let percent):
-            guard state.playingID != nil else { return .refused(.notPlaying, state) }
-            state.speed = WatchWire.clamp(percent, to: WatchWire.speedRange)
+            // In the current place, where it replaces what played; as the newest it goes to the end.
+            state.sessions.removeAll { $0.placeID == Self.currentPlace.id }
+            state.sessions.append(.init(placeID: Self.currentPlace.id, place: Self.currentPlace.name, showID: id, brightness: 80))
+        case .stop(let place):
+            state.sessions.removeAll { place == nil || $0.placeID == place }
+        case .brightness(let percent, let show):
+            guard let id = show ?? state.playingID, state.sessions.contains(where: { $0.showID == id }) else {
+                return .refused(.notPlaying, state)
+            }
+            for index in state.sessions.indices where state.sessions[index].showID == id {
+                state.sessions[index].brightness = WatchWire.clamp(percent, to: WatchWire.brightnessRange)
+            }
+        case .speed(let percent, let show):
+            guard let id = show ?? state.playingID, state.sessions.contains(where: { $0.showID == id }) else {
+                return .refused(.notPlaying, state)
+            }
+            for index in state.sessions.indices where state.sessions[index].showID == id {
+                state.sessions[index].speed = WatchWire.clamp(percent, to: WatchWire.speedRange)
+            }
         }
+        // Where there is room for one: the show of the current place, or else the one started last.
+        let lead = state.sessions.first { $0.placeID == Self.currentPlace.id } ?? state.sessions.last
+        state.playingID = lead?.showID
+        state.brightness = lead?.brightness ?? 80
+        state.speed = lead?.speed ?? 100
         return .done(state)
     }
 }

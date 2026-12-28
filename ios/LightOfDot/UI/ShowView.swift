@@ -1,17 +1,20 @@
 import SwiftUI
 
-/// One show: a live dot preview, its two settings, and the play button.
+/// One show: a live dot preview, its two settings, and the play button. It acts on the current place:
+/// Play starts the show there, and the stage shows what plays there.
 struct ShowView: View {
     let config: ShowConfig
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var preview: ShowEngine?
     @State private var isStarting = false
+    @State private var showingPlaces = false
     @State private var space = ScreenSpace()
     @State private var shared = SharedText()
 
     private var arrangement: PaneArrangement { Layout.arrangement(for: space) }
 
+    /// This show plays in the current place. It may play in others as well; this screen is about this one.
     private var isActive: Bool { model.activeShowID == config.id }
     private var tuning: ShowTuning { model.tuning(for: config.id) }
     private var targetCount: Int { model.targetLights.count }
@@ -46,6 +49,10 @@ struct ShowView: View {
         .onChange(of: config) { _, _ in
             stopPreview()
             startPreview()
+        }
+        .sheet(isPresented: $showingPlaces) {
+            PlacePicker()
+                .presentationDetents([.medium, .large])
         }
         .toolbar {
             // Only a show the person made can be changed or handed on; everyone has the built-in ones.
@@ -84,7 +91,7 @@ struct ShowView: View {
             .frame(maxWidth: .infinity)
         }
         .safeAreaInset(edge: .bottom) {
-            playButton
+            playBar
                 .frame(maxWidth: Layout.columnWidth)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 20)
@@ -104,7 +111,7 @@ struct ShowView: View {
                 VStack(spacing: 24) {
                     details
                     controls
-                    playButton
+                    playBar
                 }
                 .padding(.bottom, Layout.paneSpacing)
             }
@@ -206,11 +213,38 @@ struct ShowView: View {
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
     }
 
+    /// The play button, and beside it the way to another place when there is more than one that could
+    /// play at the same time. With one room the button is alone, as it always was.
+    private var playBar: some View {
+        HStack(spacing: 12) {
+            playButton
+            if model.hasSeveralPlaces {
+                Button {
+                    showingPlaces = true
+                } label: {
+                    Image(systemName: "lightbulb.fill")
+                        .font(.headline)
+                        .foregroundStyle(Theme.accent)
+                        .frame(width: 52, height: 52)
+                        .background(Theme.surface, in: Circle())
+                        .overlay(Circle().stroke(Theme.hairline, lineWidth: 1))
+                        .contentShape(Circle())
+                }
+                .drawnByTheApp(in: .circle)
+                .accessibilityLabel(model.selectedGroup?.name ?? L10n.homeYourLights)
+                .accessibilityHint(L10n.homeChoosePlaceHint)
+                .accessibilityIdentifier("place-button")
+            }
+        }
+    }
+
     @ViewBuilder
     private var playButton: some View {
         if isActive {
             Button {
-                model.stopShow()
+                if let place = model.selectedGroup {
+                    model.stop(placeID: place.id)
+                }
             } label: {
                 Label(L10n.commonStop, systemImage: "stop.fill")
             }
@@ -233,9 +267,9 @@ struct ShowView: View {
         }
     }
 
+    /// Names the place, in demo mode as well: there are several, and their names say that they are demo places.
     private var playTitle: String {
         if targetCount == 0 { return L10n.showNoLights }
-        if model.isDemo && !model.hidesDemoCaption { return L10n.showPlayInDemo }
         return L10n.showPlayIn(model.selectedGroup?.name ?? L10n.homeYourLights)
     }
 

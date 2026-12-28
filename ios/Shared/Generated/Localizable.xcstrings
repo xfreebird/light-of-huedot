@@ -13,6 +13,29 @@
         }
       }
     },
+    "%lld places" : {
+      "comment" : "How the Shortcuts app counts rooms and zones; %lld is the number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld places"
+          }
+        }
+      }
+    },
+    "A room or zone of your Hue Bridge. Leave empty to play in the place chosen in Light of Huedot." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A room or zone of your Hue Bridge. Leave empty to play in the place chosen in Light of Huedot."
+          }
+        }
+      }
+    },
     "Ask for ${request}" : {
       "comment" : "The line of the action in the Shortcuts app; ${request} is a field of the action.",
       "extractionState" : "manual",
@@ -137,6 +160,17 @@
         }
       }
     },
+    "Leave empty for the place chosen in Light of Huedot." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave empty for the place chosen in Light of Huedot."
+          }
+        }
+      }
+    },
     "Leave empty to change the show that is playing." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -144,6 +178,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Leave empty to change the show that is playing."
+          }
+        }
+      }
+    },
+    "Leave empty to stop the shows of every place." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave empty to stop the shows of every place."
           }
         }
       }
@@ -235,6 +280,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opens a show in Light of Huedot without starting it."
+          }
+        }
+      }
+    },
+    "Place" : {
+      "comment" : "A room or zone of the bridge, as an action's field and as the kind of value it takes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Place"
           }
         }
       }
@@ -408,13 +465,13 @@
         }
       }
     },
-    "Starts a light show in the room chosen in Light of Huedot. The app opens, because a show runs only while the app is on screen." : {
+    "Starts a light show in the room chosen in Light of Huedot, or in the one you name. The app opens to start it." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Starts a light show in the room chosen in Light of Huedot. The app opens, because a show runs only while the app is on screen."
+            "value" : "Starts a light show in the room chosen in Light of Huedot, or in the one you name. The app opens to start it."
           }
         }
       }
@@ -441,13 +498,13 @@
         }
       }
     },
-    "Stops the show that is playing and puts the lights back the way they were." : {
+    "Stops every show that is playing, or the one in the place you name, and puts the lights back the way they were." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stops the show that is playing and puts the lights back the way they were."
+            "value" : "Stops every show that is playing, or the one in the place you name, and puts the lights back the way they were."
           }
         }
       }
@@ -1889,6 +1946,18 @@
         }
       }
     },
+    "demo.bedroom" : {
+      "comment" : "Demo mode's third place, with three dots.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo bedroom"
+          }
+        }
+      }
+    },
     "demo.dot_name" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1896,6 +1965,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dot %lld"
+          }
+        }
+      }
+    },
+    "demo.kitchen" : {
+      "comment" : "Demo mode's second place, with four dots. Demo mode has three places, so that shows in several rooms at once can be tried without a bridge.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo kitchen"
           }
         }
       }
@@ -2824,6 +2905,18 @@
         }
       }
     },
+    "intent.error.unknown_place" : {
+      "comment" : "Siri says this.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Hue Bridge has no such room or zone."
+          }
+        }
+      }
+    },
     "intent.error.unknown_show" : {
       "comment" : "Siri says this.",
       "extractionState" : "manual",
@@ -2884,6 +2977,18 @@
         }
       }
     },
+    "intent.playing.is_playing_in" : {
+      "comment" : "Siri says this.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ is playing in %2$@."
+          }
+        }
+      }
+    },
     "intent.speed.done" : {
       "comment" : "Siri says this.",
       "extractionState" : "manual",
@@ -2896,6 +3001,18 @@
         }
       }
     },
+    "intent.stop.nothing_in" : {
+      "comment" : "Siri says this.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No show is playing in %@."
+          }
+        }
+      }
+    },
     "intent.stop.stopped" : {
       "comment" : "Siri says this.",
       "extractionState" : "manual",
@@ -2904,6 +3021,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stopped %@."
+          }
+        }
+      }
+    },
+    "intent.stop.stopped_several" : {
+      "comment" : "Siri says this.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Stopped %lld show."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Stopped %lld shows."
+                }
+              }
+            }
           }
         }
       }
@@ -2987,6 +3128,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stop Show"
+          }
+        }
+      }
+    },
+    "mac.menu.stop_all" : {
+      "comment" : "The Mac app: a menu command.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop All Shows"
+          }
+        }
+      }
+    },
+    "mac.menu.stop_in" : {
+      "comment" : "The Mac app: a menu command, when shows play in several places.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop in %@"
           }
         }
       }
@@ -3087,6 +3252,90 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zone"
+          }
+        }
+      }
+    },
+    "playing.in_places" : {
+      "comment" : "Above the list of what plays where, when shows play in several rooms at once.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Playing in %lld place"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Playing in %lld places"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "playing.more" : {
+      "comment" : "Under a list of playing places that shows the newest only: how many are left out.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "playing.place_and_others" : {
+      "comment" : "Where there is room for one place only: the place whose show was started last, and how many more places play.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ +%2$lld"
+          }
+        }
+      }
+    },
+    "playing.stop_all" : {
+      "comment" : "Stops the shows of every place at once.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop all"
+          }
+        }
+      }
+    },
+    "playing.stop_in" : {
+      "comment" : "Read aloud by the screen reader for the Stop button of one place. {name} is a show.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop %1$@ in %2$@"
           }
         }
       }
@@ -3492,17 +3741,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Play in %@"
-          }
-        }
-      }
-    },
-    "show.play_in_demo" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Play in demo"
           }
         }
       }

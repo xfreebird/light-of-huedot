@@ -9,6 +9,9 @@ import Foundation
 ///     -screen home|show|editor|settings|import
 ///     -show <id>       a built-in show (`aurora`, `ocean`, …), or `custom` for a show of the kind people make
 ///     -autoplay YES    the show is playing when the app is up
+///     -place <name>    the place the screens act on: `room`, `kitchen` or `bedroom`, demo mode's three
+///     -playing <list>  what plays in which place when the app is up, started in this order:
+///                      `kitchen=campfire,bedroom=ocean`
 ///
 /// They go beside `-demo YES`, `-appearance light|dark|system` and `-storeshots YES`. Only a build made for
 /// development listens to them, and only in demo mode, where a show plays on the screen and nowhere else:
@@ -24,21 +27,35 @@ struct PictureArguments: Equatable {
     /// What `-show` named, as it was typed; nil when it was not given.
     var show: String?
     var autoplay = false
+    /// What `-place` named: the demo place the screens act on; nil when it was not given or names none.
+    var place: DemoPlace?
+    /// What `-playing` listed, as it was typed: the demo places that play when the app is up.
+    var playing: String?
 
-    init(screen: Screen = .home, show: String? = nil, autoplay: Bool = false) {
+    init(screen: Screen = .home, show: String? = nil, autoplay: Bool = false, place: DemoPlace? = nil, playing: String? = nil) {
         self.screen = screen
         self.show = show
         self.autoplay = autoplay
+        self.place = place
+        self.playing = playing
     }
 
-    /// The arguments the app was started with; nil when none of the three was among them. A screen that
-    /// does not exist counts as the home screen.
+    /// The arguments the app was started with; nil when none of them was given. A screen that does not
+    /// exist counts as the home screen.
     init?(defaults: UserDefaults) {
         let screen = defaults.string(forKey: "screen")
         let show = defaults.string(forKey: "show")
         let autoplay = defaults.bool(forKey: "autoplay")
-        guard screen != nil || show != nil || autoplay else { return nil }
-        self.init(screen: screen.flatMap(Screen.init(rawValue:)) ?? .home, show: show, autoplay: autoplay)
+        let place = defaults.string(forKey: "place")
+        let playing = defaults.string(forKey: "playing")
+        guard screen != nil || show != nil || autoplay || place != nil || playing != nil else { return nil }
+        self.init(
+            screen: screen.flatMap(Screen.init(rawValue:)) ?? .home,
+            show: show,
+            autoplay: autoplay,
+            place: place.flatMap { DemoPlace(rawValue: $0.lowercased()) },
+            playing: playing
+        )
     }
 
     /// What `-show` is given to stand for a show the person made.
@@ -97,7 +114,15 @@ struct PictureArguments: Equatable {
         case .link:
             model.linkEntry = .offer(Self.sample)
         }
+        if let place {
+            model.select(groupID: place.groupID)
+        }
         // The show that follows sound is left out: it would ask for the microphone and listen.
+        for (place, showID) in DemoPlace.plays(from: playing ?? "") {
+            if let playing = model.show(id: showID), playing.pattern != .sound {
+                await model.start(playing, in: place.groupID, announce: false)
+            }
+        }
         if autoplay, let config, config.pattern != .sound {
             await model.start(config, announce: false)
         }

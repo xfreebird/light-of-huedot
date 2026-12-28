@@ -6,6 +6,8 @@ enum ShowIntentError: Error, CustomLocalizedStringResourceConvertible {
     case unreachable
     case noLights
     case unknownShow
+    /// The request named a room or zone the bridge does not have.
+    case unknownPlace
     case nothingToAdjust
     case microphoneDenied
     /// The show, by name, has no speed setting.
@@ -21,6 +23,8 @@ enum ShowIntentError: Error, CustomLocalizedStringResourceConvertible {
             "\(L10n.intentErrorNoLights)"
         case .unknownShow:
             "\(L10n.intentErrorUnknownShow)"
+        case .unknownPlace:
+            "\(L10n.intentErrorUnknownPlace)"
         case .nothingToAdjust:
             "\(L10n.intentErrorNothingToAdjust)"
         case .microphoneDenied:
@@ -32,11 +36,11 @@ enum ShowIntentError: Error, CustomLocalizedStringResourceConvertible {
 }
 
 /// "Play Aurora in Light of Huedot". The app comes to the front, because a show is sent from this device and
-/// runs only while the app is on screen.
+/// is started only while the app is on screen. It plays in the current place unless the request names one.
 struct PlayShowIntent: AppIntent {
     static let title: LocalizedStringResource = "Play Light Show"
     static let description = IntentDescription(
-        "Starts a light show in the room chosen in Light of Huedot. The app opens, because a show runs only while the app is on screen.",
+        "Starts a light show in the room chosen in Light of Huedot, or in the one you name. The app opens to start it.",
         categoryName: "Shows"
     )
     static let openAppWhenRun = true
@@ -54,10 +58,17 @@ struct PlayShowIntent: AppIntent {
     )
     var brightness: Int?
 
+    @Parameter(
+        title: "Place",
+        description: "A room or zone of your Hue Bridge. Leave empty to play in the place chosen in Light of Huedot."
+    )
+    var place: PlaceEntity?
+
     @Dependency private var model: AppModel
 
     static var parameterSummary: some ParameterSummary {
         Summary("Play \(\.$show)") {
+            \.$place
             \.$brightness
         }
     }
@@ -73,7 +84,7 @@ struct PlayShowIntent: AppIntent {
         if let brightness {
             _ = model.setBrightness(percent: brightness, showID: show.id)
         }
-        switch await model.play(showID: show.id) {
+        switch await model.play(showID: show.id, placeID: place?.id) {
         case .started(let name, let place?, _):
             return .result(dialog: "\(L10n.intentPlayPlayingIn(name: name, place: place))")
         case .started(let name, nil, _):
@@ -86,27 +97,45 @@ struct PlayShowIntent: AppIntent {
             throw ShowIntentError.noLights
         case .unknownShow:
             throw ShowIntentError.unknownShow
+        case .unknownPlace:
+            throw ShowIntentError.unknownPlace
         case .microphoneDenied:
             throw ShowIntentError.microphoneDenied
         }
     }
 }
 
-/// "Stop the light show in Light of Huedot". Works without opening the app.
+/// "Stop the light show in Light of Huedot". Works without opening the app. Without a place it stops the
+/// shows of every place; with one, the show of that place only.
 struct StopShowIntent: AppIntent {
     static let title: LocalizedStringResource = "Stop Light Show"
     static let description = IntentDescription(
-        "Stops the show that is playing and puts the lights back the way they were.",
+        "Stops every show that is playing, or the one in the place you name, and puts the lights back the way they were.",
         categoryName: "Shows"
     )
     static let openAppWhenRun = false
+
+    @Parameter(title: "Place", description: "Leave empty to stop the shows of every place.")
+    var place: PlaceEntity?
 
     @Dependency private var model: AppModel
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        if let name = await model.stopAndSettle() {
+        // A place the bridge does not have is refused; the request never means another place instead.
+        if let place {
+            await model.bootstrap()
+            guard model.knows(placeID: place.id) else { throw ShowIntentError.unknownPlace }
+        }
+        let stopped = await model.stopAndSettle(placeID: place?.id)
+        if stopped.count > 1 {
+            return .result(dialog: "\(L10n.intentStopStoppedSeveral(stopped.count))")
+        }
+        if let name = stopped.first {
             return .result(dialog: "\(L10n.intentStopStopped(name))")
+        }
+        if let place {
+            return .result(dialog: "\(L10n.intentStopNothingIn(place.name))")
         }
         return .result(dialog: "No show is playing.")
     }

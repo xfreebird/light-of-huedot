@@ -13,6 +13,8 @@ enum WatchWire {
     static let showLimit = 120
     static let nameLimit = 60
     static let colorLimit = 6
+    /// As many playing places as are told.
+    static let placeLimit = 12
 
     static let brightnessRange = 10...100
     static let speedRange = 25...200
@@ -42,22 +44,47 @@ struct WatchState: Equatable, Sendable {
         case noBridge
     }
 
+    /// One place that plays on the iPhone, with its show.
+    struct Playing: Equatable, Sendable, Identifiable {
+        /// The place's id on the bridge. Stop names it.
+        var placeID: String
+        /// The name of the room or zone.
+        var place: String
+        var showID: String
+        /// The show is held: nothing is sent to the lights until the iPhone app carries on.
+        var isPaused = false
+        /// Brightness and speed of the show, in percent.
+        var brightness = 100
+        var speed = 100
+
+        var id: String { placeID }
+    }
+
     var shows: [Show] = []
     var link: Link = .noBridge
     /// Whether the iPhone app is on screen. Only then can it play a show.
     var isOnScreen = false
+    /// The show of the current place, or else the one started last. A watch app from before several
+    /// places could play reads only this one.
     var playingID: String?
-    /// The show is held because the iPhone app left the screen.
+    /// That show is held because the iPhone app left the screen.
     var isPaused = false
-    /// Brightness and speed of the show that plays, in percent.
+    /// Brightness and speed of that show, in percent.
     var brightness = 100
     var speed = 100
-    /// The room or zone the shows play in. Nil in demo mode.
+    /// The room or zone a show asked for from the watch plays in: the iPhone app's current place. Nil in
+    /// demo mode.
     var place: String?
     var lights = 0
+    /// Every place that plays, each with its show, in the order they were started.
+    var sessions: [Playing] = []
 
     var playing: Show? {
-        playingID.flatMap { id in shows.first { $0.id == id } }
+        playingID.flatMap(show(id:))
+    }
+
+    func show(id: String) -> Show? {
+        shows.first { $0.id == id }
     }
 
     /// Whether asking for a show can lead anywhere.
@@ -78,6 +105,11 @@ struct WatchState: Equatable, Sendable {
             )
         }
         result.place = place.map { String($0.prefix(WatchWire.nameLimit)) }
+        result.sessions = sessions.prefix(WatchWire.placeLimit).map { session in
+            var cut = session
+            cut.place = String(session.place.prefix(WatchWire.nameLimit))
+            return cut
+        }
         return result
     }
 
@@ -94,6 +126,12 @@ struct WatchState: Equatable, Sendable {
             "brightness": brightness,
             "speed": speed,
             "lights": lights,
+            "places": state.sessions.map { session -> [String: Any] in
+                [
+                    "id": session.placeID, "name": session.place, "show": session.showID,
+                    "paused": session.isPaused, "brightness": session.brightness, "speed": session.speed,
+                ]
+            },
         ]
         result["playing"] = playingID
         result["place"] = state.place
@@ -102,7 +140,8 @@ struct WatchState: Equatable, Sendable {
 
     init(
         shows: [Show] = [], link: Link = .noBridge, isOnScreen: Bool = false, playingID: String? = nil,
-        isPaused: Bool = false, brightness: Int = 100, speed: Int = 100, place: String? = nil, lights: Int = 0
+        isPaused: Bool = false, brightness: Int = 100, speed: Int = 100, place: String? = nil, lights: Int = 0,
+        sessions: [Playing] = []
     ) {
         self.shows = shows
         self.link = link
@@ -113,6 +152,7 @@ struct WatchState: Equatable, Sendable {
         self.speed = speed
         self.place = place
         self.lights = lights
+        self.sessions = sessions
     }
 
     /// Nil when this is not a state at all. Single values that are missing or out of range are brought to
@@ -139,6 +179,26 @@ struct WatchState: Equatable, Sendable {
         speed = WatchWire.clamp(dictionary["speed"] as? Int ?? 100, to: WatchWire.speedRange)
         place = (dictionary["place"] as? String).map { String($0.prefix(WatchWire.nameLimit)) }
         lights = max(0, dictionary["lights"] as? Int ?? 0)
+        if let rawPlaces = dictionary["places"] as? [[String: Any]] {
+            var places = Set<String>()
+            sessions = rawPlaces.prefix(WatchWire.placeLimit).compactMap { raw in
+                // A place plays one show, and only a show that is in the list.
+                guard let id = raw["id"] as? String, !id.isEmpty, id.count <= 100, places.insert(id).inserted,
+                      let show = raw["show"] as? String, seen.contains(show)
+                else { return nil }
+                return Playing(
+                    placeID: id,
+                    place: String((raw["name"] as? String ?? "").prefix(WatchWire.nameLimit)),
+                    showID: show,
+                    isPaused: raw["paused"] as? Bool ?? false,
+                    brightness: WatchWire.clamp(raw["brightness"] as? Int ?? 100, to: WatchWire.brightnessRange),
+                    speed: WatchWire.clamp(raw["speed"] as? Int ?? 100, to: WatchWire.speedRange)
+                )
+            }
+        } else if let playingID {
+            // An iPhone app from before several places could play: what it plays is the one session.
+            sessions = [Playing(placeID: "", place: place ?? "", showID: playingID, isPaused: isPaused, brightness: brightness, speed: speed)]
+        }
     }
 }
 
@@ -152,11 +212,13 @@ extension WatchWire {
 enum WatchCommand: Equatable, Sendable {
     /// "What is going on?" The answer carries the state.
     case state
+    /// Plays a show in the iPhone app's current place.
     case play(String)
-    case stop
-    /// Of the show that plays, in percent.
-    case brightness(Int)
-    case speed(Int)
+    /// Stops the show of one place, named by its id; without a place, every show.
+    case stop(place: String? = nil)
+    /// Of a show that plays, in percent: the one named, or else the one of the current place.
+    case brightness(Int, show: String? = nil)
+    case speed(Int, show: String? = nil)
 
     var dictionary: [String: Any] {
         var result: [String: Any] = ["v": WatchWire.version]
@@ -166,16 +228,25 @@ enum WatchCommand: Equatable, Sendable {
         case .play(let id):
             result["do"] = "play"
             result["show"] = id
-        case .stop:
+        case .stop(let place):
             result["do"] = "stop"
-        case .brightness(let percent):
+            result["place"] = place
+        case .brightness(let percent, let show):
             result["do"] = "brightness"
             result["percent"] = percent
-        case .speed(let percent):
+            result["show"] = show
+        case .speed(let percent, let show):
             result["do"] = "speed"
             result["percent"] = percent
+            result["show"] = show
         }
         return result
+    }
+
+    /// A show or a place as a message may name it: a short piece of text, or nothing.
+    private static func name(_ value: Any?) -> String? {
+        guard let text = value as? String, !text.isEmpty, text.count <= 100 else { return nil }
+        return text
     }
 
     init?(dictionary: [String: Any]) {
@@ -187,13 +258,15 @@ enum WatchCommand: Equatable, Sendable {
             guard let id = dictionary["show"] as? String, !id.isEmpty, id.count <= 100 else { return nil }
             self = .play(id)
         case "stop":
-            self = .stop
+            // A place that is there but cannot be read must not turn "stop this one" into "stop all".
+            if dictionary["place"] != nil, Self.name(dictionary["place"]) == nil { return nil }
+            self = .stop(place: Self.name(dictionary["place"]))
         case "brightness":
             guard let percent = dictionary["percent"] as? Int else { return nil }
-            self = .brightness(percent)
+            self = .brightness(percent, show: Self.name(dictionary["show"]))
         case "speed":
             guard let percent = dictionary["percent"] as? Int else { return nil }
-            self = .speed(percent)
+            self = .speed(percent, show: Self.name(dictionary["show"]))
         default:
             return nil
         }

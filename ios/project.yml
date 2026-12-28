@@ -263,6 +263,8 @@ targets:
           - MotionTests.swift
           - OutputTests.swift
           - PatternTests.swift
+          - PlaceBoardTests.swift
+          - PlacesTests.swift
           - SchedulerTests.swift
           # The shows that arrive through iCloud are merged by the same code on an Apple TV.
           - ShowSyncTests.swift

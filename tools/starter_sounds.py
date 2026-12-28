@@ -1676,10 +1676,9 @@ def rumble(rng, seconds, strikes, near):
 def thunder():
     """Thunderstorm: 32 s. The show's lightning strikes when it likes, and this storm does not follow it.
 
-    Steady rain, with the lower drumming it makes on a roof, and two rolls of thunder: one far off that goes
-    on rumbling for ten seconds, and a nearer one that begins with a crack. The storm is distant, as the
-    show's is: the thunder never comes at once like a blow. The turn is in the rain, after the second roll
-    has died away."""
+    Rain on a roof, kept low, under three rolls of thunder that carry the sound: each begins with a crack
+    and rumbles on, and the last is the nearest and the strongest. The turn is in the rain, after the last
+    roll has died away."""
     seconds = 32
     count, hold = samples(seconds), 32
     blocks = blocks_in(count, hold)
@@ -1691,12 +1690,12 @@ def thunder():
         fall = lowpass(lowpass(highpass(fall, 600), 5000), 6500)
         rain.append(gained(fall, [0.8 + 0.2 * f for f in flutter(blocks, rng, 0.5)], hold))
         roof.append(lowpass(highpass(pink(count, rng), 90), 380))
-    rain, roof = to_rms(rain, -33), to_rms(roof, -35)
+    rain, roof = to_rms(rain, -39), to_rms(roof, -41)
 
     sky = stem(count)
-    for at, length, strikes, near, pan, strength in ((3.5, 10.0, 7, 0.25, -0.3, 0.75), (17.5, 11.5, 9, 0.7, 0.25, 1.0)):
+    for at, length, strikes, near, pan, strength in ((2.0, 9.0, 8, 0.6, -0.3, 0.85), (11.5, 8.0, 7, 0.9, 0.35, 0.9), (20.0, 10.0, 10, 1.2, 0.1, 1.0)):
         place(sky[0], sky[1], samples(at), rumble(rng, length, strikes, near), pan, strength)
-    sky = to_peak(sky, -8)
+    sky = to_peak(sky, -3)
     wet = room(mono(*sky), ring=3.5, size=1.8, damp=0.5, away=0.05)
     return mixed(rain, roof, sky, [scaled(side, 0.45) for side in wet])
 
@@ -2155,7 +2154,7 @@ BUILTIN = {
     "campfire": (28.0, campfire, ("--abr", "128"),
                  "A wood fire: the low roar of the flames, a fine crackle that comes in fits, sharp snaps and a log that settles."),
     "thunder": (32.0, thunder, ("--abr", "128"),
-                "Steady rain and two rolls of distant thunder, the second one nearer."),
+                "Three strong rolls of thunder over quiet rain, the last one the nearest."),
     "running-dot": (28.56, running_dot, ("-V", "4"),
                     "One note for each step of the dot, up eight notes from left to right and back, each leaving a trail of echoes."),
     "disco": (32.0, disco, ("-V", "6"),

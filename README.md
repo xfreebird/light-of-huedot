@@ -262,6 +262,22 @@ the system decides whether it is. If notifications are not allowed, the show pau
 on iOS. Closing the app from the recent apps stops the show. Live Sound always pauses in the background,
 because it listens only while the app is on screen.
 
+## The intro
+
+When an app is started, the scene of its icon comes together: the sphere lights up, the ring appears and the
+four small spheres sweep round it, behind the sphere and in front of it, to where the icon has them; then the
+first screen fades in. It takes a little over two seconds, a tap, a click or a key ends it, and the app gets
+ready underneath in the meantime. With less motion asked for in the system's settings nothing moves: the
+scene fades in at rest. Apple Watch has no intro.
+
+`spec/intro.md` is the contract, with the scene's numbers and the motion's formulas. `tools/intro.py` is the
+reference: `python3 tools/intro.py vectors` writes `spec/intro-vectors.json`, the moments each app's tests
+compare its own code with (`IntroMotion` in Swift and Kotlin), and `check` fails when that file is out of
+date. Start an Apple app with `-intro NO`, or the Android app with `--ez intro false`, to go without it;
+the pictures for the stores and the tests do. A build made for development holds the intro at one moment with
+`-introAt 1.2` (Android: `--ef introAt 1.2`), which is how the apps' intros are compared with each other.
+The website plays the same scene on its first page (`docs/assets/intro.js`, `?intro-at=1.2` holds it).
+
 ## Appearance
 
 Settings has an Appearance choice: System follows the device, Light and Dark override it. The tint is a
@@ -433,12 +449,21 @@ your team under Signing & Capabilities before giving it to anyone (the App Store
 signature each time it is built, and macOS may then ask for your password before it hands the bridge's key
 back from the keychain; a build signed with a team does not have that.
 
-The Mac icon is the iOS icon in the rounded square Mac icons have. `tools/mac_icon.swift` makes it:
+The icon is one scene for every app: a glowing sphere, a ring around it seen from a little above, and four
+small coloured spheres on the ring. `tools/platform_icons.swift` draws it, in layers where a platform wants
+layers, and the other tools take the iPhone picture from there:
 
 ```sh
 ICONS=ios/LightOfDot/Resources/Assets.xcassets/AppIcon.appiconset
-xcrun swift tools/mac_icon.swift $ICONS/icon-1024.png $ICONS
+xcrun swift tools/platform_icons.swift ios              # iPhone, Apple TV, Vision Pro, Apple Watch, Android, Play, website
+xcrun swift tools/mac_icon.swift $ICONS/icon-1024.png $ICONS   # the Mac's rounded square, with its shadow
+python3 windows/scripts/make-icons.py                   # the Windows icon and package logos
+xcrun swift tools/feature_graphic.swift $ICONS/icon-1024.png fastlane/metadata/android/en-US/images/featureGraphic.png
 ```
+
+The numbers of the scene (sizes, where the small spheres sit on the ring) are at the top of
+`tools/platform_icons.swift`. Change them there and run the four commands again; no icon file is edited by
+hand.
 
 ## Apple TV
 

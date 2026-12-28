@@ -2,10 +2,12 @@
 <resources>
     <!-- Window theme shown while the app starts; the screens themselves are drawn with Compose. values-night
          has the dark one. From Android 12 on the system picks between them by the appearance chosen in
-         Settings (SystemAppearance.kt tells it); before that by the device, until the app draws. -->
+         Settings (SystemAppearance.kt tells it); before that by the device, until the app draws.
+         The window starts in the colour of the intro's field (spec/intro.md), in either appearance, so that
+         the system's start screen runs into the intro; MainActivity sets the page's colour after it. -->
     <style name="Theme.LightOfDot" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/background</item>
+        <item name="android:windowBackground">@color/intro_field</item>
         <item name="android:colorAccent">@color/accent</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>

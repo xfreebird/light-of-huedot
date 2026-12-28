@@ -25,6 +25,9 @@ jobs:
         with: { persist-credentials: false }
       # The files both platforms read are written from strings/strings.json and must match it.
       - run: python3 tools/strings.py check
+      # A community show must be one the apps take as it stands, and the website must load nothing from elsewhere.
+      - run: python3 tools/community.py check
+      - run: python3 tools/site.py check
 
   android:
     name: Android build and tests

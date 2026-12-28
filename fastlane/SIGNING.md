@@ -45,6 +45,10 @@ keep a sound there: make it in the Development environment in the CloudKit Conso
 build save one record) and deploy the schema to Production. A build signed for development uses the
 Development environment, one from TestFlight or the store Production.
 
+The type with these two fields was made and deployed to Production on 2026-12-28. A deployed type and
+its fields cannot be removed or renamed afterwards, only added to: a change to this table is a new field
+or a new type, made in Development first and deployed again.
+
 ## Where the signing material lives
 
 - **Apple certificates and provisioning profiles**: in the match storage repository named in

@@ -13,7 +13,7 @@ namespace LightOfHuedot.App.Ui;
 internal sealed class SettingsScreen : IScreen
 {
     private readonly AppUi _ui;
-    private readonly StackPanel _bridge = new() { Spacing = 12 };
+    private readonly StackPanel _bridge = Keys.Arrows(new StackPanel { Spacing = 12 });
     private readonly Dictionary<Appearance, Button> _appearances = [];
     private readonly StackPanel _refused = new() { Spacing = 6 };
     private string _bridgeShown = "";

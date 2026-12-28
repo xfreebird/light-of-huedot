@@ -39,7 +39,7 @@ internal sealed class HomeScreen : IScreen
         ((Dot)mark.Children[0]).Show(Look.Palette.Accent, 1.0);
         ((TextBlock)mark.Children[1]).VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetHeadingLevel((TextBlock)mark.Children[1], Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        var header = Look.Split(mark, Look.Symbol(Glyph.Settings, L10n.SettingsTitle, () => model.Open(new Screen.Settings())));
+        var header = Look.Split(mark, Keys.Says(Look.Symbol(Glyph.Settings, L10n.SettingsTitle, () => model.Open(new Screen.Settings())), L10n.SettingsTitle, Keys.Settings));
 
         _placeText = Look.Text("", 14, bold: true, wrap: false);
         _placeArrow = Look.Icon(Glyph.Down, 11);
@@ -75,6 +75,10 @@ internal sealed class HomeScreen : IScreen
             Look.Tonal(L10n.ImportAction, async () => await ImportDialogs.Paste(ui), Glyph.Link));
         AutomationProperties.SetHeadingLevel((TextBlock)((StackPanel)ownHeading.Children[0]).Children[0], Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
 
+        // Tab stops at a grid of tiles once; the arrows go from tile to tile (spec/keyboard.md).
+        Keys.Arrows(_shows, oneStop: true);
+        Keys.Arrows(_own, oneStop: true);
+        Keys.Arrows(_playingList);
         _column = Look.Column(16, header, _place, _problem, _shows, new Border { Height = 6 }, ownHeading, _own);
         _column.Padding = new Thickness(24, 18, 24, 28);
 
@@ -174,7 +178,7 @@ internal sealed class HomeScreen : IScreen
             count.VerticalAlignment = VerticalAlignment.Center;
             count.Margin = new Thickness(8, 0, 0, 0);
             AutomationProperties.SetHeadingLevel(count, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
-            _playingList.Children.Add(Look.Split(count, Look.Quiet(L10n.PlayingStopAll, model.StopAll, Glyph.Stop)));
+            _playingList.Children.Add(Look.Split(count, Keys.Says(Look.Quiet(L10n.PlayingStopAll, model.StopAll, Glyph.Stop), L10n.PlayingStopAll, Keys.StopAll)));
         }
         foreach (var each in playing)
         {
@@ -276,6 +280,7 @@ internal sealed class HomeScreen : IScreen
             CornerRadius = new CornerRadius(20),
         };
         AutomationProperties.SetName(card, L10n.HomeCreateNewShow);
+        Keys.Says(card, L10n.HomeCreateNewShow, Keys.NewShow);
         card.Click += (_, _) => _ui.Model.OpenEditor(null);
         var edge = Rgb.Lerp(Look.Palette.Background, Look.Palette.Text, 0.22);
         // It stands among the tiles of the shows and answers a pointer as they do.

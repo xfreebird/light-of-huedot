@@ -93,6 +93,7 @@ internal sealed class ConnectScreen : IScreen
         if (listed == _listed) return;
         _listed = listed;
         _bridges.Children.Clear();
+        Keys.Arrows(_bridges);
         foreach (var bridge in found) _bridges.Children.Add(BridgeRow(bridge));
     }
 

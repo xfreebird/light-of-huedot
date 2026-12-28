@@ -118,6 +118,24 @@ is in Settings and is on by default.
 finger changes nothing. This stands in place of the fill WinUI gives a button under a pointer
 (`Ui/TilePointer.cs`; the look itself is `TileLook` in Core, with tests). Hovering starts nothing.
 
+**With a keyboard alone** (`spec/keyboard.md`). Tab and Shift+Tab go through a screen in reading order; a
+grid of tiles, the steps and the colours of the editor are one stop each, and the arrow keys move inside
+them, as they do in the lists (what plays, the places, the bridges). Enter or Space presses, Escape goes
+back or closes what is open on top, and a dialog that deletes has Cancel on both Escape and Enter. The
+screens build parts of themselves again as things change, so `Ui/FocusKeeper.cs` gives the focus to the
+control that stands where the one that went away stood, puts it back where it was on a screen one returns
+to, and on a new screen's first control. A step is moved with "Move earlier" and "Move later".
+
+| Keys | What |
+|---|---|
+| Ctrl+, | Settings |
+| Ctrl+N | A new show of one's own |
+| Ctrl+Enter | Play the show on screen, or stop it if it plays here |
+| Ctrl+. | Stop every show |
+
+The tooltips of the buttons that do the same name the keys. Ctrl+F is left out: no screen of this app has
+a search field. Escape, Alt+Left and the Back key go back, as before.
+
 **The intro** (`spec/intro.md`) plays once when the app starts: the icon's scene comes together on a dark
 field that fills the window, whatever the appearance, and then the first screen fades in. A click or a key
 ends it, a show link ends it at once, and a start with a link has none. With "Animation effects" switched

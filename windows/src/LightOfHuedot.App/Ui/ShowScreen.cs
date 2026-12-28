@@ -147,6 +147,8 @@ internal sealed class ShowScreen : IScreen
             if (model.ShowFor(showId) is { } show) model.StartShow(show);
         }, Glyph.Play, height: 58);
         _stop = Look.Quiet(L10n.CommonStop, model.StopShow, Glyph.Stop, height: 58);
+        Keys.Says(_play, L10n.ShowPlay, Keys.PlayOrStop);
+        Keys.Says(_stop, L10n.CommonStop, Keys.PlayOrStop);
         _play.HorizontalAlignment = HorizontalAlignment.Stretch;
         _stop.HorizontalAlignment = HorizontalAlignment.Stretch;
         // Where Play starts the show, and what Stop stops: the current place. It can be changed here too.

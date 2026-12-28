@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#540910"/><stop offset="1" stop-color="#25160D"/></linearGradient><clipPath id="frame"><rect width="120" height="80"/></clipPath></defs>
+<rect width="120" height="80" fill="url(#sky)"/>
+<g clip-path="url(#frame)">
+<path d="M 95 40 C 95 59.3 79.3 75 60 75 C 40.7 75 25 59.3 25 40 C 25 20.7 40.7 5 60 5 C 79.3 5 95 20.7 95 40 Z" fill="#FFFFFF" fill-opacity="0.06"/>
+<path d="M 61.1 9 C 68.6 9.3 75.7 12.2 81.1 17.3 L 68.9 30.5 C 66.6 28.4 63.6 27.1 60.5 27 Z" fill="#FF0000" fill-opacity="1.00" transform="translate(60.00 40.00) rotate(-180.00) scale(1.000) translate(-60 -40)"/>
+<path d="M 82.7 18.9 C 87.8 24.3 90.7 31.4 91 38.9 L 73 39.5 C 72.9 36.4 71.6 33.4 69.5 31.1 Z" fill="#FF8000" fill-opacity="1.00" transform="translate(60.00 40.00) rotate(-180.00) scale(1.000) translate(-60 -40)"/>
+<path d="M 91 41.1 C 90.7 48.6 87.8 55.7 82.7 61.1 L 69.5 48.9 C 71.6 46.6 72.9 43.6 73 40.5 Z" fill="#FFE600" fill-opacity="1.00" transform="translate(60.00 40.00) rotate(-180.00) scale(1.000) translate(-60 -40)"/>
+<path d="M 81.1 62.7 C 75.7 67.8 68.6 70.7 61.1 71 L 60.5 53 C 63.6 52.9 66.6 51.6 68.9 49.5 Z" fill="#00D94A" fill-opacity="1.00" transform="translate(60.00 40.00) rotate(-180.00) scale(1.000) translate(-60 -40)"/>
+<path d="M 58.9 71 C 51.4 70.7 44.3 67.8 38.9 62.7 L 51.1 49.5 C 53.4 51.6 56.4 52.9 59.5 53 Z" fill="#00C8FF" fill-opacity="1.00" transform="translate(60.00 40.00) rotate(-180.00) scale(1.000) translate(-60 -40)"/>
+<path d="M 37.3 61.1 C 32.2 55.7 29.3 48.6 29 41.1 L 47 40.5 C 47.1 43.6 48.4 46.6 50.5 48.9 Z" fill="#2B50FF" fill-opacity="1.00" transform="translate(60.00 40.00) rotate(-180.00) scale(1.000) translate(-60 -40)"/>
+<path d="M 29 38.9 C 29.3 31.4 32.2 24.3 37.3 18.9 L 50.5 31.1 C 48.4 33.4 47.1 36.4 47 39.5 Z" fill="#9B30FF" fill-opacity="1.00" transform="translate(60.00 40.00) rotate(-180.00) scale(1.000) translate(-60 -40)"/>
+<path d="M 38.9 17.3 C 44.3 12.2 51.4 9.3 58.9 9 L 59.5 27 C 56.4 27.1 53.4 28.4 51.1 30.5 Z" fill="#FF2DAA" fill-opacity="1.00" transform="translate(60.00 40.00) rotate(-180.00) scale(1.000) translate(-60 -40)"/>
+<path d="M 66 40 C 66 43.3 63.3 46 60 46 C 56.7 46 54 43.3 54 40 C 54 36.7 56.7 34 60 34 C 63.3 34 66 36.7 66 40 Z" fill="#FFFFFF" fill-opacity="0.95"/>
+</g>
+</svg>

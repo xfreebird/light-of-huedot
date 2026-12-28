@@ -1,0 +1,29 @@
+# The website and the community shows are checked here when only they change: the main checks leave out
+# changes under docs/, which is where the pages live.
+name: Website
+
+on:
+  pull_request:
+    paths: ["docs/**", "community/**", "tools/site.py", "tools/community.py", ".github/workflows/site.yml"]
+  push:
+    branches: [main]
+    paths: ["docs/**", "community/**", "tools/site.py", "tools/community.py", ".github/workflows/site.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Pages and community shows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      # A community show must be one the apps take as it stands, and the website must load nothing from elsewhere.
+      - run: python3 tools/community.py check
+      - run: python3 tools/site.py check

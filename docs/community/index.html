@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- site:head fetch -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../style.css">
+<script src="../assets/theme.js"></script>
+<!-- /site:head -->
+<title>Community shows: Light of Huedot</title>
+<meta name="description" content="More light shows for Light of Huedot, and the place for the ones people make and send in. See each one play, and add it to your own app with one click.">
+</head>
+<body>
+<!-- site:header -->
+<a class="skip-link" href="#main">Skip to the content</a>
+<header class="site-header">
+<div class="site-bar">
+<a class="brand" href="../"><img src="../icon.png" alt="" width="32" height="32"><span>Light of Huedot</span></a>
+<button class="icon-button menu-button" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-nav" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<nav class="site-nav" id="site-nav" aria-label="Site">
+<a href="../community/" aria-current="page">Community shows</a>
+<a href="../downloads/">Downloads</a>
+<a href="../support/">Support</a>
+<a href="https://github.com/xfreebird/light-of-huedot">Source</a>
+</nav>
+<button class="icon-button theme-toggle" type="button" aria-label="Switch to the dark appearance" hidden><svg class="sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg><svg class="moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.2A8 8 0 0 1 9.8 4a8 8 0 1 0 10.2 10.2z"/></svg></button>
+</div>
+</header>
+<!-- /site:header -->
+<main id="main">
+
+<section class="page-hero">
+<div class="wrap">
+<p class="eyebrow">Community shows</p>
+<h1>More shows. <span>Add one with a click.</span></h1>
+<p class="lead">Every show here is made of steps, like the ones from the app's editor. The first are by Light of Huedot; send yours in and it joins them. Press “Add to the app” on one: the app opens, shows you the show and asks before it adds it. Nothing plays until you press Play.</p>
+</div>
+</section>
+
+<section class="section gallery" id="shows" aria-labelledby="shows-title">
+<div class="wrap">
+<div class="gallery-bar">
+<h2 class="visually-hidden" id="shows-title">The shows</h2>
+<p data-gallery-count>The shows</p>
+<button class="button small" type="button" data-gallery-previews hidden>Stop the previews</button>
+</div>
+<ul class="show-grid" data-gallery="shows.json" data-show-page="../show/" data-downloads="../downloads/"></ul>
+<noscript><p class="gallery-empty">This page needs JavaScript to list the shows and draw their previews. It loads nothing from other sites.</p></noscript>
+</div>
+</section>
+
+<section class="section tinted" id="adding">
+<div class="wrap">
+<header class="section-head">
+<h2>How adding works</h2>
+</header>
+<ol class="steps">
+<li><h3>Press “Add to the app”</h3><p>The button hands the show to Light of Huedot on this device. The show travels in the link itself: its name and its steps, and nothing else.</p></li>
+<li><h3>The app asks first</h3><p>It shows the name, how many steps the show has, how long the loop is and a preview, and you choose whether to add it. A show you already have is opened, not added twice.</p></li>
+<li><h3>Play it when you like</h3><p>The show is added to your shows. Nothing plays because a link arrived: the lights change only when you press Play.</p></li>
+</ol>
+<p class="aside-note">If nothing happens when you press the button, the app is not on this device. <a href="../downloads/">See where to get it</a>, or copy the show's link and open it on the device that has the app. There you can also choose “Add from a link” on the app's first screen and paste it. Apple TV and Apple Watch do not add shows: add one on iPhone, iPad, Mac or Vision Pro.</p>
+</div>
+</section>
+
+<section class="section" id="share">
+<div class="wrap two-up">
+<div>
+<h2>Share a show you made</h2>
+<ol>
+<li>In the app, open a show you made and choose Share. Copy the link.</li>
+<li>Open the “Share a show” form and paste the link. Add the name you want to be credited by, if any, and a line about the show.</li>
+<li>When it has been looked at, it appears on this page.</li>
+</ol>
+<p>The form is an issue form on GitHub, so it needs a GitHub account. A link holds only the show: nothing about you, your bridge or your lights.</p>
+<div class="section-actions">
+<a class="button primary" href="https://github.com/xfreebird/light-of-huedot/issues/new?template=share-a-show.yml">Share a show</a>
+<a href="https://github.com/xfreebird/light-of-huedot/blob/main/CONTRIBUTING.md">Or add a file with a pull request</a>
+</div>
+</div>
+<div>
+<h2>Looked at before it is listed</h2>
+<p>Nobody puts a show on this page by themselves. A show that is sent in arrives as a link, is read by a person and is checked against the limits the apps apply to any link: at most 24 steps, at most 6 colours in a step, and steps of 0.3 to 60 seconds.</p>
+<p>A show is turned down if its name or its credit names a real product or person, or if anything about it is offensive. A show that changes colour abruptly is marked, and its preview on this page does not start by itself.</p>
+<p>Whoever sends a show in agrees that it is published here, for anyone to add to their app, change and share, under the <a href="https://github.com/xfreebird/light-of-huedot/blob/main/LICENSE">MIT licence</a> of the project.</p>
+</div>
+</div>
+</section>
+
+</main>
+<!-- site:footer -->
+<footer class="site-footer">
+<div class="footer-grid">
+<div class="footer-brand"><a class="brand" href="../"><img src="../icon.png" alt="" width="32" height="32"><span>Light of Huedot</span></a><p>Light shows for Philips Hue lights.</p></div>
+<nav aria-labelledby="foot-app"><h2 id="foot-app">The app</h2><a href="../">Home</a><a href="../community/">Community shows</a><a href="../downloads/">Downloads</a></nav>
+<nav aria-labelledby="foot-help"><h2 id="foot-help">Help</h2><a href="../support/">Support</a><a href="../privacy/">Privacy</a></nav>
+<nav aria-labelledby="foot-project"><h2 id="foot-project">The project</h2><a href="https://github.com/xfreebird/light-of-huedot">Source on GitHub</a><a href="https://github.com/xfreebird/light-of-huedot/blob/main/LICENSE">MIT licence</a><a href="https://github.com/xfreebird/light-of-huedot/issues">Report a problem</a><a href="https://github.com/xfreebird/light-of-huedot/issues/new?template=share-a-show.yml">Share a show</a></nav>
+</div>
+<p class="legal">Light of Huedot is an independent app. It is not affiliated with, endorsed by or sponsored by Signify or Philips. Philips Hue is a trademark of its owner.</p>
+</footer>
+<!-- /site:footer -->
+<script src="../assets/show-core.js" defer></script>
+<script src="../assets/gallery.js" defer></script>
+</body>
+</html>

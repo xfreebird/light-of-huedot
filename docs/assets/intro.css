@@ -1,0 +1,2 @@
+/* The hero's animation (docs/assets/intro.js). The canvas takes the place of the still icon and its shape. */
+.intro-stage > canvas { display: block; width: 100%; height: 100%; border-radius: 22.5%; box-shadow: var(--shadow); }

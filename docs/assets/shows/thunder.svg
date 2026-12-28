@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A4F5D"/><stop offset="1" stop-color="#25262C"/></linearGradient><clipPath id="frame"><rect width="120" height="80"/></clipPath></defs>
+<rect width="120" height="80" fill="url(#sky)"/>
+<g clip-path="url(#frame)">
+<path d="M 0 0 L 120 0 L 120 80 L 0 80 Z" fill="#161F42" fill-opacity="1.00"/>
+<path d="M 156 -12 C 156 16.7 113 40 60 40 C 7 40 -36 16.7 -36 -12 C -36 -40.7 7 -64 60 -64 C 113 -64 156 -40.7 156 -12 Z" fill="#FFFFFF" fill-opacity="0.05"/>
+<path d="M 61 24 C 61 31.2 55.2 37 48 37 C 40.8 37 35 31.2 35 24 C 35 16.8 40.8 11 48 11 C 55.2 11 61 16.8 61 24 Z" fill="#2B3862" fill-opacity="1.00" transform="translate(60.00 40.00) rotate(0.00) scale(1.000) translate(-60 -40)"/>
+<path d="M 85 22 C 85 30.3 78.3 37 70 37 C 61.7 37 55 30.3 55 22 C 55 13.7 61.7 7 70 7 C 78.3 7 85 13.7 85 22 Z" fill="#2B3862" fill-opacity="1.00" transform="translate(60.00 40.00) rotate(0.00) scale(1.000) translate(-60 -40)"/>
+<path d="M 37 24 L 87 24 Q 96 24 96 33 L 96 33 Q 96 42 87 42 L 37 42 Q 28 42 28 33 L 28 33 Q 28 24 37 24 Z" fill="#2B3862" fill-opacity="1.00" transform="translate(60.00 40.00) rotate(0.00) scale(1.000) translate(-60 -40)"/>
+<path d="M 50 32 C 50 38.6 44.6 44 38 44 C 31.4 44 26 38.6 26 32 C 26 25.4 31.4 20 38 20 C 44.6 20 50 25.4 50 32 Z" fill="#44558C" fill-opacity="1.00" transform="translate(58.82 40.00) rotate(0.00) scale(1.000) translate(-60 -40)"/>
+<path d="M 71 26 C 71 34.3 64.3 41 56 41 C 47.7 41 41 34.3 41 26 C 41 17.7 47.7 11 56 11 C 64.3 11 71 17.7 71 26 Z" fill="#44558C" fill-opacity="1.00" transform="translate(58.82 40.00) rotate(0.00) scale(1.000) translate(-60 -40)"/>
+<path d="M 89 31 C 89 38.2 83.2 44 76 44 C 68.8 44 63 38.2 63 31 C 63 23.8 68.8 18 76 18 C 83.2 18 89 23.8 89 31 Z" fill="#44558C" fill-opacity="1.00" transform="translate(58.82 40.00) rotate(0.00) scale(1.000) translate(-60 -40)"/>
+<path d="M 99 36 C 99 41 95 45 90 45 C 85 45 81 41 81 36 C 81 31 85 27 90 27 C 95 27 99 31 99 36 Z" fill="#44558C" fill-opacity="1.00" transform="translate(58.82 40.00) rotate(0.00) scale(1.000) translate(-60 -40)"/>
+<path d="M 34.5 31 L 91.5 31 Q 99 31 99 38.5 L 99 38.5 Q 99 46 91.5 46 L 34.5 46 Q 27 46 27 38.5 L 27 38.5 Q 27 31 34.5 31 Z" fill="#44558C" fill-opacity="1.00" transform="translate(58.82 40.00) rotate(0.00) scale(1.000) translate(-60 -40)"/>
+<path d="M 34 50 L 31 58" fill="none" stroke="#C9D6FF" stroke-opacity="0.52" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(60.45 38.80) rotate(-0.00) scale(1.000) translate(-60 -40)"/>
+<path d="M 43 56 L 40 64" fill="none" stroke="#C9D6FF" stroke-opacity="0.54" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(59.69 40.84) rotate(0.00) scale(1.000) translate(-60 -40)"/>
+<path d="M 86 50 L 83 58" fill="none" stroke="#C9D6FF" stroke-opacity="0.40" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(58.92 42.88) rotate(0.00) scale(1.000) translate(-60 -40)"/>
+<path d="M 95 55 L 92 63" fill="none" stroke="#C9D6FF" stroke-opacity="0.15" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(58.16 44.92) rotate(0.00) scale(1.000) translate(-60 -40)"/>
+<path d="M 27 60 L 24 68" fill="none" stroke="#C9D6FF" stroke-opacity="0.14" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(61.89 34.96) rotate(-0.00) scale(1.000) translate(-60 -40)"/>
+<path d="M 100 64 L 97 72" fill="none" stroke="#C9D6FF" stroke-opacity="0.39" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(61.12 37.00) rotate(-0.00) scale(1.000) translate(-60 -40)"/>
+<path d="M 63 40 L 50 58 L 59 58 L 52 77 L 75 52 L 64 52 L 71 40 Z" fill="none" stroke="#DDE8FF" stroke-opacity="0.34" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" transform="translate(62.00 58.00) rotate(0.00) scale(1.038) translate(-62 -58)"/>
+<path d="M 63 40 L 50 58 L 59 58 L 52 77 L 75 52 L 64 52 L 71 40 Z" fill="#FFFFFF" fill-opacity="0.99" transform="translate(60.00 40.00) rotate(0.00) scale(1.000) translate(-60 -40)"/>
+</g>
+</svg>

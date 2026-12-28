@@ -1,50 +1,95 @@
 <!doctype html>
 <html lang="en">
 <head>
+<!-- site:head -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Support: Light of Huedot</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
 <link rel="icon" href="../icon.png">
 <link rel="stylesheet" href="../style.css">
+<script src="../assets/theme.js"></script>
+<!-- /site:head -->
+<title>Support: Light of Huedot</title>
+<meta name="description" content="Help with Light of Huedot: finding the Hue Bridge, pairing, shows that stop or slow down, Live Sound, sharing shows and shows on your other devices.">
 </head>
 <body>
-<main>
+<!-- site:header -->
+<a class="skip-link" href="#main">Skip to the content</a>
+<header class="site-header">
+<div class="site-bar">
+<a class="brand" href="../"><img src="../icon.png" alt="" width="32" height="32"><span>Light of Huedot</span></a>
+<button class="icon-button menu-button" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-nav" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<nav class="site-nav" id="site-nav" aria-label="Site">
+<a href="../community/">Community shows</a>
+<a href="../downloads/">Downloads</a>
+<a href="../support/" aria-current="page">Support</a>
+<a href="https://github.com/xfreebird/light-of-huedot">Source</a>
+</nav>
+<button class="icon-button theme-toggle" type="button" aria-label="Switch to the dark appearance" hidden><svg class="sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg><svg class="moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.2A8 8 0 0 1 9.8 4a8 8 0 1 0 10.2 10.2z"/></svg></button>
+</div>
+</header>
+<!-- /site:header -->
+<main id="main" class="prose">
 <h1>Support</h1>
-<p class="muted">Light of Huedot on Apple devices, Android and Windows.</p>
-<h2>The app does not find my bridge</h2>
+<p class="lede">Light of Huedot on Apple devices, Android and Windows.</p>
+<nav class="toc" aria-labelledby="toc-title">
+<h2 id="toc-title">On this page</h2>
+<ul>
+<li><a href="#bridge">The app does not find my bridge</a></li>
+<li><a href="#pairing">Pairing does not finish</a></li>
+<li><a href="#leaving">The show stops when I leave the app</a></li>
+<li><a href="#slower">The show looks slower with many lights</a></li>
+<li><a href="#live-sound">Live Sound does not react</a></li>
+<li><a href="#lights-back">My lights did not go back</a></li>
+<li><a href="#sharing">Sharing a show, and adding one from a link</a></li>
+<li><a href="#other-device">My shows are missing on my other device</a></li>
+<li><a href="#flashing">Flashing lights</a></li>
+<li><a href="#report">Report a problem or ask a question</a></li>
+</ul>
+</nav>
+<h2 id="bridge">The app does not find my bridge</h2>
 <ul>
 <li>The device and the Hue Bridge must be on the same network. A guest Wi-Fi or a VPN usually keeps them apart.</li>
 <li>iPhone, iPad and Mac ask once whether the app may find devices on the local network. If that was refused, allow it under Settings, Privacy &amp; Security, Local Network.</li>
 <li>You can type the bridge's IP address on the first screen. The Hue app shows it under Settings, then your bridge.</li>
 <li>The app needs the square Hue Bridge or Bridge Pro. The first, round bridge does not have the interface the app uses.</li>
 </ul>
-<h2>Pairing does not finish</h2>
+<h2 id="pairing">Pairing does not finish</h2>
 <p>Choose the bridge in the app, then press the round button on top of the bridge within 30 seconds. If the time runs out, start again.</p>
-<h2>The show stops when I leave the app</h2>
+<h2 id="leaving">The show stops when I leave the app</h2>
 <p>On iPhone and iPad a show is sent from the app and pauses when the app leaves the screen; the Lock Screen says so and the show carries on when you come back. On Android it keeps playing for as long as its notification is allowed. On a Mac it keeps playing behind other windows until you stop it or quit the app.</p>
-<h2>The show looks slower with many lights</h2>
+<h2 id="slower">The show looks slower with many lights</h2>
 <p>A Hue Bridge passes on about ten light commands a second. With many lights each one waits for its turn, so quick shows slow down. Playing in a room or a zone with fewer lights makes them quicker.</p>
-<h2>Live Sound does not react</h2>
+<h2 id="live-sound">Live Sound does not react</h2>
 <p>Live Sound needs the microphone. If the permission was refused, allow it for Light of Huedot in the system's privacy settings. The lights follow clear single notes best: a voice, a whistle, a melody.</p>
-<h2>My lights did not go back</h2>
+<h2 id="lights-back">My lights did not go back</h2>
 <p>The app records how your lights were before the first show and puts them back when you stop, unless that is switched off in Settings. If the app was closed by the system in the middle of a show, set the lights once in the Hue app.</p>
-<h2>Sharing a show, and adding one from a link</h2>
+<h2 id="sharing">Sharing a show, and adding one from a link</h2>
 <p>Open a show you made and choose Share. The app makes a link that holds the show; send it any way you like. Whoever opens it sees the show in the browser and can open it in the app, on an Apple device, Android or Windows. To add a show from a link yourself, open the link on the device, or copy it and choose "Add from a link" on the app's first screen. The app shows you the show and asks before it adds it. The shows that come with the app are not shared: everyone has them.</p>
-<h2>My shows are missing on my other device</h2>
+<h2 id="other-device">My shows are missing on my other device</h2>
 <ul>
 <li><strong>Apple devices:</strong> the shows you make travel through iCloud. Both devices must use the same iCloud account, have iCloud Drive switched on in the system settings, and have "Keep my shows in iCloud" on in the app's settings. A new show can take a minute or so to arrive. Apple TV and Apple Watch show and play your shows; they are made and changed on iPhone, iPad, Mac or Vision Pro.</li>
 <li><strong>Android:</strong> your shows come along when you restore the device's backup or copy to a new phone. Two phones in use at the same time do not sync: share the show from one to the other.</li>
 <li><strong>Windows, or between Apple, Android and Windows:</strong> share the show as a link.</li>
 <li>The bridge's key never travels. Each device pairs with the bridge once, with the button on the bridge.</li>
 </ul>
-<h2>Flashing lights</h2>
+<h2 id="flashing">Flashing lights</h2>
 <p>Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes, and Live Sound jumps with sudden sounds. Skip those shows if flashing lights affect you or anyone in the room.</p>
-<h2>Report a problem or ask a question</h2>
+<h2 id="report">Report a problem or ask a question</h2>
 <p>Open an issue at <a href="https://github.com/xfreebird/light-of-huedot/issues">github.com/xfreebird/light-of-huedot/issues</a>. Say which device and system version you use and what you did before the problem appeared.</p>
-<footer>
-<nav><a href="../">Light of Huedot</a><a href="../privacy/">Privacy</a><a href="../support/">Support</a><a href="https://github.com/xfreebird/light-of-huedot">Source</a></nav>
-<p>Light of Huedot is an independent app. It is not affiliated with, endorsed by or sponsored by Signify or Philips. Philips Hue is a trademark of its owner.</p>
-</footer>
 </main>
+<!-- site:footer -->
+<footer class="site-footer">
+<div class="footer-grid">
+<div class="footer-brand"><a class="brand" href="../"><img src="../icon.png" alt="" width="32" height="32"><span>Light of Huedot</span></a><p>Light shows for Philips Hue lights.</p></div>
+<nav aria-labelledby="foot-app"><h2 id="foot-app">The app</h2><a href="../">Home</a><a href="../community/">Community shows</a><a href="../downloads/">Downloads</a></nav>
+<nav aria-labelledby="foot-help"><h2 id="foot-help">Help</h2><a href="../support/">Support</a><a href="../privacy/">Privacy</a></nav>
+<nav aria-labelledby="foot-project"><h2 id="foot-project">The project</h2><a href="https://github.com/xfreebird/light-of-huedot">Source on GitHub</a><a href="https://github.com/xfreebird/light-of-huedot/blob/main/LICENSE">MIT licence</a><a href="https://github.com/xfreebird/light-of-huedot/issues">Report a problem</a><a href="https://github.com/xfreebird/light-of-huedot/issues/new?template=share-a-show.yml">Share a show</a></nav>
+</div>
+<p class="legal">Light of Huedot is an independent app. It is not affiliated with, endorsed by or sponsored by Signify or Philips. Philips Hue is a trademark of its owner.</p>
+</footer>
+<!-- /site:footer -->
 </body>
 </html>

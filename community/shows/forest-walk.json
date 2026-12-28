@@ -1,0 +1,52 @@
+{
+  "name": "Forest walk",
+  "by": "Light of Huedot",
+  "about": "Moss, fern and pine, with a patch of sun that comes and goes.",
+  "steps": [
+    {
+      "seconds": 7,
+      "fade": 5,
+      "colours": [
+        {"hue": 120, "saturation": 75, "brightness": 62},
+        {"hue": 95, "saturation": 70, "brightness": 45},
+        {"hue": 152, "saturation": 80, "brightness": 38}
+      ]
+    },
+    {
+      "seconds": 7,
+      "fade": 5,
+      "colours": [
+        {"hue": 95, "saturation": 70, "brightness": 45},
+        {"hue": 152, "saturation": 80, "brightness": 38},
+        {"hue": 68, "saturation": 62, "brightness": 88}
+      ]
+    },
+    {
+      "seconds": 7,
+      "fade": 5,
+      "colours": [
+        {"hue": 152, "saturation": 80, "brightness": 38},
+        {"hue": 120, "saturation": 75, "brightness": 62},
+        {"hue": 95, "saturation": 70, "brightness": 45}
+      ]
+    },
+    {
+      "seconds": 7,
+      "fade": 5,
+      "colours": [
+        {"hue": 68, "saturation": 62, "brightness": 88},
+        {"hue": 95, "saturation": 70, "brightness": 45},
+        {"hue": 120, "saturation": 75, "brightness": 62}
+      ]
+    },
+    {
+      "seconds": 7,
+      "fade": 5,
+      "colours": [
+        {"hue": 95, "saturation": 70, "brightness": 45},
+        {"hue": 152, "saturation": 80, "brightness": 38},
+        {"hue": 120, "saturation": 75, "brightness": 62}
+      ]
+    }
+  ]
+}

@@ -44,6 +44,8 @@ bridge by itself (`bridges.md`, section 3).
 - When a show is stopped because another place took some of its lights, only the lights the new place did
   not take are put back. The lights it took keep the record of their original state: it moves to the new
   place, so that stopping there puts them back to what they were before any show.
+- How a light is put back so that it also stops drifting when the bridge carried the show, and what Stop
+  does when putting back is switched off: [`on-the-bridge.md`](on-the-bridge.md), section 6.
 
 ## 4. Outside the app's screens
 

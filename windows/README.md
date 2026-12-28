@@ -21,18 +21,19 @@ windows/
                 a typed address), pairing, and the queue that keeps to the bridge's rate limit
     Playback/   the clock everything runs on, and when a show may play
     Data/       what the app remembers (a JSON file; the bridge key is not in it)
-    App/        AppModel: the state of the whole app, the same as Android's view model
+    App/        AppModel: the state of the whole app, the same as Android's view model; what the app was
+                started with; and where everything in the intro is at a moment (spec/intro.md)
     Text/, Generated/   the texts and the show pictures, written by tools (see below)
   src/LightOfHuedot.App/          LightOfHuedot.exe: the WinUI 3 app (net10.0-windows10.0.19041.0)
     Program.cs                    one window per user: a second start hands its link to the first
     App.xaml(.cs), MainWindow.xaml(.cs)
-    Ui/         the screens, written in C#: Connect, Pair, Home, a show, the editor, Settings
+    Ui/         the screens, written in C#: Connect, Pair, Home, a show, the editor, Settings, and the intro
     Platform/   the Windows credential store, the microphone, sharing, links, where settings are kept
     Assets/     the icon and the logos of the package (written by scripts/make-icons.py)
     Package.appxmanifest          the package, with placeholders for its identity
   tests/LightOfHuedot.Core.Tests/ xUnit tests of Core
   scripts/
-    package-windows.ps1           the MSIX for each architecture and the package for the Store
+    package-windows.ps1           the MSIX and the ZIP for each architecture, and the package for the Store
     smoke-test.ps1                starts a build and closes it again
     make-icons.py                 writes Assets/ from the app icon
     make-illustrations.py         writes the show pictures from tools/illustrations.py
@@ -62,6 +63,8 @@ That is the unpackaged app: a plain folder that runs where it lies.
 | --- | --- |
 | `--demo` | Starts in demo mode: six lights on screen, no bridge, nothing remembered from it |
 | `--link <text>` | Opens a show link, as if it had been pressed in a browser |
+| `--no-intro` | Starts on the first screen at once, without the intro |
+| `--intro-at <seconds>` | Builds made for development (Debug) only: holds the intro still at that moment, to compare it with the other apps'. `--intro-at 2.2` is the scene at rest |
 | `--unregister` | Takes the unpackaged app off the list of apps for `lightofhuedot:` links, clears what that registration left in the registry, and ends |
 
 ## What is in it, next to Android
@@ -70,6 +73,13 @@ The same: finding a bridge (mDNS, the cloud lookup, an address typed in), pairin
 their pictures, speed and brightness for each show, the room, zone or whole home to play in, the editor,
 shows shared as links and added from a link, the settings, the light and the dark appearance with the same
 indigo tint, and demo mode. Texts come from `strings/strings.json`.
+
+**The intro** (`spec/intro.md`) plays once when the app starts: the icon's scene comes together on a dark
+field that fills the window, whatever the appearance, and then the first screen fades in. A click or a key
+ends it, a show link ends it at once, and a start with a link has none. With "Animation effects" switched
+off in Windows nothing moves: the scene fades in at rest. It is drawn with XAML shapes and gradients
+(`Ui/IntroOverlay.cs`); the numbers come from `IntroMotion` in Core, which the tests compare with
+`spec/intro-vectors.json`. The app is at work underneath in the meantime.
 
 Different, because Windows is:
 
@@ -107,18 +117,31 @@ of date, and when a Windows-only text is not used by the Windows app.
 
 ## Packages
 
+One script builds them all, on any Windows computer (x64 or ARM64) with the .NET SDK 10 on the `PATH`: by
+hand, in a virtual machine, and in the workflow. It runs in Windows PowerShell 5.1, which every Windows
+has, and in PowerShell 7.
+
 ```powershell
-pwsh windows/scripts/package-windows.ps1 -SelfSignForTesting -StoreBundle
+powershell -ExecutionPolicy Bypass -File windows\scripts\package-windows.ps1 -StoreBundle -PortableZip -BuildNumber 5
 ```
 
-writes into `windows/dist/`:
+writes into `windows/dist/` (`<version>` is the package version, four parts, such as `1.0.5.0`):
 
 | File | What it is |
 | --- | --- |
 | `LightOfHuedot-<version>-x64.msix`, `-arm64.msix` | The package for each architecture, self-contained |
+| `LightOfHuedot-1.0.0-<build>-windows-x64.zip`, `-arm64.zip` | With `-PortableZip`: the app as one folder, `LightOfHuedot`, that runs where it is unpacked and needs nothing installed. Named as the packages of the other platforms are |
 | `LightOfHuedot-test-signing.cer` | With `-SelfSignForTesting`: the public part of the certificate the two packages were signed with |
-| `store/LightOfHuedot-<version>.0.msixbundle`, `.msixupload` | With `-StoreBundle`: both architectures in one unsigned package, for Partner Center |
+| `store/LightOfHuedot-<version>.msixbundle`, `.msixupload` | With `-StoreBundle`: both architectures in one unsigned package, for Partner Center |
 | `SHA256SUMS.txt` | The SHA-256 of every file above |
+
+**The ZIP is not signed.** Nobody's certificate is on it, so Windows asks before it starts the app from a
+ZIP that came from the internet: "Windows protected your PC", with "Unknown publisher"; "More info" and then
+"Run anyway" start it. A computer with Smart App Control switched on refuses it and offers no way round;
+there the Store's package is the one to use. Unblocking the ZIP before unpacking it (Properties > Unblock)
+avoids the question. The app from the ZIP keeps its settings in `%LOCALAPPDATA%\LightOfHuedot` and registers
+the `lightofhuedot:` links for the signed-in user when it starts; `LightOfHuedot.exe --unregister` takes
+that back before the folder is deleted.
 
 **The package identity is not in the repository.** `src/LightOfHuedot.App/Package.appxmanifest` holds
 placeholders (`Placeholder.LightOfHuedot`, `CN=Light of Huedot placeholder publisher`, `Placeholder
@@ -142,12 +165,13 @@ on a test computer, import the `.cer` into Local Machine > Trusted People first,
 
 ```powershell
 Import-Certificate -FilePath LightOfHuedot-test-signing.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
-Add-AppxPackage LightOfHuedot-1.0.0-x64.msix
+Add-AppxPackage LightOfHuedot-1.0.0.0-x64.msix
 ```
 
-**Version.** `Directory.Build.props` holds the version (1.0.0); the package gets `1.0.0.0`. The Store wants
-every upload to be higher than the last: set `BUILD_NUMBER` (1 to 65535) and the package version becomes
-`1.0.<BUILD_NUMBER>.0`.
+**Version.** `Directory.Build.props` holds the version (1.0.0); the package gets `1.0.0.0`. `-BuildNumber`
+(1 to 65535, or the environment variable `BUILD_NUMBER`) is the build number the packages of every platform
+share. With build 5 the package version becomes `1.0.5.0` (the Store wants every upload to be higher than
+the last), the ZIPs are called `LightOfHuedot-1.0.0-5-windows-<arch>.zip`, and Settings shows `1.0.0 (5)`.
 
 Nothing is uploaded to the Store from here.
 
@@ -196,9 +220,10 @@ generated from, and by hand:
 - **Generated files** (Ubuntu): the texts and the show pictures are up to date.
 - **Core tests on Windows.**
 - **App for x64 and ARM64**: builds the unpackaged app for x64 and starts it once in demo mode
-  (`scripts/smoke-test.ps1`), builds the packages for both architectures, installs the x64 package on the
-  runner and opens a show link with it, then removes it again. The run keeps the packages
-  (`light-of-huedot-windows-msix`) and, when the repository variables are set, the Store package
-  (`light-of-huedot-windows-store-<package version>`).
+  (`scripts/smoke-test.ps1`), builds the packages and the ZIPs for both architectures with
+  `scripts/package-windows.ps1`, unpacks the x64 ZIP and starts it, installs the x64 package on the runner
+  and opens a show link with it, then removes it again. The run keeps the packages
+  (`light-of-huedot-windows-msix`), the ZIPs (`light-of-huedot-windows-zip`) and, when the repository
+  variables are set, the Store package (`light-of-huedot-windows-store-<package version>`).
 
 The smoke test sees that a build starts, shows its window and closes cleanly. It presses nothing.

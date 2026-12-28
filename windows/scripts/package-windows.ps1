@@ -1,14 +1,19 @@
 <#
 .SYNOPSIS
     Builds the packages of Light of Huedot for Windows into windows/dist: an MSIX for each architecture and,
-    when asked, the package that is uploaded to the Microsoft Store.
+    when asked, a ZIP of the app for each architecture and the package that is uploaded to the Microsoft Store.
 
 .DESCRIPTION
-    Runs on Windows only (the WinUI XAML compiler, MakePri, MakeAppx and signtool are Windows tools).
+    Runs on Windows only (the WinUI XAML compiler, MakePri, MakeAppx and signtool are Windows tools), on an
+    x64 or an ARM64 computer, with Windows PowerShell 5.1 or PowerShell 7 and the .NET SDK of global.json on
+    the PATH. It is the one way the packages are built: by hand, in a virtual machine, and by the workflow.
+    <v4> below is the package version, four parts.
 
       1. MSIX     single-project MSIX of src/LightOfHuedot.App,
-                  self-contained                               -> windows/dist/LightOfHuedot-<v>-<arch>.msix
-      2. Store    the unsigned packages of every architecture
+                  self-contained                               -> windows/dist/LightOfHuedot-<v4>-<arch>.msix
+      2. ZIP      the app as a folder that runs where it is
+                  unpacked, self-contained (-PortableZip)      -> windows/dist/LightOfHuedot-<v>-<build>-windows-<arch>.zip
+      3. Store    the unsigned packages of every architecture
                   in one bundle (-StoreBundle)                 -> windows/dist/store/LightOfHuedot-<v4>.msixbundle
                                                                   windows/dist/store/LightOfHuedot-<v4>.msixupload
 
@@ -24,7 +29,9 @@ IDENTITY
     The values are never written to the log.
 
 SIGNING
-    The Store signs what is uploaded to it, so the Store package is left unsigned. An unsigned MSIX cannot be
+    The Store signs what is uploaded to it, so the Store package is left unsigned. The ZIP is not signed
+    either: Windows asks before it starts an app from a ZIP that was downloaded (see windows/README.md).
+    An unsigned MSIX cannot be
     installed by hand; -SelfSignForTesting signs the packages for each architecture with a certificate that is
     made here, lives for 30 days, and is good for nothing else. Only its public part is kept
     (windows/dist/LightOfHuedot-test-signing.cer): a test computer trusts it by importing it into
@@ -35,7 +42,13 @@ SIGNING
 
 .PARAMETER PackageVersion
     The four-part version of the package; the Store wants the last part to be 0. Default: <Version>.0, or
-    major.minor.<BUILD_NUMBER>.0 when the environment variable BUILD_NUMBER is set.
+    major.minor.<build number>.0 when a build number is given.
+
+.PARAMETER BuildNumber
+    1 to 65535, the build number the packages of every platform share. It is the third part of the package
+    version (the Store wants every upload to be higher than the last), it is in the ZIP's name
+    (LightOfHuedot-1.0.0-5-windows-x64.zip), and Settings shows it in brackets: 1.0.0 (5). The environment
+    variable BUILD_NUMBER says the same.
 
 .PARAMETER Platforms
     x64 and arm64 (both by default).
@@ -46,28 +59,42 @@ SIGNING
 .PARAMETER StoreBundle
     Also writes the unsigned bundle for the Store, holding every architecture that was built.
 
+.PARAMETER PortableZip
+    Also writes a ZIP of the app for each architecture: one folder, LightOfHuedot, that runs where it is
+    unpacked and needs nothing installed.
+
 .EXAMPLE
     pwsh windows/scripts/package-windows.ps1 -SelfSignForTesting
 
 .EXAMPLE
-    pwsh windows/scripts/package-windows.ps1 -StoreBundle
+    powershell -ExecutionPolicy Bypass -File windows\scripts\package-windows.ps1 -StoreBundle -PortableZip -BuildNumber 5
 #>
-#Requires -Version 7.2
+#Requires -Version 5.1
 [CmdletBinding()]
 param(
     [string] $Version,
     [string] $PackageVersion,
+    [ValidateRange(0, 65535)]
+    [int] $BuildNumber = 0,
     [ValidateSet('x64', 'arm64')]
     [string[]] $Platforms = @('x64', 'arm64'),
     [string] $Configuration = 'Release',
     [switch] $SelfSignForTesting,
-    [switch] $StoreBundle
+    [switch] $StoreBundle,
+    [switch] $PortableZip
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-if (-not $IsWindows) { throw 'package-windows.ps1 runs on Windows only (WinUI, MakePri, MakeAppx, signtool).' }
+# Windows PowerShell 5.1 is Windows by definition and does not know $IsWindows.
+$onWindows = ($PSVersionTable.PSEdition -ne 'Core') -or $IsWindows
+if (-not $onWindows) { throw 'package-windows.ps1 runs on Windows only (WinUI, MakePri, MakeAppx, signtool).' }
+
+# ZIP files with / between folder and file, also when Windows PowerShell 5.1 writes them.
+[AppContext]::SetSwitch('Switch.System.IO.Compression.ZipFile.UseBackslash', $false)
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $WindowsDir = Split-Path -Parent $PSScriptRoot
 $RepoRoot = Split-Path -Parent $WindowsDir
@@ -84,6 +111,20 @@ function Invoke-Tool {
     if (-not $Quiet) { Write-Host "> $FilePath $($Arguments -join ' ')" -ForegroundColor DarkGray }
     & $FilePath @Arguments
     if ($LASTEXITCODE -ne 0) { throw "$(Split-Path -Leaf $FilePath) failed with exit code $LASTEXITCODE" }
+}
+
+function Write-Lines([string] $Path, [string[]] $Lines) {
+    # UTF-8 without a byte order mark, on every PowerShell.
+    [IO.File]::WriteAllLines($Path, $Lines, (New-Object Text.UTF8Encoding $false))
+}
+
+function New-Zip([string] $Folder, [string] $Zip, [switch] $WithFolder) {
+    if (Test-Path $Zip) { Remove-Item $Zip -Force }
+    [IO.Compression.ZipFile]::CreateFromDirectory($Folder, $Zip, [IO.Compression.CompressionLevel]::Optimal, [bool] $WithFolder)
+}
+
+function Get-DistPath([IO.FileInfo] $File) {
+    return $File.FullName.Substring($Dist.Length).TrimStart('\', '/').Replace('\', '/')
 }
 
 function Get-ProjectVersion {
@@ -153,13 +194,18 @@ function New-TestSigningCertificate([string] $Subject) {
 
 if (-not $Version) { $Version = Get-ProjectVersion }
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Version must be major.minor.patch, got '$Version'" }
+$build = if ($BuildNumber -gt 0) { "$BuildNumber" } else { $env:BUILD_NUMBER }
+if ($build -and ($build -notmatch '^[1-9][0-9]*$' -or [long]$build -gt 65535)) {
+    throw 'The build number must be a whole number from 1 to 65535'
+}
+# What the files of a build are called, as on the other platforms: 1.0.0-5, or 1.0.0 without a build number.
+$Label = if ($build) { "$Version-$build" } else { $Version }
+# What the app itself shows in Settings: "1.0.0 (5)". The build is the fourth part of the assembly's version.
+$AssemblyVersion = if ($build) { "$Version.$build" } else { "$Version.0" }
 if (-not $PackageVersion) {
-    if ($env:BUILD_NUMBER) {
-        if ($env:BUILD_NUMBER -notmatch '^[1-9][0-9]*$' -or [long]$env:BUILD_NUMBER -gt 65535) {
-            throw 'BUILD_NUMBER must be a whole number from 1 to 65535'
-        }
+    if ($build) {
         $parts = $Version.Split('.')
-        $PackageVersion = "$($parts[0]).$($parts[1]).$($env:BUILD_NUMBER).0"
+        $PackageVersion = "$($parts[0]).$($parts[1]).$build.0"
     }
     else {
         $PackageVersion = "$Version.0"
@@ -189,7 +235,7 @@ $Publisher = if ($HasIdentity) { $IdentityPublisher } else { Get-ManifestPublish
 
 $identityNote = if ($HasIdentity) { 'identity from the environment' } else { 'placeholder identity (not for the Store)' }
 $signingNote = if ($SelfSignForTesting) { 'signed for testing' } else { 'unsigned' }
-Write-Host "Light of Huedot $Version, package $PackageVersion ($($Platforms -join ', ')) - $identityNote - $signingNote"
+Write-Host "Light of Huedot $Label, package $PackageVersion ($($Platforms -join ', ')) - $identityNote - $signingNote"
 
 $SignTool = if ($SelfSignForTesting) { Find-SdkTool 'signtool.exe' } else { $null }
 $Thumbprint = if ($SelfSignForTesting) { New-TestSigningCertificate $Publisher } else { $null }
@@ -211,11 +257,28 @@ try {
         Write-Host "`n== ${rid}: MSIX (single-project, self-contained)" -ForegroundColor Cyan
         Invoke-Tool dotnet @('build', $AppProject, '-c', $Configuration, '-r', $rid, "-p:Platform=$msbuildPlatform",
             '--self-contained', '--no-incremental', '-p:WindowsPackageType=MSIX', '-p:GenerateAppxPackageOnBuild=true',
-            '-p:AppxPackageSigningEnabled=false', "-p:Version=$Version", "-p:AppxPackageDir=$msixOut/", '-nologo',
-            '-v:minimal')
+            '-p:AppxPackageSigningEnabled=false', "-p:Version=$Version", "-p:AssemblyVersion=$AssemblyVersion",
+            "-p:FileVersion=$PackageVersion", "-p:AppxPackageDir=$msixOut/", '-nologo', '-v:minimal')
         $package = Get-ChildItem $msixOut -Recurse -Filter *.msix | Sort-Object LastWriteTime -Descending | Select-Object -First 1
         if ($null -eq $package) { throw "No .msix under $msixOut" }
         $unsigned[$platform] = $package.FullName
+
+        if ($PortableZip) {
+            Write-Host "`n== ${rid}: ZIP (the app as a folder, self-contained)" -ForegroundColor Cyan
+            $folder = Join-Path $Staging "$rid/portable/LightOfHuedot"
+            # The same project was just built as a package: it is built again from nothing as a plain app,
+            # so that nothing of the package is left in it, and then laid out without building once more.
+            $plain = @('-c', $Configuration, '-r', $rid, "-p:Platform=$msbuildPlatform", '--self-contained',
+                '-p:WindowsPackageType=None', "-p:Version=$Version", "-p:AssemblyVersion=$AssemblyVersion",
+                "-p:FileVersion=$PackageVersion", '-nologo', '-v:minimal')
+            Invoke-Tool dotnet (@('build', $AppProject, '--no-incremental') + $plain)
+            Invoke-Tool dotnet (@('publish', $AppProject, '--no-build', '-o', $folder) + $plain)
+            Get-ChildItem $folder -Recurse -Filter *.pdb | Remove-Item -Force
+            foreach ($needed in 'LightOfHuedot.exe', 'LightOfHuedot.pri', 'Assets/AppIcon.ico') {
+                if (-not (Test-Path (Join-Path $folder $needed))) { throw "The app's folder for $rid has no $needed" }
+            }
+            New-Zip -Folder $folder -Zip (Join-Path $Dist "LightOfHuedot-$Label-windows-$platform.zip") -WithFolder
+        }
     }
 }
 finally {
@@ -238,14 +301,19 @@ if ($StoreBundle) {
     $bundle = Join-Path $store "LightOfHuedot-$PackageVersion.msixbundle"
     # MakeAppx names the package's identity as it works, so its output is kept out of the log.
     $log = Join-Path $Staging 'makeappx-bundle.log'
+    # Windows PowerShell 5.1 takes a tool's messages for errors when they are sent to a file; they are not.
+    $ErrorActionPreference = 'Continue'
     & $makeAppx bundle /o /d $bundleInput /p $bundle /bv $PackageVersion *> $log
+    $ErrorActionPreference = 'Stop'
     if ($LASTEXITCODE -ne 0) { throw "makeappx bundle failed with exit code $LASTEXITCODE (its output is in $log)" }
     # The upload package is a zip with the bundle in it.
-    $zip = Join-Path $store "LightOfHuedot-$PackageVersion.zip"
-    Compress-Archive -Path $bundle -DestinationPath $zip -Force
-    Move-Item $zip (Join-Path $store "LightOfHuedot-$PackageVersion.msixupload") -Force
+    $uploadInput = Join-Path $Staging 'upload'
+    Remove-Item -Recurse -Force $uploadInput -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force -Path $uploadInput | Out-Null
+    Copy-Item $bundle $uploadInput
+    New-Zip -Folder $uploadInput -Zip (Join-Path $store "LightOfHuedot-$PackageVersion.msixupload")
     if (-not $HasIdentity) {
-        Set-Content -Path (Join-Path $store 'NOT-FOR-THE-STORE.txt') -Encoding utf8NoBOM -Value @(
+        Write-Lines (Join-Path $store 'NOT-FOR-THE-STORE.txt') @(
             'These packages were built without the package identity of the Store listing.',
             'They carry the placeholders of Package.appxmanifest, and the Store refuses them.'
         )
@@ -255,7 +323,7 @@ if ($StoreBundle) {
 # --- The packages for each architecture ------------------------------------------------------------------------
 
 foreach ($platform in $Platforms) {
-    $msix = Join-Path $Dist "LightOfHuedot-$Version-$platform.msix"
+    $msix = Join-Path $Dist "LightOfHuedot-$PackageVersion-$platform.msix"
     Copy-Item $unsigned[$platform] $msix
     if ($SelfSignForTesting) {
         Invoke-Tool $SignTool @('sign', '/sha1', $Thumbprint, '/fd', 'SHA256', $msix) -Quiet
@@ -270,14 +338,12 @@ if ($SelfSignForTesting) {
 
 $files = Get-ChildItem $Dist -Recurse -File | Sort-Object FullName
 $sums = foreach ($file in $files) {
-    $relative = [IO.Path]::GetRelativePath($Dist, $file.FullName).Replace('\', '/')
-    "$((Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $relative"
+    "$((Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $(Get-DistPath $file)"
 }
-Set-Content -Path (Join-Path $Dist 'SHA256SUMS.txt') -Value $sums -Encoding utf8NoBOM
+Write-Lines (Join-Path $Dist 'SHA256SUMS.txt') @($sums)
 
 Write-Host "`nPackages in ${Dist}:" -ForegroundColor Green
 foreach ($file in $files) {
-    $relative = [IO.Path]::GetRelativePath($Dist, $file.FullName).Replace('\', '/')
-    Write-Host ('  {0,-52} {1,8:N1} MB' -f $relative, ($file.Length / 1MB))
+    Write-Host ('  {0,-52} {1,8:N1} MB' -f (Get-DistPath $file), ($file.Length / 1MB))
 }
-if ($env:GITHUB_OUTPUT) { "package_version=$PackageVersion" >> $env:GITHUB_OUTPUT }
+if ($env:GITHUB_OUTPUT) { [IO.File]::AppendAllText($env:GITHUB_OUTPUT, "package_version=$PackageVersion`n") }

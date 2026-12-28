@@ -81,8 +81,11 @@ internal sealed class SettingsScreen : IScreen
 
     private static TextBlock Version()
     {
+        // The version, and the build in brackets when the packaging script gave one: "1.0.0 (5)".
         var version = typeof(SettingsScreen).Assembly.GetName().Version;
-        var text = Look.Text(L10n.CommonTwoParts(L10n.AppName, version is null ? "" : $"{version.Major}.{version.Minor}.{version.Build}"), 12.5, Look.Dim(), wrap: false);
+        var shown = version is null ? "" : $"{version.Major}.{version.Minor}.{version.Build}";
+        if (version is { Revision: > 0 }) shown += $" ({version.Revision})";
+        var text = Look.Text(L10n.CommonTwoParts(L10n.AppName, shown), 12.5, Look.Dim(), wrap: false);
         text.HorizontalAlignment = HorizontalAlignment.Center;
         text.Margin = new Thickness(0, 14, 0, 0);
         return text;

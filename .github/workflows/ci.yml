@@ -118,3 +118,80 @@ jobs:
             ${{ runner.temp }}/macos.xcresult
             ${{ runner.temp }}/macos-test.log
           if-no-files-found: ignore
+
+  tvos:
+    name: Apple TV build and tests
+    runs-on: xcode-27
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Pick an Apple TV simulator
+        run: |
+          set -euo pipefail
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          for runtime in sorted(devices, reverse=True):
+              if ".tvOS-" not in runtime:
+                  continue
+              for device in devices[runtime]:
+                  if device["name"].startswith("Apple TV"):
+                      print(device["udid"])
+                      sys.exit(0)
+          sys.exit("No Apple TV simulator on this runner")')
+          echo "SIMULATOR=$udid" >> "$GITHUB_ENV"
+      - name: Build and test
+        run: |
+          status=0
+          xcodebuild -project ios/LightOfDot.xcodeproj -scheme LightOfDotTV -destination "id=$SIMULATOR" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" -resultBundlePath "$RUNNER_TEMP/tvos.xcresult" test \
+            > "$RUNNER_TEMP/tvos-test.log" 2>&1 || status=$?
+          grep -E "error|Test Suite .* (passed|failed)|Executed|\*\* (TEST|BUILD)|failed \(" "$RUNNER_TEMP/tvos-test.log" || true
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: tvos-test-result-${{ github.run_id }}
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/tvos.xcresult
+            ${{ runner.temp }}/tvos-test.log
+          if-no-files-found: ignore
+
+  watch-vision:
+    name: Apple Watch and Vision Pro builds
+    runs-on: xcode-27
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Build the Apple Watch app
+        run: |
+          status=0
+          xcodebuild -project ios/LightOfDot.xcodeproj -scheme LightOfDotWatch \
+            -destination "generic/platform=watchOS Simulator" -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            build CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/watch-build.log" 2>&1 || status=$?
+          grep -E "error|\*\* BUILD" "$RUNNER_TEMP/watch-build.log" || true
+          exit "$status"
+      - name: Build the Vision Pro app
+        run: |
+          status=0
+          xcodebuild -project ios/LightOfDot.xcodeproj -scheme LightOfDotVision \
+            -destination "generic/platform=visionOS Simulator" -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            build CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/vision-build.log" 2>&1 || status=$?
+          grep -E "error|\*\* BUILD" "$RUNNER_TEMP/vision-build.log" || true
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: watch-vision-build-logs-${{ github.run_id }}
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/watch-build.log
+            ${{ runner.temp }}/vision-build.log
+          if-no-files-found: ignore

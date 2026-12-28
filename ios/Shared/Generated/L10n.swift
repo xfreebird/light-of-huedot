@@ -170,6 +170,68 @@ enum L10n {
     static var homeNoDimmableLights: String { text("home.no_dimmable_lights", "No dimmable lights were found on this bridge.") }
     /// Where should shows play?
     static var homePlacePickerTitle: String { text("home.place_picker_title", "Where should shows play?") }
+    /// Slower
+    static var stepSlower: String { text("step.slower", "Slower") }
+    /// Faster
+    static var stepFaster: String { text("step.faster", "Faster") }
+    /// Dimmer
+    static var stepDimmer: String { text("step.dimmer", "Dimmer") }
+    /// Brighter
+    static var stepBrighter: String { text("step.brighter", "Brighter") }
+    /// No bridge answered. The Apple TV and the Hue Bridge must be on the same network. You can also enter the bri…
+    static var tvConnectNoneFoundHelp: String { text("tv.connect.none_found_help", "No bridge answered. The Apple TV and the Hue Bridge must be on the same network. You can also enter the bridge's IP address.") }
+    /// Shows you make on iPhone, iPad or Mac appear here through iCloud.
+    static var tvHomeOwnShowsHint: String { text("tv.home.own_shows_hint", "Shows you make on iPhone, iPad or Mac appear here through iCloud.") }
+    /// Sign in to iCloud on this Apple TV to see the shows you make on iPhone, iPad or Mac.
+    static var tvHomeSignInHint: String { text("tv.home.sign_in_hint", "Sign in to iCloud on this Apple TV to see the shows you make on iPhone, iPad or Mac.") }
+    /// Play/Pause on the remote starts and stops the show.
+    static var tvShowRemoteHint: String { text("tv.show.remote_hint", "Play/Pause on the remote starts and stops the show.") }
+    /// On Apple TV
+    static var tvSettingsReadOnlyTitle: String { text("tv.settings.read_only_title", "On Apple TV") }
+    /// Here you play shows. You make and change them on iPhone, iPad or Mac, and they appear here through iCloud.
+    static var tvSettingsReadOnlyNote: String { text("tv.settings.read_only_note", "Here you play shows. You make and change them on iPhone, iPad or Mac, and they appear here through iCloud.") }
+    /// A show runs while Light of Huedot is on screen, and the Apple TV stays awake for as long as one plays. It p…
+    static var tvSettingsAwakeNote: String { text("tv.settings.awake_note", "A show runs while Light of Huedot is on screen, and the Apple TV stays awake for as long as one plays. It pauses when you leave the app.") }
+    /// Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes. Abrupt changes are kept below three per seco…
+    static var tvSettingsFlashingNote: String { text("tv.settings.flashing_note", "Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes. Abrupt changes are kept below three per second, but skip those shows if flashing lights affect you or anyone in the room.") }
+    /// Disconnecting removes the bridge's key from this Apple TV. To revoke it on the bridge as well, remove Light…
+    static var tvSettingsDisconnectNote: String { text("tv.settings.disconnect_note", "Disconnecting removes the bridge's key from this Apple TV. To revoke it on the bridge as well, remove Light of Huedot in the Hue app.") }
+    /// Shows
+    static var watchShowsTitle: String { text("watch.shows_title", "Shows") }
+    /// Waiting for your iPhone
+    static var watchWaitingTitle: String { text("watch.waiting_title", "Waiting for your iPhone") }
+    /// Open Light of Huedot on your iPhone. The watch controls the show that plays there.
+    static var watchWaitingNote: String { text("watch.waiting_note", "Open Light of Huedot on your iPhone. The watch controls the show that plays there.") }
+    /// iPhone not reachable
+    static var watchNotReachable: String { text("watch.not_reachable", "iPhone not reachable") }
+    /// Keep your iPhone nearby and switched on.
+    static var watchNotReachableNote: String { text("watch.not_reachable_note", "Keep your iPhone nearby and switched on.") }
+    /// Open Light of Huedot on your iPhone
+    static var watchOpenOnIphone: String { text("watch.open_on_iphone", "Open Light of Huedot on your iPhone") }
+    /// A show plays only while the app is on the iPhone's screen.
+    static var watchOpenOnIphoneNote: String { text("watch.open_on_iphone_note", "A show plays only while the app is on the iPhone's screen.") }
+    /// No bridge connected
+    static var watchNoBridge: String { text("watch.no_bridge", "No bridge connected") }
+    /// Connect your Hue Bridge in the app on your iPhone.
+    static var watchNoBridgeNote: String { text("watch.no_bridge_note", "Connect your Hue Bridge in the app on your iPhone.") }
+    /// Now playing
+    static var watchNowPlaying: String { text("watch.now_playing", "Now playing") }
+    /// Paused. Open the app on your iPhone to carry on.
+    static var watchPausedNote: String { text("watch.paused_note", "Paused. Open the app on your iPhone to carry on.") }
+    /// Turn the Digital Crown to set the brightness.
+    static var watchCrownHint: String { text("watch.crown_hint", "Turn the Digital Crown to set the brightness.") }
+    /// Your iPhone no longer has this show.
+    static var watchRefusedUnknownShow: String { text("watch.refused.unknown_show", "Your iPhone no longer has this show.") }
+    /// There are no lights to play on.
+    static var watchRefusedNoLights: String { text("watch.refused.no_lights", "There are no lights to play on.") }
+    /// Your iPhone cannot reach the Hue Bridge.
+    static var watchRefusedUnreachable: String { text("watch.refused.unreachable", "Your iPhone cannot reach the Hue Bridge.") }
+    /// Allow the microphone for Light of Huedot on your iPhone.
+    static var watchRefusedMicrophone: String { text("watch.refused.microphone", "Allow the microphone for Light of Huedot on your iPhone.") }
+    /// That did not work. Try again.
+    static var watchRefusedFailed: String { text("watch.refused.failed", "That did not work. Try again.") }
+    /// OK
+    static var watchOk: String { text("watch.ok", "OK") }
     /// Play in demo
     static var showPlayInDemo: String { text("show.play_in_demo", "Play in demo") }
     /// Play in {place}

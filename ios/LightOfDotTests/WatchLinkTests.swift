@@ -1,0 +1,329 @@
+#if os(iOS)
+import XCTest
+@testable import LightOfDot
+
+/// How the iPhone app answers the watch (Watch/WatchLink.swift), against a session that is not there.
+@MainActor
+final class WatchLinkTests: XCTestCase {
+    private final class FakeSession: WatchSession {
+        var canSend = true
+        var contexts: [[String: Any]] = []
+
+        func updateApplicationContext(_ applicationContext: [String: Any]) throws {
+            contexts.append(applicationContext)
+        }
+
+        var last: WatchState? {
+            contexts.last.flatMap(WatchState.init(dictionary:))
+        }
+    }
+
+    /// Whether UIKit counts the app as active, as the test says.
+    private final class Screen {
+        var isActive = true
+    }
+
+    private func model(demo: Bool = true) -> AppModel {
+        let model = AppModel(storage: Storage(defaults: UserDefaults(suiteName: "watch-\(UUID().uuidString)")!))
+        if demo {
+            model.enterDemo()
+        }
+        return model
+    }
+
+    private func link(_ model: AppModel, session: FakeSession? = nil, screen: Screen = Screen()) -> WatchLink {
+        WatchLink(model: model, session: session, isOnScreen: true) { screen.isActive }
+    }
+
+    // MARK: - What the watch is told
+
+    func testTheStateListsEveryShowWithItsColours() {
+        let model = model()
+        model.save(CustomShow(id: CustomShow.idPrefix + "movie", name: "Movie night", steps: [
+            TimelineStep(durationMs: 2_000, fadeMs: 500, colors: [StepColor(hue: 0, saturation: 1, brightness: 1)]),
+        ]))
+        let state = link(model).state
+        XCTAssertEqual(state.shows.count, ShowCatalog.all.count + 1)
+        XCTAssertEqual(state.shows.first, .init(id: "aurora", name: "Aurora", colors: [0x00E5A0, 0x00B8D9, 0x7C4DFF, 0x1DE9B6, 0xB388FF], isCustom: false))
+        XCTAssertEqual(state.shows.first { $0.id == "rainbow" }?.colors.count, WatchWire.colorLimit, "Eight colours are cut to what travels")
+        XCTAssertEqual(state.shows.last?.name, "Movie night")
+        XCTAssertEqual(state.shows.last?.isCustom, true)
+        XCTAssertEqual(state.link, .demo)
+        XCTAssertTrue(state.isOnScreen)
+        XCTAssertNil(state.playingID)
+        XCTAssertNil(state.place, "Demo mode plays on the screen, in no room")
+        XCTAssertEqual(state.lights, AppModel.demoDotCount)
+        XCTAssertEqual(WatchState(dictionary: state.dictionary), state)
+    }
+
+    /// iCloud's key-value store, as far as the app uses it.
+    private final class FakeCloud: CloudStore {
+        var values: [String: Data] = [:]
+
+        func data(forKey key: String) -> Data? {
+            values[key]
+        }
+
+        func set(_ data: Data, forKey key: String) {
+            values[key] = data
+        }
+    }
+
+    func testAShowThatArrivesThroughICloudIsToldToTheWatchAndStartsFromIt() async {
+        let cloud = FakeCloud()
+        func device() -> AppModel {
+            AppModel(storage: Storage(defaults: UserDefaults(suiteName: "watch-\(UUID().uuidString)")!), cloud: cloud, cloudAccount: { true })
+        }
+        let mac = device(), phone = device()
+        phone.enterDemo()
+        let session = FakeSession()
+        let link = link(phone, session: session)
+        link.publish()
+        XCTAssertEqual(session.last?.shows.count, ShowCatalog.all.count)
+
+        let made = mac.save(CustomShow(id: CustomShow.idPrefix + "movie", name: "Movie night", steps: [
+            TimelineStep(durationMs: 2_000, fadeMs: 500, colors: [StepColor(hue: 0.6, saturation: 1, brightness: 1)]),
+        ]))
+        // iCloud says the store changed.
+        phone.syncShows()
+        link.publish()
+        XCTAssertEqual(session.last?.shows.last, .init(id: made.id, name: "Movie night", colors: link.state.shows.last?.colors ?? [], isCustom: true))
+        XCTAssertEqual(session.last?.shows.count, ShowCatalog.all.count + 1)
+
+        let reply = await link.handle(.play(made.id))
+        guard case .done(let state) = reply else { return XCTFail("\(reply)") }
+        XCTAssertEqual(state.playingID, made.id)
+        XCTAssertEqual(phone.activeShowID, made.id)
+
+        // Deleted on the Mac: the watch no longer lists it, and it no longer plays.
+        mac.deleteCustomShow(id: made.id)
+        phone.syncShows()
+        link.publish()
+        XCTAssertEqual(session.last?.shows.count, ShowCatalog.all.count)
+        XCTAssertNil(session.last?.playingID)
+        let gone = await link.handle(.play(made.id))
+        guard case .refused(.unknownShow, _) = gone else { return XCTFail("\(gone)") }
+    }
+
+    func testAShowAddedFromALinkIsToldToTheWatchAndStartsFromIt() async throws {
+        let model = model()
+        let session = FakeSession()
+        let link = link(model, session: session)
+        link.publish()
+        let sent = CustomShow(id: CustomShow.idPrefix + "theirs", name: "From a friend", steps: [
+            TimelineStep(durationMs: 3_000, fadeMs: 1_000, colors: [StepColor(hue: 0.3, saturation: 0.9, brightness: 0.9)]),
+        ])
+        let text = try XCTUnwrap(ShowLink.webLink(for: sent))
+        guard case .offer(let offered) = model.read(link: text) else { return XCTFail("The link was not read") }
+        XCTAssertEqual(session.last?.shows.count, ShowCatalog.all.count, "Reading a link adds nothing")
+
+        let added = model.add(shared: offered)
+        link.publish()
+        XCTAssertEqual(session.last?.shows.last?.id, added.id)
+        XCTAssertEqual(session.last?.shows.last?.name, "From a friend")
+        XCTAssertNil(session.last?.playingID, "Nothing plays because a link arrived")
+
+        let reply = await link.handle(.play(added.id))
+        guard case .done(let state) = reply else { return XCTFail("\(reply)") }
+        XCTAssertEqual(state.playingID, added.id)
+    }
+
+    func testALinkStartsAsNotOnScreen() async {
+        // As the app makes it when it starts: nothing has said yet that the app is on screen.
+        let model = model()
+        let link = WatchLink(model: model, session: nil) { true }
+        XCTAssertFalse(link.state.isOnScreen)
+        let reply = await link.handle(.play("ocean"))
+        guard case .refused(.notOnScreen, _) = reply else { return XCTFail("\(reply)") }
+        XCTAssertNil(model.activeShowID)
+    }
+
+    func testWithoutABridgeTheStateSaysSo() {
+        let state = link(model(demo: false)).state
+        XCTAssertEqual(state.link, .noBridge)
+        XCTAssertFalse(state.canPlay)
+    }
+
+    // MARK: - Play
+
+    func testPlayStartsTheShowWhileTheAppIsOnScreen() async {
+        let model = model()
+        let reply = await link(model).handle(.play("ocean"))
+        XCTAssertEqual(model.activeShowID, "ocean")
+        XCTAssertEqual(model.path, [.show("ocean")], "The iPhone shows what it plays")
+        guard case .done(let state) = reply else { return XCTFail("\(reply)") }
+        XCTAssertEqual(state.playingID, "ocean")
+        XCTAssertEqual(state.playing?.name, "Ocean Tide")
+        model.stopShow()
+    }
+
+    func testPlayIsRefusedWhileTheAppIsInTheBackground() async {
+        let model = model()
+        let screen = Screen()
+        let link = link(model, screen: screen)
+        link.setOnScreen(false)
+        screen.isActive = false
+        let reply = await link.handle(.play("ocean"))
+        XCTAssertNil(model.activeShowID, "Nothing may start to play because a message arrived")
+        guard case .refused(.notOnScreen, let state) = reply else { return XCTFail("\(reply)") }
+        XCTAssertFalse(state.isOnScreen)
+        XCTAssertNil(state.playingID)
+    }
+
+    func testPlayIsRefusedWhenOnlyOneOfTheTwoSignsSaysOnScreen() async {
+        let model = model()
+        // The app said it came on screen, UIKit does not count it as active yet.
+        let screen = Screen()
+        screen.isActive = false
+        let early = link(model, screen: screen)
+        early.setOnScreen(true)
+        var reply = await early.handle(.play("ocean"))
+        guard case .refused(.notOnScreen, _) = reply else { return XCTFail("\(reply)") }
+        // UIKit still counts it as active, the app has said it is leaving.
+        let late = link(model)
+        late.setOnScreen(false)
+        reply = await late.handle(.play("ocean"))
+        guard case .refused(.notOnScreen, _) = reply else { return XCTFail("\(reply)") }
+        XCTAssertNil(model.activeShowID)
+    }
+
+    func testPlayIsRefusedWithoutABridge() async {
+        let model = model(demo: false)
+        let reply = await link(model).handle(.play("ocean"))
+        XCTAssertNil(model.activeShowID)
+        guard case .refused(.notConnected, let state) = reply else { return XCTFail("\(reply)") }
+        XCTAssertEqual(state.link, .noBridge)
+    }
+
+    func testAShowTheAppDoesNotHaveIsRefused() async {
+        let model = model()
+        for id in ["custom-gone", "../../etc", "AURORA"] {
+            let reply = await link(model).handle(.play(id))
+            guard case .refused(.unknownShow, _) = reply else { return XCTFail("\(id): \(reply)") }
+        }
+        XCTAssertNil(model.activeShowID)
+        XCTAssertEqual(model.path, [])
+    }
+
+    // MARK: - Stop, brightness, speed
+
+    func testStopIsHonouredEvenInTheBackground() async {
+        let model = model()
+        let screen = Screen()
+        let link = link(model, screen: screen)
+        _ = await link.handle(.play("ocean"))
+        XCTAssertEqual(model.activeShowID, "ocean")
+        link.setOnScreen(false)
+        screen.isActive = false
+        let reply = await link.handle(.stop)
+        XCTAssertNil(model.activeShowID)
+        guard case .done(let state) = reply else { return XCTFail("\(reply)") }
+        XCTAssertNil(state.playingID)
+    }
+
+    func testBrightnessAndSpeedAreBroughtIntoRange() async {
+        let model = model()
+        let link = link(model)
+        _ = await link.handle(.play("ocean"))
+        var reply = await link.handle(.brightness(40))
+        XCTAssertEqual(reply.state.brightness, 40)
+        XCTAssertEqual(model.tuning(for: "ocean").brightness, 0.4, accuracy: 0.001)
+        reply = await link.handle(.brightness(5_000))
+        XCTAssertEqual(reply.state.brightness, 100)
+        reply = await link.handle(.brightness(-3))
+        XCTAssertEqual(reply.state.brightness, 10, "A show is never switched off by turning it down")
+        reply = await link.handle(.speed(125))
+        XCTAssertEqual(reply.state.speed, 125)
+        XCTAssertEqual(model.tuning(for: "ocean").speed, 1.25, accuracy: 0.001)
+        reply = await link.handle(.speed(100_000))
+        XCTAssertEqual(reply.state.speed, 200)
+        reply = await link.handle(.speed(0))
+        XCTAssertEqual(reply.state.speed, 25)
+        XCTAssertEqual(model.activeShowID, "ocean")
+        model.stopShow()
+    }
+
+    func testBrightnessAndSpeedBelongToTheShowThatPlays() async {
+        let model = model()
+        let link = link(model)
+        var reply = await link.handle(.brightness(40))
+        guard case .refused(.notPlaying, _) = reply else { return XCTFail("\(reply)") }
+        reply = await link.handle(.speed(40))
+        guard case .refused(.notPlaying, _) = reply else { return XCTFail("\(reply)") }
+        XCTAssertEqual(model.tunings, [:])
+    }
+
+    // MARK: - Messages as they arrive
+
+    func testAMessageIsAnsweredInTheWatchesForm() async {
+        let model = model()
+        let session = FakeSession()
+        let link = link(model, session: session)
+        let answer = await link.answer(WatchCommand.play("aurora").dictionary)
+        guard case .done(let state) = WatchReply(dictionary: answer) else { return XCTFail("\(answer)") }
+        XCTAssertEqual(state.playingID, "aurora")
+        XCTAssertEqual(session.last?.playingID, "aurora", "The application context follows")
+        model.stopShow()
+    }
+
+    func testNonsenseIsRefusedAndChangesNothing() async {
+        let model = model()
+        let link = link(model)
+        let messages: [[String: Any]] = [
+            [:],
+            ["do": "play"],
+            ["v": 1, "do": "pair", "host": "192.0.2.1"],
+            ["v": 1, "do": "play", "show": ["aurora"]],
+            ["v": "1", "do": "stop"],
+        ]
+        for message in messages {
+            let answer = await link.answer(message)
+            guard case .refused(.unknownCommand, _) = WatchReply(dictionary: answer) else { return XCTFail("\(message): \(answer)") }
+        }
+        XCTAssertNil(model.activeShowID)
+    }
+
+    // MARK: - The application context
+
+    func testTheStateIsSentOncePerChange() async {
+        let model = model()
+        let session = FakeSession()
+        let link = link(model, session: session)
+        link.publish()
+        link.publish()
+        XCTAssertEqual(session.contexts.count, 1)
+        _ = await link.answer(WatchCommand.play("ocean").dictionary)
+        XCTAssertEqual(session.contexts.count, 2)
+        XCTAssertEqual(session.last?.playingID, "ocean")
+        _ = await link.answer(WatchCommand.state.dictionary)
+        XCTAssertEqual(session.contexts.count, 2)
+        _ = await link.answer(WatchCommand.stop.dictionary)
+        XCTAssertEqual(session.contexts.count, 3)
+        XCTAssertNil(session.last?.playingID)
+    }
+
+    func testLeavingTheScreenIsTold() {
+        let session = FakeSession()
+        let link = link(model(), session: session)
+        link.publish()
+        XCTAssertEqual(session.last?.isOnScreen, true)
+        link.setOnScreen(false)
+        XCTAssertEqual(session.last?.isOnScreen, false)
+        XCTAssertEqual(session.last?.canPlay, false)
+        link.setOnScreen(true)
+        XCTAssertEqual(session.last?.isOnScreen, true)
+    }
+
+    func testNothingIsSentWhileThereIsNoWatch() {
+        let session = FakeSession()
+        session.canSend = false
+        let link = link(model(), session: session)
+        link.publish()
+        XCTAssertTrue(session.contexts.isEmpty)
+        // The watch app was installed: it is told from the start.
+        session.canSend = true
+        link.sessionChanged()
+        XCTAssertEqual(session.contexts.count, 1)
+    }
+}
+#endif

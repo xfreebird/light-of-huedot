@@ -1,5 +1,5 @@
 import SwiftUI
-#if os(iOS)
+#if canImport(UIKit)
 import UIKit
 #else
 import AppKit
@@ -55,7 +55,7 @@ struct ShowIllustration: View {
     }
 }
 
-#if os(iOS)
+#if canImport(UIKit)
 private typealias PlatformViewRepresentable = UIViewRepresentable
 typealias PlatformView = UIView
 #else
@@ -77,7 +77,7 @@ private struct IllustrationLayers: PlatformViewRepresentable {
         )
     }
 
-    #if os(iOS)
+    #if canImport(UIKit)
     func makeUIView(context: Context) -> IllustrationLayerView {
         IllustrationLayerView()
     }
@@ -113,7 +113,7 @@ final class IllustrationLayerView: PlatformView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        #if os(iOS)
+        #if canImport(UIKit)
         // The picture is part of a card; touches belong to the card.
         isUserInteractionEnabled = false
         layer.addSublayer(root)
@@ -156,7 +156,7 @@ final class IllustrationLayerView: PlatformView {
         }
     }
 
-    #if os(iOS)
+    #if canImport(UIKit)
     override func layoutSubviews() {
         super.layoutSubviews()
         fitToBounds()

@@ -18,6 +18,8 @@ struct LightOfDotApp: App {
         SiriSupport.connect(model)
         #if os(iOS)
         liveActivity = ShowActivityController.connect(model)
+        // The Apple Watch app is a remote for this one (Watch/WatchLink.swift).
+        WatchLink.connect(model)
         #else
         MacAppDelegate.model = model
         #endif

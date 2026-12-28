@@ -1,5 +1,5 @@
 import SwiftUI
-#if os(iOS)
+#if canImport(UIKit)
 import UIKit
 #else
 import AppKit
@@ -102,7 +102,7 @@ extension Color {
 
     /// One colour for a light page and one for a dark page.
     init(light: RGB, dark: RGB, lightOpacity: Double = 1, darkOpacity: Double = 1) {
-        #if os(iOS)
+        #if canImport(UIKit)
         self.init(uiColor: UIColor { traits in
             let isDark = traits.userInterfaceStyle == .dark
             let rgb = isDark ? dark : light

@@ -47,7 +47,10 @@ ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "strings/strings.json"
 IOS_GENERATED = ROOT / "ios/Shared/Generated"
 IOS_PROJECT = ROOT / "ios/project.yml"
-IOS_CODE = [ROOT / "ios/LightOfDot", ROOT / "ios/Shared", ROOT / "ios/LightOfDotWidgets", ROOT / "ios/LightOfDotMac"]
+IOS_CODE = [
+    ROOT / "ios/LightOfDot", ROOT / "ios/Shared", ROOT / "ios/LightOfDotWidgets", ROOT / "ios/LightOfDotMac",
+    ROOT / "ios/LightOfDotTV", ROOT / "ios/LightOfDotWatch",
+]
 ANDROID_RES = ROOT / "android/app/src/main/res"
 ANDROID_CODE = ROOT / "android/app/src/main/java"
 ANDROID_L10N = ANDROID_CODE / "com/lightofdot/app/l10n/L10n.kt"

@@ -113,6 +113,8 @@ same iCloud account. Settings has the switch, "Keep my shows in iCloud", and it 
 - iCloud gives this store one megabyte, room for about two hundred shows of the largest size and far more
   ordinary ones. Shows that no longer fit stay on the device, and Settings says so.
 - A device that is not signed in to iCloud keeps its shows to itself, and Settings says so.
+- The Apple TV app reads the same store and never writes to it; it has no switch. The watch app does not
+  use iCloud: the iPhone app tells it which shows there are, your own included.
 
 The merge is `ShowSync` in `ios/LightOfDot/App/ShowSync.swift`; its tests run two devices against one
 stand-in store. Syncing between two real devices has not been seen yet: simulators have no iCloud account.
@@ -424,6 +426,110 @@ The Mac icon is the iOS icon in the rounded square Mac icons have. `tools/mac_ic
 ICONS=ios/LightOfDot/Resources/Assets.xcassets/AppIcon.appiconset
 xcrun swift tools/mac_icon.swift $ICONS/icon-1024.png $ICONS
 ```
+
+## Apple TV
+
+The Apple TV app is the `LightOfDotTV` target and scheme of the same project (tvOS 17 or later). It plays
+shows and changes none.
+
+It is built from the iOS app's own files for the engine, the shows, the bridge, pairing and storage, and
+has its own screens in `ios/LightOfDotTV/`, made for the remote:
+
+- Connect (with "Try demo mode") and Pair, as on iPhone;
+- the shows as a grid. The picture of the card the focus is on moves, the others stand still;
+- a show's screen with the stage, Play, and speed and brightness as steps to either side of the value (a
+  quarter and a tenth), since a remote cannot drag a slider. With more than one room or zone, the place is
+  a menu there and at the top of the grid;
+- Settings: the bridge, whether the lights are put back when a show stops, the appearance, and the way out
+  of demo mode.
+
+Play/Pause on the remote starts and stops a show, on the grid and on a show's screen. The Apple TV stays
+awake for as long as a show plays; left alone it would start its screen saver and then sleep. A show
+pauses when the app leaves the screen, as on iOS.
+
+What it does not have:
+
+- an editor, sharing, "Add from a link" or the assistant. The shows you made on iPhone, iPad or Mac are
+  listed under "Your shows" and can be played. They arrive through iCloud (see "iCloud" above), and the
+  Apple TV only reads there: `TVCloud.model` in `ios/LightOfDotTV/LightOfDotTVApp.swift` makes the app's
+  model with `cloudWrites: false`, so it never writes a show or a deletion. What arrived is kept on the
+  Apple TV, so the shows are there at the next launch before iCloud has answered. While there are none,
+  "Your shows" says where they come from, or to sign in to iCloud when the Apple TV is not;
+- Live Sound: an Apple TV has no microphone, so the show is not listed;
+- Siri, Shortcuts, a Live Activity or anything outside the app's own screens.
+
+`ios/LightOfDotTV/TVPlatform.swift` stands in for `ios/LightOfDot/App/Platform.swift` and for the `Route`
+type of the iOS app's `RootView.swift`, which are not part of this target. When the shared code starts to
+use something new from either, it needs its Apple TV form there.
+
+The app has the iOS app's bundle identifier, so it is the same record in the App Store, and the iCloud
+key-value store of the iOS app in its entitlements.
+
+```sh
+cd ios
+xcodebuild -project LightOfDot.xcodeproj -scheme LightOfDotTV \
+  -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation)' \
+  -derivedDataPath build/DerivedData test
+xcodebuild -project LightOfDot.xcodeproj -scheme LightOfDotTVUITests \
+  -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation)' \
+  -derivedDataPath build/DerivedData test
+```
+
+The first runs the tests of the shared code that make sense on an Apple TV and the app's own
+(`ios/LightOfDotTVTests/`). The second drives the app with the remote in demo mode
+(`ios/LightOfDotTVUITests/`): through the grid, into a show, Play/Pause, the speed steps, Settings.
+
+Debug builds read launch arguments, for pictures and tests: `-demo YES`, `-appearance light|dark|system`,
+`-screen home|show|settings`, `-show <id>`, `-autoplay YES`, `-sampleshow YES` (one show as if it had
+arrived through iCloud) and `-storeshots YES` (the screens as they are with a bridge, without the words
+"demo mode"). Never start the app without `-demo YES` on a network where the bridge must be left alone:
+the first screen looks for it.
+
+## Apple Watch
+
+The Apple Watch app is the `LightOfDotWatch` target (watchOS 10 or later). It is a remote for the show the
+iPhone app plays, and it travels inside the iOS app: the `LightOfDot` scheme builds it and puts it there.
+
+It is a remote because a show runs on the iPhone only while the app is on screen, and a watch app is
+suspended minutes after the wrist goes down. So the watch does not talk to the bridge. It talks to the
+iPhone app, over WatchConnectivity:
+
+- the iPhone app tells the watch which shows there are (the built-in ones and your own, with their
+  colours) and what is playing;
+- the watch lists them. Tap one to start it. The screen of the show that plays has Stop, brightness on
+  the Digital Crown, and slower and faster;
+- when a show cannot be started, the first row of the list says why: the iPhone is not reachable, the
+  iPhone app is not on screen ("Open Light of Huedot on your iPhone"), or no bridge is connected.
+
+What the watch sends is a request, and the iPhone app checks each one
+(`ios/LightOfDot/Watch/WatchLink.swift`). A show is started only while the iPhone app is on screen, with a
+bridge or in demo mode, so nothing ever starts to play because a message arrived in the background. A show
+the app does not have is refused, and brightness and speed are brought into range. Stop always works. The
+form of the messages is one file compiled into both apps, `ios/Shared/WatchMessage.swift`.
+
+What it does not have:
+
+- a way to the bridge of its own: without the iPhone nearby, with Light of Huedot on its screen, the
+  watch starts nothing;
+- an editor, sharing, Siri, a complication or a place in the Smart Stack;
+- anything for an iPad or a Mac: a watch pairs with an iPhone.
+
+```sh
+cd ios
+xcodebuild -project LightOfDot.xcodeproj -scheme LightOfDotWatch \
+  -destination 'platform=watchOS Simulator,name=Apple Watch Series 10 (46mm)' \
+  -derivedDataPath build/DerivedData build
+xcodebuild -project LightOfDot.xcodeproj -scheme LightOfDotWatchUITests \
+  -destination 'platform=watchOS Simulator,name=Apple Watch Series 10 (46mm)' \
+  -derivedDataPath build/DerivedData test -only-testing:LightOfDotWatchUITests/WatchRemoteTests
+```
+
+The tests of the messages and of the iPhone's answers are part of the iOS tests (`WatchMessageTests`,
+`WatchLinkTests`). The UI tests (`ios/LightOfDotWatchUITests/`) tap through the watch app and turn the
+crown; they run it with `-demo YES`, which in debug builds gives it an iPhone that is not there
+(`-screen list|playing` chooses the screen). `PairedPhoneTests` in the same folder is for a watch
+simulator paired with an iPhone simulator that has Light of Huedot on screen; it is skipped unless asked
+for, see the comment above it.
 
 ## Android
 

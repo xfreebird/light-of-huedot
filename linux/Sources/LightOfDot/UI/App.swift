@@ -78,6 +78,15 @@ struct LaunchArguments: Equatable {
         }
     }
 
+    /// Whether the intro is shown when the window opens (spec/intro.md, section 3): once at the start, not in
+    /// front of a show link, and not in front of a screen that was opened for a picture.
+    func intro(opensWithLink: Bool) -> IntroChoice {
+        if let introAt {
+            return .held(introAt)
+        }
+        return opensWithLink || noIntro || isForPictures ? .none : .plays
+    }
+
     static var isDevelopmentBuild: Bool {
         #if DEBUG
         true
@@ -90,7 +99,7 @@ struct LaunchArguments: Equatable {
 /// The running app: one window, opened once, to which every later start hands its link.
 @MainActor
 final class App {
-    static let identifier = "io.github.xfreebird.LightOfHuedot"
+    nonisolated static let identifier = "io.github.xfreebird.LightOfHuedot"
 
     private let arguments: LaunchArguments
     private let application: UnsafeMutablePointer<AdwApplication>
@@ -148,6 +157,14 @@ final class App {
     private func open(withIntro: Bool) {
         MainLoop.attachSwiftMainQueue()
         Theme.install()
+        #if DEBUG
+        // A build made for development is started from its build folder, where no icon is installed: it
+        // takes the icons from the source folder (linux/data/icons).
+        let icons = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("data/icons")
+        gtk_icon_theme_add_search_path(gtk_icon_theme_get_for_display(gdk_display_get_default()), icons.path)
+        #endif
         if let motion = arguments.motion {
             setAnimationsEnabled(motion)
         }
@@ -168,13 +185,7 @@ final class App {
         }
         Theme.apply(model.appearance)
 
-        var intro = IntroChoice.none
-        if let seconds = arguments.introAt {
-            intro = .held(seconds)
-        } else if withIntro, !arguments.noIntro, !arguments.isForPictures {
-            intro = .plays
-        }
-        let window = AppWindow(application: application, model: model, intro: intro)
+        let window = AppWindow(application: application, model: model, intro: arguments.intro(opensWithLink: !withIntro))
         self.window = window
         window.onCloseRequest = { [weak self] in
             self?.end() ?? false

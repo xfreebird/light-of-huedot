@@ -61,10 +61,15 @@ final class ShowLinkTests: XCTestCase {
     }
 
     private func vectors() throws -> Vectors {
+        #if os(Linux)
+        // The Linux tests have no bundle: they read the file where it is in the repository.
+        let url = SpecFile.url("show-link-vectors.json")
+        #else
         let url = try XCTUnwrap(
             Bundle(for: Self.self).url(forResource: "show-link-vectors", withExtension: "json"),
             "spec/show-link-vectors.json is not in the test bundle"
         )
+        #endif
         return try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: url))
     }
 
@@ -169,7 +174,11 @@ final class ShowLinkTests: XCTestCase {
 
     /// A token around any text, for what an app of ours would never write.
     private func token(json: String) throws -> String {
+        #if canImport(Compression)
         let packed = try (Data(json.utf8) as NSData).compressed(using: .zlib) as Data
+        #else
+        let packed = try XCTUnwrap(Deflate.pack(Data(json.utf8)))
+        #endif
         return "1" + packed.base64EncodedString()
             .replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_")
@@ -399,6 +408,7 @@ final class ShowLinkTests: XCTestCase {
 
     // MARK: - The plain slider of the Mac
 
+    #if canImport(SwiftUI)
     func testAPlainSliderStillLandsOnSteps() {
         XCTAssertEqual(StepSlider.nearestStep(to: 0.524, in: 0...1, step: 0.05), 0.5, accuracy: 1e-9)
         XCTAssertEqual(StepSlider.nearestStep(to: 0.526, in: 0...1, step: 0.05), 0.55, accuracy: 1e-9)
@@ -407,4 +417,5 @@ final class ShowLinkTests: XCTestCase {
         XCTAssertEqual(StepSlider.nearestStep(to: 99, in: 0...16, step: 1), 16)
         XCTAssertEqual(StepSlider.nearestStep(to: -3, in: 0.25...2, step: 0.05), 0.25)
     }
+    #endif
 }

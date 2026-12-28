@@ -54,6 +54,23 @@ final class WatchRemoteTests: XCTestCase {
         XCTAssertEqual(name.label, "Sunset Drift")
         XCTAssertTrue(app.buttons["stop"].exists)
     }
+
+    func testGoingBackLeavesTheShowPlayingAndTheListLeadsBackToIt() {
+        app.launchArguments += ["-screen", "playing"]
+        app.launch()
+        let stop = app.buttons["stop"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 60))
+
+        app.navigationBars.buttons.firstMatch.tap()
+        let row = app.buttons["now-playing"]
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "The list did not come back")
+        XCTAssertFalse(stop.exists, "The screen of the show that plays stayed open")
+        XCTAssertTrue(app.buttons["show-sunset"].exists)
+
+        row.tap()
+        XCTAssertTrue(stop.waitForExistence(timeout: 15), "The row of the show that plays did not open its screen again")
+        XCTAssertEqual(app.staticTexts["playing-name"].label, "Sunset Drift")
+    }
 }
 
 /// The same with a real iPhone app at the other end: for a watch simulator paired with an iPhone simulator

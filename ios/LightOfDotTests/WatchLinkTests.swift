@@ -56,6 +56,78 @@ final class WatchLinkTests: XCTestCase {
         XCTAssertEqual(WatchState(dictionary: state.dictionary), state)
     }
 
+    /// iCloud's key-value store, as far as the app uses it.
+    private final class FakeCloud: CloudStore {
+        var values: [String: Data] = [:]
+
+        func data(forKey key: String) -> Data? {
+            values[key]
+        }
+
+        func set(_ data: Data, forKey key: String) {
+            values[key] = data
+        }
+    }
+
+    func testAShowThatArrivesThroughICloudIsToldToTheWatchAndStartsFromIt() async {
+        let cloud = FakeCloud()
+        func device() -> AppModel {
+            AppModel(storage: Storage(defaults: UserDefaults(suiteName: "watch-\(UUID().uuidString)")!), cloud: cloud, cloudAccount: { true })
+        }
+        let mac = device(), phone = device()
+        phone.enterDemo()
+        let session = FakeSession()
+        let link = link(phone, session: session)
+        link.publish()
+        XCTAssertEqual(session.last?.shows.count, ShowCatalog.all.count)
+
+        let made = mac.save(CustomShow(id: CustomShow.idPrefix + "movie", name: "Movie night", steps: [
+            TimelineStep(durationMs: 2_000, fadeMs: 500, colors: [StepColor(hue: 0.6, saturation: 1, brightness: 1)]),
+        ]))
+        // iCloud says the store changed.
+        phone.syncShows()
+        link.publish()
+        XCTAssertEqual(session.last?.shows.last, .init(id: made.id, name: "Movie night", colors: link.state.shows.last?.colors ?? [], isCustom: true))
+        XCTAssertEqual(session.last?.shows.count, ShowCatalog.all.count + 1)
+
+        let reply = await link.handle(.play(made.id))
+        guard case .done(let state) = reply else { return XCTFail("\(reply)") }
+        XCTAssertEqual(state.playingID, made.id)
+        XCTAssertEqual(phone.activeShowID, made.id)
+
+        // Deleted on the Mac: the watch no longer lists it, and it no longer plays.
+        mac.deleteCustomShow(id: made.id)
+        phone.syncShows()
+        link.publish()
+        XCTAssertEqual(session.last?.shows.count, ShowCatalog.all.count)
+        XCTAssertNil(session.last?.playingID)
+        let gone = await link.handle(.play(made.id))
+        guard case .refused(.unknownShow, _) = gone else { return XCTFail("\(gone)") }
+    }
+
+    func testAShowAddedFromALinkIsToldToTheWatchAndStartsFromIt() async throws {
+        let model = model()
+        let session = FakeSession()
+        let link = link(model, session: session)
+        link.publish()
+        let sent = CustomShow(id: CustomShow.idPrefix + "theirs", name: "From a friend", steps: [
+            TimelineStep(durationMs: 3_000, fadeMs: 1_000, colors: [StepColor(hue: 0.3, saturation: 0.9, brightness: 0.9)]),
+        ])
+        let text = try XCTUnwrap(ShowLink.webLink(for: sent))
+        guard case .offer(let offered) = model.read(link: text) else { return XCTFail("The link was not read") }
+        XCTAssertEqual(session.last?.shows.count, ShowCatalog.all.count, "Reading a link adds nothing")
+
+        let added = model.add(shared: offered)
+        link.publish()
+        XCTAssertEqual(session.last?.shows.last?.id, added.id)
+        XCTAssertEqual(session.last?.shows.last?.name, "From a friend")
+        XCTAssertNil(session.last?.playingID, "Nothing plays because a link arrived")
+
+        let reply = await link.handle(.play(added.id))
+        guard case .done(let state) = reply else { return XCTFail("\(reply)") }
+        XCTAssertEqual(state.playingID, added.id)
+    }
+
     func testALinkStartsAsNotOnScreen() async {
         // As the app makes it when it starts: nothing has said yet that the app is on screen.
         let model = model()

@@ -4,16 +4,16 @@ import SwiftUI
 struct WatchRootView: View {
     @Environment(WatchRemote.self) private var remote
     @Environment(\.scenePhase) private var scenePhase
+    /// The screens that are open over the list. A plain value kept by this view: the stack compares it and
+    /// writes it back only when it changed. An "is presented" switch made from the remote's own value went
+    /// round in circles on a busy watch: on every update the stack asked for the screen again, the request
+    /// changed what the stack observes, and the first frame never came.
+    @State private var path: [WatchScreen] = []
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             WatchShowsView()
-                // The stack writes this value back on every update, changed or not, and an observable
-                // object tells its readers about every write: without the comparison the two never rest.
-                .navigationDestination(isPresented: Binding(
-                    get: { remote.showsPlayer },
-                    set: { if $0 != remote.showsPlayer { remote.showsPlayer = $0 } }
-                )) {
+                .navigationDestination(for: WatchScreen.self) { _ in
                     WatchPlayerView()
                 }
         }
@@ -22,6 +22,21 @@ struct WatchRootView: View {
             set: { if !$0 { remote.notice = nil } }
         )) {
             Button(L10n.watchOk) {}
+        }
+        // The remote says when the screen of the show that plays opens and closes (a show was started, the
+        // app was opened while one plays, the show ended), and going back on the watch tells the remote.
+        // Each side is written only when it differs, so the two come to rest after one step.
+        .onChange(of: remote.showsPlayer, initial: true) { _, shows in
+            let wanted: [WatchScreen] = shows ? [.player] : []
+            if path != wanted {
+                path = wanted
+            }
+        }
+        .onChange(of: path) { _, path in
+            let isOpen = !path.isEmpty
+            if remote.showsPlayer != isOpen {
+                remote.showsPlayer = isOpen
+            }
         }
         // Once the first frame is up, and then every time the wrist comes up again.
         .task {
@@ -33,6 +48,12 @@ struct WatchRootView: View {
             }
         }
     }
+}
+
+/// What can be open over the list of shows.
+enum WatchScreen: Hashable {
+    /// The show that plays.
+    case player
 }
 
 /// The shows the iPhone app has. Before the iPhone has said anything there is nothing to list.

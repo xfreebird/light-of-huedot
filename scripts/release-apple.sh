@@ -4,6 +4,8 @@
 #
 #   scripts/release-apple.sh <build number> [ios] [mac] [tv] [vision]     all four when none is named
 #   UPLOAD=false scripts/release-apple.sh 7 mac                           archive and export only
+#   scripts/release-apple.sh 7 download                                   the Mac app for the downloads page:
+#                                                                         Developer ID, notarized, a disk image
 #
 # From the environment, as in the TestFlight workflow (fastlane/SIGNING.md):
 #   ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_PATH (or ASC_KEY_P8) MATCH_PASSWORD APPLE_TEAM_ID
@@ -52,11 +54,15 @@ status=0
 for platform in "${platforms[@]}"; do
     case "$platform" in
         ios|mac|tv|vision) lane="${platform}_release" ;;
+        download) lane="mac_download" ;;
         *) echo "unknown platform: $platform" >&2; status=2; continue ;;
     esac
     log="dist/logs/$lane-$build.log"
     echo "$lane: running, log in $log"
-    if bundle exec fastlane "$lane" upload:"${UPLOAD:-true}" > "$log" 2>&1; then
+    arguments=(upload:"${UPLOAD:-true}")
+    [ "$lane" = mac_download ] && arguments=()
+    # The form below is for the bash of macOS, which takes an empty list for an unset one.
+    if bundle exec fastlane "$lane" ${arguments[@]+"${arguments[@]}"} > "$log" 2>&1; then
         echo "$lane: done"
     else
         echo "$lane: FAILED, see $log" >&2

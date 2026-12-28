@@ -112,6 +112,12 @@ in each room it has played in and hands the playing places over to their bridges
 the computer goes to sleep; it takes them over again when it starts and when the computer wakes. The switch
 is in Settings and is on by default.
 
+**A show's tile under a pointer** (`spec/tiles.md`). On Home a tile under a mouse or a hovering pen grows to
+1.03, its edge gets lighter and it casts a shadow, within 150 ms; pressed there it sinks to 0.98. With
+"Animation effects" switched off in Windows only the edge changes, keyboard focus shows that same edge, and a
+finger changes nothing. This stands in place of the fill WinUI gives a button under a pointer
+(`Ui/TilePointer.cs`; the look itself is `TileLook` in Core, with tests). Hovering starts nothing.
+
 **The intro** (`spec/intro.md`) plays once when the app starts: the icon's scene comes together on a dark
 field that fills the window, whatever the appearance, and then the first screen fades in. A click or a key
 ends it, a show link ends it at once, and a start with a link has none. With "Animation effects" switched

@@ -243,7 +243,8 @@ internal sealed class HomeScreen : IScreen
         };
         AutomationProperties.SetName(card, L10n.HomeOpenShow(L10n.CommonTwoParts(show.Name, show.Tagline)));
         card.Click += (_, _) => _ui.Model.OpenShow(show.Id);
-        return Look.Tint(card, Look.Palette.Surface, Look.Palette.Text, border: Look.Palette.Outline);
+        // Under a pointer the tile rises and lights up (spec/tiles.md); opening it is still the click's work alone.
+        return TilePointer.Attach(Look.Tint(card, Look.Palette.Surface, Look.Palette.Text, border: Look.Palette.Outline), Look.Palette.Outline);
     }
 
     private Button NewShowCard()
@@ -276,7 +277,9 @@ internal sealed class HomeScreen : IScreen
         };
         AutomationProperties.SetName(card, L10n.HomeCreateNewShow);
         card.Click += (_, _) => _ui.Model.OpenEditor(null);
-        return Look.Tint(card, Look.Palette.Background, Look.Palette.Text, fillAlpha: 0.0, border: Rgb.Lerp(Look.Palette.Background, Look.Palette.Text, 0.22));
+        var edge = Rgb.Lerp(Look.Palette.Background, Look.Palette.Text, 0.22);
+        // It stands among the tiles of the shows and answers a pointer as they do.
+        return TilePointer.Attach(Look.Tint(card, Look.Palette.Background, Look.Palette.Text, fillAlpha: 0.0, border: edge), edge, shadow: false);
     }
 
 }

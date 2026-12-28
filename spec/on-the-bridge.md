@@ -46,7 +46,7 @@ below follow from it.
 
   Making the scene for the first time is the same content in a `POST`, with `group`.
 - **All the lights of a bridge** have no scene of their own. That place uses the scenes of the bridge's
-  rooms, one each; a light that is in no room is left as the app's last step left it.
+  rooms, one each, all with the same mark.
 - Requests about scenes count as group commands of that bridge's budget ([`bridges.md`](bridges.md)): one
   a second.
 - **Disconnecting a bridge** in Settings deletes the app's scenes on it. Nothing else deletes them.
@@ -83,6 +83,13 @@ setting multiplies every brightness.
   show has not been put into the scene yet (the app was sent away within the first moments), that is done
   first.
 - Every playing place is handed over, each on its own bridge.
+- **A place that is all the lights of a bridge is handed over as its rooms**, one recall each, and from
+  then on it *is* its rooms: each room is a place of its own that plays that show, with the records of
+  its own lights, and is taken over or found over by itself (section 5). A light that is in no room is
+  put back as before when the place is handed over, since nothing would carry it.
+- A show the person has paused is not handed over. It stays paused, as before.
+- A show's sound does not go with it: a sound is played by the app, and ends when the app does. When the
+  app takes the show over again, its sound plays again as at any start.
 - A show that is **started while the app cannot play** (from a widget, Siri, a shortcut, the watch, while
   no heard sound keeps the app running) is put into the scene and handed over at once.
 - The app remembers on the device what it handed over: the place, the show, the mark, when it started,

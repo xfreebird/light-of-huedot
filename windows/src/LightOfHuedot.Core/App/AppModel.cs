@@ -793,14 +793,18 @@ public sealed class AppModel
         return ImportOutcome.Offered;
     }
 
-    /// <summary>Adds the offered show as a new one of the user's own and opens its screen. It never replaces a show.</summary>
+    /// <summary>
+    /// Adds the offered show as a new one of the user's own and opens its screen. It never replaces a show.
+    /// Before a bridge or demo mode is chosen there is no screen to open it on, and nothing on the Connect
+    /// screen would tell that the show was kept; then <see cref="Notice"/> says so.
+    /// </summary>
     public void AcceptImport()
     {
         if (PendingImport is not { } show) return;
         PendingImport = null;
         if (OpenIfAlreadyThere(show)) return;
         SaveCustomShow(show);
-        OpenShow(show.Id);
+        if (!OpenShow(show.Id)) Notice = L10n.ImportNote;
     }
 
     public void DeclineImport() => PendingImport = null;

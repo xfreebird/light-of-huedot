@@ -21,8 +21,11 @@ namespace LightOfHuedot.App.Ui;
 /// </summary>
 internal sealed class FocusKeeper
 {
-    /// <summary>Where the focus was: the control's name, which of the controls with that name, and its place in the order.</summary>
-    private sealed record Mark(string Name, int Same, int Order);
+    /// <summary>
+    /// Where the focus was: the control's name, which of the controls with that name, its place in the order,
+    /// and how many controls the screen had.
+    /// </summary>
+    private sealed record Mark(string Name, int Same, int Order, int Count);
 
     private readonly FrameworkElement _host;
     private readonly Func<bool> _busy;
@@ -32,6 +35,10 @@ internal sealed class FocusKeeper
     private Mark? _last;
     private bool _displaced;
     private bool _waiting;
+    private int _tries;
+
+    /// <summary>How often a control that was just built is asked again to take the focus before it is left alone.</summary>
+    private const int MaxTries = 12;
 
     /// <param name="host">What holds the screen that is shown.</param>
     /// <param name="busy">True while something lies over the screen that has the focus by right: a dialog, the intro.</param>
@@ -122,17 +129,53 @@ internal sealed class FocusKeeper
         var focused = FocusManager.GetFocusedElement(root) as DependencyObject;
         if (!_displaced && focused is not null && Under(focused, _host)) return;
         var all = Focusable(_host);
-        if (all.Count == 0) return;
+        if (all.Count == 0)
+        {
+            Again();
+            return;
+        }
         var target = all[0];
         if (_last is { } mark)
         {
             var named = all.Where(control => NameOf(control) == mark.Name).ToList();
-            target = named.Count > 0 ? named[Math.Min(mark.Same, named.Count - 1)] : all[Math.Min(mark.Order, all.Count - 1)];
+            // With as many controls as before, another stands where it stood (Stop for Play). With fewer, it went
+            // without one in its place, and the control before it is the nearer one (Move earlier, and not Delete).
+            var place = all.Count < mark.Count ? mark.Order - 1 : mark.Order;
+            target = named.Count > 0 ? named[Math.Min(mark.Same, named.Count - 1)] : all[Math.Clamp(place, 0, all.Count - 1)];
         }
-        _displaced = false;
-        if (ReferenceEquals(target, focused)) return;
+        if (ReferenceEquals(target, focused))
+        {
+            _displaced = false;
+            _tries = 0;
+            return;
+        }
         // Programmatic: the ring shows when the keyboard was used last, and stays away after a click.
-        target.Focus(FocusState.Programmatic);
+        if (target.Focus(FocusState.Programmatic))
+        {
+            _displaced = false;
+            _tries = 0;
+        }
+        else
+        {
+            Again();
+        }
+    }
+
+    /// <summary>What was just built is not on screen yet and cannot take the focus: ask once more in a moment.</summary>
+    private void Again()
+    {
+        if (_tries >= MaxTries)
+        {
+            _tries = 0;
+            return;
+        }
+        _tries++;
+        _displaced = true;
+        var timer = _host.DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(40);
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) => Look();
+        timer.Start();
     }
 
     private Mark MarkOf(Control control)
@@ -140,7 +183,7 @@ internal sealed class FocusKeeper
         var all = Focusable(_host);
         var name = NameOf(control);
         var same = all.Where(each => NameOf(each) == name).ToList();
-        return new Mark(name, Math.Max(0, same.IndexOf(control)), Math.Max(0, all.IndexOf(control)));
+        return new Mark(name, Math.Max(0, same.IndexOf(control)), Math.Max(0, all.IndexOf(control)), all.Count);
     }
 
     private static string NameOf(Control control)

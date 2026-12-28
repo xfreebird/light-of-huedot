@@ -90,8 +90,7 @@ A maintainer may shorten the line of text or ask for another name.
 ### What you agree to
 
 By sending a show in, with the form or with a pull request, you say that you made it and you agree that it is
-published in this repository and on the website, for anyone to add to their app, change and share, under the
-licence of this repository.
+published in this repository and on the website, for anyone to add to their app, change and share.
 
 ### For maintainers: adding a show from the form
 

@@ -178,6 +178,10 @@ public static partial class L10n
     public static string ShowIsPlayingOn(string name, string lights) => Text("show.is_playing_on", name, lights);
     /// <summary>Preview of {what}</summary>
     public static string ShowPreviewOf(string what) => Text("show.preview_of", what);
+    /// <summary>That file is larger than 100 MB. Choose a smaller one.</summary>
+    public static string ShowSoundTooLarge => Text("show.sound.too_large");
+    /// <summary>This device cannot play that file. Choose an MP3, AAC or WAV file.</summary>
+    public static string ShowSoundUnplayable => Text("show.sound.unplayable");
     /// <summary>Contains flashes</summary>
     public static string ShowFlashesTitle => Text("show.flashes_title");
     /// <summary>This show has sudden changes in light. Skip it if flashing lights affect you or anyone in the room.</summary>
@@ -561,6 +565,8 @@ public static partial class L10n
             ["show.no_lights"] = "No lights to play on",
             ["show.is_playing_on"] = "{0} is playing on {1}",
             ["show.preview_of"] = "Preview of {0}",
+            ["show.sound.too_large"] = "That file is larger than 100 MB. Choose a smaller one.",
+            ["show.sound.unplayable"] = "This device cannot play that file. Choose an MP3, AAC or WAV file.",
             ["show.flashes_title"] = "Contains flashes",
             ["show.flashes_detail"] = "This show has sudden changes in light. Skip it if flashing lights affect you or anyone in the room.",
             ["editor.edit_show"] = "Edit show",

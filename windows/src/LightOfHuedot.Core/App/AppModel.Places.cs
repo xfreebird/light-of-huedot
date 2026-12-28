@@ -643,6 +643,7 @@ public sealed partial class AppModel
         {
             _microphone.Stop();
         }
+        SettleSound();
     }
 
     private void OnCommandFailed(BridgeLink link, HueCommand command, Exception error)

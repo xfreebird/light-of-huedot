@@ -119,6 +119,8 @@ public sealed partial class AppModel
     /// <param name="startInDemo">This run is a demo, whatever is stored; nothing about that is stored.</param>
     /// <param name="demoBridges">How many bridges demo mode has: one, or two for checks and pictures.</param>
     /// <param name="wallClock">The time of day in milliseconds since 1970; the device's clock when left out.</param>
+    /// <param name="sounds">Where the copies of the shows' sounds are kept; without it no show can have a sound.</param>
+    /// <param name="soundPlayer">What plays a show's sound.</param>
     public AppModel(
         IScheduler scheduler,
         Storage storage,
@@ -128,7 +130,9 @@ public sealed partial class AppModel
         Func<string, BridgeTrust, IHueTransport>? transportTo = null,
         bool startInDemo = false,
         int demoBridges = 1,
-        Func<long>? wallClock = null)
+        Func<long>? wallClock = null,
+        SoundFiles? sounds = null,
+        ISoundPlayer? soundPlayer = null)
     {
         _scheduler = scheduler;
         _storage = storage;
@@ -138,6 +142,8 @@ public sealed partial class AppModel
         _transportTo = transportTo ?? ((host, trust) => new HttpsTransport(host, trust));
         _wallClock = wallClock ?? (() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         _demoBridges = Math.Clamp(demoBridges, 1, DemoPlaces.MaxBridges);
+        _soundFiles = sounds;
+        _soundPlayer = soundPlayer ?? new NoSoundPlayer();
         _playing = new PlayingPlaces(
             scheduler,
             (bridgeId, command) => LinkOf(bridgeId)?.Queue?.Submit(command),
@@ -153,6 +159,7 @@ public sealed partial class AppModel
         {
             if (storage.LoadTuning(id) is { } tuning) _tunings[id] = tuning;
         }
+        ReadSounds();
         ReadBridges();
         if (startInDemo || storage.Demo)
         {
@@ -449,6 +456,8 @@ public sealed partial class AppModel
         CustomShows = CustomShows.Where(show => show.Id != id).ToList();
         if (_tunings.Remove(id)) Touch();
         _storage.RemoveTuning(id);
+        // A show's sound goes with the show.
+        RemoveSound(id);
         _storage.SaveCustomShows(CustomShows);
     }
 

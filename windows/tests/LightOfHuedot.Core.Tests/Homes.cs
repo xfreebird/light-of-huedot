@@ -163,6 +163,11 @@ internal sealed class Net
         return this;
     }
 
+    /// <summary>Where the copies of the shows' sounds are kept, when a test has sounds.</summary>
+    public string? SoundFolder { get; set; }
+
+    public FakePlayer Player { get; } = new();
+
     public AppModel Start(bool demo = false, int demoBridges = 1)
     {
         // Whatever is awaited finishes on the thread that moves the clock, in the order the test says.
@@ -176,7 +181,9 @@ internal sealed class Net
             (host, trust) => Homes.First(home => home.Host == host).Transport(trust),
             startInDemo: demo,
             demoBridges: demoBridges,
-            wallClock: () => WallMs);
+            wallClock: () => WallMs,
+            sounds: SoundFolder is null ? null : new SoundFiles(SoundFolder, inBackground: false),
+            soundPlayer: Player);
         Scheduler.RunCurrent();
         return model;
     }
@@ -192,4 +199,61 @@ internal sealed class Net
     }
 
     public static string Key(FakeHome home, string placeId) => PlaceKey.Of(home.Id, placeId);
+}
+
+/// <summary>A player that plays nothing and writes down what it was told.</summary>
+internal sealed class FakePlayer : ISoundPlayer
+{
+    private Action? _failed;
+
+    public List<string> Log { get; } = [];
+
+    /// <summary>Which files this device can play: everything but text, unless a test says otherwise.</summary>
+    public Func<string, bool> Plays { get; set; } = path => !path.EndsWith(".txt", StringComparison.Ordinal);
+
+    public Task<bool> CanPlay(string path) => Task.FromResult(Plays(path));
+
+    public void Start(string path, double volume, Action failed)
+    {
+        _failed = failed;
+        Log.Add($"start {Path.GetFileName(path)} {volume.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+    }
+
+    public void Pause() => Log.Add("pause");
+
+    public void Resume() => Log.Add("resume");
+
+    public void SetVolume(double volume) => Log.Add($"volume {volume.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+
+    public void Stop(bool atOnce) => Log.Add(atOnce ? "let go" : "stop");
+
+    /// <summary>The file that plays turns out to be damaged.</summary>
+    public void Fail() => _failed?.Invoke();
+}
+
+/// <summary>A folder of its own for one test, gone when the test is over.</summary>
+internal sealed class TempFolder : IDisposable
+{
+    public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "lohd-tests-" + Guid.NewGuid().ToString("N"));
+
+    public TempFolder() => Directory.CreateDirectory(Path);
+
+    public string File(string name, int bytes = 64)
+    {
+        var path = System.IO.Path.Combine(Path, name);
+        System.IO.File.WriteAllBytes(path, new byte[bytes]);
+        return path;
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(Path, recursive: true);
+        }
+        catch (IOException)
+        {
+            // The system clears its temporary folder by itself.
+        }
+    }
 }

@@ -131,6 +131,8 @@ public sealed class JsonFileSettings : ISettingsStore
 public sealed class Storage(ISettingsStore store)
 {
     private const string CustomShowsKey = "customShows";
+    private const string SoundName = "tuning.soundName.";
+    private const string SoundVolume = "tuning.soundVolume.";
     private const string BridgesKey = "bridges";
     private const string FormerBridgeKey = "bridges.former";
     private const string CurrentPlaceKey = "target.place";
@@ -272,6 +274,20 @@ public sealed class Storage(ISettingsStore store)
         (BrightnessPrefix + showId, tuning.Brightness.ToString("R", CultureInfo.InvariantCulture)));
 
     public void RemoveTuning(string showId) => Write((SpeedPrefix + showId, null), (BrightnessPrefix + showId, null));
+
+    /// <summary>What a show keeps about its sound, or null when it has none. The file itself is not here.</summary>
+    public ShowSound? LoadSound(string showId)
+    {
+        if (store.Get(SoundName + showId) is not { } name) return null;
+        var volume = double.TryParse(store.Get(SoundVolume + showId), NumberStyles.Float, CultureInfo.InvariantCulture, out var kept) && double.IsFinite(kept)
+            ? Math.Clamp(kept, ShowSound.MinVolume, ShowSound.MaxVolume)
+            : ShowSound.MaxVolume;
+        return new ShowSound(name, volume);
+    }
+
+    public void SaveSound(string showId, ShowSound? sound) => Write(
+        (SoundName + showId, sound?.FileName),
+        (SoundVolume + showId, sound?.Volume.ToString("R", CultureInfo.InvariantCulture)));
 
     /// <summary>The shows made in the editor, oldest first.</summary>
     public IReadOnlyList<CustomShow> LoadCustomShows() => CustomShowJson.Decode(store.Get(CustomShowsKey));

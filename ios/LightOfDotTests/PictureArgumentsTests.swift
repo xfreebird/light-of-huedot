@@ -185,17 +185,103 @@ final class PictureArgumentsTests: XCTestCase {
         XCTAssertEqual(model.path, [])
     }
 
+    // MARK: - The sound of a community show, with a stand-in for the website
+
+    /// The app in demo mode with a folder for its sounds, a player that only takes notes, and the
+    /// fetcher the app starts with.
+    @MainActor
+    private func soundModel() throws -> (AppModel, folder: URL) {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("pictures-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let library = SoundLibrary(directory: folder.appendingPathComponent("Sounds", isDirectory: true))
+        let model = AppModel(storage: Storage(defaults: defaults()), sounds: library)
+        model.soundOutput = FakeSoundOutput()
+        model.soundFetcher = WebSoundFetcher()
+        model.enterDemo()
+        return (model, folder)
+    }
+
+    func testReadsWhatStandsInForTheWebsite() {
+        XCTAssertEqual(PictureArguments(defaults: defaults(["linksound": "offline"])), PictureArguments(linkSound: "offline"))
+        XCTAssertEqual(
+            PictureArguments(defaults: defaults(["screen": "import", "linksound": "/tmp/a.m4a"])),
+            PictureArguments(screen: .link, linkSound: "/tmp/a.m4a")
+        )
+    }
+
+    @MainActor
+    func testTheImportScreenOffersTheSampleWithTheSoundOfAFile() async throws {
+        let (model, folder) = try soundModel()
+        let data = SoundLibrary.testTone(seconds: 0.1)
+        let file = folder.appendingPathComponent("Glow.mp3")
+        try data.write(to: file)
+        await PictureArguments(screen: .link, linkSound: file.path).apply(to: model)
+
+        guard case .offer(let show, let sound)? = model.linkEntry else { return XCTFail("nothing is on offer") }
+        XCTAssertEqual(show, PictureArguments.sample)
+        XCTAssertEqual(sound, CommunitySound(file: "evening-glow.mp3", size: String(data.count), sum: SoundSum.of(data)))
+        XCTAssertTrue(model.soundFetcher is StandInSoundSite, "the real website is out of reach for this run")
+        await model.soundsSettled()
+        XCTAssertTrue(model.sounds.isEmpty, "and nothing is fetched before the person chooses")
+
+        // The person chooses to have the sound: it comes from the file.
+        let added = model.add(shared: show, sound: sound)
+        await model.soundsSettled()
+        XCTAssertEqual(model.sound(for: added.id)?.name, "evening-glow.mp3")
+        XCTAssertNil(model.soundOffer(for: added.id))
+    }
+
+    @MainActor
+    func testAWebsiteThatDoesNotAnswerLeavesTheOfferOnTheShowsScreen() async throws {
+        let (model, _) = try soundModel()
+        await PictureArguments(screen: .sound, show: "ocean", linkSound: "offline").apply(to: model)
+        await model.soundsSettled()
+        XCTAssertEqual(model.path, [.show("ocean")])
+        XCTAssertEqual(model.soundOffer(for: "ocean"), .failed)
+        XCTAssertNil(model.sound(for: "ocean"))
+
+        // Trying again asks the stand-in again, never the website.
+        model.fetchOfferedSound(for: "ocean")
+        await model.soundsSettled()
+        XCTAssertEqual(model.soundOffer(for: "ocean"), .failed)
+
+        await PictureArguments(screen: .show, show: "ocean", linkSound: "none").apply(to: model)
+        XCTAssertNil(model.soundOffer(for: "ocean"), "and the offer can be taken away again")
+    }
+
+    @MainActor
+    func testAFileInPlaceOfTheWebsiteBecomesTheShowsSound() async throws {
+        let (model, folder) = try soundModel()
+        let file = folder.appendingPathComponent("Glow.m4a")
+        try SoundLibrary.testTone(seconds: 0.1).write(to: file)
+        await PictureArguments(screen: .show, show: "ocean", linkSound: file.path).apply(to: model)
+        await model.soundsSettled()
+        XCTAssertEqual(model.sound(for: "ocean")?.name, "evening-glow.m4a")
+        XCTAssertNil(model.soundOffer(for: "ocean"))
+    }
+
     // MARK: - Only in demo mode
 
     @MainActor
     func testOutsideDemoModeNothingHappens() async {
         // As the app is before it has a bridge, and as it is with one: not in demo mode.
         let model = AppModel(storage: Storage(defaults: defaults()))
-        await PictureArguments(screen: .show, show: "custom", autoplay: true).apply(to: model)
+        await PictureArguments(screen: .show, show: "custom", autoplay: true, linkSound: "offline").apply(to: model)
         XCTAssertEqual(model.path, [])
         XCTAssertNil(model.activeShowID)
         XCTAssertNil(model.linkEntry)
         XCTAssertEqual(model.customShows, [])
+        XCTAssertNil(model.soundFetcher, "nothing is put in the website's place")
+    }
+
+    @MainActor
+    func testTheStandInForICloudIsOnlyForDemoRunsThatAskForIt() {
+        XCTAssertEqual(StandInSoundCloud.behaviour(in: defaults(["demo": "YES", "soundcloud": "full"])), .full)
+        XCTAssertEqual(StandInSoundCloud.behaviour(in: defaults(["demo": "YES", "soundcloud": "ok"])), .roomy)
+        XCTAssertNil(StandInSoundCloud.behaviour(in: defaults(["soundcloud": "full"])), "not outside demo mode")
+        XCTAssertNil(StandInSoundCloud.behaviour(in: defaults(["demo": "YES"])))
+        XCTAssertNil(StandInSoundCloud.behaviour(in: defaults(["demo": "YES", "soundcloud": "something"])))
     }
 
     @MainActor

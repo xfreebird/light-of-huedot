@@ -47,9 +47,28 @@ struct SoundLibrary: Sendable {
     }
 
     let directory: URL
+    /// Asks the system to leave the folder out of backups. Whether a disk keeps what it is asked differs
+    /// from machine to machine, so tests put a note-taker here to see that the app asks.
+    private let leaveOutOfBackups: @Sendable (URL) -> Void
 
-    init(directory: URL = SoundLibrary.standardDirectory) {
+    init(
+        directory: URL = SoundLibrary.standardDirectory,
+        leavingOutOfBackups: @escaping @Sendable (URL) -> Void = { SoundLibrary.excludeFromBackups($0) }
+    ) {
         self.directory = directory
+        leaveOutOfBackups = leavingOutOfBackups
+    }
+
+    /// Marks a folder as one that no backup takes along: not a backup of an iPhone to iCloud or to a
+    /// computer, and not Time Machine on a Mac. What goes to the person's other devices goes there by
+    /// itself (spec/show-sound.md, section 4), never by way of a backup.
+    static func excludeFromBackups(_ folder: URL) {
+        #if canImport(Darwin)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        var folder = folder
+        try? folder.setResourceValues(values)
+        #endif
     }
 
     /// Beside the app's other data, in a folder with the app's name on it: where an app is not kept in a
@@ -229,12 +248,7 @@ struct SoundLibrary: Sendable {
         } catch {
             return false
         }
-        #if canImport(Darwin)
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        var folder = directory
-        try? folder.setResourceValues(values)
-        #endif
+        leaveOutOfBackups(directory)
         return true
     }
 

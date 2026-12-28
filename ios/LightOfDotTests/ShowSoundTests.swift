@@ -215,11 +215,70 @@ final class ShowSoundTests: XCTestCase {
         XCTAssertEqual(library.load(), ["aurora": kept])
     }
 
+    // MARK: - No backup takes the sounds along
+
+    /// Notes which folders the app asked to have left out of backups.
+    private final class BackupNotes: @unchecked Sendable {
+        private let lock = NSLock()
+        private var folders: [URL] = []
+
+        func note(_ folder: URL) {
+            lock.withLock { folders.append(folder) }
+        }
+
+        var asked: [String] {
+            lock.withLock { folders.map(\.standardizedFileURL.path) }
+        }
+    }
+
+    /// What the app asks for, whatever the disk of this machine makes of it.
+    func testTheAppAsksForItsSoundsFolderToBeLeftOutOfBackups() throws {
+        let notes = BackupNotes()
+        let directory = folder.appendingPathComponent("Sounds", isDirectory: true)
+        let library = SoundLibrary(directory: directory, leavingOutOfBackups: { folder in
+            XCTAssertTrue(FileManager.default.fileExists(atPath: folder.path), "asked once the folder is there")
+            notes.note(folder)
+        })
+        XCTAssertEqual(library.load(), [:])
+        XCTAssertEqual(notes.asked, [], "reading asks for nothing")
+
+        let kept = try library.adopt(try audioFile(), for: "aurora")
+        XCTAssertEqual(notes.asked, [directory.standardizedFileURL.path], "before the first file is in it")
+        // And again whenever something is written there, should the mark have been lost in between.
+        library.save(["aurora": kept])
+        library.saveSyncState(Data("{}".utf8))
+        library.saveOffers(["aurora": try XCTUnwrap(CommunitySound(file: "a.mp3", size: "1", sum: String(repeating: "0", count: 64)))])
+        XCTAssertEqual(notes.asked.count, 4)
+        XCTAssertEqual(Set(notes.asked), [directory.standardizedFileURL.path], "always this folder, and no other")
+    }
+
     #if canImport(Darwin)
+    /// Whether the disk a folder is on keeps the mark when it is asked to: it is set on a folder made
+    /// for the question and read back.
+    private func diskKeepsTheBackupMark(beside directory: URL) throws -> Bool {
+        let probe = directory.deletingLastPathComponent().appendingPathComponent("probe-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: probe, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: probe) }
+        var marked = probe
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        guard (try? marked.setResourceValues(values)) != nil else { return false }
+        let fresh = URL(fileURLWithPath: probe.path, isDirectory: true)
+        return (try? fresh.resourceValues(forKeys: [.isExcludedFromBackupKey]))?.isExcludedFromBackup == true
+    }
+
+    /// What the system then says about the folder, with the app's own way of asking. Not every disk keeps
+    /// the mark (that of a build machine may not); there this is skipped, and the test above stands.
     func testTheFolderIsLeftOutOfBackups() throws {
         _ = try library.adopt(try audioFile(), for: "aurora")
-        let values = try library.directory.resourceValues(forKeys: [.isExcludedFromBackupKey])
-        XCTAssertEqual(values.isExcludedFromBackup, true, "the sound stays on the device")
+        try XCTSkipUnless(
+            try diskKeepsTheBackupMark(beside: library.directory),
+            "the disk under \(library.directory.deletingLastPathComponent().path) does not keep the mark that leaves a folder out of backups"
+        )
+        // Through a URL of its own: a URL remembers what it was told before.
+        let fresh = URL(fileURLWithPath: library.directory.path, isDirectory: true)
+        let values = try fresh.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        XCTAssertEqual(values.isExcludedFromBackup, true, "no backup takes the sounds along")
     }
     #endif
 

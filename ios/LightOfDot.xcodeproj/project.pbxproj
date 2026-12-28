@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		00B9D47F45F926BB2FE9A2D9 /* WatchRemoteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED40A699F65921714182F02A /* WatchRemoteTests.swift */; };
 		00D13DF8B0E6FFA94FD60098 /* TVSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 336CBEFEC4E86104D74D2095 /* TVSettingsView.swift */; };
+		00FEC1B0564279D78EA04423 /* SoundCloudStandIns.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82613FCDBD8CB7B2940A57F0 /* SoundCloudStandIns.swift */; };
 		0163B60FF74F2EC348D8DD07 /* SeededRandom.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B51703C22281328987A19EF /* SeededRandom.swift */; };
 		024BEDD453CE16F6CBD5DDDF /* PatternTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87893F12AA2F391D7C15B22F /* PatternTests.swift */; };
 		02B5AF7E19E2C49058F913AC /* CommunitySound.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6646E42D7F75BC7736522A50 /* CommunitySound.swift */; };
@@ -33,6 +34,7 @@
 		114E246D9CE8D78D3E30EC69 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B705BCEBF7FFEDD67AC4BE52 /* InfoPlist.xcstrings */; };
 		118DE2BF36437D835D1F8D63 /* HueShowOutput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F1EDEE5201D89C4C608822B /* HueShowOutput.swift */; };
 		11ED06BB4C3C8AC94AA0C6DC /* WatchMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 690B3D8F289D1A1441483A35 /* WatchMessage.swift */; };
+		1205E8C5FC58A0D6C03A310A /* SoundCloudStandIns.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82613FCDBD8CB7B2940A57F0 /* SoundCloudStandIns.swift */; };
 		1224E9D35C07B7F441EBB793 /* PairView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 333A7F79EDCC9D2236177DF6 /* PairView.swift */; };
 		12998C321F3B9C2B315D4C17 /* ShowSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = C82942AFAF0E3AF3F96B3D7B /* ShowSync.swift */; };
 		12B44D8819DE42634C45F70E /* DotField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 485B5487F984C33F7B277149 /* DotField.swift */; };
@@ -196,6 +198,7 @@
 		703C96C69DCEA1D910D58440 /* RGB.swift in Sources */ = {isa = PBXBuildFile; fileRef = 527C0D86288FB005730C732F /* RGB.swift */; };
 		718745303CE829137238C2E7 /* SoundSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80A8C4DDF56452C39F2E593A /* SoundSync.swift */; };
 		7203A0D59DE5C5BF0564A2D3 /* ShowActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = D176ADDC7F50538F240919B1 /* ShowActivityAttributes.swift */; };
+		726534514188207586963CB6 /* SoundCloudStandIns.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82613FCDBD8CB7B2940A57F0 /* SoundCloudStandIns.swift */; };
 		7315DDF151581F91DC9C45AC /* SoundWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F5D410EF671AA41AED48B34 /* SoundWindow.swift */; };
 		74100274B0AB861185797433 /* ShowSoundPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51B55A419567ECCF002AE895 /* ShowSoundPlayer.swift */; };
 		748E1A9B80EEA2207086A6F4 /* WatchMessageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D22BAE6655DB5029509AB5F9 /* WatchMessageTests.swift */; };
@@ -369,6 +372,7 @@
 		D7D1D0B84CD89316BDB641B9 /* Illustrations.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF3E9451D8E428B1115ABBBC /* Illustrations.swift */; };
 		D7E0882D720CB1F2EA3906B8 /* TVShowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A2A494DD5D0FB7A59F83D82 /* TVShowView.swift */; };
 		D84865A949167EC4DFA7ECAD /* HueAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BF3D176CA7BA614CFE47E63 /* HueAPI.swift */; };
+		D892D34423B72961BB4993F5 /* SoundCloudStandIns.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82613FCDBD8CB7B2940A57F0 /* SoundCloudStandIns.swift */; };
 		DBAFB65E2902D75A435953B6 /* IntroMotionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D6D4AFD5B54B483F9C3FB06 /* IntroMotionTests.swift */; };
 		DCC947A5C72FB66C5FA854DB /* IntroMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = B965C60F019183ED1F899CF8 /* IntroMotion.swift */; };
 		DCDEB46321ED89A54DD9FB12 /* RGB.swift in Sources */ = {isa = PBXBuildFile; fileRef = 527C0D86288FB005730C732F /* RGB.swift */; };
@@ -601,6 +605,7 @@
 		7F48E5E85E2E4303E5220729 /* LightOfDotTVUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = LightOfDotTVUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		80A8C4DDF56452C39F2E593A /* SoundSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundSync.swift; sourceTree = "<group>"; };
 		820282EBC664BF3AE8B20736 /* TVHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVHomeView.swift; sourceTree = "<group>"; };
+		82613FCDBD8CB7B2940A57F0 /* SoundCloudStandIns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundCloudStandIns.swift; sourceTree = "<group>"; };
 		84D4F2A5AA117AE8F969AFC6 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		870985D2289C816D97061994 /* LightOfDotWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = LightOfDotWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		87893F12AA2F391D7C15B22F /* PatternTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PatternTests.swift; sourceTree = "<group>"; };
@@ -769,6 +774,7 @@
 				A4D5F4B803EA4C0C064FB289 /* CloudKitSounds.swift */,
 				51B55A419567ECCF002AE895 /* ShowSoundPlayer.swift */,
 				919C089A847F08761B3C93C0 /* SoundAnalyzer.swift */,
+				82613FCDBD8CB7B2940A57F0 /* SoundCloudStandIns.swift */,
 				EFC5B6688DBEA058AB6B79E9 /* SoundListener.swift */,
 				2C4686BEE76E2D0AE7DFE76B /* SoundPattern.swift */,
 				B01611A0C0F74E473A65A7E5 /* SoundReading.swift */,
@@ -1540,6 +1546,7 @@
 				FA96C435817F8E1A69C5B82C /* ShowView.swift in Sources */,
 				62A7827E3106AE8444AECFCC /* SiriSupport.swift in Sources */,
 				4FDB66982E052748015DA22C /* SoundAnalyzer.swift in Sources */,
+				726534514188207586963CB6 /* SoundCloudStandIns.swift in Sources */,
 				BB7BA89567282B436147A7CC /* SoundListener.swift in Sources */,
 				F586C40E0C676E3C771F6BF1 /* SoundPattern.swift in Sources */,
 				6865D703AA98F8A7A452E6EB /* SoundReading.swift in Sources */,
@@ -1599,6 +1606,7 @@
 				50685F0B8B80F6A0240BBD82 /* ShowSoundPlayer.swift in Sources */,
 				C4E246A8A42BF3B463836917 /* ShowSync.swift in Sources */,
 				B0269DB948881C04A3FB83FA /* SoundAnalyzer.swift in Sources */,
+				D892D34423B72961BB4993F5 /* SoundCloudStandIns.swift in Sources */,
 				AA0AB45A8FB001BFDF93736C /* SoundListener.swift in Sources */,
 				C2EC84CB2E5DE35CCD1202E1 /* SoundPattern.swift in Sources */,
 				225347529D81DEA9B09E6C66 /* SoundReading.swift in Sources */,
@@ -1723,6 +1731,7 @@
 				F9F99A12E1D16B19BB52EFEF /* ShowView.swift in Sources */,
 				F8E153547EAFD2915E1D1549 /* SiriSupport.swift in Sources */,
 				9695701FD6A0082279DF7191 /* SoundAnalyzer.swift in Sources */,
+				1205E8C5FC58A0D6C03A310A /* SoundCloudStandIns.swift in Sources */,
 				24519F182CE84068FA248221 /* SoundListener.swift in Sources */,
 				458C0424A30F1EBF2EB83B76 /* SoundPattern.swift in Sources */,
 				1F523B782D198D6E9EAA77C0 /* SoundReading.swift in Sources */,
@@ -1840,6 +1849,7 @@
 				1C742425809BF7BCFD675C1A /* ShowView.swift in Sources */,
 				8BDDE0E03F84243F1B8D6E43 /* SiriSupport.swift in Sources */,
 				F17A7EFDFCC39F52E3953643 /* SoundAnalyzer.swift in Sources */,
+				00FEC1B0564279D78EA04423 /* SoundCloudStandIns.swift in Sources */,
 				759FCB44BCFB2B0535DCC71F /* SoundListener.swift in Sources */,
 				B3D5D6F809FD0C664A9FF0E1 /* SoundPattern.swift in Sources */,
 				15017E4ACB85F480B7EA44DB /* SoundReading.swift in Sources */,

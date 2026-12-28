@@ -47,10 +47,12 @@ let package = Package(
         // The few sums the shared sound analysis asks Apple's Accelerate for, under the same names, so that
         // file is shared as it is. Always optimised: as loops in a debug build they are far too slow.
         .target(name: "Accelerate", cSettings: [.unsafeFlags(["-O2"])]),
+        // One small widget class in C, for what GTK only lets a class decide (see its header).
+        .target(name: "CHuedot", dependencies: ["CAdwaita"]),
         // The app. It has the iOS app's module name, so the shared tests import it as they are.
         .target(
             name: "LightOfDot",
-            dependencies: ["Accelerate", "CAdwaita", "CSoup", "CLibSecret", "CPulse", "CZlib"]
+            dependencies: ["Accelerate", "CAdwaita", "CHuedot", "CSoup", "CLibSecret", "CPulse", "CZlib"]
         ),
         // The program itself: it only starts the app.
         .executableTarget(name: "lightofhuedot", dependencies: ["LightOfDot"]),

@@ -75,15 +75,30 @@ decisions made in App Store Connect and in Play Console.
 The two release workflows have an `upload` switch. Off, they build and sign, keep the result as an artifact of
 the run and upload nothing: a way to try the signing without touching a store.
 
+## On this machine first
+
+Releases are built on the owner's Mac; the release workflows are for when that is not possible.
+
+| Script | Does | Leaves in |
+|---|---|---|
+| `scripts/release-apple.sh <build> [ios] [mac] [tv] [vision]` | the release lanes, one after another, signed from a keychain of its own that is removed at the end, uploaded to TestFlight (`UPLOAD=false`: archive and export only) | `dist/ios`, `dist/macos`, `dist/tvos`, `dist/visionos`, logs in `dist/logs` |
+| `scripts/package-android.sh <build>` | unit tests, the signed bundle for Google Play and a signed APK for the downloads page | `dist/android` |
+
+Both take what they need from the environment under the names in the table above. The bundle goes to a
+track with `AAB_PATH=dist/android/….aab bundle exec fastlane android_upload track:internal`.
+`dist/` is not in the repository.
+
 ## A release, step by step
 
 1. Raise `MARKETING_VERSION` in `ios/project.yml` (then `xcodegen generate` in `ios/`) and `versionName`
    in `android/app/build.gradle.kts` when the version people see changes.
-2. Run **Apple TestFlight** and **Google Play** with a build number higher than the last one.
+2. With a build number higher than the last one, run `scripts/release-apple.sh` and
+   `scripts/package-android.sh`, then `android_upload`. Where there is no Mac at hand, the **Apple
+   TestFlight** and **Google Play** workflows do the same.
 3. Try the builds: TestFlight on a device, the internal track on Android.
 4. Send the texts and pictures if they changed: `apple_metadata`, `android_metadata`.
 5. In App Store Connect choose the build and submit for review; in Play Console roll the draft out; in
-   Partner Center put the Store package of the `Windows` run into a submission (`windows/README.md`).
+   Partner Center put the Store package into a submission (`windows/README.md`).
 
 ## Store pictures
 

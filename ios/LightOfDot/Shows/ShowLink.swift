@@ -1,4 +1,6 @@
+#if canImport(Compression)
 import Compression
+#endif
 import Foundation
 
 /// A show as a link that can be sent to someone else, and back again. The format is the one every
@@ -31,8 +33,12 @@ enum ShowLink {
 
     static func token(for show: CustomShow) -> String? {
         let raw = Data(json(for: show).utf8)
+        #if canImport(Compression)
         // Apple calls raw DEFLATE (RFC 1951, no wrapper) "zlib".
         guard let packed = try? (raw as NSData).compressed(using: .zlib) as Data else { return nil }
+        #else
+        guard let packed = Deflate.pack(raw) else { return nil }
+        #endif
         let base64 = packed.base64EncodedString()
             .replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_")
@@ -131,7 +137,12 @@ enum ShowLink {
 
     /// A number as JSON has it. `true` and `false` are not numbers, though Foundation hands them over as such.
     private static func finite(_ value: Any) -> Double? {
+        #if canImport(Darwin)
         guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+        #else
+        // Foundation outside Apple's systems has no such test; there a truth value is the one number stored as a `char`.
+        guard let number = value as? NSNumber, String(cString: number.objCType) != "c" else { return nil }
+        #endif
         let double = number.doubleValue
         return double.isFinite ? double : nil
     }
@@ -150,6 +161,7 @@ enum ShowLink {
     /// token cannot be made to fill the memory.
     private static func inflate(_ packed: Data, limit: Int) -> Data? {
         guard !packed.isEmpty else { return nil }
+        #if canImport(Compression)
         let stream = UnsafeMutablePointer<compression_stream>.allocate(capacity: 1)
         defer { stream.deallocate() }
         guard compression_stream_init(stream, COMPRESSION_STREAM_DECODE, COMPRESSION_ZLIB) == COMPRESSION_STATUS_OK else { return nil }
@@ -171,5 +183,8 @@ enum ShowLink {
             guard status == COMPRESSION_STATUS_END, written <= limit else { return nil }
             return Data(bytes: output, count: written)
         }
+        #else
+        return Deflate.unpack(packed, limit: limit)
+        #endif
     }
 }

@@ -13,7 +13,12 @@ protocol HueHTTP: Sendable {
 
 /// The calls this app makes to a Hue Bridge.
 struct HueAPI: Sendable {
+    /// What the bridge files the app's key under: the app, and which kind of device it runs on.
+    #if os(Linux)
+    static let deviceType = "light_of_dot#linux"
+    #else
     static let deviceType = "light_of_dot#ios"
+    #endif
 
     let http: any HueHTTP
     var appKey: String?

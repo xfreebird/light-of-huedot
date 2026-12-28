@@ -218,6 +218,7 @@ final class ShowSync {
     }
 }
 
+#if canImport(Darwin)
 /// iCloud's key-value store. It works without an iCloud account too: then it keeps what it is given on
 /// the device and sends nothing anywhere.
 final class ICloudShowStore: CloudStore {
@@ -262,3 +263,4 @@ final class ICloudShowStore: CloudStore {
         store.synchronize()
     }
 }
+#endif

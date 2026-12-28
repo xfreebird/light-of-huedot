@@ -233,6 +233,10 @@ final class BridgeTests: XCTestCase {
         XCTAssertEqual(key, "new-key")
         XCTAssertEqual(http.calls[0].method, "POST")
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(http.calls[0].body)) as? [String: String])
+        #if os(Linux)
+        XCTAssertEqual(body, ["devicetype": "light_of_dot#linux"])
+        #else
         XCTAssertEqual(body, ["devicetype": "light_of_dot#ios"])
+        #endif
     }
 }

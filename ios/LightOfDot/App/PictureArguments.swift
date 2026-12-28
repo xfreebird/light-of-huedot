@@ -1,7 +1,8 @@
 import Foundation
 
-// The Apple TV app has start arguments of its own, for the screens it has.
-#if os(iOS) || os(macOS) || os(visionOS)
+// The Apple TV app has start arguments of its own, for the screens it has. The Linux app is built from this
+// file too: it reads `--screen`, `--show` and `--autoplay` into the same three values.
+#if os(iOS) || os(macOS) || os(visionOS) || os(Linux)
 
 /// Start arguments that open the app on one screen, so that its pictures for the stores can be taken
 /// without a hand on the device:

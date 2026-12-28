@@ -1,7 +1,7 @@
 import Foundation
 
 /// A point in the CIE 1931 xy colour space, which is how the Hue API addresses colour.
-struct XYPoint: Equatable, Hashable, Sendable {
+struct XYPoint: Codable, Equatable, Hashable, Sendable {
     var x: Double
     var y: Double
 }

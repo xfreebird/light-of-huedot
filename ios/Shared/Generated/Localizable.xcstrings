@@ -465,13 +465,13 @@
         }
       }
     },
-    "Starts a light show in the room chosen in Light of Huedot, or in the one you name. The app opens to start it." : {
+    "Starts a light show in the room chosen in Light of Huedot, or in the one you name. The app opens to play it; where it cannot open, the Hue Bridge carries the show on." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Starts a light show in the room chosen in Light of Huedot, or in the one you name. The app opens to start it."
+            "value" : "Starts a light show in the room chosen in Light of Huedot, or in the one you name. The app opens to play it; where it cannot open, the Hue Bridge carries the show on."
           }
         }
       }
@@ -734,6 +734,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Working on it"
+          }
+        }
+      }
+    },
+    "carried.note" : {
+      "comment" : "On the screen of a show whose place the Hue Bridge carries on, and under it on a watch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Hue Bridge is carrying this show on."
           }
         }
       }
@@ -1521,6 +1533,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Name"
+          }
+        }
+      }
+    },
+    "common.on_the_bridge" : {
+      "comment" : "The short state of a place whose show the Hue Bridge carries on by itself because the app cannot keep playing. It stands wherever a place's state is shown, where Playing or Paused would.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On the bridge"
           }
         }
       }
@@ -3436,36 +3460,37 @@
       }
     },
     "settings.background_note_ios" : {
+      "comment" : "Settings on iPhone and iPad, under the switches for shows. True with the switch settings.carry_on on and off; its name is quoted as it is written there.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shows are sent from this device, so they run while Light of Huedot is open and pause when it goes to the background. A show with a sound carries on for as long as its sound plays. While a show is paused, the Lock Screen says so and has a Stop button."
+            "value" : "Light of Huedot plays a show for as long as it is open. When it goes to the background or the device locks, the Hue Bridge carries the show on if “Shows go on without the app” is on; if it is off, the show pauses. A show whose sound is heard keeps playing from this device. The Lock Screen says what plays and has a Stop button."
           }
         }
       }
     },
     "settings.background_note_mac" : {
-      "comment" : "The Mac app.",
+      "comment" : "The Mac app. True with the switch settings.carry_on on and off.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A show keeps playing behind other windows and after this window is closed. While one plays, the menu bar shows what it is and has a Stop command. Quitting Light of Huedot stops the show and puts the lights back."
+            "value" : "A show keeps playing behind other windows and after this window is closed. While one plays, the menu bar shows what it is and has a Stop command. When you quit Light of Huedot or the Mac goes to sleep, the Hue Bridge carries the show on if “Shows go on without the app” is on; if it is off, quitting stops the show and puts the lights back."
           }
         }
       }
     },
     "settings.background_note_vision" : {
-      "comment" : "Settings, under the switches for shows, in the app for Apple Vision Pro. It stands where the iPhone app talks of the Lock Screen.",
+      "comment" : "Settings, under the switches for shows, in the app for Apple Vision Pro. It stands where the iPhone app talks of the Lock Screen. True with the switch settings.carry_on on and off.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shows are sent from this device, so they run while Light of Huedot is open and pause when its window is closed or the device is taken off. A show with a sound carries on for as long as its sound plays."
+            "value" : "Light of Huedot plays a show for as long as its window is open. When the window is closed or the device is taken off, the Hue Bridge carries the show on if “Shows go on without the app” is on; if it is off, the show pauses. A show whose sound is heard keeps playing from this device."
           }
         }
       }
@@ -3477,6 +3502,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bridge ID"
+          }
+        }
+      }
+    },
+    "settings.carry_on" : {
+      "comment" : "A switch in Settings, on by default: when the app cannot keep playing, the Hue Bridge carries the show on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows go on without the app"
+          }
+        }
+      }
+    },
+    "settings.carry_on_detail" : {
+      "comment" : "Under the switch settings.carry_on. \"Light of Huedot\" is the scene's name on the bridge and is not translated.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When the app can't keep playing, the Hue Bridge carries the show on: its colours drift across the lights at the show's pace. Steps, flashes and beats come back when the app plays again. For this the app keeps a scene named Light of Huedot in each room it has played in. An assistant linked to your Hue account, such as Alexa, may announce that scene once."
+          }
+        }
+      }
+    },
+    "settings.carry_on_refused" : {
+      "comment" : "Under the switch settings.carry_on, when a bridge refused the show or did not answer as the app left. {bridge} is the bridge's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ couldn't carry the show on. Shows there pause when the app can't keep playing."
           }
         }
       }
@@ -3941,7 +4002,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "While the sound plays, the show carries on with the screen locked."
+            "value" : "While the sound is heard, this device keeps playing the show itself with the screen locked."
           }
         }
       }
@@ -4291,12 +4352,13 @@
       }
     },
     "tv.settings.awake_note" : {
+      "comment" : "Apple TV, Settings. True with the switch settings.carry_on on and off.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A show runs while Light of Huedot is on screen, and the Apple TV stays awake for as long as one plays. It pauses when you leave the app."
+            "value" : "A show runs while Light of Huedot is on screen, and the Apple TV stays awake for as long as one plays. When you leave the app, the Hue Bridge carries the show on if “Shows go on without the app” is on; if it is off, the show pauses."
           }
         }
       }
@@ -4437,7 +4499,7 @@
       }
     },
     "watch.open_on_iphone" : {
-      "comment" : "Apple Watch: the iPhone answered, but its app is not on screen, so it cannot play a show.",
+      "comment" : "Apple Watch: the iPhone answered, but its app is not on screen and cannot start a show from there.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -4449,12 +4511,13 @@
       }
     },
     "watch.open_on_iphone_note" : {
+      "comment" : "Apple Watch, under watch.open_on_iphone: the iPhone app is off screen and the Hue Bridge cannot carry a show on from the start (demo mode, or the switch settings.carry_on is off).",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A show plays only while the app is on the iPhone's screen."
+            "value" : "Right now a show can only be started with the app on the iPhone's screen."
           }
         }
       }

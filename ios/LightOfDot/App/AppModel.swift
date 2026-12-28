@@ -69,6 +69,12 @@ final class AppModel {
     private(set) var microphoneDenied = false
     /// The switch "Keep my shows in iCloud".
     private(set) var keepsShowsInCloud: Bool
+    /// The switch "Shows go on without the app": when the app cannot keep playing, the Hue Bridge
+    /// carries a show on by itself (spec/on-the-bridge.md).
+    private(set) var carriesOn: Bool
+    /// The bridges, by id, that could not take a show when the app last left: they refused it or did
+    /// not answer. Shows there pause, and Settings says so.
+    private(set) var refusedBridges: Set<String>
     /// The shows no longer fit in iCloud, so they are kept on this device only.
     private(set) var cloudIsFull = false
     /// The person's iCloud storage had no room for the sound of a show, so that sound is kept on this
@@ -113,6 +119,26 @@ final class AppModel {
     @ObservationIgnored private var reportedPlayback: [PlaybackStatus] = []
     /// Whether the app is on screen. Only iOS, tvOS and visionOS ever say that it is not.
     @ObservationIgnored private var isInFront = true
+    /// The computer is going to sleep, or the app is being quit: whatever is on screen, the app cannot
+    /// go on. Only a Mac ever says so.
+    @ObservationIgnored private var isLeaving = false
+    /// The app's scenes on the bridge, through which the bridge carries a show on. Nil without a bridge.
+    @ObservationIgnored private var sceneKeeper: SceneKeeper?
+    /// What is under way with the bridge about carrying shows on. One thing after the other: a place
+    /// is never handed over and taken over at the same time.
+    @ObservationIgnored private var bridgeWork: Task<Void, Never>?
+    /// True from the moment the bridge is to be asked about the places it carries until it has answered.
+    @ObservationIgnored private var isTakingOver = false
+    /// The bridge did not answer when it was asked about the places it carries: it is asked again then.
+    @ObservationIgnored private var askAgain: Task<Void, Never>?
+    @ObservationIgnored private var unanswered = 0
+    /// What is remembered between two runs of the app of the places that were handed over.
+    @ObservationIgnored private var savedHandOvers: [HandOver]
+    /// Runs a piece of work that has to finish although the app is on its way out. Where the system
+    /// suspends an app that leaves the screen, the app puts something here that asks for the time.
+    @ObservationIgnored var finishing: (@escaping @MainActor () async -> Void) -> Void = { work in
+        Task { @MainActor in await work() }
+    }
     /// Plays the sounds of shows. The app puts its player here when it starts; nil where there is none
     /// (tests of other things), and then no show is heard.
     @ObservationIgnored var soundOutput: (any ShowSoundOutput)? {
@@ -146,6 +172,9 @@ final class AppModel {
     /// True where the system stops the app's sound when the app leaves the screen (Apple TV): there a
     /// sound pauses with its show and carries on with it, and never keeps a show running off screen.
     @ObservationIgnored var soundPausesOffScreen = false
+    /// The time between two group commands to a bridge, requests about scenes among them: the second
+    /// a bridge needs. Tests of other things than that second shorten it before they connect.
+    @ObservationIgnored var groupInterval: TimeInterval = 1
     /// Where the bridge is reached. Tests put a stand-in here.
     @ObservationIgnored private let transport: (PairedBridge) -> any HueHTTP
     /// Keeps the shows the same on the person's other devices. Nil where there is no store for that (tests).
@@ -195,6 +224,9 @@ final class AppModel {
         appearance = storage.appearance
         selectedGroupID = storage.selectedGroupID
         keepsShowsInCloud = storage.showsInCloud
+        carriesOn = storage.carriesOn
+        refusedBridges = storage.refusedBridges
+        savedHandOvers = storage.handOvers
         if let cloud {
             let sync = ShowSync(cloud: cloud, ledger: storage.showLedger, isOn: storage.showsInCloud, writes: cloudWrites, now: now)
             sync.onLedgerChanged = { [storage] ledger in storage.showLedger = ledger }
@@ -236,7 +268,10 @@ final class AppModel {
     var sessions: [PlaySession] {
         board.playing.compactMap { entry in
             guard let run = runs[entry.place.id] else { return nil }
-            return PlaySession(place: entry.place, show: run.config, engine: run.engine, startedAt: entry.startedAt)
+            return PlaySession(
+                place: entry.place, show: run.config, engine: run.engine, startedAt: entry.startedAt,
+                isOnBridge: run.isCarried, isLeaving: run.isHandingOver
+            )
         }
     }
 
@@ -267,6 +302,14 @@ final class AppModel {
         groups.contains { $0.id == placeID } || board.playing(in: placeID) != nil
     }
 
+    /// What a show's card says of it: nothing when it plays nowhere, "On the bridge" when the Hue
+    /// Bridge carries it on wherever it plays, and "Playing" otherwise.
+    func playingWord(showID: String) -> String? {
+        let places = sessions.filter { $0.show.id == showID }
+        guard !places.isEmpty else { return nil }
+        return places.allSatisfy(\.isOnBridge) ? L10n.commonOnTheBridge : L10n.commonPlaying
+    }
+
     /// Whether a show plays in any place.
     func isPlaying(showID: String) -> Bool {
         board.playing.contains { $0.showID == showID }
@@ -291,6 +334,9 @@ final class AppModel {
                 isOnScreenOnly: isDemo,
                 lightCount: session.place.lightIDs.count,
                 isPaused: session.isPaused,
+                // Said from the moment the bridge is asked: the app may be suspended before it could say
+                // it again. A bridge that does not take the show corrects it.
+                isOnBridge: session.isOnBridge || session.isLeaving,
                 startedAt: session.startedAt
             )
         }
@@ -320,23 +366,39 @@ final class AppModel {
     /// Loads what the app remembered and connects to the bridge. The screens and Siri may both ask for it;
     /// they wait for the same piece of work.
     func bootstrap() async {
-        if bootstrapTask == nil {
-            bootstrapTask = Task { await self.loadRemembered() }
-        }
+        beginBootstrap()
         await bootstrapTask?.value
     }
 
-    private func loadRemembered() async {
-        guard phase == .launching else { return }
+    /// The part of `bootstrap` that does not wait for the bridge: what the app remembered is there
+    /// when this returns, the places the bridge carries among it. Stop needs no more than that, and
+    /// must not wait for a bridge that is slow.
+    func beginBootstrap() {
+        guard bootstrapTask == nil else { return }
+        let connected = loadRemembered()
+        bootstrapTask = Task {
+            if connected {
+                await self.refresh()
+            }
+        }
+    }
+
+    /// Returns whether there is a bridge to ask for its lights.
+    private func loadRemembered() -> Bool {
+        guard phase == .launching else { return false }
         if let saved = storage.bridge, let key = KeychainStore.get(account: saved.id) {
             connect(to: saved, key: key)
             enter(.ready)
-            await refresh()
-        } else if storage.isDemo {
+            resumeHandOvers()
+            return true
+        }
+        if storage.isDemo {
             enterDemo()
+            resumeHandOvers()
         } else {
             enter(.onboarding)
         }
+        return false
     }
 
     /// Called once the bridge has handed out a key.
@@ -416,7 +478,16 @@ final class AppModel {
         stopAll()
         if let bridge {
             KeychainStore.delete(account: bridge.id)
+            refusedBridges.remove(bridge.id)
+            storage.refusedBridges = refusedBridges
         }
+        // The app's scenes on this bridge go with it; nothing else ever deletes them. The requests
+        // keep what they need of the connection until they are through.
+        if let keeper = sceneKeeper {
+            let work = onBridge { await keeper.deleteOwn() }
+            finishing { await work.value }
+        }
+        sceneKeeper = nil
         storage.bridge = nil
         bridge = nil
         api = nil
@@ -456,6 +527,12 @@ final class AppModel {
         connectionError = nil
         needsPairing = false
         consecutiveFailures = 0
+        // The bridge answers: the places it carries can be asked about now.
+        if askAgain != nil {
+            askAgain?.cancel()
+            askAgain = nil
+            playbackChanged()
+        }
     }
 
     private func fail(_ message: String, needsPairing: Bool) {
@@ -467,7 +544,7 @@ final class AppModel {
         bridge = paired
         let api = HueAPI(http: transport(paired), appKey: key)
         self.api = api
-        let queue = CommandQueue { command in
+        let queue = CommandQueue(groupInterval: groupInterval) { command in
             try await api.send(command)
         }
         queue.onSuccess = { [weak self] in
@@ -477,6 +554,7 @@ final class AppModel {
             self?.commandFailed(command, error)
         }
         self.queue = queue
+        sceneKeeper = SceneKeeper(api: api, queue: queue)
     }
 
     private func relocateBridge() async -> Bool {
@@ -512,6 +590,26 @@ final class AppModel {
     func setRestoreOnStop(_ value: Bool) {
         restoreOnStop = value
         storage.restoreOnStop = value
+    }
+
+    /// The switch "Shows go on without the app". Off: nothing is handed over, no scene is made or
+    /// written, and a show pauses or stops when the app cannot go on. Scenes already made stay.
+    func setCarriesOn(_ value: Bool) {
+        guard value != carriesOn else { return }
+        carriesOn = value
+        storage.carriesOn = value
+        // What a bridge refused is told about the switch as it was; it starts afresh.
+        refusedBridges = []
+        storage.refusedBridges = []
+        playbackChanged()
+    }
+
+    /// The name of the bridge that could not carry a show on when the app last left; nil when none
+    /// refused, or when nothing is handed over anyway.
+    var carryOnRefusal: String? {
+        guard carriesOn else { return nil }
+        if let bridge, refusedBridges.contains(bridge.id) { return bridge.name }
+        return isDemo && refusedBridges.contains(HandOver.demo) ? L10n.hueBridge : nil
     }
 
     func setKeepAwake(_ value: Bool) {
@@ -750,6 +848,11 @@ final class AppModel {
         guard !targets.isEmpty else { return }
         // The microphone is asked for here, when Play is pressed. A no leaves whatever plays as it was.
         if config.pattern == .sound, !(await microphoneAllowed()) { return }
+        // A place that is on its way to the bridge gets there first, so that what is put back or
+        // started here comes after it and not before.
+        if runs.values.contains(where: \.isHandingOver) {
+            await bridgeSettled()
+        }
         startToken += 1
         let token = startToken
 
@@ -757,14 +860,25 @@ final class AppModel {
         var driven = place
         driven.lightIDs = targets.map(\.id)
         let plan = board.start(showID: config.id, in: driven, at: Date())
+        // A place the bridge carried counts as playing: it stops like any other (section 6). Its
+        // lights may still drift, though, and only a command to a light itself ends that.
+        var takesDriftingLights = false
         for gone in plan.stopped + [plan.replaced].compactMap({ $0 }) {
+            if let run = runs[gone.place.id], run.isCarried {
+                takesDriftingLights = true
+                if !restoreOnStop {
+                    // Nothing is put back, so the lights the new show leaves alone are told to stand.
+                    hold(gone.place.lightIDs.filter { !driven.lightIDs.contains($0) }, of: run.config)
+                }
+            }
             runs[gone.place.id]?.engine?.stop()
+            runs[gone.place.id]?.sceneTask?.cancel()
             runs[gone.place.id] = nil
             queue?.drop(gone.place.commandKeys)
         }
         // Only what waits for this place's lights is dropped; the other places keep their turn.
         queue?.drop(driven.commandKeys)
-        runs[place.id] = Run(config: config, token: token)
+        runs[place.id] = Run(config: config, token: token, mark: BridgeMark.new())
         putBack(plan.putBack)
         consecutiveFailures = 0
         playbackChanged()
@@ -779,9 +893,14 @@ final class AppModel {
                 let fresh = try? await api.lights()
                 guard runs[place.id]?.token == token else { return }
                 let unrecorded = Set(plan.unrecorded)
-                board.record((fresh ?? targets).filter { unrecorded.contains($0.id) })
+                let found = (fresh ?? targets).filter { unrecorded.contains($0.id) }
+                board.record(found)
+                // The show of another device, or a scene of the Hue app, moves these lights.
+                takesDriftingLights = takesDriftingLights || found.contains(where: \.drifts)
             }
-            showOutput = HueShowOutput(lights: targets, groupedLightID: place.groupedLightID, queue: queue)
+            showOutput = HueShowOutput(
+                lights: targets, groupedLightID: place.groupedLightID, stillingDrift: takesDriftingLights, queue: queue
+            )
         }
 
         let engine = ShowEngine(
@@ -794,12 +913,23 @@ final class AppModel {
         if config.pattern == .sound {
             engine.soundSource = { [microphone] in microphone.reading() }
         }
+        // The show goes into the place's scene once its first changes have been sent; it never waits
+        // for that.
+        engine.onFirstFrame = { [weak self] in
+            self?.putIntoScene(placeID: place.id, token: token)
+        }
         runs[place.id]?.engine = engine
         runs[place.id]?.output = showOutput
         engine.start()
         playbackChanged()
         if announce {
             onShowStarted?(config)
+        }
+        // Started while the app cannot play (from the watch, Siri or a shortcut, with the app off
+        // screen and no sound that keeps it running): the bridge has the show at once, and whoever
+        // asked hears how that went.
+        if !canPlay {
+            await bridgeSettled()
         }
     }
 
@@ -849,6 +979,9 @@ final class AppModel {
     /// shows that were stopped, in the order they were started; empty if none played there.
     @discardableResult
     func stopAndSettle(placeID: String? = nil) async -> [String] {
+        // The request may be what launched the app, and what the bridge carries is remembered from
+        // the run before. That is there without waiting for the bridge.
+        beginBootstrap()
         let stopped = sessions.filter { placeID == nil || $0.place.id == placeID }.map(\.show.name)
         guard !stopped.isEmpty else { return [] }
         if let placeID {
@@ -856,6 +989,7 @@ final class AppModel {
         } else {
             stopAll()
         }
+        await bridgeSettled(within: 8)
         await queue?.settle(within: 5)
         return stopped
     }
@@ -903,11 +1037,32 @@ final class AppModel {
     }
 
     private func finish(_ stopped: PlaceBoard.Stop) {
-        let id = stopped.playing.place.id
-        runs[id]?.engine?.stop()
-        runs[id] = nil
-        queue?.drop(stopped.playing.place.commandKeys)
-        putBack(stopped.putBack)
+        let place = stopped.playing.place
+        let run = runs[place.id]
+        run?.engine?.stop()
+        run?.sceneTask?.cancel()
+        runs[place.id] = nil
+        queue?.drop(place.commandKeys)
+        guard let run, run.isCarried || run.isHandingOver, !isDemo else {
+            putBack(stopped.putBack)
+            return
+        }
+        // The bridge has this place, or is being given it at this moment. What ends the show there
+        // comes after whatever is under way with the bridge, never before it: a light that is put back
+        // and handed over afterwards would drift on with nobody to stop it.
+        let records = stopped.putBack
+        let scenes = run.written?.scenes ?? [:]
+        let work = onBridge { [weak self] in
+            guard let self else { return }
+            if self.restoreOnStop {
+                // Writing a light's state is what ends the drift in it (section 6).
+                self.putBack(records)
+            } else {
+                // The drift ends and the lights keep the show's colours.
+                await self.stand(place, scenes: scenes)
+            }
+        }
+        finishing { await work.value }
     }
 
     /// Queues the commands that put lights back the way they were recorded, unless that is switched off.
@@ -918,12 +1073,14 @@ final class AppModel {
         }
     }
 
-    /// On iOS the app can only send commands while it is in front, so a show pauses in the background.
-    /// On a Mac a show carries on, and this is never told that the app left the front.
+    /// On iOS the app can only send commands while it is in front. When it leaves, the Hue Bridge
+    /// carries the shows on (spec/on-the-bridge.md), and the app takes them over when it is back; a
+    /// show the bridge cannot carry pauses. On a Mac the app plays on behind other windows, and this
+    /// is never told that the app left the front.
     ///
-    /// While the sound of a show plays, iOS keeps the app running off screen, and then the shows carry
-    /// on as well (spec/show-sound.md, section 3). A show that was paused from the system's controls
-    /// carries on when the app is opened again.
+    /// While the sound of a show is heard, iOS keeps the app running off screen, and then the app goes
+    /// on playing the shows itself (spec/show-sound.md, section 3). A show that was paused from the
+    /// system's controls carries on when the app is opened again.
     func setForeground(_ isForeground: Bool) {
         if isForeground, !isInFront {
             for id in runs.keys {
@@ -931,7 +1088,93 @@ final class AppModel {
             }
         }
         isInFront = isForeground
+        if isForeground {
+            askNow()
+        }
         playbackChanged()
+    }
+
+    /// For an app the system may start without putting it on screen (for Siri, a widget's button, the
+    /// watch): until its window says otherwise, it is off screen. Call it before anything else.
+    func beginsOffScreen() {
+        isInFront = false
+    }
+
+    /// A Mac goes to sleep, or wakes: asleep the app cannot go on, so what plays is handed over to the
+    /// bridge, and taken over again afterwards (spec/on-the-bridge.md, section 4). A show the bridge
+    /// does not take stands still while the Mac sleeps and carries on when it wakes, as before.
+    func setAsleep(_ asleep: Bool) {
+        isLeaving = asleep
+        if !asleep {
+            askNow()
+        }
+        playbackChanged()
+    }
+
+    /// A Mac app is quit in the middle of a show: what the bridge can carry on is handed over to it,
+    /// and every other show stops and has its lights put back, as quitting always did. Returns when
+    /// that is done, and in any case after `quitBound`.
+    func quit() async {
+        isLeaving = true
+        playbackChanged()
+        await bridgeSettled(within: Self.quitBound(places: board.playing.count))
+        // Demo mode has no lights to put back; a show that played plays again when the app is back.
+        guard !isDemo else { return }
+        let rest = board.playing.filter { runs[$0.place.id]?.isCarried != true }
+        guard !rest.isEmpty else { return }
+        for entry in rest {
+            if let stopped = board.stop(placeID: entry.place.id) {
+                finish(stopped)
+            }
+        }
+        playbackChanged()
+        await bridgeSettled(within: 2)
+        await queue?.settle(within: 5)
+    }
+
+    /// How long quitting waits for the bridge to take the shows: a recall a second for each place, and
+    /// room for a bridge that is slow to answer; never more than eight seconds.
+    nonisolated static func quitBound(places: Int) -> TimeInterval {
+        min(3 + Double(max(places, 0)), 8)
+    }
+
+    /// True while the app can send a show to the lights: it is on screen, or a sound that is heard
+    /// keeps it running off screen, and the computer is neither going to sleep nor the app being quit.
+    private var canPlay: Bool {
+        !isLeaving && (isInFront || soundCarries)
+    }
+
+    /// Whether a show that is asked for now would be played by the app itself, and not handed to the
+    /// bridge at once.
+    var playsHere: Bool { canPlay }
+
+    /// Whether a show can be started although the app cannot play it: the bridge carries it on from
+    /// the first moment. Not in demo mode, which has no bridge, and not with the switch off.
+    var startsWithoutTheApp: Bool {
+        carriesOn && !isDemo && phase == .ready && !needsPairing && sceneKeeper != nil
+    }
+
+    /// The same for one show. The show that listens is never started without the app: nothing but the
+    /// app can play it.
+    func startsWithoutTheApp(showID: String) -> Bool {
+        guard startsWithoutTheApp, let config = show(id: showID) else { return false }
+        return bridgeShow(for: config) != nil
+    }
+
+    /// Waits until the app can play, for a request that has just asked the system to bring the app to
+    /// the screen; no longer than `seconds`.
+    func untilItPlaysHere(within seconds: TimeInterval) async {
+        let deadline = ProcessInfo.processInfo.systemUptime + seconds
+        while !canPlay, ProcessInfo.processInfo.systemUptime < deadline {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
+    /// True for a place whose show was to go on without the app and did not: the bridge would not take
+    /// it or did not answer, so the show waits, paused, until the app is on screen.
+    func waitsForTheApp(placeID: String) -> Bool {
+        guard !canPlay, !isDemo, carriesOn, let run = runs[placeID] else { return false }
+        return run.staysBehind && run.config.pattern != .sound
     }
 
     /// Holds the show of one place, and its sound if it is the one that plays, until `carryOn`. The other
@@ -954,6 +1197,8 @@ final class AppModel {
     /// there in any case, because it listens only while the app is on screen.
     private func isHeld(_ run: Run, soundCarries: Bool) -> Bool {
         if run.isPausedByPerson { return true }
+        // The bridge moves these lights, or is about to: nothing of the app's may reach them.
+        if run.isCarried || run.isHandingOver || isLeaving { return true }
         if isInFront { return false }
         return !soundCarries || run.config.pattern == .sound
     }
@@ -963,6 +1208,7 @@ final class AppModel {
     /// and what the system is told.
     private func playbackChanged() {
         updateSound()
+        followWhatTheAppCanDo()
         // The bridge's budget is shared: each show paces itself by all the lights that are driven.
         let driven = board.lightCount
         let soundCarries = soundCarries
@@ -977,6 +1223,7 @@ final class AppModel {
         }
         updateIdleTimer()
         updateMicrophone()
+        rememberHandOvers()
         let playback = playback
         if playback != reportedPlayback {
             reportedPlayback = playback
@@ -984,21 +1231,33 @@ final class AppModel {
         }
     }
 
-    /// Commands that put lights back the way a snapshot recorded them.
+    /// Commands that put lights back the way a snapshot recorded them. Each light is told its colour
+    /// and its brightness, also one that was off, and only then is a light that was off switched off:
+    /// writing a light's state is what ends the drift in it when the bridge carried the show
+    /// (spec/on-the-bridge.md, section 6).
     nonisolated static func restoreCommands(for snapshot: [HueLight]) -> [HueCommand] {
         snapshot.map { light in
+            var update = stillUpdate(for: light)
             guard light.isOn else {
                 // No explicit transition: some lamps that are faded off with one come back at their lowest level.
-                return HueCommand(resource: .light, id: light.id, update: LightUpdate(on: false))
+                return HueCommand(resource: .light, id: light.id, update: update, then: LightUpdate(on: false))
             }
-            var update = LightUpdate(on: true, brightness: min(max(light.brightness, 1), 100), durationMs: 400)
-            if light.supportsColorTemperature, let mirek = light.mirek {
-                update.mirek = mirek
-            } else if light.supportsColor, let xy = light.xy {
-                update.xy = xy
-            }
+            update.on = true
+            update.durationMs = 400
             return HueCommand(resource: .light, id: light.id, update: update)
         }
+    }
+
+    /// The colour and the brightness a light had, without a word about on or off: a light that is off
+    /// stays off, and one that drifts stops drifting.
+    nonisolated static func stillUpdate(for light: HueLight) -> LightUpdate {
+        var update = LightUpdate(brightness: min(max(light.brightness, 1), 100))
+        if light.supportsColorTemperature, let mirek = light.mirek {
+            update.mirek = mirek
+        } else if light.supportsColor, let xy = light.xy {
+            update.xy = xy
+        }
+        return update
     }
 
     private func commandFailed(_ command: HueCommand, _ error: Error) {
@@ -1022,11 +1281,15 @@ final class AppModel {
     /// Ends every show without trying to restore the lights, because the bridge is not listening.
     private func abandonShows() {
         startToken += 1
-        for run in runs.values {
+        // What the bridge carries on does not depend on the app reaching it: those places stay, and
+        // are asked about again when the bridge answers.
+        let carried = Set(runs.filter { $0.value.isCarried }.keys)
+        for (id, run) in runs where !carried.contains(id) {
             run.engine?.stop()
+            run.sceneTask?.cancel()
         }
-        runs = [:]
-        board.abandon()
+        runs = runs.filter { carried.contains($0.key) }
+        board.abandon(keeping: carried)
         queue?.clear()
         consecutiveFailures = 0
         playbackChanged()
@@ -1035,6 +1298,492 @@ final class AppModel {
     private func updateIdleTimer() {
         Platform.showIsPlaying(isPlaying, keepAwake: keepAwake)
     }
+
+    // MARK: - A show goes on without the app (spec/on-the-bridge.md)
+
+    /// What the bridge is given for a show, as the person has set it; nil for the show that listens,
+    /// which nothing but the app can play.
+    private func bridgeShow(for config: ShowConfig) -> BridgeShow? {
+        guard config.pattern != .sound else { return nil }
+        let tuning = tuning(for: config.id)
+        if config.pattern == .timeline {
+            return BridgeShow(steps: config.timeline, speedSetting: tuning.speed).tuned(speed: 1, brightness: tuning.brightness)
+        }
+        return ShowCatalog.onTheBridge[config.id]?.tuned(speed: tuning.speed, brightness: tuning.brightness)
+    }
+
+    /// The rooms or zones whose scenes a place uses: its own, or, for all the lights of a bridge, which
+    /// has no scene of its own, those of the bridge's rooms, each with the lights the show drives there.
+    private func sceneParts(of place: HueGroup) -> [HueGroup] {
+        guard place.kind == .home else { return [place] }
+        let driven = Set(place.lightIDs)
+        return groups.filter { $0.kind == .room }.compactMap { room in
+            var part = room
+            part.lightIDs = room.lightIDs.filter(driven.contains)
+            return part.lightIDs.isEmpty ? nil : part
+        }
+    }
+
+    /// Puts the show of a place into the place's scene, with the mark of this start. Called when the
+    /// show's first changes have been sent; the show does not wait for it. With the switch off no scene
+    /// is made or written.
+    private func putIntoScene(placeID: String, token: Int) {
+        guard carriesOn, !isDemo, let keeper = sceneKeeper, let run = runs[placeID], run.token == token,
+              let entry = board.playing(in: placeID), let show = bridgeShow(for: run.config) else { return }
+        let tuning = tuning(for: run.config.id)
+        let byID = Dictionary(lights.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let parts = sceneParts(of: entry.place).filter { part in part.lightIDs.contains { byID[$0] != nil } }
+        // Nothing is known of the lights yet (the app has just started): the show goes in later.
+        guard !parts.isEmpty else { return }
+        let mark = run.mark
+        runs[placeID]?.sceneTask = Task { @MainActor [weak self] in
+            var scenes: [String: SceneKeeper.Placed] = [:]
+            for part in parts {
+                guard !Task.isCancelled else { return .unanswered }
+                do {
+                    scenes[part.id] = try await keeper.put(show, mark: mark, into: part, lights: part.lightIDs.compactMap { byID[$0] })
+                } catch let error as HueError where error.isAboutContent {
+                    return .refused
+                } catch {
+                    return .unanswered
+                }
+            }
+            guard let self, self.runs[placeID]?.token == token, !parts.isEmpty else { return .refused }
+            self.runs[placeID]?.written = Run.Written(tuning: tuning, scenes: scenes)
+            return .done
+        }
+    }
+
+    /// Makes sure the show of a place is in its scene as it is set now, and returns the scene of each
+    /// room or zone; none when the bridge would not have the show (`answered`) or did not answer. A
+    /// show that was put there when it started needs nothing more, unless its speed or brightness was
+    /// changed since.
+    private func inScene(placeID: String) async -> (scenes: [String: SceneKeeper.Placed]?, answered: Bool) {
+        guard let run = runs[placeID] else { return (nil, true) }
+        let token = run.token
+        if let task = run.sceneTask {
+            _ = await task.value
+        }
+        if let written = runs[placeID]?.written, runs[placeID]?.token == token, written.tuning == tuning(for: run.config.id) {
+            return (written.scenes, true)
+        }
+        guard runs[placeID]?.token == token else { return (nil, true) }
+        runs[placeID]?.sceneTask = nil
+        putIntoScene(placeID: placeID, token: token)
+        guard let task = runs[placeID]?.sceneTask else { return (nil, true) }
+        let outcome = await task.value
+        guard outcome == .done, runs[placeID]?.token == token else { return (nil, outcome != .unanswered) }
+        return (runs[placeID]?.written?.scenes, true)
+    }
+
+    /// Call whenever what the app can do may have changed, and whenever a show starts. When the app
+    /// cannot keep playing (it left the screen and no sound that is heard keeps it running, the Mac goes
+    /// to sleep, the app is quit), every place that plays is handed over to the bridge; when it can play
+    /// again, the places the bridge carried are taken over.
+    private func followWhatTheAppCanDo() {
+        if canPlay {
+            for id in runs.keys where runs[id]?.staysBehind == true {
+                runs[id]?.staysBehind = false
+            }
+            guard !isTakingOver, askAgain == nil else { return }
+            guard runs.values.contains(where: { $0.wasLeft || ($0.isCarried && !isDemo) }) else { return }
+            isTakingOver = true
+            onBridge { [weak self] in await self?.takeOver() }
+            return
+        }
+        // A show the person has paused is not handed over, and the show that listens cannot be.
+        let leaving = board.playing.map(\.place.id).filter { id in
+            guard let run = runs[id], run.engine != nil else { return false }
+            return !run.isCarried && !run.isHandingOver && !run.isPausedByPerson && !run.staysBehind && !run.wasLeft
+                && run.config.pattern != .sound
+        }
+        guard !leaving.isEmpty else { return }
+        if isDemo, carriesOn {
+            // No bridge carries anything there: the show waits, and plays again when the app is back.
+            leaving.forEach { runs[$0]?.wasLeft = true }
+        } else if !isDemo, carriesOn, sceneKeeper != nil {
+            leaving.forEach { runs[$0]?.isHandingOver = true }
+            let work = onBridge { [weak self] in await self?.handOver(leaving) }
+            finishing { await work.value }
+        } else {
+            leaving.forEach { runs[$0]?.staysBehind = true }
+        }
+    }
+
+    /// Hands places over to the bridge: for each, the show is in its scene, and the scene is recalled
+    /// so that the lights drift through the show's colours by themselves. One recall a place, one a
+    /// second for the bridge. A place the bridge does not take stays with the app and pauses.
+    private func handOver(_ placeIDs: [String]) async {
+        guard let bridge, let queue, let keeper = sceneKeeper else {
+            for id in placeIDs where runs[id]?.isHandingOver == true {
+                runs[id]?.isHandingOver = false
+                runs[id]?.staysBehind = true
+            }
+            playbackChanged()
+            return
+        }
+        // Nothing of the app's may reach these lights once the bridge has them: a command to a light
+        // ends the drift in it. What waits is dropped, and what is on its way arrives first.
+        let keys = placeIDs.reduce(into: Set<String>()) { keys, id in
+            keys.formUnion(board.playing(in: id)?.place.commandKeys ?? [])
+        }
+        queue.drop(keys)
+        await queue.quiet(keys, within: 1)
+
+        var answers = true
+        var refused = false
+        var took = false
+        for placeID in placeIDs {
+            guard let run = runs[placeID], run.isHandingOver, let entry = board.playing(in: placeID) else { continue }
+            // The app is back, or the bridge is out of reach: the places that are left stay here.
+            guard answers, !canPlay else {
+                runs[placeID]?.isHandingOver = false
+                runs[placeID]?.staysBehind = !answers
+                continue
+            }
+            let token = run.token
+            let parts = sceneParts(of: entry.place)
+            let place = await inScene(placeID: placeID)
+            guard let scenes = place.scenes, !parts.isEmpty else {
+                if runs[placeID]?.token == token {
+                    runs[placeID]?.isHandingOver = false
+                    runs[placeID]?.staysBehind = true
+                    refused = true
+                    answers = place.answered
+                }
+                continue
+            }
+            var taken: [String: SceneKeeper.Placed] = [:]
+            for part in parts {
+                guard let placed = scenes[part.id] else { continue }
+                do {
+                    try await keeper.handOver(placed.sceneID)
+                    taken[part.id] = placed
+                } catch let error as HueError where error.isAboutContent {
+                    refused = true
+                } catch {
+                    refused = true
+                    answers = false
+                    break
+                }
+            }
+            // Stopped or replaced while the bridge was asked: whatever ended the show there comes
+            // after this (see `finish`), and ends the drift as well.
+            guard runs[placeID]?.token == token else { continue }
+            if entry.place.kind == .home, !taken.isEmpty {
+                becomeRooms(placeID: placeID, rooms: parts, taken: taken)
+                took = true
+            } else if let placed = taken[placeID] {
+                runs[placeID]?.isHandingOver = false
+                runs[placeID]?.isCarried = true
+                runs[placeID]?.mark = placed.mark
+                took = true
+            } else {
+                runs[placeID]?.isHandingOver = false
+                runs[placeID]?.staysBehind = true
+            }
+        }
+        if refused {
+            refusedBridges.insert(bridge.id)
+        } else if took {
+            refusedBridges.remove(bridge.id)
+        }
+        if storage.refusedBridges != refusedBridges {
+            storage.refusedBridges = refusedBridges
+        }
+        playbackChanged()
+    }
+
+    /// A place that is all the lights of a bridge was handed over as its rooms, and from now on it is
+    /// its rooms: each is a place of its own that plays that show, with the records of its own lights
+    /// (section 4). A light that is in no room is put back, since nothing would carry it; so is a room
+    /// the bridge did not take.
+    private func becomeRooms(placeID: String, rooms: [HueGroup], taken: [String: SceneKeeper.Placed]) {
+        guard let whole = runs[placeID], let orphans = board.split(placeID: placeID, into: rooms) else { return }
+        whole.engine?.stop()
+        runs[placeID] = nil
+        putBack(orphans)
+        for room in rooms {
+            startToken += 1
+            var run = Run(config: whole.config, token: startToken, mark: taken[room.id]?.mark ?? whole.mark)
+            if let placed = taken[room.id] {
+                run.isCarried = true
+                run.written = Run.Written(tuning: whole.written?.tuning ?? tuning(for: whole.config.id), scenes: [room.id: placed])
+            }
+            runs[room.id] = run
+        }
+        for room in rooms where taken[room.id] == nil {
+            if let stopped = board.stop(placeID: room.id) {
+                finish(stopped)
+            }
+        }
+    }
+
+    /// The app can play again: it asks the bridge about the places it handed over and decides for each
+    /// (section 5). Two requests for the bridge, whatever the number of places.
+    private func takeOver() async {
+        defer { isTakingOver = false }
+        guard canPlay else { return }
+        if isDemo {
+            // A show that was playing when the app was left plays again, from its beginning.
+            for id in board.playing.map(\.place.id) where runs[id]?.wasLeft == true {
+                replay(placeID: id, lights: nil, stillingDrift: false)
+            }
+            playbackChanged()
+            return
+        }
+        let carried = board.playing.filter { runs[$0.place.id]?.isCarried == true }
+        guard !carried.isEmpty, let api, let queue, let keeper = sceneKeeper else { return }
+        let scenes: [HueScene]
+        let fresh: [HueLight]
+        do {
+            scenes = try await keeper.all()
+            fresh = try await api.lights()
+        } catch {
+            // The bridge cannot be reached: the places stay as they are shown, playing on the bridge,
+            // and are asked about again later.
+            askAgainLater()
+            return
+        }
+        unanswered = 0
+        let byID = Dictionary(fresh.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        for entry in carried {
+            let placeID = entry.place.id
+            // Stopped or replaced while the bridge was asked.
+            guard canPlay, let run = runs[placeID], run.isCarried, board.playing(in: placeID) != nil else { continue }
+            let own = SceneKeeper.own(of: placeID, among: scenes)
+            let lightIDs = Set(entry.place.lightIDs)
+            let otherDrifts = scenes.contains { scene in
+                scene.id != own?.id && scene.drifts && !lightIDs.isDisjoint(with: scene.lightIDs)
+            }
+            let decision = TakeOver.decide(
+                mark: run.mark,
+                scene: own.map { TakeOver.Scene(appdata: $0.appdata, active: $0.active) },
+                otherDrifts: otherDrifts,
+                lights: entry.place.lightIDs.map { id in
+                    let light = byID[id]
+                    return TakeOver.Light(isOn: light?.isOn ?? false, drifts: light?.drifts ?? false, canDrift: light?.canDrift ?? false)
+                }
+            )
+            switch decision {
+            case .playing:
+                // The show plays again as it is written, from its beginning, and counts as having
+                // played all along: its place, its start and the records of its lights stay.
+                replay(placeID: placeID, lights: entry.place.lightIDs.compactMap { byID[$0] }, stillingDrift: true)
+            case .over(let still):
+                // Someone has used the lights since. The ones that still drift are given what they had
+                // before the show, without being switched on or off; the others are what someone chose.
+                let records = Dictionary(board.records(of: entry.place).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+                for position in still where entry.place.lightIDs.indices.contains(position) {
+                    let id = entry.place.lightIDs[position]
+                    guard let was = records[id] ?? byID[id] else { continue }
+                    queue.submit(HueCommand(resource: .light, id: id, update: Self.stillUpdate(for: was)))
+                }
+                // The record is forgotten. The scene stays.
+                run.engine?.stop()
+                runs[placeID] = nil
+                board.forget(placeID: placeID)
+            }
+        }
+        playbackChanged()
+    }
+
+    /// Plays the show of a place again from its beginning, as the app does when it is back: the place,
+    /// the time the show was started and the records of its lights stay as they are.
+    private func replay(placeID: String, lights known: [HueLight]?, stillingDrift: Bool) {
+        guard let old = runs[placeID], let entry = board.playing(in: placeID) else { return }
+        old.engine?.stop()
+        startToken += 1
+        let token = startToken
+        let targets = known ?? lights(in: entry.place)
+        var run = Run(config: old.config, token: token, mark: old.mark)
+        run.written = old.written
+        var output: HueShowOutput?
+        if !isDemo, let queue {
+            queue.drop(entry.place.commandKeys)
+            output = HueShowOutput(lights: targets, groupedLightID: entry.place.groupedLightID, stillingDrift: stillingDrift, queue: queue)
+        }
+        let engine = ShowEngine(
+            config: old.config,
+            count: max(targets.count, entry.place.lightIDs.count),
+            groupAvailable: isDemo || entry.place.groupedLightID != nil,
+            tuning: tuning(for: old.config.id)
+        )
+        engine.output = output
+        if run.written == nil {
+            engine.onFirstFrame = { [weak self] in
+                self?.putIntoScene(placeID: placeID, token: token)
+            }
+        }
+        run.engine = engine
+        run.output = output
+        runs[placeID] = run
+        consecutiveFailures = 0
+        engine.start()
+    }
+
+    /// The bridge did not answer when it was asked about the places it carries. It is asked again:
+    /// soon at first, then every minute, for as long as the app can play.
+    private func askAgainLater() {
+        unanswered += 1
+        let seconds = unanswered == 1 ? 3 : unanswered == 2 ? 10 : unanswered == 3 ? 30 : 60
+        askAgain?.cancel()
+        askAgain = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled, let self else { return }
+            self.askAgain = nil
+            self.playbackChanged()
+        }
+    }
+
+    /// Something happened that makes it worth asking at once: the app came back to the screen, or the
+    /// Mac woke.
+    private func askNow() {
+        askAgain?.cancel()
+        askAgain = nil
+        unanswered = 0
+    }
+
+    /// Puts back on the board what the app handed over in an earlier run: the bridge has carried those
+    /// shows on since. They are shown as playing on the bridge until the bridge was asked about them.
+    private func resumeHandOvers() {
+        let bridgeID = isDemo ? HandOver.demo : bridge?.id
+        for record in savedHandOvers.sorted(by: { $0.startedAt < $1.startedAt }) where record.bridgeID == bridgeID {
+            guard let config = show(id: record.showID), config.pattern != .sound else {
+                // The show is gone from this device, so nothing can play it again: it ends here.
+                if !isDemo {
+                    let work = onBridge { [weak self] in
+                        guard let self else { return }
+                        if self.restoreOnStop {
+                            self.putBack(record.lights)
+                        } else {
+                            await self.stand(record.place, scenes: [:])
+                        }
+                    }
+                    finishing { await work.value }
+                }
+                continue
+            }
+            guard board.resume(
+                PlaceBoard.Playing(place: record.place, showID: record.showID, startedAt: record.startedAt), records: record.lights
+            ) else { continue }
+            startToken += 1
+            var run = Run(config: config, token: startToken, mark: record.mark)
+            if isDemo {
+                run.wasLeft = true
+            } else {
+                run.isCarried = true
+            }
+            runs[record.place.id] = run
+        }
+        playbackChanged()
+    }
+
+    /// Writes down which places the bridge carries, so that a later run of the app finds them. In demo
+    /// mode, where no bridge carries anything: the places whose shows were playing when the app was
+    /// left. On the device only: not synced, and not in a backup.
+    private func rememberHandOvers() {
+        // Before the app has looked at what it remembered there is nothing to write over it.
+        guard phase != .launching else { return }
+        var records: [HandOver] = []
+        if let bridgeID = isDemo ? HandOver.demo : bridge?.id {
+            for entry in board.playing {
+                guard let run = runs[entry.place.id], isDemo ? run.wasLeft : run.isCarried else { continue }
+                records.append(HandOver(
+                    bridgeID: bridgeID, place: entry.place, showID: entry.showID, mark: run.mark,
+                    startedAt: entry.startedAt, lights: board.records(of: entry.place)
+                ))
+            }
+        }
+        guard records != savedHandOvers else { return }
+        savedHandOvers = records
+        storage.handOvers = records
+    }
+
+    /// Ends the drift in a place without putting its lights back: its scene is recalled as it stands,
+    /// and the lights keep the show's colours (section 6).
+    private func stand(_ place: HueGroup, scenes: [String: SceneKeeper.Placed]) async {
+        guard let keeper = sceneKeeper else { return }
+        for part in sceneParts(of: place) {
+            var sceneID = scenes[part.id]?.sceneID
+            if sceneID == nil {
+                sceneID = (try? await keeper.scene(of: part))?.id
+            }
+            if let sceneID {
+                try? await keeper.stand(sceneID)
+            }
+        }
+    }
+
+    /// Tells lights that may drift to stay as they are: a command to a light ends the drift in it, and
+    /// this one says nothing but the brightness the show has on the bridge.
+    private func hold(_ lightIDs: [String], of config: ShowConfig) {
+        guard let queue, let show = bridgeShow(for: config) else { return }
+        let level = SceneContent.percent(show.meanBrightness)
+        for id in lightIDs {
+            queue.submit(HueCommand(resource: .light, id: id, update: LightUpdate(brightness: level)))
+        }
+    }
+
+    /// Lines a piece of work with the bridge up behind what is under way.
+    @discardableResult
+    private func onBridge(_ work: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
+        let before = bridgeWork
+        let task = Task { @MainActor in
+            await before?.value
+            await work()
+        }
+        bridgeWork = task
+        return task
+    }
+
+    /// Waits until everything that is under way with the bridge about carrying shows on is done: a
+    /// place handed over, taken over, or its drift ended. With `seconds`, no longer than that.
+    func bridgeSettled(within seconds: TimeInterval? = nil) async {
+        guard let seconds else {
+            // Work may line up behind what is waited for.
+            while let work = bridgeWork {
+                await work.value
+                if work == bridgeWork { break }
+            }
+            return
+        }
+        let deadline = ProcessInfo.processInfo.systemUptime + seconds
+        let done = Flag()
+        let waiting = Task { @MainActor [weak self] in
+            await self?.bridgeSettled()
+            done.isSet = true
+        }
+        while !done.isSet, ProcessInfo.processInfo.systemUptime < deadline {
+            try? await Task.sleep(for: .milliseconds(25))
+        }
+        waiting.cancel()
+    }
+
+    #if DEBUG
+    /// Shows a place as one the bridge carries on, for the app's pictures in demo mode, where no bridge
+    /// carries anything (see `PictureArguments`). Nothing is remembered of it beyond this run.
+    func showAsCarried(showID: String, in placeID: String) {
+        guard isDemo, let config = show(id: showID), config.pattern != .sound,
+              let place = groups.first(where: { $0.id == placeID }) else { return }
+        if let playing = board.stop(placeID: placeID) {
+            finish(playing)
+        }
+        guard board.resume(PlaceBoard.Playing(place: place, showID: showID, startedAt: Date()), records: []) else { return }
+        startToken += 1
+        var run = Run(config: config, token: startToken, mark: BridgeMark.new())
+        run.isCarried = true
+        runs[placeID] = run
+        playbackChanged()
+    }
+
+    /// Shows Settings as it is after a bridge could not carry a show on, for the app's pictures in demo
+    /// mode.
+    func showCarryOnRefused() {
+        guard isDemo else { return }
+        refusedBridges.insert(HandOver.demo)
+    }
+    #endif
 
     // MARK: - The sound of a show (spec/show-sound.md)
 
@@ -1164,7 +1913,9 @@ final class AppModel {
                 showName: session.show.name,
                 startedAt: session.startedAt,
                 // Where the system stops the sound off screen, it waits there with its show.
-                isPaused: (runs[session.place.id]?.isPausedByPerson ?? false) || (soundPausesOffScreen && !isInFront),
+                // And a sound does not go with a show the bridge carries on.
+                isPaused: (runs[session.place.id]?.isPausedByPerson ?? false) || (soundPausesOffScreen && !isInFront)
+                    || session.isOnBridge || session.isLeaving,
                 sound: playableSound(for: session.show)
             )
         }
@@ -1556,6 +2307,7 @@ final class AppModel {
         isDemo = false
         connect(to: paired, key: key)
         enter(.ready)
+        resumeHandOvers()
         await refresh()
     }
 
@@ -1564,16 +2316,55 @@ final class AppModel {
     #endif
 }
 
+/// Something that is waited for and has happened, or not yet.
+@MainActor
+private final class Flag {
+    var isSet = false
+}
+
 /// The running part of one playing place.
 private struct Run {
+    /// The show as it went into the place's scene: with which settings, and into which scene for each
+    /// room or zone (a place that is all the lights of a bridge uses those of its rooms).
+    struct Written {
+        var tuning: ShowTuning
+        var scenes: [String: SceneKeeper.Placed]
+    }
+
     let config: ShowConfig
     /// Which start made it. A start that waited for the bridge goes on only if it is still the one.
     let token: Int
-    /// Nil for the moment between Play and the first frame, while the lights' state is read.
+    /// What tells this show from any other that is put into the place's scene (spec/on-the-bridge.md,
+    /// section 2).
+    var mark: String
+    /// Nil for the moment between Play and the first frame, while the lights' state is read, and for a
+    /// place the bridge carried on while the app was not running.
     var engine: ShowEngine?
     var output: HueShowOutput?
     /// The person paused this place's show from the system's controls. It waits until they carry on.
     var isPausedByPerson = false
+    /// How putting a show into its scene went.
+    enum Placing {
+        case done
+        /// The bridge answered and would not have it.
+        case refused
+        /// The bridge did not answer.
+        case unanswered
+    }
+
+    /// Puts the show into the place's scene.
+    var sceneTask: Task<Placing, Never>?
+    var written: Written?
+    /// The bridge is being asked to carry this show on, at this moment.
+    var isHandingOver = false
+    /// The bridge carries this show on by itself. The app sends nothing to these lights.
+    var isCarried = false
+    /// The bridge did not take the show, or nothing is handed over at all: it pauses, as it did
+    /// before shows went on without the app. Not tried again until the app can play.
+    var staysBehind = false
+    /// Demo mode: the show played when the app was left, and plays again, from its beginning, when
+    /// the app is back.
+    var wasLeft = false
 }
 
 /// One place that plays, as the screens see it.
@@ -1582,14 +2373,26 @@ struct PlaySession: Identifiable {
     /// The room, the zone or the whole home, with the lights the show drives there.
     let place: HueGroup
     let show: ShowConfig
-    /// Nil for the moment between Play and the first frame, while the lights' state is read.
+    /// Nil for the moment between Play and the first frame, while the lights' state is read, and for a
+    /// place the bridge carried on while the app was not running.
     let engine: ShowEngine?
     let startedAt: Date
+    /// The Hue Bridge carries the show on by itself, because the app cannot play
+    /// (spec/on-the-bridge.md). The show plays, without its steps: its colours drift at its pace.
+    var isOnBridge = false
+    /// The bridge is being asked to carry the show on, at this moment.
+    var isLeaving = false
 
     nonisolated var id: String { place.id }
 
-    /// Nothing is being sent to the lights of this place until the show carries on.
-    var isPaused: Bool { engine?.isPaused ?? false }
+    /// Nothing is being sent to the lights of this place until the show carries on. A place the
+    /// bridge has is never paused.
+    var isPaused: Bool { !isOnBridge && !isLeaving && (engine?.isPaused ?? false) }
+
+    /// The short state of the place, wherever one is shown: "Paused", "On the bridge" or "Playing".
+    var stateWord: String {
+        isPaused ? L10n.commonPaused : isOnBridge ? L10n.commonOnTheBridge : L10n.commonPlaying
+    }
 }
 
 /// The three places of demo mode, which share no dot, so that several shows at once can be tried without a

@@ -104,10 +104,55 @@ struct PlaceBoard: Equatable, Sendable {
         playing.map(\.place.id).compactMap { stop(placeID: $0) }
     }
 
-    /// Forgets everything without putting a light back, for when the bridge is not listening.
-    mutating func abandon() {
-        playing = []
-        records = [:]
+    /// Forgets everything without putting a light back, for when the bridge is not listening. The
+    /// places in `keeping` stay, with the records of their lights: the bridge carries their shows on
+    /// by itself, and they are asked about again later (spec/on-the-bridge.md, section 5).
+    mutating func abandon(keeping kept: Set<String> = []) {
+        playing = playing.filter { kept.contains($0.place.id) }
+        let lights = Set(playing.flatMap(\.place.lightIDs))
+        records = records.filter { lights.contains($0.key) }
+    }
+
+    /// How the lights of a place looked before any show, in the place's own order, as far as there is
+    /// a record. Nothing changes.
+    func records(of place: HueGroup) -> [HueLight] {
+        place.lightIDs.compactMap { records[$0] }
+    }
+
+    /// Puts a place back on the board that the bridge carried on while the app was away, with its show,
+    /// the time the show was started and the records of its lights. A place that plays already, or that
+    /// shares a light with one that does, is left out: what plays now comes first.
+    @discardableResult
+    mutating func resume(_ entry: Playing, records remembered: [HueLight]) -> Bool {
+        guard !playing.contains(where: { $0.place.id == entry.place.id || $0.place.sharesLights(with: entry.place) }) else { return false }
+        // In the order the shows were started.
+        let index = playing.firstIndex { $0.startedAt > entry.startedAt } ?? playing.endIndex
+        playing.insert(entry, at: index)
+        let own = Set(entry.place.lightIDs)
+        for light in remembered where own.contains(light.id) && records[light.id] == nil {
+            records[light.id] = light
+        }
+        return true
+    }
+
+    /// Forgets the show of one place without putting a light back: someone has used the lights since,
+    /// and they are now what that person chose. Returns the records the place had, in its own order.
+    @discardableResult
+    mutating func forget(placeID: String) -> [HueLight] {
+        stop(placeID: placeID)?.putBack ?? []
+    }
+
+    /// A place that is all the lights of a bridge becomes its rooms: each room is a place of its own
+    /// from now on that plays the same show, started when that one was, with the records of its own
+    /// lights (spec/on-the-bridge.md, section 4). Returns the records of the lights that are in none
+    /// of the rooms: nothing would carry those, so they are put back. Nil when nothing plays there.
+    mutating func split(placeID: String, into rooms: [HueGroup]) -> [HueLight]? {
+        guard let index = playing.firstIndex(where: { $0.place.id == placeID }) else { return nil }
+        let whole = playing.remove(at: index)
+        let parts = rooms.map { Playing(place: $0, showID: whole.showID, startedAt: whole.startedAt) }
+        playing.insert(contentsOf: parts, at: index)
+        let covered = Set(rooms.flatMap(\.lightIDs))
+        return whole.place.lightIDs.filter { !covered.contains($0) }.compactMap { records.removeValue(forKey: $0) }
     }
 }
 

@@ -36,6 +36,10 @@ enum L10n {
     static var commonPlaying: String { text("common.playing", "Playing") }
     /// Paused
     static var commonPaused: String { text("common.paused", "Paused") }
+    /// On the bridge
+    static var commonOnTheBridge: String { text("common.on_the_bridge", "On the bridge") }
+    /// The Hue Bridge is carrying this show on.
+    static var carriedNote: String { text("carried.note", "The Hue Bridge is carrying this show on.") }
     /// Selected
     static var commonSelected: String { text("common.selected", "Selected") }
     /// Try again
@@ -204,8 +208,8 @@ enum L10n {
     static var tvSettingsReadOnlyTitle: String { text("tv.settings.read_only_title", "On Apple TV") }
     /// Here you play shows. You make and change them on iPhone, iPad or Mac, and they appear here through iCloud, …
     static var tvSettingsShowsAndSoundsNote: String { text("tv.settings.shows_and_sounds_note", "Here you play shows. You make and change them on iPhone, iPad or Mac, and they appear here through iCloud, with the sounds you gave them.") }
-    /// A show runs while Light of Huedot is on screen, and the Apple TV stays awake for as long as one plays. It p…
-    static var tvSettingsAwakeNote: String { text("tv.settings.awake_note", "A show runs while Light of Huedot is on screen, and the Apple TV stays awake for as long as one plays. It pauses when you leave the app.") }
+    /// A show runs while Light of Huedot is on screen, and the Apple TV stays awake for as long as one plays. When…
+    static var tvSettingsAwakeNote: String { text("tv.settings.awake_note", "A show runs while Light of Huedot is on screen, and the Apple TV stays awake for as long as one plays. When you leave the app, the Hue Bridge carries the show on if “Shows go on without the app” is on; if it is off, the show pauses.") }
     /// Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes. Abrupt changes are kept below three per seco…
     static var tvSettingsFlashingNote: String { text("tv.settings.flashing_note", "Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes. Abrupt changes are kept below three per second, but skip those shows if flashing lights affect you or anyone in the room.") }
     /// Disconnecting removes the bridge's key from this Apple TV. To revoke it on the bridge as well, remove Light…
@@ -222,8 +226,8 @@ enum L10n {
     static var watchNotReachableNote: String { text("watch.not_reachable_note", "Keep your iPhone nearby and switched on.") }
     /// Open Light of Huedot on your iPhone
     static var watchOpenOnIphone: String { text("watch.open_on_iphone", "Open Light of Huedot on your iPhone") }
-    /// A show plays only while the app is on the iPhone's screen.
-    static var watchOpenOnIphoneNote: String { text("watch.open_on_iphone_note", "A show plays only while the app is on the iPhone's screen.") }
+    /// Right now a show can only be started with the app on the iPhone's screen.
+    static var watchOpenOnIphoneNote: String { text("watch.open_on_iphone_note", "Right now a show can only be started with the app on the iPhone's screen.") }
     /// No bridge connected
     static var watchNoBridge: String { text("watch.no_bridge", "No bridge connected") }
     /// Connect your Hue Bridge in the app on your iPhone.
@@ -282,8 +286,8 @@ enum L10n {
     static var showSoundUnplayable: String { text("show.sound.unplayable", "This device cannot play that file. Choose an MP3, AAC or WAV file.") }
     /// Choose speakers
     static var showSoundSpeakers: String { text("show.sound.speakers", "Choose speakers") }
-    /// While the sound plays, the show carries on with the screen locked.
-    static var showSoundLockedNote: String { text("show.sound.locked_note", "While the sound plays, the show carries on with the screen locked.") }
+    /// While the sound is heard, this device keeps playing the show itself with the screen locked.
+    static var showSoundLockedNote: String { text("show.sound.locked_note", "While the sound is heard, this device keeps playing the show itself with the screen locked.") }
     /// The sound of this show is on its way from iCloud. The show can play meanwhile.
     static var showSoundAwaited: String { text("show.sound.awaited", "The sound of this show is on its way from iCloud. The show can play meanwhile.") }
     /// Plays with a sound: {name}
@@ -444,12 +448,18 @@ enum L10n {
     static var settingsShowsSection: String { text("settings.shows_section", "Shows") }
     /// Restore lights when a show stops
     static var settingsRestoreLights: String { text("settings.restore_lights", "Restore lights when a show stops") }
+    /// Shows go on without the app
+    static var settingsCarryOn: String { text("settings.carry_on", "Shows go on without the app") }
+    /// When the app can't keep playing, the Hue Bridge carries the show on: its colours drift across the lights at…
+    static var settingsCarryOnDetail: String { text("settings.carry_on_detail", "When the app can't keep playing, the Hue Bridge carries the show on: its colours drift across the lights at the show's pace. Steps, flashes and beats come back when the app plays again. For this the app keeps a scene named Light of Huedot in each room it has played in. An assistant linked to your Hue account, such as Alexa, may announce that scene once.") }
+    /// {bridge} couldn't carry the show on. Shows there pause when the app can't keep playing.
+    static func settingsCarryOnRefused(_ bridge: String) -> String { text("settings.carry_on_refused", "%@ couldn't carry the show on. Shows there pause when the app can't keep playing.", bridge) }
     /// Keep screen awake during shows
     static var settingsKeepAwake: String { text("settings.keep_awake", "Keep screen awake during shows") }
-    /// Shows are sent from this device, so they run while Light of Huedot is open and pause when it goes to the ba…
-    static var settingsBackgroundNoteIos: String { text("settings.background_note_ios", "Shows are sent from this device, so they run while Light of Huedot is open and pause when it goes to the background. A show with a sound carries on for as long as its sound plays. While a show is paused, the Lock Screen says so and has a Stop button.") }
+    /// Light of Huedot plays a show for as long as it is open. When it goes to the background or the device locks,…
+    static var settingsBackgroundNoteIos: String { text("settings.background_note_ios", "Light of Huedot plays a show for as long as it is open. When it goes to the background or the device locks, the Hue Bridge carries the show on if “Shows go on without the app” is on; if it is off, the show pauses. A show whose sound is heard keeps playing from this device. The Lock Screen says what plays and has a Stop button.") }
     /// A show keeps playing behind other windows and after this window is closed. While one plays, the menu bar sh…
-    static var settingsBackgroundNoteMac: String { text("settings.background_note_mac", "A show keeps playing behind other windows and after this window is closed. While one plays, the menu bar shows what it is and has a Stop command. Quitting Light of Huedot stops the show and puts the lights back.") }
+    static var settingsBackgroundNoteMac: String { text("settings.background_note_mac", "A show keeps playing behind other windows and after this window is closed. While one plays, the menu bar shows what it is and has a Stop command. When you quit Light of Huedot or the Mac goes to sleep, the Hue Bridge carries the show on if “Shows go on without the app” is on; if it is off, quitting stops the show and puts the lights back.") }
     /// Keep this Mac awake during shows
     static var settingsKeepAwakeMac: String { text("settings.keep_awake_mac", "Keep this Mac awake during shows") }
     /// Flashing lights
@@ -548,8 +558,8 @@ enum L10n {
     static func intentEntityAsText(name: String, tagline: String, about: String) -> String { text("intent.entity.as_text", "%1$@: %2$@. %3$@", name, tagline, about) }
     /// Open Settings
     static var showMicrophoneOpenSettings: String { text("show.microphone_open_settings", "Open Settings") }
-    /// Shows are sent from this device, so they run while Light of Huedot is open and pause when its window is clo…
-    static var settingsBackgroundNoteVision: String { text("settings.background_note_vision", "Shows are sent from this device, so they run while Light of Huedot is open and pause when its window is closed or the device is taken off. A show with a sound carries on for as long as its sound plays.") }
+    /// Light of Huedot plays a show for as long as its window is open. When the window is closed or the device is …
+    static var settingsBackgroundNoteVision: String { text("settings.background_note_vision", "Light of Huedot plays a show for as long as its window is open. When the window is closed or the device is taken off, the Hue Bridge carries the show on if “Shows go on without the app” is on; if it is off, the show pauses. A show whose sound is heard keeps playing from this device.") }
     /// Aurora
     static var catalogAuroraName: String { text("catalog.aurora.name", "Aurora") }
     /// Slow northern lights

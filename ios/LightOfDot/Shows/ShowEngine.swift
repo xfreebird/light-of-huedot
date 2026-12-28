@@ -57,6 +57,9 @@ final class ShowEngine {
     /// Where a show that follows sound gets what the microphone hears. Without one, as in a preview, the
     /// show follows a made-up tune, so only the show that really plays ever listens.
     @ObservationIgnored var soundSource: (() -> SoundReading)?
+    /// Called once, when the show's first frame has gone to its output. What may only follow a show's
+    /// first changes waits for this (spec/on-the-bridge.md, section 2).
+    @ObservationIgnored var onFirstFrame: (() -> Void)?
     @ObservationIgnored private var pattern: any ShowPattern
     @ObservationIgnored private var context: PatternContext
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -162,6 +165,10 @@ final class ShowEngine {
             show(renderedCommand, at: index)
         }
         output?.apply(rendered)
+        if let onFirstFrame {
+            self.onFirstFrame = nil
+            onFirstFrame()
+        }
 
         frameIndex = context.step
         context.step += 1

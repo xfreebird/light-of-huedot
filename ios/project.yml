@@ -115,6 +115,12 @@ targets:
       # The intro's moments, the same for every app (spec/intro.md).
       - path: ../spec/intro-vectors.json
         buildPhase: resources
+      # What the bridge is given for a show, and when the app takes a show over again
+      # (spec/on-the-bridge.md): the same cases and the same values for every app.
+      - path: ../spec/on-the-bridge-vectors.json
+        buildPhase: resources
+      - path: ../spec/bridge-shows.json
+        buildPhase: resources
     dependencies:
       - target: LightOfDot
     settings:
@@ -194,6 +200,12 @@ targets:
       - path: ../spec/community-sound-vectors.json
         buildPhase: resources
       - path: ../spec/intro-vectors.json
+        buildPhase: resources
+      # What the bridge is given for a show, and when the app takes a show over again
+      # (spec/on-the-bridge.md): the same cases and the same values for every app.
+      - path: ../spec/on-the-bridge-vectors.json
+        buildPhase: resources
+      - path: ../spec/bridge-shows.json
         buildPhase: resources
     dependencies:
       - target: LightOfDotMac
@@ -297,7 +309,16 @@ targets:
           - StringsTests.swift
           - ThemeTests.swift
           - TimelineTests.swift
+          # The bridge carries a show on when the Apple TV app leaves the screen.
+          - OnTheBridgeTests.swift
+          - CarryOnTests.swift
       - LightOfDotTVTests
+      # What the bridge is given for a show, and when the app takes a show over again
+      # (spec/on-the-bridge.md): the same cases and the same values for every app.
+      - path: ../spec/on-the-bridge-vectors.json
+        buildPhase: resources
+      - path: ../spec/bridge-shows.json
+        buildPhase: resources
     dependencies:
       - target: LightOfDotTV
     settings:
@@ -448,6 +469,12 @@ targets:
       - path: ../spec/community-sound-vectors.json
         buildPhase: resources
       - path: ../spec/intro-vectors.json
+        buildPhase: resources
+      # What the bridge is given for a show, and when the app takes a show over again
+      # (spec/on-the-bridge.md): the same cases and the same values for every app.
+      - path: ../spec/on-the-bridge-vectors.json
+        buildPhase: resources
+      - path: ../spec/bridge-shows.json
         buildPhase: resources
     dependencies:
       - target: LightOfDotVision

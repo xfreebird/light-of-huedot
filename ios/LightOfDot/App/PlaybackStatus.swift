@@ -22,6 +22,9 @@ struct PlaybackStatus: Equatable, Sendable, Identifiable {
     var lightCount: Int
     /// Nothing is being sent to the lights of this place until the show carries on.
     var isPaused: Bool
+    /// The Hue Bridge carries the show on by itself, because the app cannot play (spec/on-the-bridge.md).
+    /// Such a place plays: it is never paused.
+    var isOnBridge = false
     var startedAt: Date
 
     var id: String { placeID }

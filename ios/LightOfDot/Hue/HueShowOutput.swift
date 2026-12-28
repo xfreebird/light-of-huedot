@@ -17,20 +17,28 @@ final class HueShowOutput: ShowOutput {
     let groupedLightID: String?
     private let submit: (HueCommand) -> Void
     private var sent: [String: Sent] = [:]
+    /// The lights that may still drift through the colours of a scene, by id. Only a command to the
+    /// light itself ends that; a command to its group does not (spec/on-the-bridge.md, section 8). So
+    /// until every one of them was told something directly, a change for all lights goes to each light
+    /// by itself.
+    private var drifting: Set<String>
 
-    init(lights: [HueLight], groupedLightID: String?, submit: @escaping (HueCommand) -> Void) {
+    /// `stillingDrift` when the lights may be drifting as the show starts: the bridge carried a show
+    /// on in this place, or another device's show is there.
+    init(lights: [HueLight], groupedLightID: String?, stillingDrift: Bool = false, submit: @escaping (HueCommand) -> Void) {
         self.lights = lights
         self.groupedLightID = groupedLightID
         self.submit = submit
+        drifting = stillingDrift ? Set(lights.map(\.id)) : []
     }
 
-    convenience init(lights: [HueLight], groupedLightID: String?, queue: CommandQueue) {
-        self.init(lights: lights, groupedLightID: groupedLightID, submit: { queue.submit($0) })
+    convenience init(lights: [HueLight], groupedLightID: String?, stillingDrift: Bool = false, queue: CommandQueue) {
+        self.init(lights: lights, groupedLightID: groupedLightID, stillingDrift: stillingDrift, submit: { queue.submit($0) })
     }
 
     func apply(_ frame: RenderedFrame) {
         if let all = frame.all {
-            if let groupedLightID, lights.count > 1 {
+            if let groupedLightID, lights.count > 1, drifting.isEmpty {
                 sendGroup(all, id: groupedLightID)
             } else {
                 for light in lights {
@@ -103,6 +111,7 @@ final class HueShowOutput: ShowOutput {
         guard update.hasChanges else { return }
         update.durationMs = Int(command.transitionMs.rounded())
         sent[light.id] = next
+        drifting.remove(light.id)
         submit(HueCommand(resource: .light, id: light.id, update: update))
     }
 

@@ -85,12 +85,43 @@ enum HueParser {
             light.xy = XYPoint(x: x, y: y)
         }
         light.mirek = (temperature?["mirek"] as? NSNumber)?.intValue
+        let dynamics = item["dynamics"] as? [String: Any]
+        light.drifts = dynamics?["status"] as? String == TakeOver.drifting
+        light.canDrift = (dynamics?["status_values"] as? [String])?.contains(TakeOver.drifting) ?? false
         if let lower = (schema?["mirek_minimum"] as? NSNumber)?.intValue,
            let upper = (schema?["mirek_maximum"] as? NSNumber)?.intValue, lower < upper {
             light.mirekMin = lower
             light.mirekMax = upper
         }
         return light
+    }
+
+    /// The scenes of a bridge, as far as the app looks at them.
+    static func scenes(_ data: Data) throws -> [HueScene] {
+        try resources(data).compactMap { item in
+            guard let id = item["id"] as? String else { return nil }
+            let actions = (item["actions"] as? [[String: Any]]) ?? []
+            return HueScene(
+                id: id,
+                groupID: ((item["group"] as? [String: Any])?["rid"] as? String) ?? "",
+                appdata: ((item["metadata"] as? [String: Any])?["appdata"] as? String) ?? "",
+                active: ((item["status"] as? [String: Any])?["active"] as? String) ?? "inactive",
+                lightIDs: actions.compactMap { ($0["target"] as? [String: Any])?["rid"] as? String }
+            )
+        }
+    }
+
+    /// The id of what a `POST` made: `{"data": [{"rid": …}]}`.
+    static func madeResource(_ data: Data) -> String? {
+        guard let made = (try? resources(data))?.first else { return nil }
+        return (made["rid"] as? String) ?? (made["id"] as? String)
+    }
+
+    /// What the bridge says it refused, when an answer carries errors; nil when it carries none.
+    static func refusal(_ data: Data) -> String? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let errors = root["errors"] as? [[String: Any]], let first = errors.first else { return nil }
+        return (first["description"] as? String) ?? L10n.hueErrorNotUnderstood
     }
 
     /// Builds the list a person picks a target from: all lights, then rooms, then zones.

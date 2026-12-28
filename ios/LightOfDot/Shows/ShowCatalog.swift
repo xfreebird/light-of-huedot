@@ -233,6 +233,33 @@ enum ShowCatalog {
         all.first { $0.id == id }
     }
 
+    /// What the bridge is given for each built-in show when it carries the show on: the show's colours,
+    /// each as hue (0…360), saturation and brightness, and a pace from 0.05 to 1 (spec/on-the-bridge.md,
+    /// section 3). These are the values of spec/bridge-shows.json, and a test holds the two together.
+    /// The show that follows sound has none: it needs the microphone, so nothing but the app can play it.
+    static let onTheBridge: [String: BridgeShow] = [
+        "aurora": bridge(0.25, [161.9, 1.0, 0.76], [189.1, 1.0, 0.72], [255.8, 0.698, 0.85], [165.0, 0.876, 0.78], [261.7, 0.467, 0.85]),
+        "sunset": bridge(0.2, [35.2, 0.722, 0.9], [14.4, 0.737, 0.9], [339.6, 0.871, 0.82], [287.5, 0.788, 0.6], [14.4, 0.604, 0.9]),
+        "ocean": bridge(0.3, [216.5, 0.919, 0.54], [201.2, 0.99, 0.7], [186.8, 1.0, 0.71], [186.7, 0.826, 0.73], [211.9, 0.891, 0.64]),
+        "rainbow": bridge(0.45, [0.0, 1.0, 1.0], [30.1, 1.0, 1.0], [54.1, 1.0, 1.0], [140.5, 1.0, 0.85], [192.9, 1.0, 1.0], [229.5, 0.831, 1.0], [271.0, 0.812, 1.0], [324.3, 0.824, 1.0]),
+        "campfire": bridge(0.7, [24.9, 1.0, 0.85], [29.9, 0.898, 0.7], [35.2, 0.722, 0.55], [14.3, 0.891, 0.9]),
+        "thunder": bridge(0.35, [234.6, 0.794, 0.3], [232.7, 0.728, 0.38], [231.9, 0.698, 0.45], [211.9, 0.891, 0.35], [220.6, 0.133, 0.6]),
+        "running-dot": bridge(0.6, [0.0, 0.0, 0.7], [45.1, 0.49, 0.7], [186.8, 0.453, 0.64], [339.8, 0.414, 0.67]),
+        "disco": bridge(1.0, [348.4, 0.91, 1.0], [217.6, 0.839, 1.0], [150.8, 1.0, 0.9], [55.1, 1.0, 1.0], [291.3, 1.0, 0.98], [186.1, 1.0, 1.0]),
+        "starlight": bridge(0.4, [0.0, 0.0, 0.35], [42.4, 0.161, 0.5], [215.0, 0.188, 0.25]),
+        "fireworks": bridge(0.85, [348.4, 0.91, 0.9], [55.1, 1.0, 0.9], [150.8, 1.0, 0.81], [217.6, 0.839, 0.9], [291.3, 1.0, 0.88], [34.1, 1.0, 0.9]),
+        "lava": bridge(0.15, [14.4, 1.0, 0.85], [25.6, 1.0, 0.85], [291.3, 1.0, 0.83], [280.0, 1.0, 0.85], [348.4, 0.91, 0.85]),
+        "zen": bridge(0.1, [36.0, 0.373, 0.6], [15.2, 0.31, 0.6], [270.5, 0.226, 0.59], [207.7, 0.256, 0.6]),
+        "yoga": bridge(0.12, [143.4, 0.298, 0.54], [24.5, 0.365, 0.7], [262.5, 0.213, 0.62], [172.7, 0.392, 0.57], [346.4, 0.267, 0.68]),
+        "meditation": bridge(0.08, [250.5, 0.688, 0.25], [256.0, 0.625, 0.3], [261.9, 0.552, 0.34], [229.3, 0.697, 0.26], [265.9, 0.523, 0.39]),
+        "rock": bridge(0.9, [0.0, 0.898, 1.0], [0.0, 0.0, 1.0], [224.0, 0.839, 1.0], [33.6, 1.0, 1.0]),
+        "gratitude": bridge(0.15, [36.0, 0.373, 0.75], [14.2, 0.498, 0.75], [339.7, 0.498, 0.75], [45.1, 0.49, 0.75]),
+    ]
+
+    private static func bridge(_ speed: Double, _ colours: [Double]...) -> BridgeShow {
+        BridgeShow(colours: colours.map { BridgeColour(hue: $0[0], saturation: $0[1], brightness: $0[2]) }, speed: speed)
+    }
+
     private static func colors(_ values: UInt32...) -> [RGB] {
         values.map { RGB(hex: $0) }
     }

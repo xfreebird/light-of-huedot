@@ -40,11 +40,14 @@ struct SoundLibrary: Sendable {
         self.directory = directory
     }
 
-    /// Beside the app's other data.
+    /// Beside the app's other data, in a folder with the app's name on it: where an app is not kept in a
+    /// container of its own, the folder for such data is one that all apps share.
     static var standardDirectory: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
-        return base.appendingPathComponent("Sounds", isDirectory: true)
+        return base
+            .appendingPathComponent(Bundle.main.bundleIdentifier ?? "lightofhuedot", isDirectory: true)
+            .appendingPathComponent("Sounds", isDirectory: true)
     }
 
     private var index: URL { directory.appendingPathComponent("sounds.json") }

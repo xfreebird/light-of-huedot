@@ -90,6 +90,14 @@ final class ShowSoundTests: XCTestCase {
 
     private var library: SoundLibrary { SoundLibrary(directory: folder.appendingPathComponent("Sounds", isDirectory: true)) }
 
+    /// Not every system keeps an app in a container of its own; where it does not, this is in a folder
+    /// all apps share.
+    func testTheSoundsAreKeptInAFolderWithTheAppsNameOnIt() {
+        let parts = SoundLibrary.standardDirectory.pathComponents
+        XCTAssertEqual(parts.last, "Sounds")
+        XCTAssertEqual(parts.dropLast().last, Bundle.main.bundleIdentifier ?? "lightofhuedot")
+    }
+
     /// An audio file as a person would pick it: outside the app's own storage.
     private func audioFile(_ name: String = "Rain on the roof.wav") throws -> URL {
         let file = folder.appendingPathComponent(name)

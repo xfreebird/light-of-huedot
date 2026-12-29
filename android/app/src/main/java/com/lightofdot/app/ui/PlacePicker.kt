@@ -48,6 +48,7 @@ fun PlaceChip(vm: AppViewModel, onChoose: () -> Unit, modifier: Modifier = Modif
         modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(DotColors.Surface)
+            .keepsFocus("place")
             .focusEdge(RoundedCornerShape(50))
             .clickable(
                 enabled = canChoose,

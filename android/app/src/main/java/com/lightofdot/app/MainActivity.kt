@@ -133,7 +133,9 @@ class MainActivity : ComponentActivity() {
 
     /**
      * While the intro plays, a key ends it, as a tap does, and goes no further: the screen under the intro
-     * is not seen yet, and nothing on it is to be pressed blind.
+     * is not seen yet, and nothing on it is to be pressed blind. After that, a key held with Control that is
+     * one of the app's shortcuts does what the shortcut stands for. A dialog and a sheet are windows of
+     * their own: while one is up, no shortcut reaches what is behind it.
      */
     // Lint takes this for a call into androidx.core, whose activity marks its own override as internal;
     // it is Activity's public method.
@@ -141,6 +143,19 @@ class MainActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (introShowing.value && !introHeld && !KeyEvent.isModifierKey(event.keyCode) && !event.isSystem) {
             if (event.action == KeyEvent.ACTION_DOWN) introKeyed.value = true
+            return true
+        }
+        // A shortcut is taken before anything on the screen sees the key: a button that has the focus
+        // would take Control with Return for Return, and be pressed.
+        val shortcut = Shortcut.of(
+            keyCode = event.keyCode,
+            control = event.isCtrlPressed,
+            shift = event.isShiftPressed,
+            alt = event.isAltPressed,
+            meta = event.isMetaPressed,
+        )
+        if (shortcut != null) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) viewModel.press(shortcut)
             return true
         }
         return super.dispatchKeyEvent(event)
@@ -167,22 +182,6 @@ class MainActivity : ComponentActivity() {
             return true
         }
         return super.onKeyUp(keyCode, event)
-    }
-
-    /** A key held with Control that nothing on the screen took: one of the app's shortcuts, or not. */
-    override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
-        val shortcut = Shortcut.of(
-            keyCode = keyCode,
-            control = event.isCtrlPressed,
-            shift = event.isShiftPressed,
-            alt = event.isAltPressed,
-            meta = event.isMetaPressed,
-        )
-        if (shortcut != null && event.repeatCount == 0) {
-            viewModel.press(shortcut)
-            return true
-        }
-        return super.onKeyShortcut(keyCode, event)
     }
 
     /** The shortcuts, for the system's list of them (the Search key with the slash, on a keyboard that has one). */

@@ -1,5 +1,10 @@
 import AVFoundation
 import MediaPlayer
+#if canImport(UIKit)
+import UIKit
+#else
+import AppKit
+#endif
 
 /// Plays the sound of a show: one audio file, in a loop without a gap, for as long as the show plays.
 ///

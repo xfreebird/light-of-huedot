@@ -11,6 +11,7 @@ final class ShowActivityController {
     private var activity: Activity<ShowActivityAttributes>?
     /// The last piece of work sent to the system. Each new one waits for it, so updates arrive in order.
     private var pending: Task<Void, Never>?
+    private var comingToFront: Task<Void, Never>?
 
     /// Call once, when the app starts.
     static func connect(_ model: AppModel) -> ShowActivityController {
@@ -28,6 +29,15 @@ final class ShowActivityController {
             guard let model else { return }
             model.beginBootstrap()
             controller?.show(model.playback)
+        }
+        // A show that was started before the app was in front could have no activity then. It gets one now.
+        controller.comingToFront = Task { @MainActor [weak model, weak controller] in
+            for await _ in NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification).map({ _ in () }) {
+                guard let model, let controller else { return }
+                if controller.activity == nil, !model.playback.isEmpty {
+                    controller.show(model.playback)
+                }
+            }
         }
         return controller
     }

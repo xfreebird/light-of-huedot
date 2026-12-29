@@ -42,6 +42,8 @@ final class WidgetTests: XCTestCase {
         let desk = desk(model)
         desk.tell()
         XCTAssertEqual(told.places.map(\.name).sorted(), ["All lights", "Corner", "Kitchen", "Living room"].filter { name in model.groups.contains { $0.name == name } })
+        XCTAssertEqual(told.currentPlaceID, model.selectedGroup?.id, "the place the app starts with, before one is chosen")
+        XCTAssertNotNil(told.currentPlaceID)
         XCTAssertTrue(told.startsWithoutApp)
         XCTAssertNil(told.playing.latest)
 

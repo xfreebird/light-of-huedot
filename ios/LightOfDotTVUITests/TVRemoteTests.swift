@@ -10,7 +10,7 @@ final class TVRemoteTests: XCTestCase {
         app = XCUIApplication()
         // A fresh demo: no bridge is looked for, and the settings of an earlier run do not matter. Nothing
         // is heard while the tests run.
-        app.launchArguments = ["-demo", "YES", "-playsSounds", "NO", "-appearance", "dark", "-tunings", "none", "-customShows", "none", "-intro", "NO"]
+        app.launchArguments = ["-demo", "YES", "-playsSounds", "NO", "-appearance", "dark", "-tunings", "none", "-customShows", "none", "-selectedGroup", "demo", "-intro", "NO"]
     }
 
     func testAfterTheIntroTheRemoteHasTheShows() {

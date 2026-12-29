@@ -97,7 +97,8 @@ final class WidgetDesk {
         return WidgetState(
             isConnected: model.phase == .ready,
             startsWithoutApp: model.startsWithoutTheApp,
-            currentPlaceID: model.selectedGroupID,
+            // Until one is chosen the app has one all the same; of a bridge that has not answered, the chosen one.
+            currentPlaceID: model.selectedGroup?.id ?? model.selectedGroupID,
             places: places,
             ownShows: model.customShows.map {
                 WidgetState.Show(id: $0.id, name: $0.config.name, colors: $0.config.palette.map(ShowActivityController.hex))

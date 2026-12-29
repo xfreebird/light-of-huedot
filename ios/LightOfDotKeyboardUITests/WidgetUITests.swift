@@ -8,7 +8,7 @@ final class WidgetUITests: XCTestCase {
     private var app: XCUIApplication!
 
     override func setUp() {
-        continueAfterFailure = false
+        continueAfterFailure = true
         app = XCUIApplication()
         app.launchArguments = ["-demo", "YES", "-playsSounds", "NO", "-intro", "NO"]
     }
@@ -42,8 +42,9 @@ final class WidgetUITests: XCTestCase {
         sleep(4)
         picture("widgets")
 
-        let start = home.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Start '")).firstMatch
-        XCTAssertTrue(start.waitForExistence(timeout: 20), "the widget has a start button")
+        // In demo mode no bridge could carry the show on, so the button is a link into the app.
+        let start = home.descendants(matching: .any).matching(NSPredicate(format: "label == 'Sunset Drift'")).firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 20), "the widget has its shows")
         start.tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "in demo mode the button opens the app")
         sleep(3)
@@ -78,17 +79,29 @@ final class WidgetUITests: XCTestCase {
     }
 
     func testTheLiveActivityOnTheLockScreen() {
-        for (name, playing) in [("one", "kitchen=campfire"), ("two", "kitchen=campfire,bedroom=ocean")] {
-            app.launchArguments = ["-demo", "YES", "-storeshots", "YES", "-playsSounds", "NO", "-intro", "NO", "-playing", playing]
+        let cases: [(String, [String])] = [
+            ("two", ["-playing", "kitchen=campfire,bedroom=ocean"]),
+            ("one", ["-playing", "kitchen=campfire"]),
+            ("one-carried", ["-carried", "kitchen=sunset"]),
+            ("two-carried", ["-carried", "kitchen=sunset,bedroom=ocean"]),
+        ]
+        for (name, arguments) in cases {
+            app.launchArguments = ["-demo", "YES", "-playsSounds", "NO", "-intro", "NO"] + arguments
             app.launch()
             XCTAssertTrue(app.wait(for: .runningForeground, timeout: 60))
-            sleep(4)
+            sleep(3)
+            picture("live-activity-\(name)-app")
             // Locks the simulator, and lights its screen up again.
             XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
             sleep(2)
             XCUIDevice.shared.press(.home)
-            sleep(3)
+            let says = home.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Campfire' OR label CONTAINS 'Sunset Drift' OR label CONTAINS 'Ocean Tide'"))
+            XCTAssertTrue(says.firstMatch.waitForExistence(timeout: 15), "the Lock Screen says what plays (\(name))")
+            sleep(1)
             picture("live-activity-\(name)")
+            // Asked once by the system, under the first activity it shows.
+            let allow = home.buttons["Allow"]
+            if allow.exists { allow.tap() }
             XCUIDevice.shared.press(.home)
             sleep(2)
             app.terminate()

@@ -189,11 +189,16 @@ lane :mac_download do
                   clean: true, skip_package_pkg: true,
                   export_method: "developer-id", export_team_id: team,
                   export_options: { signingStyle: "manual", provisioningProfiles: { APP_ID => profile },
-                                    signingCertificate: "Developer ID Application" },
+                                    signingCertificate: "Developer ID Application",
+                                    # Outside the App Store Xcode does not choose this by itself, and the app
+                                    # would not find the sounds the person's other devices put into iCloud.
+                                    iCloudContainerEnvironment: "Production" },
                   xcargs: "CURRENT_PROJECT_VERSION=#{integer_build_number}#{keychain_args}")
     app = Dir[File.join(stage, "*.app")].first
     UI.user_error!("No app was exported into #{stage}") unless app
     sh("codesign", "--verify", "--deep", "--strict", app)
+    rights = sh("codesign", "-d", "--entitlements", "-", "--xml", app, log: false)
+    UI.user_error!("The app is not set for the live iCloud environment") unless rights =~ %r{icloud-container-environment</key>\s*<string>Production<}
     # The disk image holds the app and a way to the Applications folder, and nothing else.
     Dir[File.join(stage, "*")].each { |entry| FileUtils.rm_rf(entry) unless entry == app }
     File.symlink("/Applications", File.join(stage, "Applications"))

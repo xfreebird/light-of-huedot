@@ -18,8 +18,8 @@ Pressing the picture or the name opens that show's screen in the app and starts 
 
 - The show or the four shows, among the built-in ones and their own, and the place: a room or zone of the
   bridge, or "The place chosen in the app", which is what it is until they choose.
-- Until they choose, the small widget has Campfire, and the medium one Campfire, Sunset Drift, Ocean and
-  Aurora.
+- Until they choose, the small widget has Campfire, and the medium one Campfire, Sunset Drift, Ocean Tide
+  and Aurora.
 - Live Sound is not offered: it needs the microphone, which only the app on the screen may use.
 - A show that was deleted leaves the widget's own default in its place. A place that no bridge has any more is
   said to be unknown when its button is pressed, and starts nothing; it never falls back to another place.
@@ -30,7 +30,11 @@ Pressing the picture or the name opens that show's screen in the app and starts 
   - iPhone and iPad: the system wakes the app in the background. The app cannot keep playing there, so the
     Hue Bridge carries the show on from the first moment (`on-the-bridge.md`, section 4), without its sound.
     With "Shows go on without the app" switched off, the button opens the app on that show's screen.
-  - Android: the app's service starts and plays the show as it is written, with its sound.
+  - Android: the app's service starts and plays the show as it is written, with its sound. Where the app may
+    not show notifications the system does not let it play without a screen, so the button opens the app,
+    which plays the show and asks for the permission.
+  - Demo mode on iPhone and iPad: there is no bridge to carry a show on, so the button opens the show's
+    screen.
 - **Stop** in a tile stops the show in that place; the Stop button over the four stops every show. The
   lights are put back as Settings says.
 - No bridge is paired yet, and demo mode is off: the widget says "Open the app to connect to your Hue

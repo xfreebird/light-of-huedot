@@ -206,7 +206,7 @@ The mark in the scene (section 2) is how a device tells the others that it has s
   took longer than three quarters of a second, after four times as long as it took, so that a bridge with
   hundreds of scenes is not kept busy with them. One request for a
   bridge, however many of its places play. It is a read and sends nothing to a light, so it does not take
-  the turn of a group command. A look that fails changes nothing; the next one follows in its time. In
+  the turn of a group command. A look that fails changes nothing; the next one follows 3 seconds later. In
   demo mode there is nothing to look at.
 - **What counts.** Of the scenes whose `appdata` begins with `lohd.`: those that share a light with the
   place, by the lights their `actions` name, and the place's own (for all the lights of a bridge, those of
@@ -220,7 +220,7 @@ The mark in the scene (section 2) is how a device tells the others that it has s
 - **Giving way:** the show ends in that place, with its sound. What waits to be sent to its lights is
   dropped, no light is put back and no scene is touched: the lights are the other show's now. The record of
   how they were before is forgotten. The app says once: "Another device started a show in <place>, so this
-  one stopped." The other places play on.
+  one stopped." Off screen Android says it in a quiet notification. The other places play on.
 - **A place that is paused**, by the person or because the app could not go on, is looked after in the same
   way while the app runs, and before it carries on.
 - **Before a place is handed over** (section 4) its scene is read once more. If it carries another mark, the

@@ -14,6 +14,8 @@ struct HomeView: View {
 
     /// The tile that had the focus when another screen was opened over the home screen.
     @State private var tileLeft: String?
+    /// The tile an arrow key leads to, and how many there have been: the same one can be wanted twice.
+    @State private var wantedTile: (id: String, count: Int) = ("", 0)
     private static let newTile = "new"
     private static let linkTile = "link"
 
@@ -105,6 +107,14 @@ struct HomeView: View {
         return builtIn[above < builtIn.count ? above : above - columns >= 0 ? above - columns : builtIn.count - 1]
     }
 
+    /// The same for the tile that has the focus. The grid makes its tiles only when they come into view,
+    /// and one that is not there yet cannot take the focus: it is brought into view as well.
+    private func focus(from id: String, _ direction: GridKeys.Direction) -> String? {
+        guard let next = tile(from: id, direction) else { return nil }
+        wantedTile = (next, wantedTile.count + 1)
+        return next
+    }
+
     /// As many columns as fit: two on a phone, up to six on a large iPad.
     private var columns: [GridItem] {
         [GridItem(.adaptive(minimum: Layout.cardMinimum(for: width)), spacing: 14)]
@@ -137,6 +147,17 @@ struct HomeView: View {
             .padding(.top, 16)
             #endif
             .padding(.bottom, 24)
+            .onChange(of: wantedTile.count) {
+                let wanted = wantedTile
+                reader.scrollTo(wanted.id)
+                Task {
+                    // The tile is there a moment after the page has moved.
+                    try? await Task.sleep(for: .milliseconds(60))
+                    if wantedTile.count == wanted.count, focusedTile != wanted.id {
+                        focusedTile = wanted.id
+                    }
+                }
+            }
             #if os(iOS)
             .background {
                 if keepsItsOwnMark {
@@ -213,7 +234,7 @@ struct HomeView: View {
         #if DEBUG
         .environment(\.tileIsPictured, Tile.picturedUnderPointer == config.id)
         #endif
-        .tileKeys(config.id, focus: $focusedTile, isMarked: isMarked(config.id), to: { tile(from: config.id, $0) }) {
+        .tileKeys(config.id, focus: $focusedTile, isMarked: isMarked(config.id), to: { focus(from: config.id, $0) }) {
             model.path.append(.show(config.id))
         }
         .accessibilityIdentifier("show-\(config.id)")
@@ -238,7 +259,7 @@ struct HomeView: View {
                     ActionCard(systemImage: "plus", title: L10n.homeNewShow, hint: L10n.homeNewShowHint)
                 }
                 .tileButton()
-                .tileKeys(Self.newTile, focus: $focusedTile, isMarked: isMarked(Self.newTile), to: { tile(from: Self.newTile, $0) }) {
+                .tileKeys(Self.newTile, focus: $focusedTile, isMarked: isMarked(Self.newTile), to: { focus(from: Self.newTile, $0) }) {
                     model.path.append(.editor(nil))
                 }
                 .id(Self.newTile)
@@ -250,7 +271,7 @@ struct HomeView: View {
                     ActionCard(systemImage: "link", title: L10n.importAction, hint: L10n.importPrompt)
                 }
                 .tileButton()
-                .tileKeys(Self.linkTile, focus: $focusedTile, isMarked: isMarked(Self.linkTile), to: { tile(from: Self.linkTile, $0) }) {
+                .tileKeys(Self.linkTile, focus: $focusedTile, isMarked: isMarked(Self.linkTile), to: { focus(from: Self.linkTile, $0) }) {
                     model.linkEntry = .paste
                 }
                 .id(Self.linkTile)

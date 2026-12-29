@@ -348,6 +348,17 @@ extension View {
         #endif
     }
 
+    /// For the button of a question that deletes or throws something away. Escape is Cancel and Return
+    /// does nothing there, and a Mac's own dialogs do not let Tab at their buttons: Command-Delete
+    /// presses it, as in the questions of the system's own apps.
+    func pressedByCommandDelete() -> some View {
+        #if os(iOS) || os(macOS)
+        keyboardShortcut(.delete, modifiers: .command)
+        #else
+        self
+        #endif
+    }
+
     /// The look of a button, and the keyboard's focus with it (see `KeyReachButtonStyle`).
     func pressStyle<S: ButtonStyle>(_ style: S) -> some View {
         #if os(iOS) || os(macOS)

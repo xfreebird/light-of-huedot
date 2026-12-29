@@ -69,7 +69,7 @@ final class ConnectPage {
         append(content, hero, found, list, noneFound, address, addressProblem, demoBox)
 
         // Pairing again was asked for while a bridge is still remembered: there is a way back to it.
-        if let bridge = model.bridge, !model.isDemo {
+        if !model.isDemo, let bridge = model.bridges.first {
             let back = button(L10n.connectBackTo(bridge.name), "flat") { [weak self] in
                 self?.model.cancelPairingAgain()
             }

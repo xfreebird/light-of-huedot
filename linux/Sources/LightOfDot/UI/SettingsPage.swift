@@ -51,7 +51,7 @@ final class SettingsPage {
         let disconnect = SettingsPage.actionRow(L10n.settingsDisconnectBridge, destructive: true) { [weak self] in
             guard let self else { return }
             self.host.confirm(title: L10n.settingsDisconnectTitle, message: L10n.settingsDisconnectMessage, confirm: L10n.settingsDisconnect) { [weak self] in
-                self?.model.disconnectBridge()
+                if let id = self?.model.bridges.first?.id { self?.model.disconnectBridge(id) }
             }
         }
         adw_preferences_group_add(bridge.cast(), disconnect)
@@ -168,11 +168,11 @@ final class SettingsPage {
         quiet = true
         defer { quiet = false }
         gtk_widget_set_visible(demo, model.isDemo ? 1 : 0)
-        let paired = model.isDemo ? nil : model.bridge
+        let paired = model.isDemo ? nil : model.bridges.first
         gtk_widget_set_visible(bridge, paired == nil ? 0 : 1)
         if let paired {
             adw_action_row_set_subtitle(bridgeName.cast(), paired.name)
-            adw_action_row_set_subtitle(bridgeAddress.cast(), paired.host)
+            adw_action_row_set_subtitle(bridgeAddress.cast(), paired.host ?? "")
             adw_action_row_set_subtitle(bridgeID.cast(), paired.id.uppercased())
             adw_action_row_set_subtitle(bridgeLights.cast(), String(model.lights.filter(\.supportsDimming).count))
             adw_preferences_row_set_title(refresh.cast(), model.isRefreshing ? L10n.settingsRefreshing : L10n.settingsRefresh)
@@ -181,9 +181,10 @@ final class SettingsPage {
             adw_combo_row_set_selected(appearance.cast(), guint(index))
         }
         adw_switch_row_set_active(carriesOn.cast(), model.carriesOn ? 1 : 0)
-        let refusal = model.carryOnRefusal
-        gtk_widget_set_visible(refusedRow, refusal == nil ? 0 : 1)
-        setText(refused, refusal.map(L10n.settingsCarryOnRefused) ?? "")
+        // A line for each bridge that could not.
+        let refusals = model.carryOnRefusals
+        gtk_widget_set_visible(refusedRow, refusals.isEmpty ? 0 : 1)
+        setText(refused, refusals.map(L10n.settingsCarryOnRefused).joined(separator: "\n"))
         adw_switch_row_set_active(playsSounds.cast(), model.playsSounds ? 1 : 0)
         adw_switch_row_set_active(restore.cast(), model.restoreOnStop ? 1 : 0)
         adw_switch_row_set_active(awake.cast(), model.keepAwake ? 1 : 0)

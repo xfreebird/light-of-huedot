@@ -16,9 +16,14 @@ final class HueDiscovery {
     @ObservationIgnored private var timers: [Task<Void, Never>] = []
     @ObservationIgnored private var generation = 0
 
-    /// Starts a fresh search. It ends by itself after about ten seconds.
-    func start() {
+    /// Starts a fresh search. It ends by itself after about ten seconds. In demo mode nothing is searched
+    /// for on the network: the two bridges of demo mode are what is found.
+    func start(demo: Bool = false) {
         stop()
+        guard !demo else {
+            bridges = DemoBridge.allCases.map(\.discovered)
+            return
+        }
         bridges = []
         isSearching = true
         generation += 1

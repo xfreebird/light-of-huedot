@@ -154,6 +154,10 @@ final class AppWindow {
             return SettingsPage(host: self).page
         case .editor(let id):
             return EditorPage(host: self, showID: id).page
+        case .addBridge:
+            return ConnectPage(host: self).page
+        case .pair(let bridge):
+            return PairPage(host: self, bridge: bridge).page
         case .assistant:
             // The Linux app has no assistant; nothing in it opens this.
             return adw_navigation_page_new(vbox(), "").widget

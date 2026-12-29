@@ -111,7 +111,7 @@ final class EditorPage {
         gtk_widget_set_valign(addStepButton, GTK_ALIGN_CENTER)
         let strip = hbox(spacing: 8)
         append(strip, timeline, addStepButton)
-        setMargins(strip, top: 2, bottom: 10)
+        setMargins(strip, top: 5, bottom: 10, start: 5, end: 5)
         let stripScroller = gtk_scrolled_window_new()!
         gtk_scrolled_window_set_policy(stripScroller.cast(), GTK_POLICY_AUTOMATIC, GTK_POLICY_NEVER)
         gtk_scrolled_window_set_child(stripScroller.cast(), strip)

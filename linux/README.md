@@ -146,7 +146,7 @@ The AppStream metainfo names the first four by their address in the repository, 
   the desktop is kept from going to sleep meanwhile when that setting is on. When the window closes, the
   session ends or the computer goes to sleep, the shows are handed to the bridge, which plays them more
   simply (`spec/on-the-bridge.md`); at the next start and after waking the app takes them over again. With
-  "Continue shows without the app" off they stop and the lights are put back first. There is no
+  "Shows go on without the app" off they stop and the lights are put back first. There is no
   notification and no tray icon; the window's title says what plays.
 - **Before sleep** logind waits for the app while a show plays: a delay lock, let go of as soon as the bridge
   has the shows and after four and a half seconds at the latest (logind itself waits five).

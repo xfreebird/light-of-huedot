@@ -134,7 +134,7 @@ enum Theme {
         .huedot-hero-title { font-size: 2em; font-weight: 800; }
         .huedot-brand { font-size: 1.7em; font-weight: 800; }
 
-        .huedot-grid > flowboxchild { padding: 0; border-radius: \(cornerRadius)px; outline-offset: 2px; }
+        .huedot-grid > flowboxchild { padding: 0; border-radius: \(cornerRadius)px; outline-offset: 2px; outline-color: \(hex(c.accent)); }
         .huedot-card {
           background-color: \(hex(c.surface));
           border: 1px solid \(hairline);
@@ -145,7 +145,7 @@ enum Theme {
           background-color: transparent;
           border: 1.5px dashed \(rgba(c.accent, 0.7));
         }
-        .huedot-grid > flowboxchild:hover .huedot-card, .huedot-grid > flowboxchild:focus-visible .huedot-card { border-color: \(edge); }
+        .huedot-grid > flowboxchild:hover .huedot-card:not(.huedot-playing), .huedot-grid > flowboxchild:focus-visible .huedot-card:not(.huedot-playing) { border-color: \(edge); }
         .huedot-card.huedot-playing { border: 2px solid \(hex(c.accent)); padding: 8px; }
         \(moves ? tileMotion(c) : "")
         .huedot-action-icon { color: \(hex(c.accent)); }
@@ -219,6 +219,8 @@ enum Theme {
         .huedot-step { border-radius: 12px; padding: 0; min-height: 0; min-width: 0; background: none; }
         .huedot-step-length { font-size: 0.85em; }
         .huedot-swatch { border-radius: 999px; padding: 0; min-height: 0; min-width: 0; background: none; box-shadow: none; }
+        /* The ring in the text's colour: the chosen one already has a frame in the accent. */
+        .huedot-step:focus-visible, .huedot-swatch:focus-visible { outline: 2px solid \(hex(c.text)); outline-offset: 2px; }
         .huedot-value { color: \(secondary); font-feature-settings: "tnum"; }
         .huedot-intro-hint { color: rgba(255, 255, 255, 0.7); }
         """

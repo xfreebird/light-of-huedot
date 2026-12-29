@@ -288,6 +288,9 @@ targets:
           - iCloud.com.xfreebird.lightofhuedot
         com.apple.developer.icloud-services:
           - CloudKit
+        # The App Store takes no Apple TV app with CloudKit that lacks this one. The app sends and asks for no
+        # notifications; an archive for the store has "production" here, from its profile.
+        aps-environment: development
     settings:
       base:
         # The same id as the iOS app: one App Store record.

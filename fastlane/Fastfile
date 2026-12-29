@@ -81,6 +81,13 @@ lane :register_ids do
     )
     UI.success("Switched iCloud on for #{APP_ID}; its profiles must be renewed: certs force:true")
   end
+  # An Apple TV app with CloudKit is refused without the push entitlement (error 90575), though it uses none.
+  if (app.bundle_id_capabilities || []).any? { |capability| capability.capability_type == "PUSH_NOTIFICATIONS" }
+    UI.message("Push notifications are already on for #{APP_ID}")
+  else
+    Spaceship::ConnectAPI::BundleIdCapability.create(bundle_id_id: app.id, capability_type: "PUSH_NOTIFICATIONS")
+    UI.success("Switched push notifications on for #{APP_ID}; its profiles must be renewed: certs force:true")
+  end
 end
 
 desc "Create what is missing (owner, on their Mac): App IDs, certificates and profiles for every Apple platform. force:true renews the profiles"

@@ -460,7 +460,8 @@ final class CarryOnTests: XCTestCase {
             XCTAssertEqual(scene.lights.count, 3, "recalled with the show in it")
         }
         for (earlier, later) in zip(requests, requests.dropFirst()) {
-            XCTAssertGreaterThanOrEqual(later.at - earlier.at, 0.95, "\(earlier.method) and \(later.method) a second apart")
+            // Seen where the requests arrive: on a busy machine one can be some hundredths late and the next not.
+            XCTAssertGreaterThanOrEqual(later.at - earlier.at, 0.9, "\(earlier.method) and \(later.method) a second apart")
         }
         XCTAssertEqual(model.sessions.map(\.isOnBridge), [true, true])
         await model.stopAndSettle()

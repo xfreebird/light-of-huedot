@@ -31,6 +31,10 @@ the four apps carry both:
   Vision Pro apps and in `ios/LightOfDotMac/LightOfDotMac-Release.entitlements` for the Mac app. A
   container cannot be deleted once it is registered.
 
+It also has **push notifications**, for the Apple TV app alone: App Store Connect refuses an Apple TV app
+that has CloudKit without the entitlement `aps-environment` (error 90575). No app sends or asks for a
+notification.
+
 The container holds one record type, used in each person's **private database, default zone**:
 
 | Record type | Field | Type | What it is |

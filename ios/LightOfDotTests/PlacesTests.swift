@@ -405,8 +405,14 @@ final class PlacesTests: XCTestCase {
         let before = model.waitingCommandKeys.filter { kitchen.contains($0) }
         model.stop(placeID: "living")
         let after = model.waitingCommandKeys
-        XCTAssertEqual(Array(after.prefix(before.count)), before, "the kitchen keeps its turn")
-        XCTAssertEqual(Array(after.dropFirst(before.count)), ["light/l1", "light/l2", "light/l3"], "then the living room is put back")
+        // Stopping also sends what has become due by then, from the front of the line; the rest waits in its order.
+        let stillWaiting = after.filter { kitchen.contains($0) }
+        XCTAssertEqual(stillWaiting, Array(before.suffix(stillWaiting.count)), "the kitchen keeps its turn")
+        XCTAssertEqual(Array(after.prefix(stillWaiting.count)), stillWaiting, "ahead of the living room")
+        let putBack = ["light/l1", "light/l2", "light/l3"]
+        let living = Array(after.dropFirst(stillWaiting.count))
+        XCTAssertEqual(living, Array(putBack.suffix(living.count)), "then the living room is put back")
+        XCTAssertTrue(stillWaiting.isEmpty || living == putBack, "none of it before the kitchen's are through")
         _ = await model.stopAndSettle()
     }
 

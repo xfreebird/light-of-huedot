@@ -1,4 +1,4 @@
-# Release plan: Light of Huedot 1.0.0, builds 6 and 7
+# Release plan: Light of Huedot 1.0.0, builds 6 to 9
 
 The first version sent to the stores for review. This file says what goes into it, in which order it is
 made ready, and where each store stands. It is kept up to date while the work goes on; the last section
@@ -18,6 +18,15 @@ Everything build 5 had, and since then:
 - Liquid Glass on Apple systems that have it, tiles included
 - Tiles that answer a pointer (`spec/tiles.md`) and apps usable with a keyboard alone (`spec/keyboard.md`)
 - The intro (`spec/intro.md`) and the new icon
+
+Build 9 adds, before the first review has begun:
+
+- Widgets for the home screen on iPhone, iPad and Android (`spec/widgets.md`)
+- Two devices in one room: the show started last has the lights (`spec/on-the-bridge.md`, section 9). Both
+  devices need build 9
+- Apple TV: a show with a sound plays on behind other apps, each show has a switch for its sound, and the
+  selection in Settings is no longer cut off
+- The show's picture in the system's player, and a Live Activity that fits a narrow iPhone
 
 ## Order of work
 

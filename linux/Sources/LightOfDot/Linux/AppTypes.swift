@@ -26,7 +26,7 @@ enum Route: Hashable {
 }
 
 /// Where a shape gets its colour: from the show's own palette (the index wraps around), or a fixed `0xRRGGBB`.
-/// The second value is the opacity. As in `ios/LightOfDot/UI/Illustrations.swift`.
+/// The second value is the opacity. As in `ios/LightOfDot/UI/ShowPicture.swift`.
 enum Ink: Equatable, Sendable {
     case palette(Int, Double = 1)
     case fixed(UInt32, Double = 1)

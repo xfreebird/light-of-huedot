@@ -106,19 +106,24 @@ final class ConnectPage {
         gtk_widget_set_visible(list, bridges.isEmpty ? 0 : 1)
         guard bridges != listed else { return }
         listed = bridges
-        removeChildren(list)
-        for bridge in bridges {
-            let row = adw_action_row_new()!
-            adw_preferences_row_set_title(row.cast(), bridge.name)
-            adw_preferences_row_set_use_markup(row.cast(), 0)
-            adw_action_row_set_subtitle(row.cast(), L10n.commonTwoParts(first: bridge.host, second: String(bridge.id.suffix(6)).uppercased()))
-            adw_action_row_add_suffix(row.cast(), gtk_image_new_from_icon_name("go-next-symbolic"))
-            gtk_list_box_row_set_activatable(row.cast(), 1)
-            onSignal(row, "activated") { [weak self] in
-                self?.pair(with: bridge)
-            }
-            gtk_list_box_append(list.cast(), row)
+        keepingFocus(in: list) {
+            removeChildren(list)
+            bridges.forEach(addRow)
         }
+    }
+
+    private func addRow(_ bridge: DiscoveredBridge) {
+        let row = adw_action_row_new()!
+        adw_preferences_row_set_title(row.cast(), bridge.name)
+        adw_preferences_row_set_use_markup(row.cast(), 0)
+        adw_action_row_set_subtitle(row.cast(), L10n.commonTwoParts(first: bridge.host, second: String(bridge.id.suffix(6)).uppercased()))
+        adw_action_row_add_suffix(row.cast(), gtk_image_new_from_icon_name("go-next-symbolic"))
+        gtk_list_box_row_set_activatable(row.cast(), 1)
+        onSignal(row, "activated") { [weak self] in
+            self?.pair(with: bridge)
+        }
+        setFocusKey(row, bridge.id)
+        gtk_list_box_append(list.cast(), row)
     }
 
     private func pair(with bridge: DiscoveredBridge) {
@@ -150,6 +155,8 @@ final class ConnectPage {
             gtk_widget_set_visible(self.addressProblem, problem == nil ? 0 : 1)
             if let found {
                 self.pair(with: found)
+            } else {
+                gtk_widget_grab_focus(self.addressRow)
             }
         }
     }

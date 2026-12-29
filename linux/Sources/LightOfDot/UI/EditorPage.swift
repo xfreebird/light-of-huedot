@@ -319,25 +319,28 @@ final class EditorPage {
     }
 
     private func showTimeline() {
-        removeChildren(timeline)
-        let playing = preview.map { $0.frameIndex % draft.steps.count }
-        for (index, item) in draft.steps.enumerated() {
-            let width = min(max(item.durationMs / 1_000 * 22, 56), 200)
-            let selected = index == stepIndex
-            let isPlaying = index == playing
-            let block = Samples.area(width: Int32(width), height: 56) { cr, width, height in
-                MainActor.assumeIsolated {
-                    Self.drawStep(cr, width, height, item, selected: selected, playing: isPlaying)
+        keepingFocus(in: timeline) {
+            removeChildren(timeline)
+            let playing = preview.map { $0.frameIndex % draft.steps.count }
+            for (index, item) in draft.steps.enumerated() {
+                let width = min(max(item.durationMs / 1_000 * 22, 56), 200)
+                let selected = index == stepIndex
+                let isPlaying = index == playing
+                let block = Samples.area(width: Int32(width), height: 56) { cr, width, height in
+                    MainActor.assumeIsolated {
+                        Self.drawStep(cr, width, height, item, selected: selected, playing: isPlaying)
+                    }
                 }
+                let button = gtk_button_new()!
+                addClasses(button, "huedot-step", "flat")
+                gtk_button_set_child(button.cast(), block)
+                setAccessibleLabel(button, L10n.editorStepOfWithLength(number: index + 1, count: draft.steps.count, length: formatDuration(item.durationMs)))
+                onSignal(button, "clicked") { [weak self] in
+                    self?.select(step: index)
+                }
+                setFocusKey(button, "step \(index)")
+                append(timeline, button)
             }
-            let button = gtk_button_new()!
-            addClasses(button, "huedot-step", "flat")
-            gtk_button_set_child(button.cast(), block)
-            setAccessibleLabel(button, L10n.editorStepOfWithLength(number: index + 1, count: draft.steps.count, length: formatDuration(item.durationMs)))
-            onSignal(button, "clicked") { [weak self] in
-                self?.select(step: index)
-            }
-            append(timeline, button)
         }
         setText(summary, L10n.editorLoopSummary(duration: formatDuration(draft.loopMs), steps: L10n.countSteps(draft.steps.count)))
         let full = draft.steps.count >= CustomShow.maxSteps
@@ -409,30 +412,36 @@ final class EditorPage {
     }
 
     private func showSwatches() {
-        removeChildren(swatches)
-        let colours = step.colors
-        let chosen = colorIndex
-        let accent = RGB(hex: Theme.colours.accent)
-        for (index, item) in colours.enumerated() {
-            let rgb = Samples.swatch(item)
-            let name = L10n.editorColourOf(number: index + 1, count: colours.count)
-            append(swatches, Self.swatchButton(size: 44, name: name, colour: { rgb }, ring: { index == chosen ? accent : nil }) { [weak self] in
-                guard let self else { return }
-                self.selectedColor = index
-                self.show()
-            })
+        keepingFocus(in: swatches) {
+            removeChildren(swatches)
+            let colours = step.colors
+            let chosen = colorIndex
+            let accent = RGB(hex: Theme.colours.accent)
+            for (index, item) in colours.enumerated() {
+                let rgb = Samples.swatch(item)
+                let name = L10n.editorColourOf(number: index + 1, count: colours.count)
+                let swatch = Self.swatchButton(size: 44, name: name, colour: { rgb }, ring: { index == chosen ? accent : nil }) { [weak self] in
+                    guard let self else { return }
+                    self.selectedColor = index
+                    self.show()
+                }
+                setFocusKey(swatch, "colour \(index)")
+                append(swatches, swatch)
+            }
+            if colours.count < TimelineStep.maxColors {
+                let add = iconButton("list-add-symbolic", L10n.editorAddColour, "circular") { [weak self] in self?.addColor() }
+                gtk_widget_set_valign(add, GTK_ALIGN_CENTER)
+                setFocusKey(add, "add")
+                append(swatches, add)
+            }
+            if colours.count > 1 {
+                let remove = iconButton("list-remove-symbolic", L10n.editorRemoveColour, "circular") { [weak self] in self?.removeColor() }
+                gtk_widget_set_valign(remove, GTK_ALIGN_CENTER)
+                setFocusKey(remove, "remove")
+                append(swatches, remove)
+            }
         }
-        if colours.count < TimelineStep.maxColors {
-            let add = iconButton("list-add-symbolic", L10n.editorAddColour, "circular") { [weak self] in self?.addColor() }
-            gtk_widget_set_valign(add, GTK_ALIGN_CENTER)
-            append(swatches, add)
-        }
-        if colours.count > 1 {
-            let remove = iconButton("list-remove-symbolic", L10n.editorRemoveColour, "circular") { [weak self] in self?.removeColor() }
-            gtk_widget_set_valign(remove, GTK_ALIGN_CENTER)
-            append(swatches, remove)
-        }
-        setText(coloursNote, colours.count == 1 ? L10n.editorOneColourNote : L10n.editorManyColoursNote)
+        setText(coloursNote, step.colors.count == 1 ? L10n.editorOneColourNote : L10n.editorManyColoursNote)
     }
 
     /// A round colour sample that can be pressed.
@@ -502,6 +511,7 @@ final class EditorPage {
         edit { $0.steps.append(copy) }
         selectedStep = draft.steps.count - 1
         show()
+        focusStepIfLost()
     }
 
     /// Puts a copy of the selected step right after it.
@@ -512,6 +522,7 @@ final class EditorPage {
         edit { $0.steps.insert(copy, at: index + 1) }
         selectedStep = index + 1
         show()
+        focusStepIfLost()
     }
 
     private func moveStep(by offset: Int) {
@@ -521,6 +532,7 @@ final class EditorPage {
         edit { $0.steps.swapAt(from, to) }
         selectedStep = to
         show()
+        focusStepIfLost()
     }
 
     private func deleteStep() {
@@ -530,6 +542,18 @@ final class EditorPage {
         selectedStep = min(index, draft.steps.count - 1)
         selectedColor = 0
         show()
+        focusStepIfLost()
+    }
+
+    /// A button that can do no more, such as Earlier on the first step, cannot keep the focus: it goes to
+    /// the step itself.
+    private func focusStepIfLost() {
+        let focus = focusedWidget(near: page)
+        guard focus == nil || focus.map({ gtk_widget_is_sensitive($0) == 0 }) == true else { return }
+        let steps = widgetsWithFocusKey(in: timeline)
+        if steps.indices.contains(stepIndex) {
+            gtk_widget_grab_focus(steps[stepIndex])
+        }
     }
 
     private func addColor() {

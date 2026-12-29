@@ -97,11 +97,12 @@ Written on 2026-12-29, after the Vision Pro version was sent.
 | Downloads | GitHub releases `v1.0.0-7` (Mac, Android, Linux) and `v1.0.0-8` (Windows); the downloads page points at them |
 
 Google Play: the content rating (all ages) and the trader declaration are answered and saved on
-2026-12-29, and the setup list is complete. Google still does not take the app for review: with only an
-internal test it keeps "Send app for review" locked, and the dashboard asks for a closed test next. That
-needs countries, a list of testers, and a release with the current build (the draft there has build 5).
-The declaration for the foreground service permissions is open too and asks for a link to a video.
-Production comes after a closed test with at least 12 testers for at least 14 days.
+2026-12-29. Google reviews the app only with a closed test, so one is set up: 178 countries, a list of
+testers, and build 7 as a draft release. One thing is missing: the declaration for the foreground service
+permissions wants a link to a video of a show that goes on in the background (connected device: continuous
+data transfer to an external device; media playback: media playback). The video is made. With its link in
+the declaration, the release can be confirmed and sent for review. Production comes after a closed test
+with at least 12 testers for at least 14 days.
 
 The iPhone version was withdrawn once on 2026-12-29 and sent again with the same build 7, to add eight
 pictures of the folded iPhone Duo (`iphoneduo-*` in `fastlane/screenshots/ios`). Pictures of the open

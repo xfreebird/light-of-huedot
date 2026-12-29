@@ -175,7 +175,11 @@ struct ShowSoundCard: View {
     }
 
     private func soundSwitch(isOn: Bool) -> some View {
-        Toggle(L10n.showSoundOn, isOn: Binding(get: { isOn }, set: { model.setSoundOn($0, for: config.id) }))
+        Toggle(isOn: Binding(get: { isOn }, set: { model.setSoundOn($0, for: config.id) })) {
+            // The switch stands at the card's edge on a Mac as well.
+            Text(L10n.showSoundOn)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
             .modifier(CardSwitchStyle())
             .font(.subheadline)
             .foregroundStyle(Theme.text)

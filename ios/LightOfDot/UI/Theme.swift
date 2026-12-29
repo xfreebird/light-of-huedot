@@ -315,8 +315,10 @@ extension View {
 }
 
 /// Before iOS 26 the bar stands on a strip in the page's colour. From iOS 26 its buttons are glass and
-/// float: the system blurs the page where it passes under them, and the buttons are drawn together so
-/// that they lie on the same glass. With Reduce Transparency the strip is there as before.
+/// float: the page fades out where it passes under them, and the buttons are drawn together so that they
+/// lie on the same glass. The system has an effect of its own for the edge of a page (`safeAreaBar` with
+/// `scrollEdgeEffectStyle`), but it leaves a switch or a slider readable between and below the buttons.
+/// With Reduce Transparency the strip is there as before.
 private struct BottomBar<Bar: View>: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     let bar: Bar
@@ -326,13 +328,46 @@ private struct BottomBar<Bar: View>: ViewModifier {
         content.safeAreaInset(edge: .bottom) { bar.background(Theme.bar) }
         #else
         if #available(iOS 26.0, macOS 26.0, tvOS 26.0, *), !reduceTransparency {
-            content.safeAreaBar(edge: .bottom) {
+            content.safeAreaInset(edge: .bottom, spacing: BarFade.clearance) {
                 GlassEffectContainer(spacing: 12) { bar }
+                    .background { BarFade() }
             }
         } else {
             content.safeAreaInset(edge: .bottom) { bar.background(Theme.bar) }
         }
         #endif
+    }
+}
+
+/// What the page fades into under a bar of glass buttons: its own colour, from a little above the bar to the
+/// edge of the screen, so that nothing of the page can be read beside, between or below the buttons.
+private struct BarFade: View {
+    /// How far above the bar the page begins to fade.
+    private static let reach = 28.0
+    /// From the top of the bar to about the middle of its first button.
+    private static let depth = 38.0
+    /// Kept free between the end of the page and the bar, so that a page scrolled to its end, which has a
+    /// margin of its own there, ends above the fade.
+    static let clearance = 8.0
+
+    var body: some View {
+        VStack(spacing: 0) {
+            LinearGradient(
+                stops: [
+                    .init(color: Theme.background.opacity(0), location: 0),
+                    .init(color: Theme.background.opacity(0.55), location: 0.25),
+                    .init(color: Theme.background.opacity(0.97), location: 0.5),
+                    .init(color: Theme.background, location: 1),
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+            .frame(height: Self.reach + Self.depth)
+            Theme.background
+        }
+        .padding(.top, -Self.reach)
+        .ignoresSafeArea(edges: .bottom)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

@@ -50,7 +50,8 @@ struct PlacePicker: View {
                         guard let markedPlace else { return }
                         model.select(groupID: markedPlace)
                         dismiss()
-                    }
+                    },
+                    escape: { dismiss() }
                 )
             }
             #endif

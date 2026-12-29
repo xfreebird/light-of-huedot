@@ -118,7 +118,14 @@ extension View {
         #if os(macOS)
         modifier(RowHover())
         #else
-        listRowBackground(isMarked ? Theme.surfaceRaised : Theme.surface)
+        listRowBackground(
+            Theme.surface.overlay {
+                RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
+                    .strokeBorder(Theme.text.opacity(0.75), lineWidth: 2)
+                    .padding(3)
+                    .opacity(isMarked ? 1 : 0)
+            }
+        )
         #endif
     }
 }

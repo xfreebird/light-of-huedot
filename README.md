@@ -631,7 +631,8 @@ with tests of when each can be used).
   while a sheet is open nothing behind it hears a key.
 - **A question on a Mac** gives Tab no way to a button that deletes, so Command-Delete presses it. Return
   does nothing there, and Escape is Cancel.
-- **Escape** closes a sheet or a dialog, leads back from the screen that waits for a bridge's button, and in a dialog that asks before deleting it is Cancel.
+- **Escape** closes a sheet or a dialog, leads back from the screen that waits for a bridge's button, and
+  in a dialog that asks before deleting it is Cancel.
 - **Moving a step** of a show of your own earlier or later is done with the two buttons of the step, not
   by dragging, so it works with keys as it is.
 

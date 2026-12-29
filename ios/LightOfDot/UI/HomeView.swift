@@ -142,9 +142,6 @@ struct HomeView: View {
                 }
             }
             #if os(iOS)
-            .background {
-                MarkKeys(isActive: isInFront, move: moveMark, step: { stepMark(by: $0) }, press: pressMark)
-            }
             // The tile that is marked is brought onto the screen.
             .onChange(of: markedTile) { _, marked in
                 if let marked {
@@ -156,6 +153,11 @@ struct HomeView: View {
             #endif
             }
         }
+        #if os(iOS)
+        .background {
+            MarkKeys(isActive: isInFront, move: moveMark, step: { stepMark(by: $0) }, press: pressMark)
+        }
+        #endif
         // Where the tiles are glass, the colours of the show that plays lie softly behind them.
         .tilePage(palette: model.leadingSession?.show.palette ?? [])
         .measuringScreenSpace($space)

@@ -253,30 +253,86 @@ private struct ArrowKeys<ID: Hashable>: ViewModifier {
 
 #if os(iOS)
 /// The keys of a mark a screen keeps itself, on an iPad and an iPhone: the arrow keys and Tab move it, and
-/// Return or Space presses what it is on. They are shortcuts without a modifier, for screens that have no
-/// field to type in, and only while the screen is the one that is seen.
-struct MarkKeys: View {
+/// Return or Space presses what it is on. They are heard only while the screen is the one that is seen, and
+/// are for screens that have no field to type in.
+///
+/// They are UIKit's key commands because an iPad looks for something of its own to focus with Tab and the
+/// arrow keys first, and a SwiftUI shortcut then hears nothing of them. A key command can ask to go before.
+struct MarkKeys: UIViewRepresentable {
     let isActive: Bool
     let move: (GridKeys.Direction) -> Void
     /// One further (1) or back (-1) in reading order.
     let step: (Int) -> Void
     let press: () -> Void
+    /// What Escape does, on a screen that closes with it.
+    var escape: (() -> Void)?
 
-    var body: some View {
-        Group {
-            Button("") { move(.left) }.keyboardShortcut(.leftArrow, modifiers: [])
-            Button("") { move(.right) }.keyboardShortcut(.rightArrow, modifiers: [])
-            Button("") { move(.up) }.keyboardShortcut(.upArrow, modifiers: [])
-            Button("") { move(.down) }.keyboardShortcut(.downArrow, modifiers: [])
-            Button("") { step(1) }.keyboardShortcut(.tab, modifiers: [])
-            Button("") { step(-1) }.keyboardShortcut(.tab, modifiers: .shift)
-            Button("", action: press).keyboardShortcut(.return, modifiers: [])
-            Button("", action: press).keyboardShortcut(.space, modifiers: [])
+    func makeUIView(context: Context) -> KeysView {
+        let view = KeysView()
+        view.isUserInteractionEnabled = false
+        view.isAccessibilityElement = false
+        return view
+    }
+
+    func updateUIView(_ view: KeysView, context: Context) {
+        view.keys = self
+        view.listen()
+    }
+
+    final class KeysView: UIView {
+        fileprivate var keys: MarkKeys?
+
+        override var canBecomeFirstResponder: Bool { keys?.isActive ?? false }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            listen()
         }
-        .frame(width: 0, height: 0)
-        .opacity(0)
-        .accessibilityHidden(true)
-        .disabled(!isActive)
+
+        /// The keys go to the first responder, which this view is while its screen is the one that is seen.
+        fileprivate func listen() {
+            guard keys?.isActive == true else {
+                if isFirstResponder { resignFirstResponder() }
+                return
+            }
+            // A moment later: SwiftUI is in the middle of an update, and a sheet may still be on its way.
+            Task { [weak self] in
+                for _ in 0..<10 {
+                    guard let self, self.window != nil, self.keys?.isActive == true, !self.isFirstResponder else { return }
+                    if self.becomeFirstResponder() { return }
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+            }
+        }
+
+        private static let inputs: [(input: String, flags: UIKeyModifierFlags)] = [
+            (UIKeyCommand.inputLeftArrow, []), (UIKeyCommand.inputRightArrow, []),
+            (UIKeyCommand.inputUpArrow, []), (UIKeyCommand.inputDownArrow, []),
+            ("\t", []), ("\t", .shift), ("\r", []), (" ", []), (UIKeyCommand.inputEscape, []),
+        ]
+
+        private let commands = KeysView.inputs.map { key in
+            let command = UIKeyCommand(input: key.input, modifierFlags: key.flags, action: #selector(pressed))
+            command.wantsPriorityOverSystemBehavior = true
+            return command
+        }
+
+        override var keyCommands: [UIKeyCommand]? {
+            keys?.escape == nil ? commands.filter { $0.input != UIKeyCommand.inputEscape } : commands
+        }
+
+        @objc private func pressed(_ command: UIKeyCommand) {
+            guard let keys, keys.isActive else { return }
+            switch command.input {
+            case UIKeyCommand.inputLeftArrow: keys.move(.left)
+            case UIKeyCommand.inputRightArrow: keys.move(.right)
+            case UIKeyCommand.inputUpArrow: keys.move(.up)
+            case UIKeyCommand.inputDownArrow: keys.move(.down)
+            case "\t": keys.step(command.modifierFlags.contains(.shift) ? -1 : 1)
+            case UIKeyCommand.inputEscape: keys.escape?()
+            default: keys.press()
+            }
+        }
     }
 }
 #endif

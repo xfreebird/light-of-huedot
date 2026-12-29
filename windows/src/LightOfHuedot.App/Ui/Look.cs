@@ -247,7 +247,8 @@ internal static class Look
         var box = new TextBox { Text = text, MaxLength = maxLength, Header = null, CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 9, 12, 9) };
         box.Resources["TextControlBorderBrushFocused"] = Brush(Palette.Accent);
         AutomationProperties.SetName(box, name);
-        box.TextChanged += (_, _) => changed(box.Text);
+        // TextChanged comes later, and a page drawn again in between would put the old text back.
+        box.TextChanging += (_, _) => changed(box.Text);
         return box;
     }
 

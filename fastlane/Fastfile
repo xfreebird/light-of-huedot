@@ -306,8 +306,9 @@ lane :android_upload do |options|
   upload_to_play_store(package_name: ANDROID_PACKAGE, json_key_data: ENV.fetch("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"),
                        aab: bundle, track: (options[:track] || "internal").to_s,
                        release_status: (options[:status] || "draft").to_s,
+                       metadata_path: ANDROID_METADATA,
                        skip_upload_metadata: true, skip_upload_images: true, skip_upload_screenshots: true,
-                       skip_upload_changelogs: true)
+                       skip_upload_changelogs: options[:notes].to_s != "true")
 end
 
 desc "Google Play: send the listing texts and pictures in fastlane/metadata/android (images:false leaves the pictures). No bundle, no track changes"

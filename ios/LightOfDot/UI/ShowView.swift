@@ -274,7 +274,7 @@ struct ShowView: View {
                         .contentShape(Circle())
                 }
                 .drawnByTheApp(in: .circle)
-                .accessibilityLabel(model.selectedGroup?.name ?? L10n.homeYourLights)
+                .accessibilityLabel(model.selectedPlaceName ?? L10n.homeYourLights)
                 .accessibilityHint(L10n.homeChoosePlaceHint)
                 .accessibilityIdentifier("place-button")
             }
@@ -310,7 +310,7 @@ struct ShowView: View {
     /// Names the place, in demo mode as well: there are several, and their names say that they are demo places.
     private var playTitle: String {
         if targetCount == 0 { return L10n.showNoLights }
-        return L10n.showPlayIn(model.selectedGroup?.name ?? L10n.homeYourLights)
+        return L10n.showPlayIn(model.selectedPlaceName ?? L10n.homeYourLights)
     }
 
     private var stageCaption: String {
@@ -327,7 +327,7 @@ struct ShowView: View {
                 guard model.hasSeveralPlaces, let place = model.selectedGroup else {
                     return L10n.showPlayingOn(lightCount(targetCount, demo: false))
                 }
-                return L10n.commonTwoParts(first: L10n.homePlayingIn(place.name), second: lightCount(targetCount, demo: false))
+                return L10n.commonTwoParts(first: L10n.homePlayingIn(model.name(of: place)), second: lightCount(targetCount, demo: false))
             }
             // A space keeps the line, so the stage is as tall as with the caption.
             return model.hidesDemoCaption ? " " : L10n.showPlayingInDemoMode

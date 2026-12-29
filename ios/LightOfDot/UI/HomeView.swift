@@ -129,8 +129,9 @@ struct HomeView: View {
                 header
                 #endif
                 targetChip
-                if let message = model.connectionError {
-                    ConnectionBanner(message: message)
+                // One for each bridge something is wrong with; the others are used as usual.
+                ForEach(model.troubles) { trouble in
+                    ConnectionBanner(trouble: trouble)
                         .frame(maxWidth: Layout.columnWidth, alignment: .leading)
                 }
                 LazyVGrid(columns: columns, spacing: 14) {
@@ -339,7 +340,7 @@ struct HomeView: View {
         guard let group = model.selectedGroup else {
             return model.isRefreshing ? L10n.homeLoadingLights : L10n.homeNoLightsFound
         }
-        return L10n.commonTwoParts(first: group.name, second: lightCount(group.lightIDs.count, demo: model.isDemo))
+        return L10n.commonTwoParts(first: model.name(of: group), second: lightCount(group.lightIDs.count, demo: model.isDemo))
     }
 }
 
@@ -546,31 +547,57 @@ private struct NowPlayingRow: View {
 
 private struct ConnectionBanner: View {
     @Environment(AppModel.self) private var model
-    let message: String
+    let trouble: BridgeTrouble
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(message, systemImage: "wifi.exclamationmark")
+            Label(trouble.message, systemImage: "wifi.exclamationmark")
                 .font(.subheadline)
                 .foregroundStyle(Theme.text)
-            if model.needsPairing {
-                Button(L10n.homePairAgain) {
-                    model.beginPairingAgain()
-                }
+            BridgeWayOut(bridgeID: trouble.id, needsPairing: trouble.needsPairing, isRefreshing: trouble.isRefreshing)
                 .wordsOnly()
                 .font(.subheadline.weight(.semibold))
-            } else {
-                Button(model.isRefreshing ? L10n.homeTrying : L10n.commonTryAgain) {
-                    Task { await model.refresh() }
-                }
-                .wordsOnly()
-                .font(.subheadline.weight(.semibold))
-                .disabled(model.isRefreshing)
-            }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.warning.opacity(0.16), in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
         .overlay(RoundedRectangle(cornerRadius: Theme.cornerRadius).stroke(Theme.warning.opacity(0.5), lineWidth: 1))
+    }
+}
+
+/// What helps with a bridge that is out of reach (trying again) or that no longer accepts the app (pairing
+/// again). On the home screen, in Settings and in the list of places.
+struct BridgeWayOut: View {
+    @Environment(AppModel.self) private var model
+    let bridgeID: String
+    let needsPairing: Bool
+    let isRefreshing: Bool
+    /// Called when pairing begins, for a sheet that has to go out of the way.
+    var onPairing: () -> Void = {}
+
+    var body: some View {
+        if needsPairing {
+            Button(L10n.homePairAgain) {
+                onPairing()
+                model.beginPairingAgain(with: bridgeID)
+            }
+        } else {
+            Button(isRefreshing ? L10n.homeTrying : L10n.commonTryAgain) {
+                Task { await model.refresh(bridgeID: bridgeID) }
+            }
+            .disabled(isRefreshing)
+        }
+    }
+}
+
+extension BridgeLink.State {
+    /// The state in words, where several bridges are listed.
+    var title: String {
+        switch self {
+        case .asking: L10n.homeLoadingLights
+        case .reachable: L10n.bridgeStateReachable
+        case .unreachable: L10n.bridgeStateUnreachable
+        case .needsPairing: L10n.bridgeStateNeedsPairing
+        }
     }
 }

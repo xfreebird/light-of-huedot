@@ -193,6 +193,15 @@ struct HandOver: Codable, Equatable, Sendable {
     /// Stands for the bridge in demo mode: nothing carries a show there, and one that played when the
     /// app was left plays again when the app is back.
     static let demo = "demo"
+
+    /// The record with its place marked as the bridge's. A version that knew one bridge did not write
+    /// down which bridge a place is on.
+    var marked: HandOver {
+        guard bridgeID != Self.demo, place.bridgeID.isEmpty else { return self }
+        var record = self
+        record.place = place.on(bridge: bridgeID)
+        return record
+    }
 }
 
 /// Where the hand-overs are remembered between two runs of the app.

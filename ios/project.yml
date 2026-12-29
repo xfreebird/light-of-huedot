@@ -292,6 +292,7 @@ targets:
       - path: LightOfDotTests
         includes:
           - BridgeTests.swift
+          - SeveralBridgesTests.swift
           - ColorTests.swift
           - EngineTests.swift
           - MotionTests.swift

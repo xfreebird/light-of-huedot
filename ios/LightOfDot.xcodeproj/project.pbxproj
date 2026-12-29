@@ -92,6 +92,7 @@
 		2B6F05C0079AC09C8F28AACC /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A281C3482FA2229E2B950D8C /* HomeView.swift */; };
 		2B75AE6C04C5E92282588BCB /* SoundSum.swift in Sources */ = {isa = PBXBuildFile; fileRef = E249474030D8FCE20F7FC4F8 /* SoundSum.swift */; };
 		2BF4F35FFF7FE30D5100AE61 /* HueModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4270CFAA5E67F9D34D606A07 /* HueModels.swift */; };
+		2DC55D970031683FFDA7946B /* SeveralBridgesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AB365F076A8426FBA5DDD45 /* SeveralBridgesTests.swift */; };
 		2E2D5A93D66ED546EDB56635 /* on-the-bridge-vectors.json in Resources */ = {isa = PBXBuildFile; fileRef = 084B3A0E7ECB77D868D67688 /* on-the-bridge-vectors.json */; };
 		2E382013DA4BB3E2DEE1377C /* PlaybackStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6F273B292ADBB9757024EE9 /* PlaybackStatus.swift */; };
 		2EBA83BD922198C1AC81DD05 /* IllustrationData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E91556D6679F7D9E6086347 /* IllustrationData.swift */; };
@@ -171,6 +172,7 @@
 		50F4D2A06E30B691962B16F4 /* ShowLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 049B32B7775199C521DAF528 /* ShowLibrary.swift */; };
 		50FF15EB4A47E8D8A01F870A /* AssistantTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E9F4523E1524717BE68246F /* AssistantTests.swift */; };
 		515F4E5D408E8976F836007E /* OnTheBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 101EB560E1EFBC7DAB7F5C63 /* OnTheBridge.swift */; };
+		52AC487876EC90D300598612 /* BridgeLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = D86D9DC98E90C7D8D21C8B58 /* BridgeLink.swift */; };
 		52BE3BE3A91B32C3E2553466 /* bridge-shows.json in Resources */ = {isa = PBXBuildFile; fileRef = 6EECC502C501D9D9039A7691 /* bridge-shows.json */; };
 		52BF0CD06D900B9C6ACA535F /* L10n.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7F97D76D5B67F146CFF3F25 /* L10n.swift */; };
 		55A38E9649F90C8D6646F23F /* ShowSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = C82942AFAF0E3AF3F96B3D7B /* ShowSync.swift */; };
@@ -199,6 +201,7 @@
 		63FC0288EAAB950157BA3EC2 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B705BCEBF7FFEDD67AC4BE52 /* InfoPlist.xcstrings */; };
 		658DF78397B264A457CAA734 /* EditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 349D89A050F9F07E03F36DF3 /* EditorView.swift */; };
 		65CD25B831805BCBB1F9C8F7 /* OnTheBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 101EB560E1EFBC7DAB7F5C63 /* OnTheBridge.swift */; };
+		673C80A227D18B2F58334D11 /* PlaceList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A16629E62E8E453DEB96AFA /* PlaceList.swift */; };
 		67CA4A2346EDE0895E1135B5 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB2E8C3BE33B820E6B8EEFF3 /* AppModel.swift */; };
 		67DE8A06A9EB64EEDACE4207 /* TileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9D39263DBB31A62E6018827 /* TileTests.swift */; };
 		68266911A31352927F67B281 /* IntroMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = B965C60F019183ED1F899CF8 /* IntroMotion.swift */; };
@@ -210,6 +213,7 @@
 		68C302CE4B9C133C6FC74532 /* SoundFakes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03BF1118BDAC2F220CD29DD7 /* SoundFakes.swift */; };
 		69E989D50BEFC9AADE277D11 /* SoundTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D941E8E3726C687040CF0516 /* SoundTests.swift */; };
 		6A35102423BF4414323BCFB2 /* SoundStandIns.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16C16D496A1813F751163FE8 /* SoundStandIns.swift */; };
+		6A6700E39DD006C5F0CCDB69 /* PlaceList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A16629E62E8E453DEB96AFA /* PlaceList.swift */; };
 		6AC2D06A28245CEF1951DE89 /* MotionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8946F18F590BD14D21603E54 /* MotionTests.swift */; };
 		6BBD4F3C6FBF7CF809D1E2FE /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = D93DB4B647DE7C89A0580CFF /* Localizable.xcstrings */; };
 		6C37E37160017EF7B9D3A418 /* Storage.swift in Sources */ = {isa = PBXBuildFile; fileRef = E31BEAA7D498ABF9F88B8872 /* Storage.swift */; };
@@ -229,6 +233,7 @@
 		75A5DE5EC44D6E36AFE50B74 /* DotField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 485B5487F984C33F7B277149 /* DotField.swift */; };
 		763BD667300CD17149B24AAE /* SoundSum.swift in Sources */ = {isa = PBXBuildFile; fileRef = E249474030D8FCE20F7FC4F8 /* SoundSum.swift */; };
 		7669AE39509E37B96A47ED77 /* CommunitySoundTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C6B73645C4EB91BAE31303A /* CommunitySoundTests.swift */; };
+		769AF09EAD552D668267DDB1 /* SeveralBridgesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AB365F076A8426FBA5DDD45 /* SeveralBridgesTests.swift */; };
 		7731CF369D8DC56304A4F19D /* TVPlatform.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC362157A256F4CA6FDCAD9B /* TVPlatform.swift */; };
 		78FEE53F27EF8C222EB3D61B /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 133A5F777685139FBCCE4952 /* RootView.swift */; };
 		7A69553A02420B7F1BB783BF /* SoundSum.swift in Sources */ = {isa = PBXBuildFile; fileRef = E249474030D8FCE20F7FC4F8 /* SoundSum.swift */; };
@@ -244,6 +249,7 @@
 		8285F981505D4EC8EAE882AB /* AppShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = B04CCB4179BBA4031F22658A /* AppShortcuts.swift */; };
 		82E7B1A03FFE44AC73E785B8 /* VectorPath.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB47F07F1E074A9B0A79E988 /* VectorPath.swift */; };
 		847EC8698F0BDBF120D188CF /* CloudKitSounds.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4D5F4B803EA4C0C064FB289 /* CloudKitSounds.swift */; };
+		851DB11A2D8F2579E9356FD4 /* BridgeLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = D86D9DC98E90C7D8D21C8B58 /* BridgeLink.swift */; };
 		85DFCA24B7B11559DA76B76E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CC5F85E9B1EA22ACB2805227 /* Assets.xcassets */; };
 		85E966BE98C3180F96607C9C /* SchedulerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07086CB8EABA720657D1887E /* SchedulerTests.swift */; };
 		861CEEE8ED34D8178960F1B2 /* AssistantView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E75539DBF8EDCB2A71B243D /* AssistantView.swift */; };
@@ -268,6 +274,7 @@
 		9356B30435ACC475FD7E2FE9 /* ConnectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40ABA4C02D6891D5EFBE998B /* ConnectView.swift */; };
 		938AFF92DBB6380224414F87 /* SoundTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D941E8E3726C687040CF0516 /* SoundTests.swift */; };
 		939C2DB4242798A6FFC150AD /* Illustrations.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF3E9451D8E428B1115ABBBC /* Illustrations.swift */; };
+		93C4A20ED2DD7F2946C9F654 /* SeveralBridgesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AB365F076A8426FBA5DDD45 /* SeveralBridgesTests.swift */; };
 		94116A8C852E64168968A166 /* ShowModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D31D3EDF38BDDB9E8D9CCFD /* ShowModels.swift */; };
 		943B38DAEBCAB375FF77426C /* HueTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AD1D74FA10B536403717083 /* HueTransport.swift */; };
 		94BFEBBCE0944A045EC1F437 /* OutputTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8576D03B9921EC96F742E9C /* OutputTests.swift */; };
@@ -284,6 +291,7 @@
 		9A043F7592A579F6ACFB3064 /* Tiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8034A790ED0030A7F765CB0D /* Tiles.swift */; };
 		9A25B588AB1DFA964BBCB732 /* L10n.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7F97D76D5B67F146CFF3F25 /* L10n.swift */; };
 		9B7EAEBF8560767824670026 /* SchedulerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07086CB8EABA720657D1887E /* SchedulerTests.swift */; };
+		9BE8D2D00811E3794DCF1BA8 /* PlaceList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A16629E62E8E453DEB96AFA /* PlaceList.swift */; };
 		9C464F4D8AB38A989B8110B2 /* ShowActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = D176ADDC7F50538F240919B1 /* ShowActivityAttributes.swift */; };
 		9CC6C1B596E975C67AD7B613 /* TVRemoteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2055EE51B20565AF01561CB /* TVRemoteTests.swift */; };
 		9CFB7539187F08E0B0662223 /* SoundViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3560C1C39B2A74418241FF1B /* SoundViews.swift */; };
@@ -301,12 +309,14 @@
 		A4D2D08A72E576BF4DD50BB5 /* Appearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 937B64C8C606216DEF8ABA19 /* Appearance.swift */; };
 		A525DA0BB4D119BBF8C8DC69 /* HueParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 004C31C8D774A0B19538AD59 /* HueParser.swift */; };
 		A559C72684B4D183D8DF616E /* WebSoundFetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 237084DAC61F67FDA148BBCD /* WebSoundFetcher.swift */; };
+		A55BA03BE71EBF976D738FEA /* BridgeLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = D86D9DC98E90C7D8D21C8B58 /* BridgeLink.swift */; };
 		A590B75060552EC2712C7144 /* SoundViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3560C1C39B2A74418241FF1B /* SoundViews.swift */; };
 		A5D24CD71403857C6B0BEB11 /* SoundSum.swift in Sources */ = {isa = PBXBuildFile; fileRef = E249474030D8FCE20F7FC4F8 /* SoundSum.swift */; };
 		A63B6D7B94AE9E38A1DB3665 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B705BCEBF7FFEDD67AC4BE52 /* InfoPlist.xcstrings */; };
 		A7BDDF49D0C525F845D9E55D /* Illustrations.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF3E9451D8E428B1115ABBBC /* Illustrations.swift */; };
 		A806CD63A05ED32D4299D3A4 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0077ED2866C41E921DC77CDF /* Theme.swift */; };
 		A896FC00E4A3E4FAD0A4EB3C /* ImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0391C47083830A73702E45C /* ImportView.swift */; };
+		A8B2968B0ADA54C9050E74AE /* SeveralBridgesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AB365F076A8426FBA5DDD45 /* SeveralBridgesTests.swift */; };
 		A95EAA0481FAAD75022B6883 /* WatchLinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C28A44402F5AD718E456301D /* WatchLinkTests.swift */; };
 		A969B13919C9EE61AB2A007C /* intro-vectors.json in Resources */ = {isa = PBXBuildFile; fileRef = 7B4C1971EF0569BEC7714828 /* intro-vectors.json */; };
 		AA0AB45A8FB001BFDF93736C /* SoundListener.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC5B6688DBEA058AB6B79E9 /* SoundListener.swift */; };
@@ -359,6 +369,7 @@
 		C2499974A21D8C034C4E70EE /* ShowSound.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4176157AF639582FFD98630D /* ShowSound.swift */; };
 		C2DDD095C011ABA30B6F7747 /* Tiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8034A790ED0030A7F765CB0D /* Tiles.swift */; };
 		C2EC84CB2E5DE35CCD1202E1 /* SoundPattern.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C4686BEE76E2D0AE7DFE76B /* SoundPattern.swift */; };
+		C4472F147A3533A586ED9A45 /* BridgeLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = D86D9DC98E90C7D8D21C8B58 /* BridgeLink.swift */; };
 		C46CF56EEBFBA62F815027C9 /* ColorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5240798CB8B2F70F25DB9FC0 /* ColorTests.swift */; };
 		C48891ECC5F269072F362729 /* WatchMessageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D22BAE6655DB5029509AB5F9 /* WatchMessageTests.swift */; };
 		C4E246A8A42BF3B463836917 /* ShowSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = C82942AFAF0E3AF3F96B3D7B /* ShowSync.swift */; };
@@ -429,6 +440,7 @@
 		E7F34FD00CB13A952DD05916 /* StopShowActivityIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE636B93AA965F3820E874E0 /* StopShowActivityIntent.swift */; };
 		E95BEE0864F1CFF398207C9B /* WatchRemote.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB2CF3C5821574174C29D570 /* WatchRemote.swift */; };
 		E98833AD5AC5338B168F90AE /* LightOfDotWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3F43D8454F6ED6170C93D27 /* LightOfDotWidgets.swift */; };
+		E9EB03B71CF392EF3A977816 /* PlaceList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A16629E62E8E453DEB96AFA /* PlaceList.swift */; };
 		EA559AA388406BD2C52DB534 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB2E8C3BE33B820E6B8EEFF3 /* AppModel.swift */; };
 		EACFFC0EFF207C5FB2E6BAD8 /* CommunitySoundTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C6B73645C4EB91BAE31303A /* CommunitySoundTests.swift */; };
 		EB3C38A91F864FA48E8AC573 /* Illustrations.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF3E9451D8E428B1115ABBBC /* Illustrations.swift */; };
@@ -592,6 +604,7 @@
 		162183AABBC692C9B95F1DC5 /* EngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineTests.swift; sourceTree = "<group>"; };
 		16C16D496A1813F751163FE8 /* SoundStandIns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundStandIns.swift; sourceTree = "<group>"; };
 		16DE3C26742D4F9F508D5A21 /* BridgeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeTests.swift; sourceTree = "<group>"; };
+		1A16629E62E8E453DEB96AFA /* PlaceList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceList.swift; sourceTree = "<group>"; };
 		1A442BBDB70B0FB3DEF05AB3 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		1E2CECB16776A595D78C18B3 /* LightOfDotMac-Release.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "LightOfDotMac-Release.entitlements"; sourceTree = "<group>"; };
 		1E75539DBF8EDCB2A71B243D /* AssistantView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistantView.swift; sourceTree = "<group>"; };
@@ -667,6 +680,7 @@
 		87893F12AA2F391D7C15B22F /* PatternTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PatternTests.swift; sourceTree = "<group>"; };
 		8946F18F590BD14D21603E54 /* MotionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionTests.swift; sourceTree = "<group>"; };
 		8A02DDFC05A852A85753EC2E /* TVSoundTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVSoundTests.swift; sourceTree = "<group>"; };
+		8AB365F076A8426FBA5DDD45 /* SeveralBridgesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeveralBridgesTests.swift; sourceTree = "<group>"; };
 		8D6D4AFD5B54B483F9C3FB06 /* IntroMotionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntroMotionTests.swift; sourceTree = "<group>"; };
 		9040B1AFB5EBE1363DE55E24 /* LightOfDotTVTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = LightOfDotTVTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		9098DA885AAB0333310DEB61 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -719,6 +733,7 @@
 		D22BAE6655DB5029509AB5F9 /* WatchMessageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchMessageTests.swift; sourceTree = "<group>"; };
 		D3B82AAC1BE02BD3C3BA46B6 /* ShowEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShowEntity.swift; sourceTree = "<group>"; };
 		D7F97D76D5B67F146CFF3F25 /* L10n.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = L10n.swift; sourceTree = "<group>"; };
+		D86D9DC98E90C7D8D21C8B58 /* BridgeLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeLink.swift; sourceTree = "<group>"; };
 		D8D5D5F2C11B01DB956C0D8F /* TVConnectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVConnectView.swift; sourceTree = "<group>"; };
 		D93DB4B647DE7C89A0580CFF /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		D941E8E3726C687040CF0516 /* SoundTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundTests.swift; sourceTree = "<group>"; };
@@ -819,6 +834,7 @@
 				101EB560E1EFBC7DAB7F5C63 /* OnTheBridge.swift */,
 				38CDA35E1628AF113EA709FD /* Patterns.swift */,
 				3B48294F4F5B50FCCB3AC11B /* PlaceBoard.swift */,
+				1A16629E62E8E453DEB96AFA /* PlaceList.swift */,
 				6176DA5E8E2B6CD52DE2A5D4 /* ShowCatalog.swift */,
 				0048794BA47B48CA3447A50C /* ShowEngine.swift */,
 				049B32B7775199C521DAF528 /* ShowLibrary.swift */,
@@ -1012,6 +1028,7 @@
 		C5A86A090C05C25B9DF7EC71 /* Hue */ = {
 			isa = PBXGroup;
 			children = (
+				D86D9DC98E90C7D8D21C8B58 /* BridgeLink.swift */,
 				A7D8C58BE5C4C74EE13D6293 /* CommandQueue.swift */,
 				5BF3D176CA7BA614CFE47E63 /* HueAPI.swift */,
 				33375BDCC6971322A826D7B8 /* HueDiscovery.swift */,
@@ -1077,6 +1094,7 @@
 				55942BCD6A6B1D3C2F5B8553 /* PlaceBoardTests.swift */,
 				7EAE0D7BDF09A2DB16AAE4D4 /* PlacesTests.swift */,
 				07086CB8EABA720657D1887E /* SchedulerTests.swift */,
+				8AB365F076A8426FBA5DDD45 /* SeveralBridgesTests.swift */,
 				41AB3C88F57165BA41D2284B /* ShowLinkTests.swift */,
 				221217E37494B390F95B3692 /* ShowSoundTests.swift */,
 				4968E175567B4C98379AA3E6 /* ShowSyncTests.swift */,
@@ -1619,6 +1637,7 @@
 				B9C2CA400F5249C396C01FCA /* AssistantView.swift in Sources */,
 				B15032635DB5732BBD289FAA /* AudioSessionDesk.swift in Sources */,
 				1A112C36872D349A35479EFE /* BackgroundTime.swift in Sources */,
+				851DB11A2D8F2579E9356FD4 /* BridgeLink.swift in Sources */,
 				847EC8698F0BDBF120D188CF /* CloudKitSounds.swift in Sources */,
 				B8F26A3B5C430D835A96D6AF /* CommandQueue.swift in Sources */,
 				D5E66E995E9466A745E85235 /* CommunitySound.swift in Sources */,
@@ -1653,6 +1672,7 @@
 				4036B8C0576ACBC33C846A68 /* PictureArguments.swift in Sources */,
 				57F0EEB253916C65D61D5581 /* PlaceBoard.swift in Sources */,
 				3979C361E82125FD084E4AFD /* PlaceEntity.swift in Sources */,
+				673C80A227D18B2F58334D11 /* PlaceList.swift in Sources */,
 				7DF5C763179E4C65CCC3DA4B /* PlacePicker.swift in Sources */,
 				3C116B638F6B962CD91E55A7 /* Platform.swift in Sources */,
 				ECAEBDA8E8A4368986BDC40D /* PlaybackStatus.swift in Sources */,
@@ -1706,6 +1726,7 @@
 				1D3187D4D628BF92694DE778 /* Appearance.swift in Sources */,
 				F8588A1BE29AA1D14D3D9B95 /* AudioSessionDesk.swift in Sources */,
 				63BB9D1245DE7E4E8252C759 /* BackgroundTime.swift in Sources */,
+				A55BA03BE71EBF976D738FEA /* BridgeLink.swift in Sources */,
 				47B009F497C20E87B34A44A7 /* CloudKitSounds.swift in Sources */,
 				86617449E53EBA460355F064 /* CommandQueue.swift in Sources */,
 				02B5AF7E19E2C49058F913AC /* CommunitySound.swift in Sources */,
@@ -1730,6 +1751,7 @@
 				1B8A98BC5F3CCEFCF945D7E6 /* Patterns.swift in Sources */,
 				166B8D033D249D453DD2D627 /* PictureArguments.swift in Sources */,
 				750CA8D62700BDA7989D2938 /* PlaceBoard.swift in Sources */,
+				9BE8D2D00811E3794DCF1BA8 /* PlaceList.swift in Sources */,
 				3D54CED1263B8AC0CD547942 /* PlaybackStatus.swift in Sources */,
 				703C96C69DCEA1D910D58440 /* RGB.swift in Sources */,
 				7BC7961DB675CF4FC336B312 /* SeededRandom.swift in Sources */,
@@ -1779,6 +1801,7 @@
 				3CCA0F30A457B88EA067BF97 /* PlaceBoardTests.swift in Sources */,
 				3174CFB2BFE941D13A0495CC /* PlacesTests.swift in Sources */,
 				9B7EAEBF8560767824670026 /* SchedulerTests.swift in Sources */,
+				769AF09EAD552D668267DDB1 /* SeveralBridgesTests.swift in Sources */,
 				161677EFBE9A0ECDE6A3478F /* ShowSyncTests.swift in Sources */,
 				3F4267E7D65B23B259ACE90B /* SoundFakes.swift in Sources */,
 				CA2C847F2EFAE4DEAB917776 /* SoundSyncTests.swift in Sources */,
@@ -1816,6 +1839,7 @@
 				3A34955FE0978E4590DA01A9 /* AssistantView.swift in Sources */,
 				3AF7F3FA9487AFD7E5AAA957 /* AudioSessionDesk.swift in Sources */,
 				C5CC0ADBF2AB35DBC5410CFB /* BackgroundTime.swift in Sources */,
+				C4472F147A3533A586ED9A45 /* BridgeLink.swift in Sources */,
 				5EFF38EE921FF7A12E2E535C /* CloudKitSounds.swift in Sources */,
 				F354C3CB09C69160E83843DB /* CommandQueue.swift in Sources */,
 				7CCD817C9C806B3EE8C413C8 /* CommunitySound.swift in Sources */,
@@ -1848,6 +1872,7 @@
 				ECFDBC932EFCC6715ADB0C1E /* PictureArguments.swift in Sources */,
 				B927F0798569E610587032B9 /* PlaceBoard.swift in Sources */,
 				4A2F3454E7B25D441F6426D6 /* PlaceEntity.swift in Sources */,
+				6A6700E39DD006C5F0CCDB69 /* PlaceList.swift in Sources */,
 				8A052276AEF6E07DEABB1F80 /* PlacePicker.swift in Sources */,
 				3ED235AB3ED0CB73FE072303 /* Platform.swift in Sources */,
 				2E382013DA4BB3E2DEE1377C /* PlaybackStatus.swift in Sources */,
@@ -1916,6 +1941,7 @@
 				59B22061EFA7C6228E47E04B /* PlaceBoardTests.swift in Sources */,
 				452D4393B883D7B603889AE5 /* PlacesTests.swift in Sources */,
 				85E966BE98C3180F96607C9C /* SchedulerTests.swift in Sources */,
+				93C4A20ED2DD7F2946C9F654 /* SeveralBridgesTests.swift in Sources */,
 				A1500F5BEC1A02CE2D30A465 /* ShowLinkTests.swift in Sources */,
 				9FCAD82EB73618482A280E67 /* ShowSoundTests.swift in Sources */,
 				AC0D0679612630AF2AD5FEA5 /* ShowSyncTests.swift in Sources */,
@@ -1942,6 +1968,7 @@
 				861CEEE8ED34D8178960F1B2 /* AssistantView.swift in Sources */,
 				0CB487A2884C86E5E805D613 /* AudioSessionDesk.swift in Sources */,
 				50CDC8A18E04B70F21D9BAC5 /* BackgroundTime.swift in Sources */,
+				52AC487876EC90D300598612 /* BridgeLink.swift in Sources */,
 				103EA6E3DFC8DF438F189AB9 /* CloudKitSounds.swift in Sources */,
 				8BD394D3E599FD8AAFD47EAF /* CommandQueue.swift in Sources */,
 				B1B234547E94007F7F6D7324 /* CommunitySound.swift in Sources */,
@@ -1975,6 +2002,7 @@
 				980A1EB426DCA3A0AEEEC6BC /* PictureArguments.swift in Sources */,
 				1E6D73CF41387494A83ABC0A /* PlaceBoard.swift in Sources */,
 				C63C55678A74339AF658FB45 /* PlaceEntity.swift in Sources */,
+				E9EB03B71CF392EF3A977816 /* PlaceList.swift in Sources */,
 				1FC96B98C5820C1CE46B356A /* PlacePicker.swift in Sources */,
 				A2B0546DDD605965AD513A0B /* Platform.swift in Sources */,
 				7E424E14AE243EF9DE19E0CF /* PlaybackStatus.swift in Sources */,
@@ -2042,6 +2070,7 @@
 				99555A01CB7B443FB3B7BFCE /* PlaceBoardTests.swift in Sources */,
 				C5EA4D6C122B70DA3B68C14A /* PlacesTests.swift in Sources */,
 				E144E64AF6BC03C7EC310F7B /* SchedulerTests.swift in Sources */,
+				2DC55D970031683FFDA7946B /* SeveralBridgesTests.swift in Sources */,
 				388CECF842FDA83711CD29C2 /* ShowLinkTests.swift in Sources */,
 				231DCBD7E33B2C4BDDFAB364 /* ShowSoundTests.swift in Sources */,
 				C6AD6830D796D5272895A7ED /* ShowSyncTests.swift in Sources */,
@@ -2092,6 +2121,7 @@
 				E56DE8B751888D257545C0CD /* PlaceBoardTests.swift in Sources */,
 				88580A46DED17732AB15D3B1 /* PlacesTests.swift in Sources */,
 				CF8B929D6328741BC17EFD8F /* SchedulerTests.swift in Sources */,
+				A8B2968B0ADA54C9050E74AE /* SeveralBridgesTests.swift in Sources */,
 				38168B0819765E67DB862CF6 /* ShowLinkTests.swift in Sources */,
 				F4D273303B26E32C771F32DF /* ShowSoundTests.swift in Sources */,
 				6EDAB06646220BF5457E75CA /* ShowSyncTests.swift in Sources */,

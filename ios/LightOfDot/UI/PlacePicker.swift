@@ -35,7 +35,7 @@ struct PlacePicker: View {
         }
         #if os(macOS)
         // A sheet on a Mac is as large as what is in it asks for, and a list asks for nothing.
-        .frame(minWidth: 420, idealWidth: 460, minHeight: 320, idealHeight: Self.height(places: model.groups.count))
+        .frame(minWidth: 420, idealWidth: 460, minHeight: 320, idealHeight: Self.height(places: model.groups.count, bridges: model.placeList.several ? model.bridges.count : 0))
         #endif
         .keyReach()
         // Escape closes the sheet, and nothing else happens.
@@ -43,8 +43,9 @@ struct PlacePicker: View {
     }
 
     /// The height the sheet asks for on a Mac: its rows, up to a height that fits a small window.
-    static func height(places: Int) -> CGFloat {
-        min(CGFloat(max(places, 1)) * 59 + 110, 560)
+    /// Bridges have a heading each when there are several.
+    static func height(places: Int, bridges: Int = 0) -> CGFloat {
+        min(CGFloat(max(places, 1)) * 59 + CGFloat(bridges) * 46 + 110, 560)
     }
 
     /// The places, one under the other. On a Mac a list keeps the keyboard's focus to itself and gives
@@ -54,38 +55,108 @@ struct PlacePicker: View {
     private var places: some View {
         #if os(macOS)
         ScrollView {
-            VStack(spacing: 0) {
-                if model.groups.isEmpty {
-                    Text(L10n.homeNoDimmableLights)
-                        .foregroundStyle(Theme.secondaryText)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(14)
-                }
-                ForEach(model.groups) { group in
-                    row(for: group)
-                        .pressableRow()
-                    if group.id != model.groups.last?.id {
-                        Theme.hairline.frame(height: 1)
+            VStack(alignment: .leading, spacing: 20) {
+                if model.placeList.several {
+                    ForEach(model.placeList.sections) { section in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(section.name)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Theme.secondaryText)
+                                .padding(.horizontal, 14)
+                                .accessibilityAddTraits(.isHeader)
+                            card {
+                                rows(section.places)
+                                if section.places.isEmpty {
+                                    withoutPlaces(section.id)
+                                        .padding(14)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    card {
+                        if model.groups.isEmpty {
+                            noLights
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(14)
+                        }
+                        rows(model.groups)
                     }
                 }
             }
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12))
-            .clipShape(RoundedRectangle(cornerRadius: 12))
             .padding(16)
         }
         #else
         List {
-            if model.groups.isEmpty {
-                Text(L10n.homeNoDimmableLights)
-                    .foregroundStyle(Theme.secondaryText)
-                    .listRowBackground(Theme.surface)
-            }
-            ForEach(model.groups) { group in
-                row(for: group)
-                    .pressableRow()
+            if model.placeList.several {
+                ForEach(model.placeList.sections) { section in
+                    Section {
+                        ForEach(section.places) { group in
+                            row(for: group)
+                                .pressableRow()
+                        }
+                        if section.places.isEmpty {
+                            withoutPlaces(section.id)
+                                .listRowBackground(Theme.surface)
+                        }
+                    } header: {
+                        Text(section.name)
+                    }
+                }
+            } else {
+                if model.groups.isEmpty {
+                    noLights
+                        .listRowBackground(Theme.surface)
+                }
+                ForEach(model.groups) { group in
+                    row(for: group)
+                        .pressableRow()
+                }
             }
         }
         #endif
+    }
+
+    #if os(macOS)
+    private func card(@ViewBuilder _ content: () -> some View) -> some View {
+        VStack(spacing: 0, content: content)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func rows(_ places: [HueGroup]) -> some View {
+        ForEach(places) { group in
+            row(for: group)
+                .pressableRow()
+            if group.id != places.last?.id {
+                Theme.hairline.frame(height: 1)
+            }
+        }
+    }
+    #endif
+
+    private var noLights: some View {
+        Text(L10n.homeNoDimmableLights)
+            .foregroundStyle(Theme.secondaryText)
+    }
+
+    /// What stands under a bridge that has no places at this moment: what is wrong with it, and the way
+    /// out.
+    @ViewBuilder
+    private func withoutPlaces(_ bridgeID: String) -> some View {
+        if let bridge = model.bridges.first(where: { $0.id == bridgeID }) {
+            HStack {
+                Text(bridge.state == .reachable ? L10n.homeNoDimmableLights : bridge.state.title)
+                    .foregroundStyle(Theme.secondaryText)
+                Spacer()
+                if bridge.state == .unreachable || bridge.state == .needsPairing {
+                    BridgeWayOut(
+                        bridgeID: bridge.id, needsPairing: bridge.state == .needsPairing, isRefreshing: bridge.isRefreshing,
+                        onPairing: { dismiss() }
+                    )
+                }
+            }
+        }
     }
 
     private func row(for group: HueGroup) -> some View {

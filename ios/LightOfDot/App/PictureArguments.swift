@@ -6,7 +6,7 @@ import Foundation
 /// Start arguments that open the app on one screen, so that its pictures for the stores can be taken
 /// without a hand on the device:
 ///
-///     -screen home|show|editor|settings|import|places|sound
+///     -screen home|show|editor|settings|import|places|sound|connect|bridge|pair
 ///     -show <id>       a built-in show (`aurora`, `ocean`, …), or `custom` for a show of the kind people make
 ///     -autoplay YES    the show is playing when the app is up
 ///     -place <name>    the place the screens act on: `room`, `kitchen` or `bedroom`, demo mode's three
@@ -24,7 +24,7 @@ import Foundation
 ///                      is as if it had just been added with it. `offline` for a website that does not
 ///                      answer, `none` to take such an offer away again (see `StandInSoundSite`)
 ///
-/// They go beside `-demo YES`, `-appearance light|dark|system` and `-storeshots YES`. Only a build made for
+/// They go beside `-demo YES`, `-demoBridges 2` (demo mode with two bridges, see spec/bridges.md), `-appearance light|dark|system` and `-storeshots YES`. Only a build made for
 /// development listens to them, and only in demo mode, where a show plays on the screen and nowhere else:
 /// the app people get ignores them, and no argument can reach a light.
 struct PictureArguments: Equatable {
@@ -36,6 +36,9 @@ struct PictureArguments: Equatable {
         case places
         /// A show's screen, moved up to its sound.
         case sound
+        /// The first screen, the search for one more bridge, and the screen that waits for a bridge's
+        /// button. In demo mode they find the bridges of demo mode and ask nothing on the network.
+        case connect, bridge, pair
     }
 
     var screen = Screen.home
@@ -157,6 +160,12 @@ struct PictureArguments: Equatable {
             model.path = [.editor(named.flatMap { model.customShow(id: $0.id) }?.id)]
         case .settings:
             model.path = [.settings]
+        case .connect:
+            model.showConnectForPictures()
+        case .bridge:
+            model.path = [.settings, .addBridge]
+        case .pair:
+            model.path = [.settings, .addBridge, .pair(DemoBridge.first.discovered)]
         case .link:
             model.linkEntry = .offer(Self.sample, sound: site?.sound)
         case .places:

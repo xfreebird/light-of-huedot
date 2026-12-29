@@ -82,7 +82,7 @@ Everything build 5 had, and since then:
 
 ## State
 
-Written on 2026-12-29, 09:00.
+Written on 2026-12-29, after the Vision Pro version was sent.
 
 | Piece | State |
 |---|---|
@@ -91,14 +91,15 @@ Written on 2026-12-29, 09:00.
 | App Store: iPhone, iPad, Watch | **sent for review** with build 7, new pictures and texts |
 | App Store: Mac | **sent for review** with build 7, new pictures and texts |
 | App Store: Apple TV | **sent for review** with build 6, new pictures and texts |
-| App Store: Vision Pro | build 8, texts and six pictures are in place. Missing: the answer "No" to "Contains High Motion" (App Motion Information on the version's page), which only the web page takes and which needs a signed-in browser; then review |
+| App Store: Vision Pro | **sent for review** with build 8, texts and six pictures; "Contains High Motion" is answered "No" |
 | Google Play | listing texts and pictures sent; build 6 is live on internal testing |
 | Microsoft Store | first submission in certification; it is published by itself when it passes. The update is ready to send after that: package 1.0.8.0 (built on GitHub from `97f2bb3`), texts and eight new pictures |
 | Downloads | GitHub releases `v1.0.0-7` (Mac, Android, Linux) and `v1.0.0-8` (Windows); the downloads page points at them |
 
 Open on Google Play before closed testing or production: the content rating questionnaire (its first page
-accepts the terms of the rating body) and the trader declaration. Both are the owner's to give. Google
-does not review an internal release until they are done.
+accepts the terms of the rating body), the trader declaration and the declaration for the foreground
+service permissions. The first two are the owner's to give. Google does not review an internal release
+until they are done.
 
 The app is offered in every country but mainland China. For new apps there Apple asks for a security
 assessment, a declaration about generated content and a filing number, and does not take a submission

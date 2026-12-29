@@ -838,8 +838,8 @@ on the home screen does nothing. Android no longer turns Escape into Back for an
 - A step of a show of one's own is moved earlier or later, duplicated and deleted with the buttons under
   the steps; nothing in the app is done by dragging only.
 - Shortcuts, with Control: comma opens Settings, N starts a new show, Return plays the show on screen or
-  stops it if it plays here, and the full stop stops every show. They are in the system's list of
-  keyboard shortcuts (the Search key with the slash, on a keyboard that has one). No screen has a search
+  stops it if it plays here, and the full stop stops every show. The app hands them to the system's
+  list of keyboard shortcuts (the Search key with the slash, on a keyboard that has one). No screen has a search
   field, so Control with F does nothing. While the editor is open, Control with N does nothing: the show
   being made there would be lost without a question.
 - A key ends the intro, as a tap does, and reaches nothing under it.

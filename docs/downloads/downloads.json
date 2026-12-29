@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
   "date": "2026-12-29",
-  "release": "https://github.com/xfreebird/light-of-huedot/releases/tag/v1.0.0-7",
+  "release": "https://github.com/xfreebird/light-of-huedot/releases/tag/v1.0.0-8",
   "platforms": {
     "ios": {
       "store": "soon",
@@ -53,20 +53,20 @@
         {
           "label": "Windows, x64",
           "what": "Unpack it anywhere and start Light of Huedot. It is not signed, so Windows asks once whether to run it.",
-          "url": "https://github.com/xfreebird/light-of-huedot/releases/download/v1.0.0-7/LightOfHuedot-1.0.0-7-windows-x64.zip",
-          "version": "1.0.0 (7)",
+          "url": "https://github.com/xfreebird/light-of-huedot/releases/download/v1.0.0-8/LightOfHuedot-1.0.0-8-windows-x64.zip",
+          "version": "1.0.0 (8)",
           "architecture": "x64",
-          "size": 98149212,
-          "sha256": "2538febdaac9eff892b600c8a87fc1ba6416d1e89630f146e1d656240482824d"
+          "size": 98149849,
+          "sha256": "929244a92e108c53612e4f26df8229765a9af24fe36821120b84f5562e0f7547"
         },
         {
           "label": "Windows, ARM64",
           "what": "Unpack it anywhere and start Light of Huedot. It is not signed, so Windows asks once whether to run it.",
-          "url": "https://github.com/xfreebird/light-of-huedot/releases/download/v1.0.0-7/LightOfHuedot-1.0.0-7-windows-arm64.zip",
-          "version": "1.0.0 (7)",
+          "url": "https://github.com/xfreebird/light-of-huedot/releases/download/v1.0.0-8/LightOfHuedot-1.0.0-8-windows-arm64.zip",
+          "version": "1.0.0 (8)",
           "architecture": "ARM64",
-          "size": 94203529,
-          "sha256": "138add1496e1545ac4023de6f5af32fe8ffa4b526fd147a8ce556df91d2fb7e9"
+          "size": 94204097,
+          "sha256": "8687e73196c73784a56d5c30aa8e7c597455d95f579bc2b70ddb312a9147bcab"
         }
       ]
     },

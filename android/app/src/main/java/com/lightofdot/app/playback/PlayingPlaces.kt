@@ -10,6 +10,8 @@ import com.lightofdot.app.shows.ShowLoad
 import com.lightofdot.app.shows.ShowTuning
 import com.lightofdot.app.sound.SoundReading
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** A show playing in one place: a room or a zone of a bridge, or all the lights of one. */
 class PlaceSession internal constructor(
@@ -41,6 +43,8 @@ class PlaceSession internal constructor(
  *   record of how they were before any show, and are put back when the new place stops;
  * - starting or stopping in one place drops only the waiting commands of that place;
  * - every show paces itself by all the lights that are being driven on its own bridge, not only its own;
+ * - eight seconds after a show was started in a place, its lights are told once more what the show last told
+ *   them, because a device that gave way to it may have had the last word (spec/on-the-bridge.md, section 9);
  * - each bridge is by itself: places of different bridges share no light, no queue and no budget, and what
  *   is kept about a light is kept for its bridge.
  *
@@ -53,6 +57,8 @@ class PlayingPlaces(
     private val submit: (bridgeId: String, HueCommand) -> Unit = { _, _ -> },
     private val drop: (bridgeId: String, Collection<String>) -> Unit = { _, _ -> },
     private val clock: () -> Long = System::currentTimeMillis,
+    /** A clock that only runs forward, for how much of a light's fade is left. */
+    private val uptime: () -> Long = { System.nanoTime() / 1_000_000 },
     private val onChange: () -> Unit = {},
 ) {
     /** What it takes to start a show in a place. */
@@ -145,7 +151,7 @@ class PlayingPlaces(
         }
         waiting = null
 
-        val output = lights?.let { HueShowOutput(it, place.groupedLightId) { command -> submit(place.bridgeId, command) } }
+        val output = lights?.let { HueShowOutput(it, place.groupedLightId, uptime) { command -> submit(place.bridgeId, command) } }
         if (drifting) output?.reachEachLightNext()
         val engine = ShowEngine(
             config = request.config,
@@ -163,7 +169,17 @@ class PlayingPlaces(
         // Whoever was told may have ended the show again, or paused it before its first frame.
         if (playing.none { it.order == session.order }) return null
         engine.start(scope)
+        // A show that is taken over again has been playing all along: nobody gave way to it just now.
+        if (output != null && request.startedAtMs == null) tellAgainLater(session, output)
         return session
+    }
+
+    private fun tellAgainLater(session: PlaceSession, output: HueShowOutput) {
+        scope.launch {
+            delay(TELL_AGAIN_AFTER_MS)
+            // Ended, held, or on its way to its bridge by now: then nothing more is said to its lights.
+            if (sessionIn(session.place.key)?.order == session.order && !session.engine.isPaused) output.tellAgain()
+        }
     }
 
     /** Stops the show of one place and, when [restore], puts its lights back. Returns false when none played. */
@@ -227,15 +243,34 @@ class PlayingPlaces(
      */
     fun handedOver(placeKey: String, notCarried: Collection<String>, restore: Boolean): Boolean {
         val session = sessionIn(placeKey) ?: return false
-        session.engine.stop()
-        playing.remove(session)
-        drop(session.place.bridgeId, session.place.commandKeys)
+        letGo(session)
         val left = notCarried.toSet()
         putBack(session.place.bridgeId, session.place.lightIds.filter { it in left }, restore)
         records(session.place.bridgeId).forget(session.place.lightIds.filter { it !in left })
         shareTheBudget()
         onChange()
         return true
+    }
+
+    /**
+     * Another device started a show in a place, or in one that shares lights with it, and has the lights now
+     * (spec/on-the-bridge.md, section 9): the show ends here, what still waits for its lights is dropped, no
+     * light is put back, and how they were before is forgotten. Returns false when no show played there.
+     */
+    fun giveWay(placeKey: String): Boolean {
+        val session = sessionIn(placeKey) ?: return false
+        letGo(session)
+        records(session.place.bridgeId).forget(session.place.lightIds)
+        shareTheBudget()
+        onChange()
+        return true
+    }
+
+    /** The show ends here and nothing more is said to its lights. */
+    private fun letGo(session: PlaceSession) {
+        session.engine.stop()
+        playing.remove(session)
+        drop(session.place.bridgeId, session.place.commandKeys)
     }
 
     /**
@@ -325,9 +360,7 @@ class PlayingPlaces(
     }
 
     private fun end(session: PlaceSession, restore: Boolean) {
-        session.engine.stop()
-        playing.remove(session)
-        drop(session.place.bridgeId, session.place.commandKeys)
+        letGo(session)
         putBack(session.place.bridgeId, session.place.lightIds, restore)
     }
 
@@ -349,5 +382,10 @@ class PlayingPlaces(
         } else {
             records.forget(lightIds)
         }
+    }
+
+    companion object {
+        /** How long after its start a show tells its lights once more what it last told them. */
+        const val TELL_AGAIN_AFTER_MS = 8_000L
     }
 }

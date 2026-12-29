@@ -6,7 +6,8 @@ that is either taken from the show's own palette (so the picture always matches 
 can also move: sway back and forth, or loop round and round (see `sway` and `loop`). The apps play the
 movement; where movement is switched off they show the picture as it stands at time 0.
 
-    python3 tools/illustrations.py                # rewrite the Swift and Kotlin data files
+    python3 tools/illustrations.py                # rewrite the Swift and Kotlin data files and the
+                                                  # pictures in Android's list of widgets
     python3 tools/illustrations.py preview        # also write tools/preview.svg, the pictures at time 0
     python3 tools/illustrations.py preview 1.5    # the same, 1.5 seconds into the movement
 
@@ -21,6 +22,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SWIFT_OUT = ROOT / "ios/LightOfDot/UI/IllustrationData.swift"
 KOTLIN_OUT = ROOT / "android/app/src/main/java/com/lightofdot/app/ui/IllustrationData.kt"
 PREVIEW_OUT = ROOT / "tools/preview.svg"
+ANDROID_DRAWABLES = ROOT / "android/app/src/main/res/drawable"
+
+# The shows a widget has until the person chooses. Android's list of widgets shows them as plain resources.
+WIDGET_SHOWS = ["campfire", "sunset", "ocean", "aurora"]
 
 WIDTH, HEIGHT = 120, 80
 
@@ -917,6 +922,51 @@ def svg_ink(ink, palette):
     return f"#{rgb:06X}", alpha
 
 
+def write_widget_pictures(drawings):
+    """The widgets' first shows at time 0 as Android vector drawables, `widget_picture_<show>.xml`."""
+    for show_id in WIDGET_SHOWS:
+        palette = PALETTES[show_id]
+        top = mix(0x0B0D17, palette[0], 0.30)
+        bottom = mix(0x07080F, palette[1 % len(palette)], 0.12)
+        out = [
+            '<?xml version="1.0" encoding="utf-8"?>',
+            "<!-- Written by tools/illustrations.py. Change the drawings there, then run it again. -->",
+            '<vector xmlns:android="http://schemas.android.com/apk/res/android"',
+            '    xmlns:aapt="http://schemas.android.com/aapt"',
+            f'    android:width="{WIDTH}dp"',
+            f'    android:height="{HEIGHT}dp"',
+            f'    android:viewportWidth="{WIDTH}"',
+            f'    android:viewportHeight="{HEIGHT}">',
+            f'    <path android:pathData="M0,0h{WIDTH}v{HEIGHT}h-{WIDTH}z">',
+            '        <aapt:attr name="android:fillColor">',
+            f'            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="{HEIGHT}"'
+            f' android:startColor="#{top:06X}" android:endColor="#{bottom:06X}" />',
+            "        </aapt:attr>",
+            "    </path>",
+        ]
+        for path, fill_ink, stroke_ink, width, how in drawings[show_id]:
+            opacity = 1.0
+            if how is not None:
+                dx, dy, degrees, scale, opacity = pose(how, 0.0)
+                out.append(
+                    f'    <group android:translateX="{dx:.3f}" android:translateY="{dy:.3f}" android:rotation="{degrees:.3f}"'
+                    f' android:scaleX="{scale:.4f}" android:scaleY="{scale:.4f}" android:pivotX="{how[8]}" android:pivotY="{how[9]}">'
+                )
+            colour, alpha = svg_ink(fill_ink if fill_ink is not None else stroke_ink, palette)
+            if fill_ink is not None:
+                ink = f'android:fillColor="{colour}" android:fillAlpha="{alpha * opacity:.3f}"'
+            else:
+                ink = (
+                    f'android:strokeColor="{colour}" android:strokeAlpha="{alpha * opacity:.3f}"'
+                    f' android:strokeWidth="{width}" android:strokeLineCap="round" android:strokeLineJoin="round"'
+                )
+            out.append(f'    <path {ink} android:pathData="{path}" />')
+            if how is not None:
+                out.append("    </group>")
+        out += ["</vector>", ""]
+        (ANDROID_DRAWABLES / f"widget_picture_{show_id}.xml").write_text("\n".join(out))
+
+
 def write_preview(drawings, time):
     columns, gap, label = 4, 10, 12
     rows = math.ceil(len(drawings) / columns)
@@ -970,6 +1020,7 @@ def main():
     drawings = {show_id: draw() for show_id, draw in DRAWINGS.items()}
     write_swift(drawings)
     write_kotlin(drawings)
+    write_widget_pictures(drawings)
     arguments = sys.argv[1:]
     if "preview" in arguments:
         after = arguments[arguments.index("preview") + 1:]

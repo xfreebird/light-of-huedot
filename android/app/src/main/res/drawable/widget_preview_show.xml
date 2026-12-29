@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stands for the widget in the list of widgets before Android 12, which shows a picture there and no layout. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:width="150dp"
+        android:height="150dp">
+        <shape>
+            <solid android:color="@color/widget_surface" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+    <item
+        android:width="126dp"
+        android:height="84dp"
+        android:drawable="@drawable/widget_picture_campfire"
+        android:gravity="top|start"
+        android:start="12dp"
+        android:top="14dp" />
+    <item
+        android:width="48dp"
+        android:height="48dp"
+        android:drawable="@drawable/widget_button_start"
+        android:gravity="top|start"
+        android:start="95dp"
+        android:top="99dp" />
+    <item
+        android:width="24dp"
+        android:height="24dp"
+        android:drawable="@drawable/ic_widget_play"
+        android:gravity="top|start"
+        android:start="107dp"
+        android:top="111dp" />
+</layer-list>

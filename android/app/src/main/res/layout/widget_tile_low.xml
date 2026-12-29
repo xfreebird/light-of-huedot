@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One show of "Light shows" where the widget is too low for names: the button lies on the picture. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:paddingStart="4dp"
+    android:paddingEnd="4dp"
+    tools:ignore="ContentDescription">
+
+    <FrameLayout
+        android:id="@+id/widget_open"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <ImageView
+            android:id="@+id/widget_picture"
+            style="@style/WidgetPicture"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </FrameLayout>
+
+    <ImageButton
+        android:id="@+id/widget_button"
+        style="@style/WidgetButton"
+        android:layout_gravity="center" />
+</FrameLayout>

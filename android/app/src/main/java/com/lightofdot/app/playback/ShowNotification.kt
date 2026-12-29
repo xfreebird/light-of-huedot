@@ -43,6 +43,9 @@ object ShowNotification {
      * Stop button ends it, whether or not the app is running.
      */
     const val CARRIED_ID = 2
+
+    /** That a show gave way to another device's (spec/on-the-bridge.md, section 9). One for each place. */
+    private const val GAVE_WAY_ID = 3
     private const val CHANNEL_ID = "show"
     private const val OPEN_REQUEST = 0
     private const val STOP_REQUEST = 1
@@ -97,6 +100,44 @@ object ShowNotification {
         }
         manager.notify(CARRIED_ID, plain(context, NotificationContent.of(carried)))
     }
+
+    /**
+     * Says once, while the app is not on the screen, that the show of a place gave way to one another device
+     * started there. It goes when it is tapped, which opens the app, or swiped away.
+     */
+    @SuppressLint("MissingPermission") // Asked just before.
+    fun showGaveWay(context: Context, placeKey: String, line: String) {
+        if (!canShow(context)) return
+        val open = PendingIntent.getActivity(
+            context,
+            OPEN_REQUEST,
+            Intent(context, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentText(line)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(line))
+            .setColor(ContextCompat.getColor(context, R.color.accent))
+            .setAutoCancel(true)
+            .setContentIntent(open)
+            .build()
+        NotificationManagerCompat.from(context).notify(placeKey, GAVE_WAY_ID, notification)
+    }
+
+    /**
+     * The notification for the moment between Start on a widget and the show itself, while the bridge is
+     * being asked about its lights: the system wants one at once from a service that starts without a screen.
+     */
+    fun starting(context: Context, showName: String): Notification =
+        NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(showName)
+            .setColor(ContextCompat.getColor(context, R.color.accent))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .build()
 
     private fun plain(context: Context, content: NotificationContent): Notification {
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)

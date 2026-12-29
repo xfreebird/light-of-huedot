@@ -1,5 +1,6 @@
 package com.lightofdot.app.ui
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
@@ -13,12 +14,17 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsContext
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
@@ -30,8 +36,10 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalGraphicsContext
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import com.lightofdot.app.core.Motion
 import com.lightofdot.app.core.MotionPose
 import com.lightofdot.app.core.framesPerSecondFor
@@ -79,9 +87,7 @@ data class IllustrationShape(
  */
 @Composable
 fun ShowIllustration(show: ShowConfig, modifier: Modifier = Modifier, animated: Boolean = true) {
-    val palette = remember(show.palette) {
-        show.palette.map { it.toColor() }.ifEmpty { listOf(Color.White) }
-    }
+    val palette = remember(show.palette) { coloursOf(show) }
     val picture = remember(show.id, palette) { PreparedPicture(IllustrationData.shapesFor(show.id), palette) }
     val moving = animated && picture.moves && rememberAnimationsEnabled()
     val graphics = LocalGraphicsContext.current
@@ -181,7 +187,7 @@ private class PictureStage(private val picture: PreparedPicture, private val gra
             val piece = pieces[index]
             val layer = layers[index]
             if (layer == null) {
-                drawDirectly(piece, unit, time)
+                drawPiece(piece, unit, time)
                 continue
             }
             piece.motion?.let { layer.place(it.poseAt(time), piece, index, unit) }
@@ -251,29 +257,50 @@ private class PictureStage(private val picture: PreparedPicture, private val gra
         scaleY = pose.scale / piece.reach
         alpha = pose.opacity
     }
+}
 
-    private fun DrawScope.drawDirectly(piece: Piece, unit: Float, time: Double) {
-        scale(unit, pivot = Offset.Zero) {
-            val motion = piece.motion
-            if (motion == null) {
+/** Draws a piece's outlines themselves, where they are at [time], with [unit] pixels for one of the canvas. */
+private fun DrawScope.drawPiece(piece: Piece, unit: Float, time: Double) {
+    scale(unit, pivot = Offset.Zero) {
+        val motion = piece.motion
+        if (motion == null) {
+            for (shape in piece.shapes) {
+                drawShape(shape, 1f)
+            }
+        } else {
+            val pose = motion.poseAt(time)
+            withTransform({
+                translate(pose.dx, pose.dy)
+                rotate(pose.degrees, piece.pivot)
+                scale(pose.scale, pose.scale, piece.pivot)
+            }) {
                 for (shape in piece.shapes) {
-                    drawShape(shape, 1f)
-                }
-            } else {
-                val pose = motion.poseAt(time)
-                withTransform({
-                    translate(pose.dx, pose.dy)
-                    rotate(pose.degrees, piece.pivot)
-                    scale(pose.scale, pose.scale, piece.pivot)
-                }) {
-                    for (shape in piece.shapes) {
-                        drawShape(shape, pose.opacity)
-                    }
+                    drawShape(shape, pose.opacity)
                 }
             }
         }
     }
 }
+
+/**
+ * The picture of a show as it stands still, at time 0, drawn into a bitmap [width] × [height] pixels large:
+ * for the widgets and the player's controls, which are not the app's own to draw. It fills the bitmap; what a
+ * shape other than 3:2 has no room for is left out at the two sides. It can be drawn on any thread.
+ */
+internal fun drawStillPicture(show: ShowConfig, width: Int, height: Int): Bitmap {
+    val image = ImageBitmap(width, height)
+    val picture = PreparedPicture(IllustrationData.shapesFor(show.id), coloursOf(show))
+    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), Size(width.toFloat(), height.toFloat())) {
+        drawRect(picture.backdrop)
+        val unit = maxOf(width / ILLUSTRATION_WIDTH, height / ILLUSTRATION_HEIGHT)
+        translate((width - ILLUSTRATION_WIDTH * unit) / 2, (height - ILLUSTRATION_HEIGHT * unit) / 2) {
+            for (piece in picture.pieces) drawPiece(piece, unit, time = 0.0)
+        }
+    }
+    return image.asAndroidBitmap()
+}
+
+private fun coloursOf(show: ShowConfig): List<Color> = show.palette.map { it.toColor() }.ifEmpty { listOf(Color.White) }
 
 private fun DrawScope.drawShape(shape: PreparedShape, opacity: Float) {
     if (shape.fill != null) {

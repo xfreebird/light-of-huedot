@@ -183,7 +183,7 @@ Every show has a small drawing in its own colours, and all shows made in the edi
 are vector outlines on a 120 × 80 canvas, defined once in `tools/illustrations.py`. Running
 
 ```sh
-python3 tools/illustrations.py              # writes the Swift and Kotlin data files
+python3 tools/illustrations.py              # writes the Swift and Kotlin data files, and four pictures for Android's list of widgets
 python3 tools/illustrations.py preview      # also writes tools/preview.svg to look at
 python3 tools/illustrations.py preview 2.5  # the same, as the drawings look 2.5 seconds in
 ```
@@ -1135,9 +1135,11 @@ to remove the sound; they are kept to one row so that Play stays on the screen u
   when it is picked.
 - While a sound plays, the foreground service has the type `mediaPlayback` beside `connectedDevice`, and
   the notification is a media notification with a media session: the notification shade and the lock
-  screen show the show's name with Pause and Stop, and the system's chooser of speakers and headphones is
-  on it. On Android 14 and later a third small button beside the sound, "Choose speakers", opens the same
-  chooser from the show's screen while the sound plays. A media notification cannot be a Live Update.
+  screen show the show's name and its picture with Pause and Stop, and the system's chooser of speakers and
+  headphones is on it. The picture is the show's illustration standing still, 512 pixels square, drawn away
+  from the main thread and kept (`ui/StillPictures.kt`). On Android 14 and later a third small button beside
+  the sound, "Choose speakers", opens the same chooser from the show's screen while the sound plays. A media
+  notification cannot be a Live Update.
 - Pause there pauses the show together with its sound, and the show's screen then offers "Carry on".
 - The chooser has the device's speaker and wired and Bluetooth outputs. There is no Cast: a Cast device
   fetches what it plays over the network, and the sound is a file that stays on the device.
@@ -1229,6 +1231,47 @@ does with them. Settings has the switch "Shows go on without the app", on unless
   Settings says that this bridge could not carry it on.
 - In demo mode there is no bridge: a show that was playing when the app was closed is playing when the app
   is back.
+
+**Two devices, one room.** When two devices play in the same room, the show that was started last has the
+lights and the other gives way (`spec/on-the-bridge.md`, section 9).
+
+- While the app plays, it reads the scenes of that bridge every three seconds, one request however many
+  places play there, and less often on a bridge that takes long to answer. When a scene that shares a light with a place carries a mark this run of the app has
+  not written, the show in that place ends, with its sound. What waited for its lights is dropped and no light is
+  put back. The other places play on. The decision is `OnTheBridge.look`, checked against
+  `spec/two-devices-vectors.json`; the looking is in `playback/Handover.kt`.
+- The app says once that another device started a show there: on its screen, or in a notification that can
+  be swiped away while the app is not on the screen.
+- A paused show is looked after in the same way, and the app looks once more before it carries on and before
+  a place is handed over to the bridge.
+- Live Sound goes into no scene. Where the app has a scene already it writes a new mark into it and nothing
+  else, so that other devices see that a show has started.
+- Eight seconds after a show was started, its lights are told once more what the show last told them,
+  because the device that gave way may have had the last word.
+
+**Widgets.** The app has two widgets for the home screen (`spec/widgets.md`): "A show", with one show, and
+"Light shows", with up to four and a line that says what plays and where, with Stop. They are plain
+`RemoteViews`, with no library added for them; the code is in `android/.../widget/`.
+
+- Start plays the show in the widget's place with its sound and leaves the app closed. The button starts the
+  foreground service, which the system allows for a widget, and the service has the app's one view model play
+  the show without a screen (`AppHost.kt`). Opened later, the app finds the show playing. If the show cannot
+  start, a short line says why. When the app may not show notifications it cannot play without its screen:
+  Start then opens the app and plays there.
+- Stop in a tile stops the show of that place, and Stop over the four stops every show, also one a bridge
+  carries on while the app does not run. The picture and the name open the show in the app and start nothing.
+- Press and hold a widget and choose its settings to pick the shows and the place
+  (`WidgetSetupActivity.kt`). Before Android 12 this also opens when a widget is added. Without a choice
+  the widgets have Campfire, or Campfire, Sunset Drift, Ocean Tide and Aurora, and play in the place chosen
+  in the app.
+- They can be resized: "A show" becomes a row when it is one cell high, "Light shows" has two, three or four
+  tiles by its width and leaves the names out when it is low. The colours follow the device's light or dark
+  appearance, not the one chosen in Settings.
+- The app draws the widgets again whenever something they show has changed (`Widgets.changed`), and nothing
+  runs on a timetable. What plays is never written down for them. If the system ends the app in the middle
+  of a show, the service is started once more without it, the widgets are drawn as things are, and it ends.
+  After "Force stop" Android lets no part of the app run until it is opened again.
+- What each widget was set to, and the names of the places, are in a file of their own that is in no backup.
 
 **The device's backup.** The shows made in the editor, each show's speed and brightness, and the settings
 are in one file of preferences, `light_of_dot_shows_and_settings`. That file is part of the device's backup,

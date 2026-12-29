@@ -80,6 +80,9 @@ class HandoverTest {
 
         /** What Settings would be told: a bridge took a show, or could not. */
         val answers = ArrayList<Boolean>()
+
+        /** The places that gave way to another device, as the person is told of them. */
+        val gaveWay = ArrayList<String>()
         var goOn = true
         var tuning = ShowTuning()
         var now = 1_000L
@@ -90,6 +93,7 @@ class HandoverTest {
             submit = { bridge, command -> queues.submit(bridge, command) },
             drop = { bridge, keys -> queues.drop(bridge, keys) },
             clock = { now },
+            uptime = { test.currentTime },
         )
         val queues: BridgeQueues = BridgeQueues(
             scope = test.backgroundScope,
@@ -115,7 +119,9 @@ class HandoverTest {
             tuning = { tuning },
             goOn = { goOn },
             onAnswer = { _, took -> answers += took },
+            onGaveWay = { gaveWay += it.id },
             newMark = { "mark%07d".format(++marks) },
+            uptime = { test.currentTime },
         )
 
         fun lightsOf(where: HueGroup): List<HueLight> = where.lightIds.map { id -> lamps.first { it.id == id } }
@@ -494,8 +500,8 @@ class HandoverTest {
 
         val session = playing(rig, kitchen)
 
+        // The scenes are read all the same: another device may start a show here (section 9).
         assertTrue(rig.bridge.aboutScenes.isEmpty())
-        assertEquals(0, rig.bridge.askedForScenes)
         assertFalse(rig.handover.canHandOver(session))
         assertFalse(rig.handover.handOver(session, rig.lightsOf(kitchen), restore = true))
         advanceTimeBy(4_000)
@@ -1077,6 +1083,248 @@ class HandoverTest {
 
         assertTrue(handover.carriedPlaces.isEmpty())
         assertTrue(rig.remembered.isEmpty())
+    }
+
+    // endregion
+
+    // region Two devices, one room (section 9)
+
+    /** Another device starts a show in a scene of the app: it writes its own mark there. */
+    private fun Rig.anotherDeviceStarts(sceneId: String) {
+        bridge.scenes.getValue(sceneId).appdata = "lohd.another0000"
+    }
+
+    private fun Rig.sceneIn(where: HueGroup): String = bridge.scenes.values.single { it.group == where.id }.id
+
+    @Test
+    fun aPlaceGivesWayWhenAnotherDeviceStartsAShowThere() = runTest {
+        val rig = Rig(this)
+        playing(rig, kitchen)
+        playing(rig, study, lava)
+        rig.anotherDeviceStarts(rig.sceneIn(kitchen))
+
+        advanceTimeBy(3_100)
+
+        // The show there has ended, and it is said once. The other place plays on.
+        assertEquals(listOf("study"), rig.playing)
+        assertEquals(listOf("kitchen"), rig.gaveWay)
+        rig.bridge.heard.clear()
+        advanceTimeBy(20_000)
+        assertEquals(listOf("kitchen"), rig.gaveWay)
+        // Nothing more is said to its lights, and no scene is touched: they are the other show's.
+        assertTrue(rig.bridge.toLight("a").isEmpty() && rig.bridge.toLight("b").isEmpty())
+        assertTrue(rig.bridge.heard.none { it.command.id == "group-kitchen" })
+        assertTrue(rig.bridge.aboutScenes.isEmpty())
+        assertEquals("lohd.another0000", rig.bridge.scenes.getValue(rig.sceneIn(kitchen)).appdata)
+        // Nothing is left to be carried on either.
+        assertTrue(rig.carried.isEmpty() && rig.remembered.isEmpty())
+    }
+
+    @Test
+    fun givingWayDropsWhatWaitsAndForgetsHowTheLightsWere() = runTest {
+        val rig = Rig(this)
+        val session = playing(rig, kitchen)
+        // Commands of the show wait in the queue, and a new mark for its scene with them.
+        for (id in listOf("a", "b")) rig.queues.submit(bridgeId, HueShowOutput.stillCommand(lamps.first { it.id == id }))
+        rig.anotherDeviceStarts(rig.sceneIn(kitchen))
+        val before = rig.bridge.heard.size
+
+        rig.handover.look(bridgeId)
+        // They were submitted in this very moment, so at most the one on its way is still heard.
+        advanceTimeBy(10_000)
+
+        assertTrue(rig.playing.isEmpty())
+        assertTrue("${rig.bridge.heard.drop(before)}", rig.bridge.heard.size - before <= 1)
+        assertEquals(null, rig.places.records(bridgeId).of("a"))
+        assertFalse(rig.handover.handOver(session, rig.lightsOf(kitchen), restore = true))
+    }
+
+    @Test
+    fun aPlaceGivesWayToAShowInAZoneThatSharesOneOfItsLights() = runTest {
+        val rig = Rig(this)
+        rig.bridge.put(FakeHueBridge.Scene("s-desk", "desk", "lohd.old00000000", listOf("b", "c")))
+        playing(rig, kitchen)
+        advanceTimeBy(9_000)
+        // A mark from before is nobody's new show.
+        assertEquals(listOf("kitchen"), rig.playing)
+
+        rig.anotherDeviceStarts("s-desk")
+        advanceTimeBy(3_100)
+
+        assertEquals(listOf("kitchen"), rig.gaveWay)
+    }
+
+    @Test
+    fun ourOwnShowInASecondPlaceMakesNoPlaceGiveWay() = runTest {
+        val rig = Rig(this)
+        playing(rig, kitchen)
+        playing(rig, study, lava)
+        playing(rig, study, aurora)
+        advanceTimeBy(20_000)
+
+        assertEquals(listOf("kitchen", "study"), rig.playing)
+        assertTrue(rig.gaveWay.isEmpty())
+    }
+
+    @Test
+    fun aBridgeIsAskedOnceEveryThreeSecondsHoweverManyPlacesPlayThere() = runTest {
+        val rig = Rig(this)
+        playing(rig, kitchen)
+        playing(rig, study, lava)
+        advanceTimeBy(5_000)
+        val before = rig.bridge.askedForScenes
+
+        advanceTimeBy(30_000)
+        assertEquals(10, rig.bridge.askedForScenes - before)
+
+        // A bridge that does not answer changes nothing, and is asked again.
+        rig.bridge.down = true
+        advanceTimeBy(9_000)
+        rig.bridge.down = false
+        assertEquals(listOf("kitchen", "study"), rig.playing)
+        rig.anotherDeviceStarts(rig.sceneIn(study))
+        advanceTimeBy(3_100)
+        assertEquals(listOf("study"), rig.gaveWay)
+
+        // With nothing left to play nobody asks any more.
+        rig.places.stop(kitchen.key, restore = true)
+        rig.handover.playingChanged()
+        advanceTimeBy(4_000)
+        val after = rig.bridge.askedForScenes
+        advanceTimeBy(30_000)
+        assertEquals(after, rig.bridge.askedForScenes)
+    }
+
+    @Test
+    fun aBridgeThatTakesLongToAnswerIsAskedLessOften() = runTest {
+        assertEquals(3_000L, Handover.pauseAfter(750))
+        assertEquals(3_004L, Handover.pauseAfter(751))
+        val rig = Rig(this)
+        playing(rig, kitchen)
+        rig.bridge.scenesTakeMs = 2_000
+        advanceTimeBy(12_000)
+        val before = rig.bridge.askedForScenes
+
+        // Two seconds for the answer and eight of rest.
+        advanceTimeBy(50_000)
+
+        assertEquals(5, rig.bridge.askedForScenes - before)
+    }
+
+    @Test
+    fun aPausedPlaceGivesWayAsWell() = runTest {
+        val rig = Rig(this)
+        val session = playing(rig, kitchen)
+        session.engine.pause()
+        rig.anotherDeviceStarts(rig.sceneIn(kitchen))
+
+        advanceTimeBy(3_100)
+
+        assertEquals(listOf("kitchen"), rig.gaveWay)
+    }
+
+    @Test
+    fun aPlaceIsNotHandedOverWhenAnotherDeviceStartedAShowThereMeanwhile() = runTest {
+        val rig = Rig(this)
+        val session = playing(rig, kitchen)
+        val sceneId = rig.sceneIn(kitchen)
+        // Between two looks.
+        rig.anotherDeviceStarts(sceneId)
+        rig.bridge.heard.clear()
+
+        assertFalse(rig.handover.handOver(session, rig.lightsOf(kitchen), restore = true))
+        advanceTimeBy(5_000)
+
+        assertTrue(rig.bridge.recalls.isEmpty() && rig.bridge.aboutScenes.isEmpty())
+        assertEquals(listOf("kitchen"), rig.gaveWay)
+        assertTrue(rig.playing.isEmpty() && rig.carried.isEmpty() && rig.remembered.isEmpty())
+        assertEquals("lohd.another0000", rig.bridge.scenes.getValue(sceneId).appdata)
+    }
+
+    @Test
+    fun theLightsAreToldOnceMoreEightSecondsAfterTheStart() = runTest {
+        val rig = Rig(this)
+        val session = rig.start(kitchen, lava)
+        advanceTimeBy(7_900)
+        // The show itself says nothing from here on, so that what comes is the repeat.
+        session.engine.stop()
+        advanceTimeBy(50)
+        rig.bridge.heard.clear()
+        advanceTimeBy(1_500)
+
+        for (id in listOf("a", "b")) {
+            val again = rig.bridge.toLight(id).single().body
+            assertTrue("$again", again.keys.containsAll(listOf("on", "dimming", "color", "dynamics")))
+            assertTrue((((again["dynamics"] as Map<*, *>)["duration"]) as Number).toInt() >= 400)
+        }
+        rig.bridge.heard.clear()
+        advanceTimeBy(30_000)
+        assertTrue(rig.bridge.toLight("a").isEmpty())
+    }
+
+    @Test
+    fun aShowThatIsHeldOrCarriedOrTakenOverIsNotToldAgain() = runTest {
+        val held = Rig(this)
+        val session = held.start(kitchen, lava)
+        advanceTimeBy(7_000)
+        session.engine.pause()
+        advanceTimeBy(500)
+        held.bridge.heard.clear()
+        advanceTimeBy(5_000)
+        assertTrue(held.bridge.toLight("a").isEmpty() && held.bridge.toLight("b").isEmpty())
+        held.places.stopAll(restore = false)
+
+        val carried = Rig(this)
+        handedOver(carried, study)
+        advanceTimeBy(10_000)
+        assertTrue(carried.bridge.toLight("c").isEmpty() && carried.bridge.toLight("d").isEmpty())
+
+        // Taken over: the show plays again, but nobody gave way to it just now.
+        assertTrue(carried.handover.takeOver(bridgeId) { carried.resume(it) })
+        advanceTimeBy(7_900)
+        carried.places.sessions.single().engine.stop()
+        advanceTimeBy(50)
+        carried.bridge.heard.clear()
+        advanceTimeBy(5_000)
+        assertTrue(carried.bridge.heard.none { !it.isAboutAScene })
+    }
+
+    @Test
+    fun liveSoundSaysThatItStartedAndWritesNothingElse() = runTest {
+        val rig = Rig(this)
+        rig.bridge.put(FakeHueBridge.Scene("s1", "kitchen", "lohd.old00000000", listOf("a", "b"), speed = 0.3))
+
+        playing(rig, kitchen, liveSound)
+
+        val said = rig.bridge.aboutScenes.single().command
+        assertEquals(HueCommand.PUT, said.method)
+        assertEquals("s1", said.id)
+        assertEquals(mapOf("metadata" to mapOf("name" to "Light of Huedot", "appdata" to appdata(1))), said.body)
+        assertEquals(0.3, rig.bridge.scenes.getValue("s1").speed!!, 0.0)
+        // It gives way like any other.
+        rig.anotherDeviceStarts("s1")
+        advanceTimeBy(3_100)
+        assertEquals(listOf("kitchen"), rig.gaveWay)
+
+        // Where the app has no scene none is made for it, and it still looks.
+        playing(rig, study, liveSound)
+        assertEquals(setOf("s1"), rig.bridge.scenes.keys)
+        rig.bridge.put(FakeHueBridge.Scene("s2", "study", "lohd.another0000", listOf("c", "d")))
+        advanceTimeBy(3_100)
+        assertEquals(listOf("kitchen", "study"), rig.gaveWay)
+    }
+
+    @Test
+    fun withTheSwitchOffNothingIsWrittenAndThePlaceStillGivesWay() = runTest {
+        val rig = Rig(this)
+        rig.goOn = false
+        playing(rig, kitchen)
+        assertTrue(rig.bridge.aboutScenes.isEmpty() && rig.bridge.scenes.isEmpty())
+
+        rig.bridge.put(FakeHueBridge.Scene("s1", "kitchen", "lohd.another0000", listOf("a", "b")))
+        advanceTimeBy(3_100)
+
+        assertEquals(listOf("kitchen"), rig.gaveWay)
     }
 
     // endregion

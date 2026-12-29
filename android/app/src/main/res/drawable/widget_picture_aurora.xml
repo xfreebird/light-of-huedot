@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/illustrations.py. Change the drawings there, then run it again. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="120dp"
+    android:height="80dp"
+    android:viewportWidth="120"
+    android:viewportHeight="80">
+    <path android:pathData="M0,0h120v80h-120z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="80" android:startColor="#084E40" android:endColor="#061D27" />
+        </aapt:attr>
+    </path>
+    <group android:translateX="0.000" android:translateY="0.000" android:rotation="0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.500" android:pathData="M 14.9 10 C 14.9 10.5 14.5 10.9 14 10.9 C 13.5 10.9 13.1 10.5 13.1 10 C 13.1 9.5 13.5 9.1 14 9.1 C 14.5 9.1 14.9 9.5 14.9 10 Z" />
+    </group>
+    <group android:translateX="0.000" android:translateY="0.000" android:rotation="0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.798" android:pathData="M 34.7 6 C 34.7 6.4 34.4 6.7 34 6.7 C 33.6 6.7 33.3 6.4 33.3 6 C 33.3 5.6 33.6 5.3 34 5.3 C 34.4 5.3 34.7 5.6 34.7 6 Z" />
+    </group>
+    <group android:translateX="0.000" android:translateY="0.000" android:rotation="0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.575" android:pathData="M 58.8 12 C 58.8 12.4 58.4 12.8 58 12.8 C 57.6 12.8 57.2 12.4 57.2 12 C 57.2 11.6 57.6 11.2 58 11.2 C 58.4 11.2 58.8 11.6 58.8 12 Z" />
+    </group>
+    <group android:translateX="-0.000" android:translateY="-0.000" android:rotation="-0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.221" android:pathData="M 89 7 C 89 7.6 88.6 8 88 8 C 87.4 8 87 7.6 87 7 C 87 6.4 87.4 6 88 6 C 88.6 6 89 6.4 89 7 Z" />
+    </group>
+    <group android:translateX="-0.000" android:translateY="-0.000" android:rotation="-0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.355" android:pathData="M 106.7 16 C 106.7 16.4 106.4 16.7 106 16.7 C 105.6 16.7 105.3 16.4 105.3 16 C 105.3 15.6 105.6 15.3 106 15.3 C 106.4 15.3 106.7 15.6 106.7 16 Z" />
+    </group>
+    <group android:translateX="0.000" android:translateY="0.000" android:rotation="0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.743" android:pathData="M 74.6 20 C 74.6 20.3 74.3 20.6 74 20.6 C 73.7 20.6 73.4 20.3 73.4 20 C 73.4 19.7 73.7 19.4 74 19.4 C 74.3 19.4 74.6 19.7 74.6 20 Z" />
+    </group>
+    <group android:translateX="0.000" android:translateY="0.000" android:rotation="0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:fillColor="#7C4DFF" android:fillAlpha="0.500" android:pathData="M -18 23.9 C -17 23.8 -14 23.4 -12 23 C -10 22.5 -8 21.9 -6 21.2 C -4 20.5 -2 19.7 0 18.8 C 2 18 4 17.1 6 16.4 C 8 15.6 10 14.8 12 14.2 C 14 13.5 16 13 18 12.6 C 20 12.3 22 12 24 12 C 26 12 28 12.1 30 12.4 C 32 12.7 34 13.2 36 13.8 C 38 14.4 40 15.2 42 15.9 C 44 16.7 46 17.6 48 18.4 C 50 19.2 52 20.1 54 20.8 C 56 21.5 58 22.2 60 22.7 C 62 23.2 64 23.6 66 23.8 C 68 24 70 24.1 72 23.9 C 74 23.8 76 23.4 78 23 C 80 22.5 82 21.9 84 21.2 C 86 20.5 88 19.7 90 18.8 C 92 18 94 17.1 96 16.4 C 98 15.6 100 14.8 102 14.2 C 104 13.5 106 13 108 12.6 C 110 12.3 112 12 114 12 C 116 12 118 12.1 120 12.4 C 122 12.7 124 13.2 126 13.8 C 128 14.4 130 15.2 132 15.9 C 134 16.7 137 18 138 18.4 L 138 27.7 C 137 27.5 134 26.9 132 26.6 C 130 26.3 128 26.1 126 25.9 C 124 25.8 122 25.8 120 25.8 C 118 25.9 116 26 114 26.3 C 112 26.5 110 26.8 108 27.2 C 106 27.6 104 28 102 28.5 C 100 29 98 29.5 96 30 C 94 30.5 92 31 90 31.5 C 88 32 86 32.4 84 32.8 C 82 33.2 80 33.5 78 33.7 C 76 34 74 34.1 72 34.2 C 70 34.2 68 34.2 66 34.1 C 64 34 62 33.7 60 33.4 C 58 33.2 56 32.8 54 32.4 C 52 31.9 50 31.4 48 31 C 46 30.5 44 29.9 42 29.4 C 40 28.9 38 28.4 36 28 C 34 27.6 32 27.1 30 26.8 C 28 26.5 26 26.2 24 26 C 22 25.9 20 25.8 18 25.8 C 16 25.8 14 25.9 12 26.1 C 10 26.3 8 26.6 6 26.9 C 4 27.3 2 27.7 0 28.1 C -2 28.6 -4 29.1 -6 29.6 C -8 30.1 -10 30.6 -12 31.1 C -14 31.6 -17 32.3 -18 32.5 Z" />
+    </group>
+    <group android:translateX="-10.462" android:translateY="1.902" android:rotation="0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:fillColor="#00E5A0" android:fillAlpha="0.600" android:pathData="M -18 22.3 C -17 22.7 -14 23.9 -12 24.7 C -10 25.6 -8 26.6 -6 27.5 C -4 28.4 -2 29.3 0 30.1 C 2 30.9 4 31.8 6 32.4 C 8 33.1 10 33.7 12 34.1 C 14 34.5 16 34.8 18 34.9 C 20 35 22 35 24 34.8 C 26 34.7 28 34.3 30 33.9 C 32 33.4 34 32.8 36 32.1 C 38 31.4 40 30.5 42 29.7 C 44 28.8 46 27.9 48 27 C 50 26.1 52 25.2 54 24.3 C 56 23.5 58 22.6 60 21.9 C 62 21.2 64 20.6 66 20.1 C 68 19.7 70 19.3 72 19.2 C 74 19 76 19 78 19.1 C 80 19.2 82 19.5 84 19.9 C 86 20.3 88 20.9 90 21.6 C 92 22.3 94 23.1 96 23.9 C 98 24.7 100 25.6 102 26.5 C 104 27.4 106 28.4 108 29.3 C 110 30.1 112 31 114 31.7 C 116 32.4 118 33.1 120 33.6 C 122 34.1 124 34.5 126 34.7 C 128 35 130 35 132 35 C 134 34.9 137 34.4 138 34.3 L 138 48.6 C 137 48.6 134 48.5 132 48.4 C 130 48.2 128 47.9 126 47.6 C 124 47.3 122 46.9 120 46.5 C 118 46.1 116 45.6 114 45.1 C 112 44.6 110 44 108 43.5 C 106 42.9 104 42.3 102 41.8 C 100 41.3 98 40.7 96 40.2 C 94 39.8 92 39.3 90 38.9 C 88 38.6 86 38.2 84 38 C 82 37.7 80 37.6 78 37.5 C 76 37.4 74 37.4 72 37.5 C 70 37.5 68 37.7 66 37.9 C 64 38.2 62 38.5 60 38.8 C 58 39.2 56 39.6 54 40.1 C 52 40.6 50 41.1 48 41.7 C 46 42.2 44 42.8 42 43.3 C 40 43.9 38 44.4 36 44.9 C 34 45.5 32 46 30 46.4 C 28 46.8 26 47.2 24 47.6 C 22 47.9 20 48.1 18 48.3 C 16 48.5 14 48.6 12 48.6 C 10 48.6 8 48.5 6 48.4 C 4 48.2 2 48 0 47.7 C -2 47.4 -4 47 -6 46.6 C -8 46.2 -10 45.7 -12 45.2 C -14 44.7 -17 43.9 -18 43.6 Z" />
+    </group>
+    <group android:translateX="-4.702" android:translateY="0.882" android:rotation="-0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:fillColor="#00B8D9" android:fillAlpha="0.500" android:pathData="M -18 42.3 C -17 42.6 -14 43.9 -12 44.5 C -10 45.1 -8 45.6 -6 45.8 C -4 46 -2 46 0 45.8 C 2 45.6 4 45.2 6 44.6 C 8 44 10 43.2 12 42.3 C 14 41.5 16 40.5 18 39.6 C 20 38.7 22 37.7 24 36.9 C 26 36.1 28 35.4 30 34.9 C 32 34.4 34 34.1 36 34 C 38 33.9 40 34.1 42 34.4 C 44 34.8 46 35.4 48 36.1 C 50 36.8 52 37.7 54 38.6 C 56 39.4 58 40.5 60 41.4 C 62 42.2 64 43.2 66 43.9 C 68 44.6 70 45.2 72 45.5 C 74 45.9 76 46 78 46 C 80 45.9 82 45.6 84 45.1 C 86 44.7 88 43.9 90 43.2 C 92 42.4 94 41.4 96 40.5 C 98 39.6 100 38.6 102 37.7 C 104 36.9 106 36.1 108 35.5 C 110 34.9 112 34.4 114 34.2 C 116 34 118 34 120 34.2 C 122 34.4 124 34.8 126 35.4 C 128 36 130 36.8 132 37.7 C 134 38.5 137 40 138 40.4 L 138 47.2 C 137 47 134 46.4 132 46.2 C 130 45.9 128 45.8 126 45.8 C 124 45.8 122 45.9 120 46.1 C 118 46.3 116 46.7 114 47.1 C 112 47.5 110 48 108 48.6 C 106 49.1 104 49.7 102 50.2 C 100 50.8 98 51.4 96 51.9 C 94 52.4 92 52.9 90 53.2 C 88 53.6 86 53.9 84 54 C 82 54.2 80 54.2 78 54.2 C 76 54.1 74 53.9 72 53.6 C 70 53.3 68 52.9 66 52.5 C 64 52 62 51.4 60 50.9 C 58 50.3 56 49.7 54 49.2 C 52 48.6 50 48.1 48 47.6 C 46 47.2 44 46.7 42 46.4 C 40 46.1 38 45.9 36 45.8 C 34 45.8 32 45.8 30 45.9 C 28 46.1 26 46.4 24 46.7 C 22 47.1 20 47.5 18 48 C 16 48.5 14 49.1 12 49.7 C 10 50.2 8 50.8 6 51.4 C 4 51.9 2 52.4 0 52.8 C -2 53.2 -4 53.6 -6 53.8 C -8 54.1 -10 54.2 -12 54.2 C -14 54.2 -17 53.9 -18 53.9 Z" />
+    </group>
+    <path android:fillColor="#05060C" android:fillAlpha="1.000" android:pathData="M 0 80 L 0 66 Q 20 57 42 64 Q 62 71 82 62 Q 102 55 120 63 L 120 80 Z" />
+    <path android:fillColor="#05060C" android:fillAlpha="1.000" android:pathData="M 24 66 L 28 54 L 32 66 Z" />
+    <path android:fillColor="#05060C" android:fillAlpha="1.000" android:pathData="M 31 67 L 36 51 L 41 67 Z" />
+    <path android:fillColor="#05060C" android:fillAlpha="1.000" android:pathData="M 92 63 L 96 50 L 100 63 Z" />
+</vector>

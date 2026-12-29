@@ -81,9 +81,11 @@ object OnTheBridge {
             "actions" to actions,
             "palette" to palette,
             "speed" to show.speed,
-            "metadata" to linkedMapOf("name" to SCENE_NAME, "appdata" to appdata(mark)),
+            "metadata" to metadata(mark),
         )
     }
+
+    private fun metadata(mark: String): Map<String, Any> = linkedMapOf("name" to SCENE_NAME, "appdata" to appdata(mark))
 
     private fun xy(colour: BridgeColour): Map<String, Any> {
         val point = DotColor.toXy(colour.rgb)
@@ -101,6 +103,13 @@ object OnTheBridge {
     /** Writes a show into the app's scene. */
     fun write(sceneId: String, lights: List<HueLight>, show: BridgeShow, mark: String): HueCommand =
         HueCommand(HueCommand.SCENE, sceneId, content(lights, show, mark), slot = WRITE)
+
+    /**
+     * Says that a show has started in a place whose show is not put into the scene, because it listens: the
+     * scene gets the new mark, and nothing else in it changes (section 9).
+     */
+    fun say(sceneId: String, mark: String): HueCommand =
+        HueCommand(HueCommand.SCENE, sceneId, mapOf("metadata" to metadata(mark)), slot = WRITE)
 
     /** Hands a place over: one request, and nothing else in it. The lights begin to drift through the colours. */
     fun handOver(sceneId: String): HueCommand = HueCommand(
@@ -173,6 +182,42 @@ object OnTheBridge {
             LightNow(on = current?.isOn == true, drifts = current?.drifts == true, can = current?.canDrift == true)
         }
         return takeOver(mark, ours?.let { SceneNow(it.appdata, it.active) }, other, states)
+    }
+
+    // endregion
+
+    // region Two devices, one room
+
+    /** What a look at a bridge's scenes comes to for a place: whether it gives way, and the marks to remember. */
+    data class Look(val givesWay: Boolean, val remembered: Map<String, String>)
+
+    /**
+     * Whether a place this app plays gives way to a show that another device started (section 9). The app's
+     * scenes that count are those that share one of the place's [lights], and the place's own ([ownScenes])
+     * in any case. [written] is the mark this start wrote into each of the place's own scenes,
+     * [marksOfThisRun] every mark this run of the app has written, and [remembered] the marks of the look
+     * before, null for the first look.
+     *
+     * The first look remembers. It gives way only when a scene this start was written into carries another
+     * mark already. Every further look gives way when a scene carries another mark than the remembered one, or
+     * is new. A mark of this run never makes a place give way, and a scene that is gone changes nothing.
+     */
+    fun look(
+        lights: Set<String>,
+        ownScenes: Set<String>,
+        written: Map<String, String>,
+        marksOfThisRun: Set<String>,
+        remembered: Map<String, String>?,
+        scenes: List<HueScene>,
+    ): Look {
+        val now = scenes
+            .filter { it.isOurs && (it.id in ownScenes || it.lightIds.any { light -> light in lights }) }
+            .associate { it.id to it.appdata.orEmpty().removePrefix(OURS) }
+        val givesWay = now.any { (id, mark) ->
+            val expected = if (remembered == null) written[id] ?: mark else remembered[id]
+            mark != expected && mark !in marksOfThisRun
+        }
+        return Look(givesWay, now)
     }
 
     // endregion

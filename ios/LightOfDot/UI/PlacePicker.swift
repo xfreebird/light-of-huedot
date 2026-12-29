@@ -210,7 +210,7 @@ struct PlacePicker: View {
                         if let session {
                             Text(L10n.commonTwoParts(first: session.show.name, second: session.stateWord))
                                 .font(.subheadline)
-                                .foregroundStyle(Theme.accent)
+                                .foregroundStyle(Theme.tintedWords)
                         } else {
                             Text(L10n.commonTwoParts(first: kindName(group.kind), second: lightCount(group.lightIDs.count, demo: model.isDemo)))
                                 .font(.subheadline)
@@ -220,7 +220,7 @@ struct PlacePicker: View {
                     Spacer()
                     if group.id == model.selectedGroup?.id {
                         Image(systemName: "checkmark")
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(Theme.tintedWords)
                             .accessibilityLabel(L10n.commonSelected)
                     }
                 }

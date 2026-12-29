@@ -53,7 +53,7 @@ struct ImportShowView: View {
                             .foregroundStyle(Theme.warning)
                             .padding(14)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Theme.warning.opacity(0.14), in: RoundedRectangle(cornerRadius: 16))
+                            .background(Theme.warningPanel(0.14), in: RoundedRectangle(cornerRadius: 16))
                     }
                 }
                 .padding(20)
@@ -61,7 +61,9 @@ struct ImportShowView: View {
                 .frame(maxWidth: .infinity)
             }
             .keyboardGoesWithScrolling()
+            #if !os(visionOS)
             .pageBackground()
+            #endif
             // The button that adds the show stays in view however much there is above it.
             .bottomBar {
                 if let show = offered {
@@ -93,6 +95,10 @@ struct ImportShowView: View {
                     .padding(.vertical, 12)
                 }
             }
+            #if os(visionOS)
+            // Behind the page and the bar alike: there the page ends above the bar.
+            .pageBackground()
+            #endif
             .navigationTitle(offered == nil ? L10n.importAction : L10n.importTitle)
             .inlineTitle()
             .toolbar {
@@ -107,6 +113,9 @@ struct ImportShowView: View {
         }
         #if os(macOS)
         .frame(minWidth: 460, idealWidth: 500, minHeight: 600)
+        #elseif os(visionOS)
+        // Tall enough that what is said about the sound is seen above the two buttons without scrolling.
+        .frame(minHeight: offeredSound == nil ? nil : 800)
         #endif
         .onChange(of: text) { _, _ in
             read()
@@ -181,14 +190,14 @@ struct ImportShowView: View {
                     .foregroundStyle(Theme.warning)
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Theme.warning.opacity(0.14), in: RoundedRectangle(cornerRadius: 16))
+                    .background(Theme.warningPanel(0.14), in: RoundedRectangle(cornerRadius: 16))
             }
             if let sound = offeredSound {
                 Label {
                     Text(L10n.importSoundNote(Self.size(of: sound)))
                 } icon: {
                     Image(systemName: "music.note")
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.tintedWords)
                 }
                 .font(.subheadline)
                 .foregroundStyle(Theme.text)

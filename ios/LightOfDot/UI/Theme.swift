@@ -81,8 +81,6 @@ enum Theme {
     static let background = Color(light: ThemePalette.light.background, dark: ThemePalette.dark.background, lightOpacity: 0.88, darkOpacity: 0)
     static let surface = Color(light: ThemePalette.light.surface, dark: RGB(hex: 0x000000), lightOpacity: 0.92, darkOpacity: 0.26)
     static let surfaceRaised = Color(light: ThemePalette.light.surfaceRaised, dark: RGB(hex: 0xFFFFFF), darkOpacity: 0.14)
-    /// Behind what stays in place while the page moves under it, such as the play button in a narrow window.
-    static let bar = Color(light: ThemePalette.light.background, dark: RGB(hex: 0x000000), lightOpacity: 0.94, darkOpacity: 0.5)
     #else
     static let background = Color(\.background)
     static let surface = Color(\.surface)
@@ -93,10 +91,42 @@ enum Theme {
     /// The label on something filled with the text colour: the page's colour, solid on every platform.
     static let onText = Color(\.background)
     static let text = Color(\.text)
+    #if os(visionOS)
+    /// Quieter text keeps close to the text in the dark look: glass is often as bright as a grey would be.
+    /// Titles stand out by their size and weight.
+    static let secondaryText = Color(
+        light: ThemePalette.light.text, dark: ThemePalette.dark.text,
+        lightOpacity: ThemePalette.light.secondaryOpacity, darkOpacity: 0.9
+    )
+    #else
     static let secondaryText = Color(\.text, opacity: \.secondaryOpacity)
+    #endif
     static let accent = Color(\.accent)
     static let onAccent = Color(\.onAccent)
+    #if os(visionOS)
+    // Glass takes its brightness from the room, and words in the tint or in a strong red are lost on it. There
+    // words and signs are in the colour of the text, a warning is only a breath of red, and what can be
+    // pressed is told by the shape behind it. The tint is for what is filled: Play, Stop, a switch.
+    static let tintedWords = text
+    static let warning = Color(light: RGB(hex: 0x8F2A08), dark: RGB(hex: 0xFFD0C4))
+    static let buttonOnCard = Color(light: ThemePalette.light.surfaceRaised, dark: RGB(hex: 0x000000), darkOpacity: 0.3)
+    static let buttonOnPanel = buttonOnCard
+    #else
+    /// Words and signs in the tint, such as "Stop all" or the check mark of the chosen place.
+    static let tintedWords = accent
     static let warning = Color(\.warning)
+    /// Behind such words where they are a button: on a card, and on the bar that says what plays.
+    static let buttonOnCard = surfaceRaised
+    static let buttonOnPanel = accent.opacity(0.14)
+    #endif
+    /// The panel behind a warning: a breath of its colour, and on the glass of a Vision Pro a dark one.
+    static func warningPanel(_ strength: Double) -> Color {
+        #if os(visionOS)
+        Color(light: ThemePalette.light.warning, dark: RGB(hex: 0x000000), lightOpacity: strength, darkOpacity: 0.45)
+        #else
+        warning.opacity(strength)
+        #endif
+    }
     static let hairline = Color(\.text, opacity: \.hairlineOpacity)
 
     /// The stage the lights are previewed on. Lights glow on dark, so it is dark in both appearances, and
@@ -174,6 +204,24 @@ struct SecondaryButtonStyle: ButtonStyle {
     }
 }
 
+#if os(visionOS)
+/// A button that is only words, on the glass of a Vision Pro's window.
+private struct WordsOnGlassStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(configuration.role == .destructive ? Theme.warning : Theme.text)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .background(Theme.buttonOnCard, in: Capsule())
+            .opacity(isEnabled ? (configuration.isPressed ? 0.75 : 1) : 0.5)
+            .contentShape(Capsule())
+            .lookHighlight(in: Capsule())
+    }
+}
+#endif
+
 extension View {
     /// On a Vision Pro every button lights up when it is looked at. The system's own buttons do that by
     /// themselves; a button the app draws itself has to ask for it. Elsewhere there is nothing to add.
@@ -194,7 +242,9 @@ extension View {
     @ViewBuilder
     func floatingPanel(cornerRadius: CGFloat) -> some View {
         #if os(visionOS)
-        environment(\.colorScheme, .dark)
+        // The veil keeps the white words readable over the bright page of the light look.
+        background(Color.black.opacity(0.5), in: RoundedRectangle(cornerRadius: cornerRadius))
+            .environment(\.colorScheme, .dark)
             .glassBackgroundEffect(in: RoundedRectangle(cornerRadius: cornerRadius))
         #else
         if #available(iOS 26.0, macOS 26.0, tvOS 26.0, *) {
@@ -209,11 +259,11 @@ extension View {
     }
 
     /// For a button that is only words on the page, such as "Try again" under a message. A Vision Pro
-    /// would make it a capsule filled with the tint, and a red word on that cannot be read; this keeps it
-    /// to its words, in the tint or in red. On iOS and macOS the button is as it was.
+    /// would make it a capsule filled with the tint, and a red word on that cannot be read; there it is
+    /// drawn as words on a quiet capsule. On iOS and macOS the button is as it was.
     func wordsOnly() -> some View {
         #if os(visionOS)
-        buttonStyle(.borderless)
+        buttonStyle(WordsOnGlassStyle())
         #else
         self
         #endif
@@ -308,6 +358,9 @@ extension View {
         } else {
             background(Theme.background)
         }
+        #elseif os(visionOS)
+        // Below the title, which is white on the glass in either look.
+        pageBackground()
         #else
         background(Theme.background)
         #endif
@@ -318,14 +371,26 @@ extension View {
 /// float: the page fades out where it passes under them, and the buttons are drawn together so that they
 /// lie on the same glass. The system has an effect of its own for the edge of a page (`safeAreaBar` with
 /// `scrollEdgeEffectStyle`), but it leaves a switch or a slider readable between and below the buttons.
-/// With Reduce Transparency the strip is there as before.
+/// With Reduce Transparency the strip is there as before. On a Vision Pro the page ends above the bar.
 private struct BottomBar<Bar: View>: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     let bar: Bar
 
     func body(content: Content) -> some View {
         #if os(visionOS)
-        content.safeAreaInset(edge: .bottom) { bar.background(Theme.bar) }
+        // The window is glass and the page has no colour of its own to fade into. The page ends above the
+        // bar instead, and fades out over its last points, which are its margin when it is at its end.
+        VStack(spacing: 0) {
+            content.mask {
+                VStack(spacing: 0) {
+                    Rectangle()
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 20)
+                }
+                .ignoresSafeArea(edges: [.top, .horizontal])
+            }
+            bar
+        }
         #else
         if #available(iOS 26.0, macOS 26.0, tvOS 26.0, *), !reduceTransparency {
             content.safeAreaInset(edge: .bottom, spacing: BarFade.clearance) {

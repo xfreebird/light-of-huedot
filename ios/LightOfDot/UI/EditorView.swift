@@ -248,7 +248,7 @@ struct EditorView: View {
                             VStack(spacing: 6) {
                                 Image(systemName: "plus")
                                     .font(.title3.weight(.semibold))
-                                    .foregroundStyle(Theme.accent)
+                                    .foregroundStyle(Theme.tintedWords)
                                     .frame(width: StepBlock.height, height: StepBlock.height)
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 12)

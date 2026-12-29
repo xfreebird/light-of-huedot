@@ -65,10 +65,10 @@ struct ShowSoundCard: View {
                     }
                 }
                 .font(.headline)
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Theme.tintedWords)
                 .padding(.horizontal, 16)
                 .frame(minHeight: 44)
-                .floatingControl(in: Capsule(), fill: Theme.surfaceRaised)
+                .floatingControl(in: Capsule(), fill: Theme.buttonOnCard)
                 .contentShape(Capsule())
             }
             .drawnByTheApp(in: .capsule)
@@ -118,10 +118,10 @@ struct ShowSoundCard: View {
     private func choice(_ title: String) -> some View {
         Text(title)
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Theme.accent)
+            .foregroundStyle(Theme.tintedWords)
             .padding(.horizontal, 16)
             .frame(minHeight: 40)
-            .floatingControl(in: Capsule(), fill: Theme.surfaceRaised)
+            .floatingControl(in: Capsule(), fill: Theme.buttonOnCard)
             .contentShape(Capsule())
     }
 
@@ -163,7 +163,7 @@ struct ShowSoundCard: View {
                     Button {
                         model.removeSound(for: config.id)
                     } label: {
-                        roundIcon(L10n.showSoundBackToOwn, symbol: "arrow.uturn.backward", tint: Theme.accent)
+                        roundIcon(L10n.showSoundBackToOwn, symbol: "arrow.uturn.backward", tint: Theme.tintedWords)
                     }
                     .drawnByTheApp(in: .circle)
                     .help(L10n.showSoundBackToOwn)
@@ -224,7 +224,7 @@ struct ShowSoundCard: View {
             // visionOS has no such button; there the speakers are chosen in Control Centre.
             AirPlayButton()
                 .frame(width: 40, height: 40)
-                .floatingControl(in: Circle(), fill: Theme.surfaceRaised)
+                .floatingControl(in: Circle(), fill: Theme.buttonOnCard)
                 .accessibilityLabel(L10n.showSoundSpeakers)
                 .accessibilityIdentifier("sound-speakers")
             #endif
@@ -234,7 +234,7 @@ struct ShowSoundCard: View {
     private func name(_ text: String) -> some View {
         HStack(spacing: 10) {
             Image(systemName: "music.note")
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Theme.tintedWords)
                 .accessibilityHidden(true)
             Text(text)
                 .font(.subheadline)
@@ -277,10 +277,10 @@ struct ShowSoundCard: View {
             } label: {
                 Text(title)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.tintedWords)
                     .padding(.horizontal, 16)
                     .frame(minHeight: 40)
-                    .floatingControl(in: Capsule(), fill: Theme.surfaceRaised)
+                    .floatingControl(in: Capsule(), fill: Theme.buttonOnCard)
                     .contentShape(Capsule())
             }
             .drawnByTheApp(in: .capsule)
@@ -299,7 +299,7 @@ struct ShowSoundCard: View {
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(tint)
             .frame(width: 40, height: 40)
-            .floatingControl(in: Circle(), fill: Theme.surfaceRaised)
+            .floatingControl(in: Circle(), fill: Theme.buttonOnCard)
             .contentShape(Circle())
     }
 

@@ -183,7 +183,7 @@ struct ShowView: View {
                     .foregroundStyle(Theme.warning)
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Theme.warning.opacity(0.14), in: RoundedRectangle(cornerRadius: 16))
+                    .background(Theme.warningPanel(0.14), in: RoundedRectangle(cornerRadius: 16))
             }
             if config.pattern == .sound, model.microphoneDenied {
                 MicrophoneNotice()
@@ -268,7 +268,7 @@ struct ShowView: View {
                 } label: {
                     Image(systemName: "lightbulb.fill")
                         .font(.headline)
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.tintedWords)
                         .frame(width: 52, height: 52)
                         .floatingControl(in: Circle(), outlined: true)
                         .contentShape(Circle())

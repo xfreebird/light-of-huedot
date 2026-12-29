@@ -173,13 +173,15 @@ final class ShowSoundPlayerTests: XCTestCase {
         player.pause()
         XCTAssertFalse(player.isSounding)
         await player.quiet()
-        // The recorder begins its file anew each time the output is opened.
         let before = heard().count
         try await Task.sleep(for: .milliseconds(200))
         XCTAssertEqual(heard().count, before, "nothing is handed over while it is paused")
+        // The recorder begins its file anew when the output is opened again. The old one is taken away first:
+        // read while it is being replaced, it would pass for the new one, and the stop would come too early.
+        try FileManager.default.removeItem(at: recording)
         player.resume()
         XCTAssertTrue(player.isSounding)
-        try await wait("more of it") { let count = self.heard().count; return count > 5_000 && count != before }
+        try await wait("more of it") { self.heard().count > 5_000 }
         player.stop()
         await player.quiet()
         let after = heard().map { Int(($0 * 32_768).rounded()) }

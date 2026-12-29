@@ -15,6 +15,8 @@ enum WatchWire {
     static let colorLimit = 6
     /// As many playing places as are told.
     static let placeLimit = 12
+    /// As many bridges as are named.
+    static let bridgeLimit = 12
 
     static let brightnessRange = 10...100
     static let speedRange = 25...200
@@ -59,6 +61,8 @@ struct WatchState: Equatable, Sendable {
         /// Brightness and speed of the show, in percent.
         var brightness = 100
         var speed = 100
+        /// The name of the bridge the place is on, when the iPhone has several (spec/bridges.md).
+        var bridge: String?
 
         var id: String { placeID }
     }
@@ -86,6 +90,22 @@ struct WatchState: Equatable, Sendable {
     var lights = 0
     /// Every place that plays, each with its show, in the order they were started.
     var sessions: [Playing] = []
+    /// The names of the iPhone's bridges, in the order they were paired, when it has several. A watch app
+    /// from before does not read them, nor `Playing.bridge`: it lists the places as it always did.
+    var bridges: [String] = []
+
+    /// What plays, the place started last first, as it is listed: with several bridges one group for each
+    /// that plays, in the iPhone's order, under its name; otherwise one group without a name.
+    var groups: [(bridge: String?, sessions: [Playing])] {
+        let latest = Array(sessions.reversed())
+        guard !bridges.isEmpty, latest.allSatisfy({ $0.bridge.map(bridges.contains) == true }) else {
+            return latest.isEmpty ? [] : [(nil, latest)]
+        }
+        return bridges.compactMap { name in
+            let own = latest.filter { $0.bridge == name }
+            return own.isEmpty ? nil : (name, own)
+        }
+    }
 
     var playing: Show? {
         playingID.flatMap(show(id:))
@@ -116,8 +136,10 @@ struct WatchState: Equatable, Sendable {
         result.sessions = sessions.prefix(WatchWire.placeLimit).map { session in
             var cut = session
             cut.place = String(session.place.prefix(WatchWire.nameLimit))
+            cut.bridge = session.bridge.map { String($0.prefix(WatchWire.nameLimit)) }
             return cut
         }
+        result.bridges = bridges.prefix(WatchWire.bridgeLimit).map { String($0.prefix(WatchWire.nameLimit)) }
         return result
     }
 
@@ -137,13 +159,18 @@ struct WatchState: Equatable, Sendable {
             "speed": speed,
             "lights": lights,
             "places": state.sessions.map { session -> [String: Any] in
-                [
+                var place: [String: Any] = [
                     "id": session.placeID, "name": session.place, "show": session.showID,
                     "paused": session.isPaused, "bridge": session.isOnBridge,
                     "brightness": session.brightness, "speed": session.speed,
                 ]
+                place["on"] = session.bridge
+                return place
             },
         ]
+        if !state.bridges.isEmpty {
+            result["bridges"] = state.bridges
+        }
         result["playing"] = playingID
         result["place"] = state.place
         return result
@@ -152,7 +179,8 @@ struct WatchState: Equatable, Sendable {
     init(
         shows: [Show] = [], link: Link = .noBridge, isOnScreen: Bool = false, startsOffScreen: Bool = false,
         playingID: String? = nil, isPaused: Bool = false, isOnBridge: Bool = false, brightness: Int = 100,
-        speed: Int = 100, place: String? = nil, lights: Int = 0, sessions: [Playing] = []
+        speed: Int = 100, place: String? = nil, lights: Int = 0, sessions: [Playing] = [],
+        bridges: [String] = []
     ) {
         self.shows = shows
         self.link = link
@@ -166,6 +194,7 @@ struct WatchState: Equatable, Sendable {
         self.place = place
         self.lights = lights
         self.sessions = sessions
+        self.bridges = bridges
     }
 
     /// Nil when this is not a state at all. Single values that are missing or out of range are brought to
@@ -195,6 +224,7 @@ struct WatchState: Equatable, Sendable {
         speed = WatchWire.clamp(dictionary["speed"] as? Int ?? 100, to: WatchWire.speedRange)
         place = (dictionary["place"] as? String).map { String($0.prefix(WatchWire.nameLimit)) }
         lights = max(0, dictionary["lights"] as? Int ?? 0)
+        bridges = (dictionary["bridges"] as? [String] ?? []).prefix(WatchWire.bridgeLimit).map { String($0.prefix(WatchWire.nameLimit)) }
         if let rawPlaces = dictionary["places"] as? [[String: Any]] {
             var places = Set<String>()
             sessions = rawPlaces.prefix(WatchWire.placeLimit).compactMap { raw in
@@ -209,7 +239,8 @@ struct WatchState: Equatable, Sendable {
                     isPaused: raw["paused"] as? Bool ?? false,
                     isOnBridge: raw["bridge"] as? Bool ?? false,
                     brightness: WatchWire.clamp(raw["brightness"] as? Int ?? 100, to: WatchWire.brightnessRange),
-                    speed: WatchWire.clamp(raw["speed"] as? Int ?? 100, to: WatchWire.speedRange)
+                    speed: WatchWire.clamp(raw["speed"] as? Int ?? 100, to: WatchWire.speedRange),
+                    bridge: (raw["on"] as? String).map { String($0.prefix(WatchWire.nameLimit)) }
                 )
             }
         } else if let playingID {

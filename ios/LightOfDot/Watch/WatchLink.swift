@@ -72,6 +72,7 @@ final class WatchLink {
         // Where there is room for one: the show of the current place, or else the one started last.
         let lead = model.leadingSession
         let playing = lead?.show.id
+        let places = model.placeList
         let tuning = playing.map(model.tuning(for:)) ?? ShowTuning()
         return WatchState(
             shows: (ShowCatalog.all + model.customShows.map(\.config)).map {
@@ -85,7 +86,7 @@ final class WatchLink {
             isOnBridge: lead?.isOnBridge ?? false,
             brightness: Int((tuning.clamped.brightness * 100).rounded()),
             speed: Int((tuning.clamped.speed * 100).rounded()),
-            place: model.isDemo ? nil : model.selectedGroup?.name,
+            place: model.isDemo ? nil : model.selectedPlaceName,
             lights: model.targetLights.count,
             sessions: model.sessions.map { session in
                 let tuning = model.tuning(for: session.show.id).clamped
@@ -96,9 +97,11 @@ final class WatchLink {
                     isPaused: session.isPaused,
                     isOnBridge: session.isOnBridge,
                     brightness: Int((tuning.brightness * 100).rounded()),
-                    speed: Int((tuning.speed * 100).rounded())
+                    speed: Int((tuning.speed * 100).rounded()),
+                    bridge: places.bridgeName(session.place.bridgeID)
                 )
-            }
+            },
+            bridges: places.several ? places.sections.map(\.name) : []
         ).bounded
     }
 

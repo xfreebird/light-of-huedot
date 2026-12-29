@@ -9,25 +9,37 @@ struct PlaceEntity: AppEntity, Hashable, Sendable {
     )
     static let defaultQuery = PlaceEntityQuery()
 
-    /// The place's id on the bridge.
+    /// The bridge's id and the place's id on that bridge (`PlaceID`). A shortcut that was made while the
+    /// app knew one bridge has the latter alone, and goes on meaning the same place.
     let id: String
     let name: String
     let lights: Int
+    /// The name of the bridge the place is on, when several are paired.
+    let bridge: String?
 
-    init(id: String, name: String, lights: Int) {
+    init(id: String, name: String, lights: Int, bridge: String? = nil) {
         self.id = id
         self.name = name
         self.lights = lights
+        self.bridge = bridge
     }
 
-    init(_ group: HueGroup) {
-        self.init(id: group.id, name: group.name, lights: group.lightIDs.count)
+    /// `id` is the identifier the place was asked for with, when it is not the one it has now.
+    init(_ group: HueGroup, id: String? = nil, in list: PlaceList) {
+        self.init(id: id ?? group.id, name: group.name, lights: group.lightIDs.count, bridge: list.bridgeName(group.bridgeID))
+    }
+
+    /// What stands under the name: how many lights the place has, and its bridge when there are several.
+    private var detail: String {
+        let count = L10n.countLights(lights)
+        return bridge.map { L10n.commonTwoParts(first: $0, second: count) } ?? count
     }
 
     var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(
             title: "\(name)",
-            subtitle: "\(L10n.countLights(lights))",
+            // With several bridges each place is offered with its bridge's name (spec/bridges.md, section 5).
+            subtitle: "\(detail)",
             image: .init(systemName: "lightbulb.fill")
         )
     }
@@ -42,7 +54,7 @@ struct PlaceEntity: AppEntity, Hashable, Sendable {
     }
 }
 
-/// Finds the places of the bridge for Siri and Shortcuts: by id, by a spoken or typed name, or all of them.
+/// Finds the places of the bridges for Siri and Shortcuts: by id, by a spoken or typed name, or all of them.
 struct PlaceEntityQuery: EntityStringQuery {
     @Dependency private var model: AppModel
 
@@ -53,20 +65,36 @@ struct PlaceEntityQuery: EntityStringQuery {
     func entities(for identifiers: [String]) async throws -> [PlaceEntity] {
         await model.bootstrap()
         return identifiers.map { id in
-            model.groups.first { $0.id == id }.map(PlaceEntity.init) ?? PlaceEntity(id: id, name: id, lights: 0)
+            model.place(withID: id).map { PlaceEntity($0, id: id, in: model.placeList) } ?? PlaceEntity(id: id, name: id, lights: 0)
         }
     }
 
     @MainActor
     func entities(matching string: String) async throws -> [PlaceEntity] {
         await model.bootstrap()
-        return PlaceEntityQuery.matching(string, in: model.groups).map(PlaceEntity.init)
+        let list = model.placeList
+        return PlaceEntityQuery.matching(string, in: list, currentBridge: model.selectedGroup?.bridgeID).map { PlaceEntity($0, in: list) }
     }
 
     @MainActor
     func suggestedEntities() async throws -> [PlaceEntity] {
         await model.bootstrap()
-        return model.groups.map(PlaceEntity.init)
+        let list = model.placeList
+        return list.all.map { PlaceEntity($0, in: list) }
+    }
+
+    /// The places a spoken or typed name can mean among those of several bridges (spec/bridges.md,
+    /// section 5). Of places on several bridges that have this very name it is the one on the bridge of the
+    /// current place. When that bridge has none they are all handed back, each with its bridge's name, and
+    /// the system asks which one is meant: it can ask, so nothing has to be refused.
+    static func matching(_ text: String, in list: PlaceList, currentBridge: String?) -> [HueGroup] {
+        let found = matching(text, in: list.all)
+        switch list.named(text, currentBridge: currentBridge) {
+        case .one(let place):
+            return [place] + found.filter { $0.id != place.id && $0.name.lowercased() != place.name.lowercased() }
+        case .onSeveralBridges, .none:
+            return found
+        }
     }
 
     /// The places a spoken or typed name can mean, best match first: the exact name, then names that start

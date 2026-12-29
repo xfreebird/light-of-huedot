@@ -82,24 +82,25 @@ Everything build 5 had, and since then:
 
 ## State
 
-Written on 2026-12-29, 05:45.
+Written on 2026-12-29, 06:30.
 
 | Piece | State |
 |---|---|
 | Features | complete on `main` on every platform: iPhone, iPad, Watch, Mac, Apple TV, Vision Pro, Android, Windows, Linux |
-| Build 6 | on TestFlight for all four Apple platforms, on Google Play's internal testing track, packages made for Windows and Linux |
-| Build 7 | needed for iPhone, iPad and Mac: on a show's screen the page showed through beside and below the Stop button. Apple TV and Vision Pro do not have that bar and keep build 6 in the stores |
-| Downloads | all made again as build 7 from one commit, so that the page offers one version |
-| App Store | texts, review notes, review contact, privacy answers and availability done; missing: the new pictures, build 7, the submission |
+| Builds | build 7 for iPhone, iPad, Watch and Mac; build 6 for Apple TV and Vision Pro, which do not have the flaw that made build 7 necessary (the page showed through beside the Stop button); all on TestFlight |
+| App Store: iPhone, iPad, Watch | **sent for review** with build 7, new pictures and texts |
+| App Store: Mac, Apple TV, Vision Pro | everything but the new pictures is there; sent for review as soon as those are |
 | Google Play | listing texts and pictures sent; build 6 is live on internal testing |
 | Microsoft Store | first submission in certification; texts for the update written; missing: new screenshots |
+| Downloads | GitHub release `v1.0.0-7` with packages for Mac, Android, Windows and Linux; the downloads page points at it |
 
 Open on Google Play before closed testing or production: the content rating questionnaire (its first page
 accepts the terms of the rating body) and the trader declaration. Both are the owner's to give. Google
 does not review an internal release until they are done.
 
-Open on the App Store for mainland China only: Apple asks for a filing number and two declarations there.
-They are left empty, so the app may not be offered in mainland China.
+The app is offered in every country but mainland China. For new apps there Apple asks for a security
+assessment, a declaration about generated content and a filing number, and does not take a submission
+without them. China can be added under Pricing and Availability once they exist.
 
 When a show from outside the project is first taken into `community/`, the App Store's content rights
 answer has to change from "no third-party content" to "yes, with the rights to it".

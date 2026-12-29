@@ -1,1 +1,0 @@
-../../../../ios/LightOfDotTests/SoundSyncTests.swift

@@ -1281,16 +1281,18 @@ from there. More in [`windows/README.md`](windows/README.md).
 
 `linux/` holds the Linux app: Swift with GTK 4 and libadwaita, for distributions with GTK 4.14 and
 libadwaita 1.5 or later (Ubuntu 24.04, Fedora 40 and what came after), on x86-64 and ARM64. It has the
-screens of the Windows app: the same seventeen shows and pictures, a show for every place, the shows' sounds,
-the editor, shows shared as links and added from a link, demo mode, the intro, the same texts from
-`strings/strings.json`, and the light and the dark appearance. Its engine is not a port: `linux/Sources/LightOfDot/Shared` and the tests beside it are
-links into `ios/`, so the show engine, the Hue client and the show links are the very files of the iOS app,
-with a short `#if` in the few places where Apple's systems and Linux differ.
+screens of the Windows app: the same seventeen shows and pictures, a show for every place, several bridges,
+the shows' sounds, the editor, shows shared as links and added from a link, demo mode, the intro, the same
+texts from `strings/strings.json`, and the light and the dark appearance. Its engine is not a port:
+`linux/Sources/LightOfDot/Shared` and the tests beside it are links into `ios/`, so the show engine, the Hue
+client and the show links are the very files of the iOS app, with a short `#if` in the few places where
+Apple's systems and Linux differ.
 
 ```sh
 cd linux
 swift build && swift test
-.build/debug/lightofhuedot --demo        # six lights on screen, no bridge
+.build/debug/lightofhuedot --demo                    # three places with dots on screen, no bridge
+.build/debug/lightofhuedot --demo --demo-bridges 2   # the same places on two bridges that are not there
 ```
 
 What Linux does its own way:
@@ -1301,8 +1303,10 @@ What Linux does its own way:
 - Sounds play through GStreamer; the built-in ones are in every package, in `share/lightofhuedot/sounds`.
 - A second start hands its link to the app that runs, and the desktop file says the app opens
   `lightofhuedot:` links, so the button on a shared show's web page works.
-- The bridge is found with mDNS by the app itself, and its certificate is pinned from pairing on. The
-  bridge key is in the Secret Service (GNOME Keyring, KWallet); settings and shows are two JSON files under
+- Several bridges work as on the Apple apps (see "Several bridges"): Settings has a section for each and
+  "Add a bridge", and the list of places is grouped by bridge.
+- A bridge is found with mDNS by the app itself, and its certificate is pinned from pairing on. The key of
+  each bridge is in the Secret Service (GNOME Keyring, KWallet); settings and shows are two JSON files under
   `~/.config/lightofhuedot` and `~/.local/share/lightofhuedot`.
 - Live Sound listens through PulseAudio or PipeWire to the input chosen in the desktop's sound settings.
 - Not there: the assistant, and keeping shows and sounds in step between devices.

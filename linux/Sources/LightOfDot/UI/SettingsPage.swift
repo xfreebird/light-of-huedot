@@ -163,10 +163,10 @@ final class SettingsPage {
             confirm: L10n.settingsDisconnect
         ) { [weak self] in
             self?.model.disconnectBridge(id)
-            // The row that was pressed is gone when the question has closed; the focus goes to the next one.
+            // The row that was pressed is gone; when the question has closed, the focus goes to the row after it.
             after(milliseconds: 400) { [weak self] in
                 MainActor.assumeIsolated {
-                    guard let self, gtk_widget_get_mapped(self.addBridge) != 0, focusedWidget(near: self.addBridge) == nil else { return }
+                    guard let self, gtk_widget_get_mapped(self.addBridge) != 0 else { return }
                     gtk_widget_grab_focus(self.addBridge)
                 }
             }

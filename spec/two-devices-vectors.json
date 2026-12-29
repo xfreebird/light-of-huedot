@@ -1,0 +1,495 @@
+{
+ "about": "Whether a place that this app plays gives way to a show another device started (on-the-bridge.md, section 9). written: the mark this start wrote into each of the place's own scenes; marksOfThisRun: every mark this run of the app has written; remembered: the marks of the first look, null for the first look itself; scenes: the bridge's scenes as read now. Remembered marks are kept only for scenes that count.",
+ "cases": [
+  {
+   "name": "first look, the scene carries what was written",
+   "lights": [
+    "l1",
+    "l2"
+   ],
+   "ownScenes": [
+    "s1"
+   ],
+   "written": {
+    "s1": "aaa"
+   },
+   "marksOfThisRun": [
+    "aaa"
+   ],
+   "remembered": null,
+   "scenes": [
+    {
+     "id": "s1",
+     "appdata": "lohd.aaa",
+     "lights": [
+      "l1",
+      "l2"
+     ]
+    }
+   ],
+   "givesWay": false
+  },
+  {
+   "name": "first look, another device wrote after this one",
+   "lights": [
+    "l1",
+    "l2"
+   ],
+   "ownScenes": [
+    "s1"
+   ],
+   "written": {
+    "s1": "aaa"
+   },
+   "marksOfThisRun": [
+    "aaa"
+   ],
+   "remembered": null,
+   "scenes": [
+    {
+     "id": "s1",
+     "appdata": "lohd.bbb",
+     "lights": [
+      "l1",
+      "l2"
+     ]
+    }
+   ],
+   "givesWay": true
+  },
+  {
+   "name": "first look, a zone with one of the lights has an old mark",
+   "lights": [
+    "l1",
+    "l2"
+   ],
+   "ownScenes": [
+    "s1"
+   ],
+   "written": {
+    "s1": "aaa"
+   },
+   "marksOfThisRun": [
+    "aaa"
+   ],
+   "remembered": null,
+   "scenes": [
+    {
+     "id": "s1",
+     "appdata": "lohd.aaa",
+     "lights": [
+      "l1",
+      "l2"
+     ]
+    },
+    {
+     "id": "s2",
+     "appdata": "lohd.old",
+     "lights": [
+      "l2",
+      "l9"
+     ]
+    }
+   ],
+   "givesWay": false
+  },
+  {
+   "name": "nothing changed",
+   "lights": [
+    "l1",
+    "l2"
+   ],
+   "ownScenes": [
+    "s1"
+   ],
+   "written": {
+    "s1": "aaa"
+   },
+   "marksOfThisRun": [
+    "aaa"
+   ],
+   "remembered": {
+    "s1": "aaa",
+    "s2": "old"
+   },
+   "scenes": [
+    {
+     "id": "s1",
+     "appdata": "lohd.aaa",
+     "lights": [
+      "l1",
+      "l2"
+     ]
+    },
+    {
+     "id": "s2",
+     "appdata": "lohd.old",
+     "lights": [
+      "l2",
+      "l9"
+     ]
+    }
+   ],
+   "givesWay": false
+  },
+  {
+   "name": "another device started in the same room",
+   "lights": [
+    "l1",
+    "l2"
+   ],
+   "ownScenes": [
+    "s1"
+   ],
+   "written": {
+    "s1": "aaa"
+   },
+   "marksOfThisRun": [
+    "aaa"
+   ],
+   "remembered": {
+    "s1": "aaa"
+   },
+   "scenes": [
+    {
+     "id": "s1",
+     "appdata": "lohd.bbb",
+     "lights": [
+      "l1",
+      "l2"
+     ]
+    }
+   ],
+   "givesWay": true
+  },
+  {
+   "name": "another device started in a zone that shares a light",
+   "lights": [
+    "l1",
+    "l2"
+   ],
+   "ownScenes": [
+    "s1"
+   ],
+   "written": {
+    "s1": "aaa"
+   },
+   "marksOfThisRun": [
+    "aaa"
+   ],
+   "remembered": {
+    "s1": "aaa",
+    "s2": "old"
+   },
+   "scenes": [
+    {
+     "id": "s1",
+     "appdata": "lohd.aaa",
+     "lights": [
+      "l1",
+      "l2"
+     ]
+    },
+    {
+     "id": "s2",
+     "appdata": "lohd.bbb",
+     "lights": [
+      "l2",
+      "l9"
+     ]
+    }
+   ],
+   "givesWay": true
+  },
+  {
+   "name": "another device started where no light is shared",
+   "lights": [
+    "l1",
+    "l2"
+   ],
+   "ownScenes": [
+    "s1"
+   ],
+   "written": {
+    "s1": "aaa"
+   },
+   "marksOfThisRun": [
+    "aaa"
+   ],
+   "remembered": {
+    "s1": "aaa"
+   },
+   "scenes": [
+    {
+     "id": "s1",
+     "appdata": "lohd.aaa",
+     "lights": [
+      "l1",
+      "l2"
+     ]
+    },
+    {
+     "id": "s3",
+     "appdata": "lohd.bbb",
+     "lights": [
+      "l8",
+      "l9"
+     ]
+    }
+   ],
+   "givesWay": false
+  },
+  {
+   "name": "another device made the first scene of a zone that shares a light",
+   "lights": [
+    "l1",
+    "l2"
+   ],
+   "ownScenes": [
+    "s1"
+   ],
+   "written": {
+    "s1": "aaa"
+   },
+   "marksOfThisRun": [
+    "aaa"
+   ],
+   "remembered": {
+    "s1": "aaa"
+   },
+   "scenes": [
+    {
+     "id": "s1",
+     "appdata": "lohd.aaa",
+     "lights": [
+      "l1",
+      "l2"
+     ]
+    },
+    {
+     "id": "s2",
+     "appdata": "lohd.bbb",
+     "lights": [
+      "l2"
+     ]
+    }
+   ],
+   "givesWay": true
+  },
+  {
+   "name": "a scene that is not the app's is nobody's show",
+   "lights": [
+    "l1",
+    "l2"
+   ],
+   "ownScenes": [
+    "s1"
+   ],
+   "written": {
+    "s1": "aaa"
+   },
+   "marksOfThisRun": [
+    "aaa"
+   ],
+   "remembered": {
+    "s1": "aaa"
+   },
+   "scenes": [
+    {
+     "id": "s1",
+     "appdata": "lohd.aaa",
+     "lights": [
+      "l1",
+      "l2"
+     ]
+    },
+    {
+     "id": "s4",
+     "appdata": "",
+     "lights": [
+      "l1",
+      "l2"
+     ]
+    }
+   ],
+   "givesWay": false
+  },
+  {
+   "name": "the mark is one this run wrote for another of its places",
+   "lights": [
+    "l1",
+    "l2"
+   ],
+   "ownScenes": [
+    "s1"
+   ],
+   "written": {
+    "s1": "aaa"
+   },
+   "marksOfThisRun": [
+    "aaa",
+    "ccc"
+   ],
+   "remembered": {
+    "s1": "aaa",
+    "s2": "old"
+   },
+   "scenes": [
+    {
+     "id": "s1",
+     "appdata": "lohd.aaa",
+     "lights": [
+      "l1",
+      "l2"
+     ]
+    },
+    {
+     "id": "s2",
+     "appdata": "lohd.ccc",
+     "lights": [
+      "l2",
+      "l9"
+     ]
+    }
+   ],
+   "givesWay": false
+  },
+  {
+   "name": "the scene is gone",
+   "lights": [
+    "l1",
+    "l2"
+   ],
+   "ownScenes": [
+    "s1"
+   ],
+   "written": {
+    "s1": "aaa"
+   },
+   "marksOfThisRun": [
+    "aaa"
+   ],
+   "remembered": {
+    "s1": "aaa"
+   },
+   "scenes": [],
+   "givesWay": false
+  },
+  {
+   "name": "no scene was written, and the mark changes",
+   "lights": [
+    "l1",
+    "l2"
+   ],
+   "ownScenes": [
+    "s1"
+   ],
+   "written": {},
+   "marksOfThisRun": [],
+   "remembered": {
+    "s1": "old"
+   },
+   "scenes": [
+    {
+     "id": "s1",
+     "appdata": "lohd.bbb",
+     "lights": [
+      "l1",
+      "l2"
+     ]
+    }
+   ],
+   "givesWay": true
+  },
+  {
+   "name": "no scene was written, first look",
+   "lights": [
+    "l1",
+    "l2"
+   ],
+   "ownScenes": [
+    "s1"
+   ],
+   "written": {},
+   "marksOfThisRun": [],
+   "remembered": null,
+   "scenes": [
+    {
+     "id": "s1",
+     "appdata": "lohd.old",
+     "lights": [
+      "l1",
+      "l2"
+     ]
+    }
+   ],
+   "givesWay": false
+  },
+  {
+   "name": "the place's own scene names none of its lights any more",
+   "lights": [
+    "l1",
+    "l2"
+   ],
+   "ownScenes": [
+    "s1"
+   ],
+   "written": {
+    "s1": "aaa"
+   },
+   "marksOfThisRun": [
+    "aaa"
+   ],
+   "remembered": {
+    "s1": "aaa"
+   },
+   "scenes": [
+    {
+     "id": "s1",
+     "appdata": "lohd.bbb",
+     "lights": []
+    }
+   ],
+   "givesWay": true
+  },
+  {
+   "name": "all lights of a bridge, another device started in one room",
+   "lights": [
+    "l1",
+    "l2"
+   ],
+   "ownScenes": [
+    "s1",
+    "s2"
+   ],
+   "written": {
+    "s1": "aaa",
+    "s2": "aaa"
+   },
+   "marksOfThisRun": [
+    "aaa"
+   ],
+   "remembered": {
+    "s1": "aaa",
+    "s2": "aaa"
+   },
+   "scenes": [
+    {
+     "id": "s1",
+     "appdata": "lohd.aaa",
+     "lights": [
+      "l1"
+     ]
+    },
+    {
+     "id": "s2",
+     "appdata": "lohd.bbb",
+     "lights": [
+      "l2"
+     ]
+    }
+   ],
+   "givesWay": true
+  }
+ ]
+}

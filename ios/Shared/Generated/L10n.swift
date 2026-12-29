@@ -202,6 +202,8 @@ enum L10n {
     static func playingStopIn(name: String, place: String) -> String { text("playing.stop_in", "Stop %1$@ in %2$@", name, place) }
     /// {place} +{count:d}
     static func playingPlaceAndOthers(place: String, count: Int) -> String { text("playing.place_and_others", "%1$@ +%2$lld", place, count) }
+    /// Another device started a show in {place}, so this one stopped.
+    static func playingGaveWay(_ place: String) -> String { text("playing.gave_way", "Another device started a show in %@, so this one stopped.", place) }
     /// {count:d} more
     static func playingMore(_ count: Int) -> String { plural("playing.more", "%lld more", "%lld more", count) }
     /// Slower
@@ -566,6 +568,22 @@ enum L10n {
     static var livePausedOpenApp: String { text("live.paused_open_app", "Paused. Open the app to carry on.") }
     /// Playing on screen
     static var livePlayingOnScreen: String { text("live.playing_on_screen", "Playing on screen") }
+    /// A show
+    static var widgetShowName: String { text("widget.show.name", "A show") }
+    /// Starts one light show, and stops it.
+    static var widgetShowDetail: String { text("widget.show.detail", "Starts one light show, and stops it.") }
+    /// Light shows
+    static var widgetShowsName: String { text("widget.shows.name", "Light shows") }
+    /// Four shows to start, and what is playing.
+    static var widgetShowsDetail: String { text("widget.shows.detail", "Four shows to start, and what is playing.") }
+    /// Start {name}
+    static func widgetStart(_ name: String) -> String { text("widget.start", "Start %@", name) }
+    /// The place chosen in the app
+    static var widgetCurrentPlace: String { text("widget.current_place", "The place chosen in the app") }
+    /// No show is playing.
+    static var widgetNothingPlaying: String { text("widget.nothing_playing", "No show is playing.") }
+    /// Open the app to connect to your Hue Bridge.
+    static var widgetConnectFirst: String { text("widget.connect_first", "Open the app to connect to your Hue Bridge.") }
     /// Playing {name} in {place}.
     static func intentPlayPlayingIn(name: String, place: String) -> String { text("intent.play.playing_in", "Playing %1$@ in %2$@.", name, place) }
     /// Playing {name} on screen. Connect a Hue Bridge to see it on your lights.

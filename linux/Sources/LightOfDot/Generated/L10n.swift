@@ -208,6 +208,8 @@ enum L10n {
     static func playingStopIn(name: String, place: String) -> String { text("playing.stop_in", ["name": name, "place": place]) }
     /// {place} +{count:d}
     static func playingPlaceAndOthers(place: String, count: Int) -> String { text("playing.place_and_others", ["place": place, "count": String(count)]) }
+    /// Another device started a show in {place}, so this one stopped.
+    static func playingGaveWay(_ place: String) -> String { text("playing.gave_way", ["place": place]) }
     /// {count:d} more
     static func playingMore(_ count: Int) -> String { plural("playing.more", "count", count) }
     /// Slower
@@ -588,6 +590,22 @@ enum L10n {
     static var livePausedOpenApp: String { text("live.paused_open_app") }
     /// Playing on screen
     static var livePlayingOnScreen: String { text("live.playing_on_screen") }
+    /// A show
+    static var widgetShowName: String { text("widget.show.name") }
+    /// Starts one light show, and stops it.
+    static var widgetShowDetail: String { text("widget.show.detail") }
+    /// Light shows
+    static var widgetShowsName: String { text("widget.shows.name") }
+    /// Four shows to start, and what is playing.
+    static var widgetShowsDetail: String { text("widget.shows.detail") }
+    /// Start {name}
+    static func widgetStart(_ name: String) -> String { text("widget.start", ["name": name]) }
+    /// The place chosen in the app
+    static var widgetCurrentPlace: String { text("widget.current_place") }
+    /// No show is playing.
+    static var widgetNothingPlaying: String { text("widget.nothing_playing") }
+    /// Open the app to connect to your Hue Bridge.
+    static var widgetConnectFirst: String { text("widget.connect_first") }
     /// Playing {name} in {place}.
     static func intentPlayPlayingIn(name: String, place: String) -> String { text("intent.play.playing_in", ["name": name, "place": place]) }
     /// Playing {name} on screen. Connect a Hue Bridge to see it on your lights.
@@ -899,6 +917,7 @@ enum L10n {
             "playing.stop_all": "Stop all",
             "playing.stop_in": "Stop {name} in {place}",
             "playing.place_and_others": "{place} +{count}",
+            "playing.gave_way": "Another device started a show in {place}, so this one stopped.",
             "playing.more/one": "{count} more",
             "playing.more/other": "{count} more",
             "step.slower": "Slower",
@@ -1091,6 +1110,14 @@ enum L10n {
             "sound.microphone_needed_mac": "This show needs the microphone to hear the room. Allow the microphone for Light of Huedot in System Settings, under Privacy & Security, then press Play again.",
             "live.paused_open_app": "Paused. Open the app to carry on.",
             "live.playing_on_screen": "Playing on screen",
+            "widget.show.name": "A show",
+            "widget.show.detail": "Starts one light show, and stops it.",
+            "widget.shows.name": "Light shows",
+            "widget.shows.detail": "Four shows to start, and what is playing.",
+            "widget.start": "Start {name}",
+            "widget.current_place": "The place chosen in the app",
+            "widget.nothing_playing": "No show is playing.",
+            "widget.connect_first": "Open the app to connect to your Hue Bridge.",
             "intent.play.playing_in": "Playing {name} in {place}.",
             "intent.play.playing_on_screen": "Playing {name} on screen. Connect a Hue Bridge to see it on your lights.",
             "intent.stop.stopped": "Stopped {name}.",

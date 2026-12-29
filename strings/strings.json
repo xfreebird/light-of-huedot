@@ -129,6 +129,7 @@
     "playing.stop_all": {"en": "Stop all", "note": "Stops the shows of every place at once.", "only": ["ios", "android", "windows", "linux"]},
     "playing.stop_in": {"en": "Stop {name} in {place}", "note": "Read aloud by the screen reader for the Stop button of one place. {name} is a show.", "only": ["ios", "android", "windows", "linux"]},
     "playing.place_and_others": {"en": "{place} +{count:d}", "note": "Where there is room for one place only: the place whose show was started last, and how many more places play.", "only": ["ios", "android", "windows", "linux"]},
+    "playing.gave_way": {"en": "Another device started a show in {place}, so this one stopped.", "note": "Said once: two devices played in the same room, and the show that was started last has the lights. {place} is a room or zone.", "only": ["ios", "android", "windows", "linux"]},
     "playing.more": {"en": {"one": "{count:d} more", "other": "{count:d} more"}, "note": "Under a list of playing places that shows the newest only: how many are left out.", "only": "ios"},
 
     "step.slower": {"en": "Slower", "note": "Apple TV and Apple Watch: what the button that lowers a show's speed by one step is called for VoiceOver.", "only": "ios"},
@@ -343,6 +344,15 @@
     "sound.microphone_needed_mac": {"en": "This show needs the microphone to hear the room. Allow the microphone for Light of Huedot in System Settings, under Privacy & Security, then press Play again.", "note": "The Mac app.", "only": "ios"},
     "live.paused_open_app": {"en": "Paused. Open the app to carry on.", "only": "ios"},
     "live.playing_on_screen": {"en": "Playing on screen", "note": "Demo mode: the show plays on the screen, not on lights.", "only": "ios"},
+
+    "widget.show.name": {"en": "A show", "note": "The name of the small home screen widget, in the list of widgets.", "only": ["ios", "android"]},
+    "widget.show.detail": {"en": "Starts one light show, and stops it.", "note": "Under the name of the small widget, in the list of widgets.", "only": ["ios", "android"]},
+    "widget.shows.name": {"en": "Light shows", "note": "The name of the wide home screen widget, in the list of widgets.", "only": ["ios", "android"]},
+    "widget.shows.detail": {"en": "Four shows to start, and what is playing.", "note": "Under the name of the wide widget, in the list of widgets.", "only": ["ios", "android"]},
+    "widget.start": {"en": "Start {name}", "note": "Read aloud by the screen reader for the start button of a show in a widget.", "only": ["ios", "android"]},
+    "widget.current_place": {"en": "The place chosen in the app", "note": "In a widget's settings: the show plays in whichever room or zone is chosen in the app.", "only": ["ios", "android"]},
+    "widget.nothing_playing": {"en": "No show is playing.", "note": "In the wide widget, where it otherwise says what plays.", "only": ["ios", "android"]},
+    "widget.connect_first": {"en": "Open the app to connect to your Hue Bridge.", "note": "In a widget while the app has no bridge yet.", "only": ["ios", "android"]},
 
     "intent.category.shows": {"en": "Shows", "note": "The heading the actions are listed under in the Shortcuts app.", "only": "ios", "ios": {"key": "Shows"}},
     "intent.param.show": {"en": "Show", "only": "ios", "ios": {"key": "Show"}},

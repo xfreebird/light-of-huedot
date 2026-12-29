@@ -199,6 +199,8 @@ object L10n {
     fun playingStopIn(name: String, place: String): String = text(R.string.playing_stop_in, "Stop %1\$s in %2\$s", name, place)
     /** {place} +{count:d} */
     fun playingPlaceAndOthers(place: String, count: Int): String = text(R.string.playing_place_and_others, "%1\$s +%2\$d", place, count)
+    /** Another device started a show in {place}, so this one stopped. */
+    fun playingGaveWay(place: String): String = text(R.string.playing_gave_way, "Another device started a show in %1\$s, so this one stopped.", place)
     /** Play */
     val showPlay: String get() = text(R.string.show_play, "Play")
     /** Starting… */
@@ -427,6 +429,22 @@ object L10n {
     val settingsGoodToKnow: String get() = text(R.string.settings_good_to_know, "Good to know")
     /** Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes, and Live Sound jumps with sudden sounds. Abr… */
     val settingsFlashingNote: String get() = text(R.string.settings_flashing_note, "Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes, and Live Sound jumps with sudden sounds. Abrupt changes are kept below three per second, but skip those shows if flashing lights affect you or anyone in the room.")
+    /** A show */
+    val widgetShowName: String get() = text(R.string.widget_show_name, "A show")
+    /** Starts one light show, and stops it. */
+    val widgetShowDetail: String get() = text(R.string.widget_show_detail, "Starts one light show, and stops it.")
+    /** Light shows */
+    val widgetShowsName: String get() = text(R.string.widget_shows_name, "Light shows")
+    /** Four shows to start, and what is playing. */
+    val widgetShowsDetail: String get() = text(R.string.widget_shows_detail, "Four shows to start, and what is playing.")
+    /** Start {name} */
+    fun widgetStart(name: String): String = text(R.string.widget_start, "Start %1\$s", name)
+    /** The place chosen in the app */
+    val widgetCurrentPlace: String get() = text(R.string.widget_current_place, "The place chosen in the app")
+    /** No show is playing. */
+    val widgetNothingPlaying: String get() = text(R.string.widget_nothing_playing, "No show is playing.")
+    /** Open the app to connect to your Hue Bridge. */
+    val widgetConnectFirst: String get() = text(R.string.widget_connect_first, "Open the app to connect to your Hue Bridge.")
     /** Stopped {count:d} shows. */
     fun intentStopStoppedSeveral(count: Int): String = plural(R.plurals.intent_stop_stopped_several, count, "Stopped %1\$d show.", "Stopped %1\$d shows.")
     /** Your Hue Bridge has no such room or zone. */

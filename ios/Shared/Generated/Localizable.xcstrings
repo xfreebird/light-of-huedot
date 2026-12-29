@@ -3460,6 +3460,18 @@
         }
       }
     },
+    "playing.gave_way" : {
+      "comment" : "Said once: two devices played in the same room, and the show that was started last has the lights. {place} is a room or zone.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another device started a show in %@, so this one stopped."
+          }
+        }
+      }
+    },
     "playing.in_places" : {
       "comment" : "Above the list of what plays where, when shows play in several rooms at once.",
       "extractionState" : "manual",
@@ -4895,6 +4907,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Waiting for your iPhone"
+          }
+        }
+      }
+    },
+    "widget.connect_first" : {
+      "comment" : "In a widget while the app has no bridge yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the app to connect to your Hue Bridge."
+          }
+        }
+      }
+    },
+    "widget.current_place" : {
+      "comment" : "In a widget's settings: the show plays in whichever room or zone is chosen in the app.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The place chosen in the app"
+          }
+        }
+      }
+    },
+    "widget.nothing_playing" : {
+      "comment" : "In the wide widget, where it otherwise says what plays.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No show is playing."
+          }
+        }
+      }
+    },
+    "widget.show.detail" : {
+      "comment" : "Under the name of the small widget, in the list of widgets.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts one light show, and stops it."
+          }
+        }
+      }
+    },
+    "widget.show.name" : {
+      "comment" : "The name of the small home screen widget, in the list of widgets.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A show"
+          }
+        }
+      }
+    },
+    "widget.shows.detail" : {
+      "comment" : "Under the name of the wide widget, in the list of widgets.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Four shows to start, and what is playing."
+          }
+        }
+      }
+    },
+    "widget.shows.name" : {
+      "comment" : "The name of the wide home screen widget, in the list of widgets.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Light shows"
+          }
+        }
+      }
+    },
+    "widget.start" : {
+      "comment" : "Read aloud by the screen reader for the start button of a show in a widget.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start %@"
           }
         }
       }

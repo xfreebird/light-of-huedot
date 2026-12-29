@@ -422,9 +422,9 @@ def pictures():
 SHOT_SOURCES = [
     ("iphone-home", "fastlane/screenshots/ios/en-US/iphone69-01-home.png", 600),
     ("iphone-playing", "fastlane/screenshots/ios/en-US/iphone69-02-playing.png", 600),
-    ("iphone-editor", "fastlane/screenshots/ios/en-US/iphone69-03-editor.png", 600),
+    ("iphone-editor", "fastlane/screenshots/ios/en-US/iphone69-05-editor.png", 600),
     ("mac-dark", "fastlane/screenshots/mac/en-US/mac-01-home.png", 1440),
-    ("mac-light", "fastlane/screenshots/mac/en-US/mac-05-light.png", 1440),
+    ("mac-light", "fastlane/screenshots/mac/en-US/mac-08-light.png", 1440),
     ("tv-home", "fastlane/screenshots/tv/en-US/tv-01-home.png", 1280),
     ("vision-home", "fastlane/screenshots/vision/en-US/vision-01-home.png", 1280),
     ("watch-shows", "fastlane/screenshots/ios/en-US/watch-s10-01-shows.png", 416),

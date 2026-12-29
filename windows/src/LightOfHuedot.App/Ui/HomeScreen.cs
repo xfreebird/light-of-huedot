@@ -27,7 +27,7 @@ internal sealed class HomeScreen : IScreen
     private readonly Dictionary<string, Border> _badges = [];
     private string _built = "";
     private string _listed = "";
-    private string? _marked;
+    private HashSet<string> _marked = [];
 
     public HomeScreen(AppUi ui)
     {
@@ -131,7 +131,7 @@ internal sealed class HomeScreen : IScreen
         {
             _built = built;
             _badges.Clear();
-            _marked = null;
+            _marked = [];
             _shows.Children.Clear();
             foreach (var show in ShowCatalog.All) _shows.Children.Add(ShowCard(show));
             _own.Children.Clear();
@@ -139,12 +139,12 @@ internal sealed class HomeScreen : IScreen
             _own.Children.Add(NewShowCard());
         }
 
-        var active = model.ActiveShowId;
-        if (active != _marked)
+        // Every show that plays is marked, in whichever place it plays.
+        var marked = model.Playing.Select(playing => playing.Config.Id).ToHashSet();
+        if (!marked.SetEquals(_marked))
         {
-            if (_marked is not null && _badges.TryGetValue(_marked, out var old)) old.Visibility = Visibility.Collapsed;
-            if (active is not null && _badges.TryGetValue(active, out var now)) now.Visibility = Visibility.Visible;
-            _marked = active;
+            foreach (var (id, badge) in _badges) badge.Visibility = marked.Contains(id) ? Visibility.Visible : Visibility.Collapsed;
+            _marked = marked;
         }
         ListPlaying();
     }

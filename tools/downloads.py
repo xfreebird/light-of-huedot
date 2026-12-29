@@ -6,9 +6,9 @@
     python3 tools/downloads.py notes <version> <build>             the text of the GitHub release, with the checksums
 
 The packages are built on this machine into dist/ (fastlane/SIGNING.md), which is not in the repository. Each
-is published in the GitHub release `v<version>-<build>` under the name it has in dist/. A package that is not
-there is left out, and its card on the page stays as it is written. The stores' own pages are named in STORES
-below once an app is in a store.
+is published in the GitHub release `v<version>-<build>` under the name it has in dist/. A platform that has no
+package in this build, because nothing changed for it, keeps the files the page names now. The stores' own
+pages are named in STORES below once an app is in a store.
 """
 
 import datetime
@@ -100,6 +100,9 @@ def write(version, build, date):
             "url": f"{REPOSITORY}/releases/download/{tag(version, build)}/{path.name}",
             "version": f"{version} ({build})", "architecture": architecture, "size": size, "sha256": digest,
         })
+    published = json.loads(DATA.read_text())["platforms"] if DATA.is_file() else {}
+    for name, platform in platforms.items():
+        platform["files"] = platform["files"] or published.get(name, {}).get("files", [])
     data = {"version": version, "date": date, "release": f"{REPOSITORY}/releases/tag/{tag(version, build)}",
             "platforms": platforms}
     DATA.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")

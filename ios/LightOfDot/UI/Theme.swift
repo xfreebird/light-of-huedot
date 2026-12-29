@@ -91,7 +91,16 @@ enum Theme {
     /// The label on something filled with the text colour: the page's colour, solid on every platform.
     static let onText = Color(\.background)
     static let text = Color(\.text)
+    #if os(visionOS)
+    /// Quieter text keeps close to the text in the dark look: glass is often as bright as a grey would be.
+    /// Titles stand out by their size and weight.
+    static let secondaryText = Color(
+        light: ThemePalette.light.text, dark: ThemePalette.dark.text,
+        lightOpacity: ThemePalette.light.secondaryOpacity, darkOpacity: 0.9
+    )
+    #else
     static let secondaryText = Color(\.text, opacity: \.secondaryOpacity)
+    #endif
     static let accent = Color(\.accent)
     static let onAccent = Color(\.onAccent)
     #if os(visionOS)
@@ -99,7 +108,7 @@ enum Theme {
     // words and signs are in the colour of the text, a warning is only a breath of red, and what can be
     // pressed is told by the shape behind it. The tint is for what is filled: Play, Stop, a switch.
     static let tintedWords = text
-    static let warning = Color(light: ThemePalette.light.warning, dark: RGB(hex: 0xFFD0C4))
+    static let warning = Color(light: RGB(hex: 0x8F2A08), dark: RGB(hex: 0xFFD0C4))
     static let buttonOnCard = Color(light: ThemePalette.light.surfaceRaised, dark: RGB(hex: 0x000000), darkOpacity: 0.3)
     static let buttonOnPanel = buttonOnCard
     #else

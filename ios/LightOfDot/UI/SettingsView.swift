@@ -66,6 +66,15 @@ struct SettingsView: View {
         #endif
     }
 
+    /// What stands under a section. The system's grey for it is lost on a Vision Pro's glass.
+    private func note(_ text: String) -> some View {
+        #if os(visionOS)
+        Text(text).foregroundStyle(Theme.secondaryText)
+        #else
+        Text(text)
+        #endif
+    }
+
     /// The bridges, and the button that adds one. A bridge by itself is shown as it always was; of several,
     /// each has its name over it and says how it is (spec/bridges.md, section 3).
     @ViewBuilder
@@ -109,7 +118,7 @@ struct SettingsView: View {
                 Text(several ? bridge.name : L10n.hueBridge)
             } footer: {
                 if bridge.id == bridges.last?.id {
-                    Text(L10n.settingsDisconnectNote)
+                    note(L10n.settingsDisconnectNote)
                 }
             }
             .listRowBackground(Theme.surface)
@@ -222,7 +231,7 @@ struct SettingsView: View {
             } header: {
                 Text(L10n.settingsShowsSection)
             } footer: {
-                Text(L10n.settingsCarryOnDetail)
+                note(L10n.settingsCarryOnDetail)
             }
             .listRowBackground(Theme.surface)
 
@@ -234,7 +243,7 @@ struct SettingsView: View {
                 ))
                 .accessibilityIdentifier("play-sounds-toggle")
             } footer: {
-                Text(L10n.settingsPlaySoundsDetail)
+                note(L10n.settingsPlaySoundsDetail)
             }
             .listRowBackground(Theme.surface)
 
@@ -251,7 +260,7 @@ struct SettingsView: View {
                 ))
                 #endif
             } footer: {
-                Text(backgroundNote)
+                note(backgroundNote)
             }
             .listRowBackground(Theme.surface)
 
@@ -286,7 +295,7 @@ struct SettingsView: View {
             } header: {
                 Text(L10n.syncTitle)
             } footer: {
-                Text(model.syncsSounds ? L10n.syncNoteWithSounds : L10n.syncNote)
+                note(model.syncsSounds ? L10n.syncNoteWithSounds : L10n.syncNote)
             }
             .listRowBackground(Theme.surface)
 

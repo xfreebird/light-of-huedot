@@ -43,7 +43,8 @@ enum Theme {
 
     private static var provider: UnsafeMutablePointer<GtkCssProvider>?
 
-    /// Hands the colours to GTK now and whenever the look changes between light and dark.
+    /// Hands the colours to GTK now and whenever the look changes between light and dark, or things stop or
+    /// begin to move.
     static func install() {
         guard provider == nil, let display = gdk_display_get_default() else { return }
         let provider = gtk_css_provider_new()!
@@ -52,6 +53,11 @@ enum Theme {
         load()
         onSignal(adw_style_manager_get_default()!, "notify::dark") { (_: UnsafeMutableRawPointer?) in
             load()
+        }
+        if let settings = gtk_settings_get_default() {
+            onSignal(settings, "notify::gtk-enable-animations") { (_: UnsafeMutableRawPointer?) in
+                load()
+            }
         }
     }
 
@@ -67,7 +73,7 @@ enum Theme {
 
     private static func load() {
         guard let provider else { return }
-        gtk_css_provider_load_from_string(provider, css(colours))
+        gtk_css_provider_load_from_string(provider, css(colours, moves: animationsEnabled()))
     }
 
     static func hex(_ value: UInt32) -> String {
@@ -78,7 +84,24 @@ enum Theme {
         "rgba(\((value >> 16) & 0xFF), \((value >> 8) & 0xFF), \(value & 0xFF), \(alpha))"
     }
 
-    static func css(_ c: Colours) -> String {
+    /// How a tile answers the pointer (spec/tiles.md). With `moves` off nothing grows, sinks or casts a deeper
+    /// shadow; the lighter edge is there at once.
+    static let tileOver = 1.03
+    static let tilePressed = 0.98
+    static let tileMilliseconds = 150
+
+    private static func tileMotion(_ c: Colours) -> String {
+        """
+        .huedot-grid .huedot-card {
+          transition: transform \(tileMilliseconds)ms ease-out, box-shadow \(tileMilliseconds)ms ease-out, border-color \(tileMilliseconds)ms ease-out;
+          box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+        }
+        .huedot-grid > flowboxchild:hover .huedot-card { transform: scale(\(tileOver)); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32); }
+        .huedot-grid > flowboxchild:active .huedot-card { transform: scale(\(tilePressed)); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+        """
+    }
+
+    static func css(_ c: Colours, moves: Bool = true) -> String {
         // libadwaita's own names for its colours: as CSS variables since 1.6, as named colours before.
         let named: [(String, String)] = [
             ("window_bg_color", hex(c.background)), ("window_fg_color", hex(c.text)),
@@ -101,6 +124,8 @@ enum Theme {
         }
         let secondary = rgba(c.text, c.secondary)
         let hairline = rgba(c.text, c.hairline)
+        // The edge of a tile under the pointer, and of the one that has the keyboard's focus.
+        let edge = rgba(c.text, 0.45)
         return """
         \(defined)
         \(variables)
@@ -116,12 +141,13 @@ enum Theme {
           border-radius: \(cornerRadius)px;
           padding: 9px;
         }
-        .huedot-grid > flowboxchild:hover .huedot-card { background-color: \(hex(c.surfaceRaised)); }
-        .huedot-card.huedot-playing { border: 2px solid \(hex(c.accent)); padding: 8px; }
         .huedot-card.huedot-action {
           background-color: transparent;
           border: 1.5px dashed \(rgba(c.accent, 0.7));
         }
+        .huedot-grid > flowboxchild:hover .huedot-card, .huedot-grid > flowboxchild:focus-visible .huedot-card { border-color: \(edge); }
+        .huedot-card.huedot-playing { border: 2px solid \(hex(c.accent)); padding: 8px; }
+        \(moves ? tileMotion(c) : "")
         .huedot-action-icon { color: \(hex(c.accent)); }
         .huedot-card-name { font-weight: 700; font-size: 1.05em; }
         .huedot-picture { border-radius: 13px; }
@@ -163,8 +189,15 @@ enum Theme {
           background-color: \(hex(c.surfaceRaised));
           border: 1px solid \(hairline);
           border-radius: 28px;
-          padding: 8px 10px 8px 18px;
+          padding: 10px 14px;
         }
+        .huedot-now-playing { padding: 4px 8px; }
+        .huedot-rows { background: none; }
+        .huedot-rows > row { border-radius: 12px; padding: 8px 10px; }
+        .huedot-accent { color: \(hex(c.accent)); }
+        .huedot-small { padding: 4px 16px; }
+        .huedot-warning-text { color: \(hex(c.warning)); }
+        .huedot-note { background-color: \(hex(c.surfaceRaised)); border-radius: 16px; padding: 14px; }
         .huedot-stage {
           background-color: \(hex(c.stage));
           border: 1px solid rgba(255, 255, 255, 0.1);

@@ -18,6 +18,10 @@ final class SettingsPage {
     private let bridgeLights = SettingsPage.valueRow(L10n.settingsLights)
     private let refresh = pressableRow(L10n.settingsRefresh)
     private let appearance = adw_combo_row_new()!
+    private let carriesOn = adw_switch_row_new()!
+    private let refused = label("", "huedot-warning-text", wraps: true)
+    private let refusedRow = adw_preferences_row_new()!
+    private let playsSounds = adw_switch_row_new()!
     private let restore = adw_switch_row_new()!
     private let awake = adw_switch_row_new()!
 
@@ -76,7 +80,29 @@ final class SettingsPage {
         // Around a show.
         let shows = adw_preferences_group_new()!
         adw_preferences_group_set_title(shows.cast(), L10n.settingsShowsSection)
-        adw_preferences_group_set_description(shows.cast(), L10n.settingsBackgroundNoteLinux)
+        adw_preferences_group_set_description(shows.cast(), L10n.settingsBackgroundNoteWindows)
+        // The Hue Bridge goes on with the shows when the app cannot (spec/on-the-bridge.md).
+        adw_preferences_row_set_title(carriesOn.cast(), L10n.settingsCarryOn)
+        adw_action_row_set_subtitle(carriesOn.cast(), L10n.settingsCarryOnDetail)
+        onSignal(carriesOn, "notify::active") { [weak self] (_: UnsafeMutableRawPointer?) in
+            MainActor.assumeIsolated {
+                guard let self, !self.quiet else { return }
+                self.model.setCarriesOn(adw_switch_row_get_active(self.carriesOn.cast()) != 0)
+            }
+        }
+        setMargins(refused, all: 12)
+        gtk_list_box_row_set_child(refusedRow.cast(), refused)
+        gtk_list_box_row_set_activatable(refusedRow.cast(), 0)
+        gtk_widget_set_focusable(refusedRow, 0)
+        // Off, no show makes a sound (spec/show-sound.md, section 5).
+        adw_preferences_row_set_title(playsSounds.cast(), L10n.settingsPlaySounds)
+        adw_action_row_set_subtitle(playsSounds.cast(), L10n.settingsPlaySoundsDetail)
+        onSignal(playsSounds, "notify::active") { [weak self] (_: UnsafeMutableRawPointer?) in
+            MainActor.assumeIsolated {
+                guard let self, !self.quiet else { return }
+                self.model.setPlaysSounds(adw_switch_row_get_active(self.playsSounds.cast()) != 0)
+            }
+        }
         adw_preferences_row_set_title(restore.cast(), L10n.settingsRestoreLights)
         adw_action_row_set_subtitle(restore.cast(), L10n.settingsRestoreLightsDetail)
         onSignal(restore, "notify::active") { [weak self] (_: UnsafeMutableRawPointer?) in
@@ -93,6 +119,9 @@ final class SettingsPage {
                 self.model.setKeepAwake(adw_switch_row_get_active(self.awake.cast()) != 0)
             }
         }
+        adw_preferences_group_add(shows.cast(), carriesOn)
+        adw_preferences_group_add(shows.cast(), refusedRow)
+        adw_preferences_group_add(shows.cast(), playsSounds)
         adw_preferences_group_add(shows.cast(), restore)
         adw_preferences_group_add(shows.cast(), awake)
         adw_preferences_page_add(content.cast(), shows.cast())
@@ -147,11 +176,15 @@ final class SettingsPage {
             adw_action_row_set_subtitle(bridgeID.cast(), paired.id.uppercased())
             adw_action_row_set_subtitle(bridgeLights.cast(), String(model.lights.filter(\.supportsDimming).count))
             adw_preferences_row_set_title(refresh.cast(), model.isRefreshing ? L10n.settingsRefreshing : L10n.settingsRefresh)
-            gtk_widget_set_sensitive(refresh, model.isRefreshing ? 0 : 1)
         }
         if let index = Appearance.allCases.firstIndex(of: model.appearance) {
             adw_combo_row_set_selected(appearance.cast(), guint(index))
         }
+        adw_switch_row_set_active(carriesOn.cast(), model.carriesOn ? 1 : 0)
+        let refusal = model.carryOnRefusal
+        gtk_widget_set_visible(refusedRow, refusal == nil ? 0 : 1)
+        setText(refused, refusal.map(L10n.settingsCarryOnRefused) ?? "")
+        adw_switch_row_set_active(playsSounds.cast(), model.playsSounds ? 1 : 0)
         adw_switch_row_set_active(restore.cast(), model.restoreOnStop ? 1 : 0)
         adw_switch_row_set_active(awake.cast(), model.keepAwake ? 1 : 0)
     }

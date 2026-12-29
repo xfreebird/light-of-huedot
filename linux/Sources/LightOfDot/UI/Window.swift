@@ -72,6 +72,47 @@ final class AppWindow {
         watchers.append(Watcher { [weak self] in self?.syncNavigation() })
         watchers.append(Watcher { [weak self] in self?.syncLinkDialog() })
         watchers.append(Watcher { [weak self] in self?.showNotice() })
+        watchers.append(Watcher { [weak self] in self?.showTitle() })
+        Shortcut.install(on: window) { [weak self] in self?.press($0) ?? false }
+    }
+
+    // MARK: - The keyboard
+
+    /// A shortcut was pressed. False hands the keys on to whatever has the focus.
+    private func press(_ shortcut: Shortcut) -> Bool {
+        guard phaseShown == .ready, intro == nil else { return false }
+        if shortcut == .stopAll {
+            model.stopAll()
+            return true
+        }
+        // A question or the sheet for a link is answered first, and a show that is being made is saved or
+        // left with its own buttons.
+        guard linkDialog == nil, adw_application_window_get_visible_dialog(window.cast()) == nil else { return false }
+        if case .editor = shown.last { return false }
+        switch shortcut {
+        case .settings:
+            if shown.last != .settings { model.path.append(.settings) }
+        case .newShow:
+            model.path.append(.editor(nil))
+        case .playOrStop:
+            guard let page = pages.last, let show = owner(of: page) as? ShowPage else { return false }
+            show.playOrStop()
+        case .stopAll:
+            break
+        }
+        return true
+    }
+
+    /// The window's title says what plays, for the lists of windows of the desktop: the show started last
+    /// and its place, with the number of the others (spec/rooms.md, section 4).
+    private func showTitle() {
+        guard let last = model.sessions.last else {
+            gtk_window_set_title(window.cast(), "Light of Huedot")
+            return
+        }
+        let others = model.sessions.count - 1
+        let place = others > 0 ? L10n.playingPlaceAndOthers(place: last.place.name, count: others) : last.place.name
+        gtk_window_set_title(window.cast(), L10n.commonTwoParts(first: last.show.name, second: place) + " – Light of Huedot")
     }
 
     // MARK: - The intro

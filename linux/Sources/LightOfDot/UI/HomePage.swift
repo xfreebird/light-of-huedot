@@ -10,8 +10,7 @@ final class HomePage {
     private var model: AppModel { host.model }
     private var watchers: [Watcher] = []
 
-    private let chip = gtk_menu_button_new()!
-    private let places = vbox(spacing: 2)
+    private let picker: PlacePicker
     private let banner = hbox(spacing: 12)
     private let bannerText = label("", wraps: true)
     private var bannerButton: Widget!
@@ -20,29 +19,20 @@ final class HomePage {
     private let own = HomePage.grid()
     private var builtInCards: [ShowCard] = []
     private var ownCards: [ShowCard] = []
-    private let nowPlaying = gtk_revealer_new()!
-    private let nowPlayingName = label("", "huedot-card-name")
-    private let nowPlayingPlace = label("", "huedot-secondary")
 
     init(host: AppWindow) {
         self.host = host
+        let model = host.model
+        picker = PlacePicker(model: model) { model.path.isEmpty }
+        let nowPlaying = NowPlayingBar(model: model, afterwards: picker.button)
         let content = vbox(spacing: 18)
         setMargins(content, top: 4, bottom: 28, start: 20, end: 20)
 
         // The name of the app and where shows play.
         let brand = label(L10n.appName, "huedot-brand")
         gtk_widget_set_hexpand(brand, 1)
-        addClasses(chip, "huedot-chip-button")
-        gtk_widget_set_valign(chip, GTK_ALIGN_CENTER)
-        gtk_widget_set_tooltip_text(chip, L10n.homeChoosePlaceHint)
-        let popover = gtk_popover_new()!
-        let picker = vbox(spacing: 8)
-        setMargins(picker, all: 8)
-        append(picker, label(L10n.homePlacePickerTitle, "heading"), places)
-        gtk_popover_set_child(popover.cast(), picker)
-        gtk_menu_button_set_popover(chip.cast(), popover)
         let header = hbox(spacing: 12)
-        append(header, brand, chip)
+        append(header, brand, picker.button)
 
         // What is wrong with the connection, when something is.
         addClasses(banner, "huedot-banner")
@@ -51,7 +41,7 @@ final class HomePage {
             guard let self else { return }
             if self.model.needsPairing {
                 self.model.beginPairingAgain()
-            } else {
+            } else if !self.model.isRefreshing {
                 Task { await self.model.refresh() }
             }
         }
@@ -84,48 +74,23 @@ final class HomePage {
 
         append(content, header, banner, builtIn, ownTitle, ownHint, own)
 
-        // What plays now, at the bottom whatever is scrolled.
-        let bar = hbox(spacing: 12)
-        addClasses(bar, "huedot-bar")
-        let words = vbox(spacing: 0)
-        gtk_widget_set_hexpand(words, 1)
-        gtk_widget_set_valign(words, GTK_ALIGN_CENTER)
-        append(words, nowPlayingName, nowPlayingPlace)
-        let open = gtk_gesture_click_new()!
-        onPressed(open) { [weak self] _, _ in
-            MainActor.assumeIsolated {
-                guard let self, let id = self.model.activeShowID else { return }
-                self.model.path = [.show(id)]
-            }
-        }
-        gtk_widget_add_controller(words, open.cast())
-        let stop = iconTextButton("media-playback-stop-symbolic", L10n.commonStop, "pill", "huedot-stop") { [weak self] in
-            self?.model.stopAll()
-        }
-        append(bar, words, stop)
-        let barClamp = adw_clamp_new()!
-        adw_clamp_set_maximum_size(barClamp.cast(), 620)
-        adw_clamp_set_child(barClamp.cast(), bar)
-        setMargins(barClamp, top: 6, bottom: 12, start: 16, end: 16)
-        gtk_revealer_set_child(nowPlaying.cast(), barClamp)
-        gtk_revealer_set_transition_type(nowPlaying.cast(), GTK_REVEALER_TRANSITION_TYPE_SLIDE_UP)
-
         let view = adw_toolbar_view_new()!
         let top = adw_header_bar_new()!
         adw_header_bar_set_show_title(top.cast(), 0)
-        adw_header_bar_pack_end(top.cast(), iconButton("emblem-system-symbolic", L10n.settingsTitle) { [weak self] in
+        let settings = iconButton("emblem-system-symbolic", L10n.settingsTitle) { [weak self] in
             self?.model.path = [.settings]
-        })
+        }
+        gtk_widget_set_tooltip_text(settings, Shortcut.settings.tooltip(L10n.settingsTitle))
+        adw_header_bar_pack_end(top.cast(), settings)
         adw_toolbar_view_add_top_bar(view.cast(), top)
-        adw_toolbar_view_add_bottom_bar(view.cast(), nowPlaying)
+        adw_toolbar_view_add_bottom_bar(view.cast(), nowPlaying.root)
         adw_toolbar_view_set_content(view.cast(), scrolledPage(content, maximumWidth: 1_120))
         page = adw_navigation_page_new(view, L10n.appName).widget
 
         watchers = [
-            Watcher { [weak self] in self?.showPlace() },
             Watcher { [weak self] in self?.showBanner() },
             Watcher { [weak self] in self?.showOwn() },
-            Watcher { [weak self] in self?.showPlaying() },
+            Watcher { [weak self] in self?.markPlaying() },
         ]
         keepAlive(self, with: page)
     }
@@ -144,62 +109,19 @@ final class HomePage {
         return grid
     }
 
-    // MARK: - Where shows play
-
-    private func showPlace() {
-        let title: String
-        if let group = model.selectedGroup {
-            title = L10n.commonTwoParts(first: group.name, second: lightCount(group.lightIDs.count, demo: model.isDemo))
-        } else {
-            title = model.isRefreshing ? L10n.homeLoadingLights : L10n.homeNoLightsFound
-        }
-        gtk_menu_button_set_label(chip.cast(), title)
-
-        removeChildren(places)
-        let selected = model.selectedGroup?.id
-        for group in model.groups {
-            let kind = switch group.kind {
-            case .home: L10n.placeWholeHome
-            case .room: L10n.placeRoom
-            case .zone: L10n.placeZone
-            }
-            let row = hbox(spacing: 12)
-            let words = vbox(spacing: 0)
-            gtk_widget_set_hexpand(words, 1)
-            append(words, label(group.name), label(L10n.commonTwoParts(first: kind, second: lightCount(group.lightIDs.count, demo: model.isDemo)), "huedot-secondary", "caption"))
-            append(row, words)
-            if group.id == selected {
-                let tick = gtk_image_new_from_icon_name("object-select-symbolic")!
-                setAccessibleLabel(tick, L10n.commonSelected)
-                append(row, tick)
-            }
-            let choice = gtk_button_new()!
-            addClasses(choice, "flat")
-            gtk_button_set_child(choice.cast(), row)
-            gtk_widget_set_size_request(choice, 260, -1)
-            let id = group.id
-            onSignal(choice, "clicked") { [weak self] in
-                guard let self else { return }
-                gtk_menu_button_popdown(self.chip.cast())
-                self.model.select(groupID: id)
-            }
-            append(places, choice)
-        }
-        gtk_widget_set_sensitive(chip, model.groups.isEmpty ? 0 : 1)
-    }
+    // MARK: - The connection
 
     private func showBanner() {
         guard let problem = model.connectionError else {
+            if holdsFocus(banner) { gtk_widget_grab_focus(picker.button) }
             gtk_widget_set_visible(banner, 0)
             return
         }
         setText(bannerText, problem)
         if model.needsPairing {
             gtk_button_set_label(bannerButton.cast(), L10n.homePairAgain)
-            gtk_widget_set_sensitive(bannerButton, 1)
         } else {
             gtk_button_set_label(bannerButton.cast(), model.isRefreshing ? L10n.homeTrying : L10n.commonTryAgain)
-            gtk_widget_set_sensitive(bannerButton, model.isRefreshing ? 0 : 1)
         }
         gtk_widget_set_visible(banner, 1)
     }
@@ -209,14 +131,23 @@ final class HomePage {
     private func showOwn() {
         let shows = model.customShows
         gtk_widget_set_visible(ownHint, shows.isEmpty ? 1 : 0)
-        removeChildren(own)
-        ownCards = shows.map { ShowCard(config: $0.config) }
-        for card in ownCards {
-            gtk_flow_box_append(own.cast(), card.root)
+        // The cell a card sits in has the focus, not the card.
+        func add(_ card: Widget, as key: String) {
+            gtk_flow_box_append(own.cast(), card)
+            if let cell = gtk_widget_get_parent(card) { setFocusKey(cell, key) }
         }
-        gtk_flow_box_append(own.cast(), ShowCard.action(icon: "list-add-symbolic", title: L10n.homeNewShow, hint: L10n.homeNewShowHint))
-        // A show someone shared comes in here.
-        gtk_flow_box_append(own.cast(), ShowCard.action(icon: "edit-paste-symbolic", title: L10n.importAction, hint: L10n.importPrompt))
+        keepingFocus(in: own) {
+            removeChildren(own)
+            ownCards = shows.map { ShowCard(config: $0.config) }
+            for card in ownCards {
+                add(card.root, as: card.config.id)
+            }
+            let new = ShowCard.action(icon: "list-add-symbolic", title: L10n.homeNewShow, hint: L10n.homeNewShowHint)
+            gtk_widget_set_tooltip_text(new, Shortcut.newShow.tooltip(L10n.homeNewShow))
+            add(new, as: "new")
+            // A show someone shared comes in here.
+            add(ShowCard.action(icon: "edit-paste-symbolic", title: L10n.importAction, hint: L10n.importPrompt), as: "link")
+        }
         markPlaying()
     }
 
@@ -230,22 +161,10 @@ final class HomePage {
         }
     }
 
-    private func showPlaying() {
-        markPlaying()
-        if let show = model.activeShow {
-            setText(nowPlayingName, show.name)
-            let place = model.selectedGroup?.name ?? L10n.homeYourLights
-            setText(nowPlayingPlace, L10n.homePlayingIn(place))
-            gtk_revealer_set_reveal_child(nowPlaying.cast(), 1)
-        } else {
-            gtk_revealer_set_reveal_child(nowPlaying.cast(), 0)
-        }
-    }
-
     private func markPlaying() {
-        let playing = model.activeShowID
+        // A show is marked wherever it plays; the bar at the bottom says in which place.
         for card in builtInCards + ownCards {
-            card.setPlaying(card.config.id == playing)
+            card.setPlaying(model.playingWord(showID: card.config.id))
         }
     }
 }
@@ -280,12 +199,17 @@ final class ShowCard {
         keepAlive(self, with: root)
     }
 
-    func setPlaying(_ playing: Bool) {
-        gtk_widget_set_visible(badge, playing ? 1 : 0)
-        setClass(root, "huedot-playing", playing)
-        setAccessibleLabel(root, playing
-            ? L10n.homeCardLabelPlaying(name: config.name, tagline: config.tagline)
-            : L10n.homeCardLabel(name: config.name, tagline: config.tagline))
+    /// `word` is what the show is doing: "Playing", or "On the bridge"; nil when it plays nowhere.
+    func setPlaying(_ word: String?) {
+        gtk_widget_set_visible(badge, word == nil ? 0 : 1)
+        setClass(root, "huedot-playing", word != nil)
+        let said = L10n.homeCardLabel(name: config.name, tagline: config.tagline)
+        if let word {
+            setText(badge, word)
+            setAccessibleLabel(root, L10n.commonTwoParts(first: said, second: word))
+        } else {
+            setAccessibleLabel(root, said)
+        }
     }
 
     /// A card that does something instead of opening a show: a new show, a show from a link.

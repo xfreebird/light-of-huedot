@@ -152,12 +152,31 @@ final class LinkDialog {
             append(content, flashes)
         }
 
-        let add = button(L10n.importAdd, "pill", "suggested-action") { [weak self] in
+        // A show from the community gallery may come with a sound. Nothing is fetched before the choice.
+        if let sound {
+            let row = hbox(spacing: 10)
+            addClasses(row, "huedot-note")
+            let icon = gtk_image_new_from_icon_name("audio-x-generic-symbolic")!
+            gtk_widget_set_valign(icon, GTK_ALIGN_START)
+            addClasses(icon, "huedot-accent")
+            append(row, icon, label(L10n.importSoundNote(sizeText(sound.size)), wraps: true))
+            append(content, row)
+        }
+        let add = button(sound == nil ? L10n.importAdd : L10n.importAddWithSound, "pill", "suggested-action") { [weak self] in
             self?.endPreview()
-            self?.model.add(shared: show)
+            self?.model.add(shared: show, sound: sound)
         }
         gtk_widget_set_halign(add, GTK_ALIGN_CENTER)
         append(content, label(L10n.importNote, "huedot-secondary", wraps: true, centred: true), add)
+        if sound != nil {
+            let without = button(L10n.importAddWithoutSound, "pill") { [weak self] in
+                self?.endPreview()
+                self?.model.add(shared: show)
+            }
+            gtk_widget_set_halign(without, GTK_ALIGN_CENTER)
+            append(content, without)
+        }
+        gtk_widget_grab_focus(add)
     }
 
     private func endPreview() {
@@ -166,4 +185,11 @@ final class LinkDialog {
         preview?.stop()
         preview = nil
     }
+}
+
+/// The size of a file as the desktop writes one: "403.0 kB".
+func sizeText(_ bytes: Int) -> String {
+    guard let text = g_format_size(guint64(max(bytes, 0))) else { return "" }
+    defer { g_free(text) }
+    return String(cString: text)
 }

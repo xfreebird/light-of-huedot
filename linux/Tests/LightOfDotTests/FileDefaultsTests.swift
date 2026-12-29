@@ -28,10 +28,13 @@ final class FileDefaultsTests: XCTestCase {
         let given = FileDefaults.standardFiles(environment: ["HOME": "/home/someone", "XDG_CONFIG_HOME": "/cfg", "XDG_DATA_HOME": "/data"])
         XCTAssertEqual(given.settings.path, "/cfg/lightofhuedot/settings.json")
         XCTAssertEqual(given.shows.path, "/data/lightofhuedot/shows.json")
+        XCTAssertEqual(given.sounds.path, "/data/lightofhuedot/Sounds")
 
         let usual = FileDefaults.standardFiles(environment: ["HOME": "/home/someone"])
         XCTAssertEqual(usual.settings.path, "/home/someone/.config/lightofhuedot/settings.json")
         XCTAssertEqual(usual.shows.path, "/home/someone/.local/share/lightofhuedot/shows.json")
+        XCTAssertEqual(usual.sounds.path, "/home/someone/.local/share/lightofhuedot/Sounds")
+        XCTAssertEqual(usual.handedOver.path, "/home/someone/.local/state/lightofhuedot/handed-over.json")
 
         // A path that does not start at the root is to be ignored.
         let relative = FileDefaults.standardFiles(environment: ["HOME": "/home/someone", "XDG_CONFIG_HOME": "cfg", "XDG_DATA_HOME": ""])
@@ -50,6 +53,25 @@ final class FileDefaultsTests: XCTestCase {
         XCTAssertTrue(fresh.keepAwake)
         XCTAssertFalse(FileManager.default.fileExists(atPath: settings.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: shows.path))
+    }
+
+    func testWhatWasDecidedAboutPlacesAndSoundsIsThereAtTheNextStart() throws {
+        do {
+            let first = storage()
+            XCTAssertTrue(first.carriesOn)
+            XCTAssertTrue(first.playsSounds)
+            first.carriesOn = false
+            first.playsSounds = false
+            first.refusedBridges = ["001788fffe1a2b3c", "001788fffe000001"]
+            first.builtInSounds = ["zen": BuiltInSoundSetting(isOff: true, volume: 0.5)]
+        }
+        let second = storage()
+        XCTAssertFalse(second.carriesOn)
+        XCTAssertFalse(second.playsSounds)
+        XCTAssertEqual(second.refusedBridges, ["001788fffe1a2b3c", "001788fffe000001"])
+        XCTAssertEqual(second.builtInSounds, ["zen": BuiltInSoundSetting(isOff: true, volume: 0.5)])
+        second.refusedBridges = []
+        XCTAssertEqual(storage().refusedBridges, [])
     }
 
     func testWhatIsSetIsThereAtTheNextStart() throws {

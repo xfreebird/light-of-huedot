@@ -29,11 +29,16 @@ final class ShowPage {
     private var speed: SliderRow!
     private var brightness: SliderRow!
     private var play: Widget!
+    private let picker: PlacePicker
+    private let sound: SoundCard
     private let ownActions = hbox(spacing: 10)
 
     init(host: AppWindow, showID: String) {
         self.host = host
         self.showID = showID
+        let model = host.model
+        picker = PlacePicker(model: model) { model.path.last == .show(showID) }
+        sound = SoundCard(host: host, showID: showID)
 
         stage.add(heard, horizontal: GTK_ALIGN_START, vertical: GTK_ALIGN_START)
         gtk_widget_set_visible(heard, 0)
@@ -70,6 +75,9 @@ final class ShowPage {
         play = iconTextButton("media-playback-start-symbolic", "", "pill", "huedot-play") { [weak self] in
             self?.playOrStop()
         }
+        gtk_widget_set_halign(picker.button, GTK_ALIGN_CENTER)
+        let playing = vbox(spacing: 10)
+        append(playing, play, picker.button)
 
         // A show the person made can be handed on and changed.
         let share = iconTextButton("edit-copy-symbolic", L10n.shareAction, "pill") { [weak self] in
@@ -84,7 +92,7 @@ final class ShowPage {
         gtk_widget_set_hexpand(edit, 1)
         append(ownActions, share, edit)
 
-        append(details, heading, about, flashes, microphone, controls, play, ownActions)
+        append(details, heading, about, flashes, microphone, playing, controls, sound.root, ownActions)
 
         let side = adw_clamp_new()!
         adw_clamp_set_maximum_size(side.cast(), 460)
@@ -112,6 +120,15 @@ final class ShowPage {
         onSignal(page, "showing") { [weak self] in
             self?.onScreen = true
             self?.syncPreview()
+        }
+        // For a picture of the sound's part of the screen.
+        if model.opensAtSound {
+            model.opensAtSound = false
+            let card = sound.root
+            after(milliseconds: 600) {
+                guard let viewport = gtk_scrolled_window_get_child(scroller.cast()) else { return }
+                gtk_viewport_scroll_to(viewport.cast(), card, nil)
+            }
         }
         onSignal(page, "hidden") { [weak self] in
             self?.onScreen = false
@@ -176,6 +193,9 @@ final class ShowPage {
     private func showState() {
         let targets = model.targetLights.count
         let active = isActive
+        let place = model.selectedGroup?.name ?? L10n.homeYourLights
+        let several = model.hasSeveralPlaces
+        gtk_widget_set_visible(picker.button, several ? 1 : 0)
         if active {
             setIconText(play, icon: "media-playback-stop-symbolic", title: L10n.commonStop)
             gtk_widget_set_sensitive(play, 1)
@@ -186,17 +206,25 @@ final class ShowPage {
             } else if starting {
                 title = L10n.showStarting
             } else {
-                title = L10n.showPlayIn(model.selectedGroup?.name ?? L10n.homeYourLights)
+                title = L10n.showPlayIn(place)
             }
             setIconText(play, icon: "media-playback-start-symbolic", title: title)
-            gtk_widget_set_sensitive(play, targets == 0 || starting ? 0 : 1)
+            gtk_widget_set_sensitive(play, targets == 0 ? 0 : 1)
         }
         setClass(play, "suggested-action", !active)
         setClass(play, "huedot-stop", active)
 
+        gtk_widget_set_tooltip_text(play, Shortcut.playOrStop.tooltip(active ? L10n.commonStop : L10n.showPlayIn(place)))
+
         if active {
-            if model.isDemo {
+            if model.currentSession?.isOnBridge == true {
+                // The app is back and has not heard from the bridge yet, or the bridge cannot be reached.
+                stage.setCaption(L10n.carriedNote)
+            } else if model.isDemo {
                 stage.setCaption(model.hidesDemoCaption ? " " : L10n.showPlayingInDemoMode)
+            } else if several {
+                // With several places the stage says which one it shows.
+                stage.setCaption(L10n.commonTwoParts(first: L10n.homePlayingIn(place), second: lightCount(targets, demo: false)))
             } else {
                 stage.setCaption(L10n.showPlayingOn(lightCount(targets, demo: false)))
             }
@@ -206,14 +234,15 @@ final class ShowPage {
         syncPreview()
     }
 
-    private func playOrStop() {
+    /// What the button does, and Control and Return.
+    func playOrStop() {
         if isActive {
             if let place = model.currentSession?.place.id {
                 model.stop(placeID: place)
             }
             return
         }
-        guard let config, !starting else { return }
+        guard let config, !starting, !model.targetLights.isEmpty else { return }
         starting = true
         showState()
         Task { [weak self] in

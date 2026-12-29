@@ -9,13 +9,15 @@ import Foundation
 /// starts the app with one when such a link is pressed.
 ///
 /// Builds made for development also take, next to `--demo` and only then, the arguments the pictures of
-/// the app are taken with: `--appearance light|dark|system`, `--screen home|show|editor|settings|import`,
-/// `--show <id>|custom`, `--autoplay`, `--storeshots` (no words on the stage that say it is demo mode),
-/// `--intro-at <seconds>` (the intro held still at one moment) and `--motion on|off` (things move, or do
+/// the app are taken with: `--appearance light|dark|system`,
+/// `--screen home|show|editor|settings|import|places|sound`, `--show <id>|custom`, `--autoplay`,
+/// `--place room|kitchen|bedroom`, `--playing <place>=<id>,…`, `--carried <place>=<id>,…`, `--refused`,
+/// `--sound <file>|tone|none|off|on`, `--linksound <file>|offline|none` (see `PictureArguments`),
+/// `--storeshots` (no words on the stage that say it is demo mode), `--intro-at <seconds>` (the intro held still at one moment) and `--motion on|off` (things move, or do
 /// not, whatever the desktop says: a desktop in a virtual machine turns animations off). The app people
 /// get ignores them, so no argument can reach a light.
 struct LaunchArguments: Equatable {
-    /// Six lights on screen, no bridge, nothing remembered from this run.
+    /// Three places on screen, no bridge, nothing remembered from this run.
     var demo = false
     var noIntro = false
     /// The intro stands still at this many seconds.
@@ -28,7 +30,7 @@ struct LaunchArguments: Equatable {
 
     /// Arguments that open one screen for a picture: the intro would only be in the way.
     var isForPictures: Bool {
-        storage["screen"] != nil || storage["show"] != nil || storage["autoplay"] != nil || storage["storeshots"] != nil
+        !storage.keys.filter { $0 != "demo" && $0 != "appearance" }.isEmpty
     }
 
     /// - Parameter development: whether this is a build made for development.
@@ -47,7 +49,8 @@ struct LaunchArguments: Equatable {
             case "--no-intro": noIntro = true
             case "--autoplay": picture["autoplay"] = "YES"
             case "--storeshots": picture["storeshots"] = "YES"
-            case "--appearance", "--screen", "--show":
+            case "--refused": picture["refused"] = "YES"
+            case "--appearance", "--screen", "--show", "--place", "--playing", "--carried", "--sound", "--linksound":
                 if let given = value() {
                     picture[String(argument.dropFirst(2))] = given
                 }
@@ -107,6 +110,9 @@ final class App {
     private var window: AppWindow?
     private var inhibitCookie: guint = 0
     private var ending = false
+    private var sleep: SleepWatch?
+    /// Where a run in demo mode keeps the sounds it is given. It goes with the run.
+    private var demoFolder: URL?
 
     init(arguments: LaunchArguments) {
         self.arguments = arguments
@@ -119,6 +125,8 @@ final class App {
         }
         application = adw_application_new(Self.identifier, GApplicationFlags(rawValue: flags))
         g_set_application_name("Light of Huedot")
+        // The desktop tells the app when the person logs out, and waits a moment for it.
+        setProperty(application, "register-session", true)
         gtk_window_set_default_icon_name(Self.identifier)
 
         onSignal(application, "activate") { [weak self] in
@@ -136,6 +144,8 @@ final class App {
         let status = argv.withUnsafeMutableBufferPointer { buffer in
             g_application_run(application.cast(), Int32(buffer.count), buffer.baseAddress)
         }
+        leaveWithTheSession()
+        if let demoFolder { try? FileManager.default.removeItem(at: demoFolder) }
         g_object_unref(application.raw)
         return status
     }
@@ -170,18 +180,32 @@ final class App {
         }
 
         let defaults: FileDefaults
+        let sounds: URL
+        // What the Hue Bridge was left with has a file of its own, apart from the settings.
+        var handOvers: HandOverFile?
         if arguments.demo {
             defaults = FileDefaults(settings: nil, shows: nil, arguments: arguments.storage)
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("lightofhuedot-demo-\(getpid())", isDirectory: true)
+            demoFolder = folder
+            sounds = folder
         } else {
             let files = FileDefaults.standardFiles()
             defaults = FileDefaults(settings: files.settings, shows: files.shows)
+            handOvers = HandOverFile(url: files.handedOver)
+            sounds = files.sounds
         }
-        let model = AppModel(storage: Storage(defaults: defaults))
+        let model = AppModel(storage: Storage(defaults: defaults, handOvers: handOvers), sounds: SoundLibrary(directory: sounds))
         self.model = model
+        model.soundOutput = ShowSoundPlayer.shared
+        model.soundFetcher = WebSoundFetcher()
+        if !arguments.demo {
+            watchSleep(for: model)
+        }
 
         Platform.applyAppearance = { Theme.apply($0) }
         Platform.playingChanged = { [weak self] playing, keepAwake in
             self?.keepAwake(playing && keepAwake)
+            self?.sleep?.holds = playing
         }
         Theme.apply(model.appearance)
 
@@ -207,17 +231,46 @@ final class App {
         }
     }
 
-    /// The window is closing, or the session ends. A show that plays on real lights is stopped first and
-    /// the lights are put back; the app leaves when that is done. Returns true when it stays for that.
+    /// The window is closing, or the program is told to end. What plays is handed over to the Hue Bridge
+    /// first, or stopped and the lights put back (spec/on-the-bridge.md, section 4); the app leaves when
+    /// that is done. Returns true when it stays for that.
     private func end() -> Bool {
-        guard let model, let window, !ending, model.activeShowID != nil, !model.isDemo else { return false }
+        guard let model, let window, !ending, model.isPlaying else { return false }
         ending = true
         gtk_widget_set_visible(window.window, 0)
         Task {
-            _ = await model.stopAndSettle()
+            await model.quit()
+            await ShowSoundPlayer.shared.quiet()
             self.quit()
         }
         return true
+    }
+
+    /// The person logs out while a show plays: GTK ends the main loop at once, so what is left to do for
+    /// the lights is done here. The desktop gives a program some seconds before it ends it.
+    private func leaveWithTheSession() {
+        guard let model, !ending, model.isPlaying else { return }
+        ending = true
+        var isDone = false
+        Task {
+            await model.quit()
+            isDone = true
+        }
+        while !isDone {
+            g_main_context_iteration(nil, 1)
+        }
+    }
+
+    /// Hands the shows over to the bridge before the computer sleeps and takes them back when it wakes.
+    private func watchSleep(for model: AppModel) {
+        let sleep = SleepWatch(reason: L10n.homeNowPlaying)
+        sleep.onSleep = {
+            let bound = min(AppModel.quitBound(places: model.sessions.count), SleepWatch.mostSeconds)
+            model.setAsleep(true)
+            await model.bridgeSettled(within: bound)
+        }
+        sleep.onWake = { model.setAsleep(false) }
+        self.sleep = sleep
     }
 
     private func quit() {

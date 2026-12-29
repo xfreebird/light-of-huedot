@@ -80,6 +80,8 @@ static void told(GDBusConnection *bus, const char *sender, const char *path, con
 static void connected(GObject *source, GAsyncResult *result, gpointer data) {
     HuedotSleep *self = data;
     self->bus = g_bus_get_finish(result, NULL);
+    // Without a system bus the app goes on; GIO would end it.
+    if (self->bus) g_dbus_connection_set_exit_on_close(self->bus, FALSE);
     if (self->bus && self->callback) {
         self->subscription = g_dbus_connection_signal_subscribe(
             self->bus, LOGIND, MANAGER, "PrepareForSleep", MANAGER_PATH, NULL, G_DBUS_SIGNAL_FLAGS_NONE, told, self, NULL);

@@ -610,6 +610,8 @@ enum L10n {
     static var settingsKeepAwakeDetail: String { text("settings.keep_awake_detail") }
     /// While the sound of a show is heard, this device keeps playing it when the window is closed. Without a sound…
     static var settingsBackgroundNoteVision: String { text("settings.background_note_vision") }
+    /// A show keeps playing while this window is open, also behind other windows. Closing the window quits the app…
+    static var settingsBackgroundNoteWindows: String { text("settings.background_note_windows") }
     /// Continue
     static var importContinue: String { text("import.continue") }
     /// The link is on the clipboard.
@@ -618,8 +620,6 @@ enum L10n {
     static var connectNoneFoundHelpLinux: String { text("connect.none_found_help_linux") }
     /// This show turns what the microphone hears into colour, so it cannot play without it. Check that a microphon…
     static var showMicrophoneNeededTextLinux: String { text("show.microphone_needed_text_linux") }
-    /// A show keeps playing while this window is open, also behind other windows. Closing the window stops the sho…
-    static var settingsBackgroundNoteLinux: String { text("settings.background_note_linux") }
     /// Aurora
     static var catalogAuroraName: String { text("catalog.aurora.name") }
     /// Slow northern lights
@@ -1081,11 +1081,11 @@ enum L10n {
             "show.microphone_open_settings": "Open Settings",
             "settings.keep_awake_detail": "Stops this device from locking while a show plays.",
             "settings.background_note_vision": "While the sound of a show is heard, this device keeps playing it when the window is closed. Without a sound, when the window is closed or the device is taken off, the Hue Bridge carries the show on if “Shows go on without the app” is on; if that is off, the show pauses.",
+            "settings.background_note_windows": "A show keeps playing while this window is open, also behind other windows. Closing the window quits the app. With “Shows go on without the app” switched on, the Hue Bridge then carries the show on, as it does while the computer sleeps. With it switched off, and for Live Sound, closing the window stops the show.",
             "import.continue": "Continue",
             "share.copied": "The link is on the clipboard.",
             "connect.none_found_help_linux": "Check that this computer is on the same network as the bridge and that the bridge is switched on, then search again. You can also type the bridge's IP address.",
             "show.microphone_needed_text_linux": "This show turns what the microphone hears into colour, so it cannot play without it. Check that a microphone is connected and chosen as the input in the sound settings of your desktop, then press Play again. Sound is analysed on this computer; nothing is recorded or sent anywhere.",
-            "settings.background_note_linux": "A show keeps playing while this window is open, also behind other windows. Closing the window stops the show and puts the lights back.",
             "catalog.aurora.name": "Aurora",
             "catalog.aurora.tagline": "Slow northern lights",
             "catalog.aurora.description": "Greens, teals and violets drift slowly across your lights like the northern sky.",

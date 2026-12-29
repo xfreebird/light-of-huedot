@@ -42,9 +42,23 @@ final class LaunchArgumentsTests: XCTestCase {
         XCTAssertEqual(arguments.intro(opensWithLink: false), .none, "a picture of one screen has no intro in front of it")
     }
 
+    func testPlacesAndSoundsCanBeSetUpForAPicture() {
+        let arguments = LaunchArguments(
+            ["--demo", "--place", "kitchen", "--playing", "room=aurora,kitchen=campfire", "--carried", "bedroom=ocean", "--refused",
+             "--sound", "off", "--linksound", "offline"], development: true
+        )
+        XCTAssertEqual(arguments.storage, [
+            "demo": "YES", "place": "kitchen", "playing": "room=aurora,kitchen=campfire", "carried": "bedroom=ocean", "refused": "YES",
+            "sound": "off", "linksound": "offline",
+        ])
+        XCTAssertTrue(arguments.isForPictures)
+        XCTAssertFalse(LaunchArguments(["--demo", "--appearance", "dark"], development: true).isForPictures, "a look is no picture")
+    }
+
     func testPictureArgumentsAreDroppedInTheAppPeopleGet() {
         let arguments = LaunchArguments(
-            ["--demo", "--appearance", "dark", "--screen", "show", "--show", "aurora", "--autoplay", "--storeshots", "--intro-at", "2.2", "--motion", "off"],
+            ["--demo", "--appearance", "dark", "--screen", "show", "--show", "aurora", "--autoplay", "--storeshots", "--intro-at", "2.2", "--motion", "off",
+             "--playing", "room=aurora", "--carried", "kitchen=zen", "--refused", "--sound", "/tmp/a.mp3", "--linksound", "offline"],
             development: false
         )
         XCTAssertEqual(arguments.storage, ["demo": "YES"])

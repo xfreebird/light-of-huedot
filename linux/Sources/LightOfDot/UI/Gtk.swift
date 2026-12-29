@@ -100,6 +100,15 @@ func onKeyPressed(_ controller: GPointer, _ handler: @escaping (_ key: UInt32) -
     return connectRaw(controller, "key-pressed", unsafeBitCast(thunk, to: GCallback.self), retained(handler))
 }
 
+/// Adds a key combination, in the words of `gtk_accelerator_parse`, to a `GtkShortcutController`. The handler
+/// says whether the keys were for it; if not they go on to whatever has the focus.
+func addShortcut(_ controller: OpaquePointer, _ keys: String, _ handler: @escaping () -> Bool) {
+    let action = gtk_callback_action_new({ _, _, data in
+        unbox(data, as: (() -> Bool).self)() ? 1 : 0
+    }, retained(handler), releaseData)
+    gtk_shortcut_controller_add_shortcut(controller, gtk_shortcut_new(gtk_shortcut_trigger_parse_string(keys), action))
+}
+
 /// `GtkGestureClick::pressed`: `void (*)(gesture, n_press, x, y, data)`.
 @discardableResult
 func onPressed(_ gesture: GPointer, _ handler: @escaping (_ x: Double, _ y: Double) -> Void) -> gulong {
@@ -183,6 +192,11 @@ func onMainLoop(_ body: @escaping () -> Void) {
         unbox(data, as: (() -> Void).self)()
         return 0
     }, retained(body), releaseData)
+}
+
+/// The Swift object `keepAlive` tied to a widget.
+func owner(of widget: Widget, as key: String = "huedot-owner") -> AnyObject? {
+    g_object_get_data(widget.cast(), key).map { Unmanaged<AnyObject>.fromOpaque($0).takeUnretainedValue() }
 }
 
 /// Ties a Swift object to a widget: it lives until the widget is destroyed.
@@ -362,14 +376,19 @@ func animationsEnabled() -> Bool {
     return enabled
 }
 
+/// Sets a property that is yes or no.
+func setProperty(_ object: GPointer, _ name: String, _ on: Bool) {
+    var value = GValue()
+    g_value_init(&value, GType(5 << 2)) // G_TYPE_BOOLEAN
+    g_value_set_boolean(&value, on ? 1 : 0)
+    g_object_set_property(object.cast(), name, &value)
+    g_value_unset(&value)
+}
+
 /// Makes this program move things, or not, whatever the desktop says.
 func setAnimationsEnabled(_ enabled: Bool) {
     guard let settings = gtk_settings_get_default() else { return }
-    var value = GValue()
-    g_value_init(&value, GType(5 << 2)) // G_TYPE_BOOLEAN
-    g_value_set_boolean(&value, enabled ? 1 : 0)
-    g_object_set_property(settings.cast(), "gtk-enable-animations", &value)
-    g_value_unset(&value)
+    setProperty(settings, "gtk-enable-animations", enabled)
 }
 
 /// Puts text on the desktop's clipboard.
@@ -393,6 +412,29 @@ func readClipboardText(_ done: @escaping (String?) -> Void) {
         done(String(cString: text))
         g_free(text)
     }, retained(done))
+}
+
+/// Lets the person pick an audio file with the desktop's own dialog; nil when they changed their mind. In a
+/// sandbox this is what gives the app the one file. `kind` names the files that are offered.
+func pickAudioFile(title: String, kind: String, over window: Widget, _ done: @escaping (URL?) -> Void) {
+    let dialog = gtk_file_dialog_new()!
+    gtk_file_dialog_set_title(dialog, title)
+    let filter = gtk_file_filter_new()!
+    gtk_file_filter_set_name(filter, kind)
+    gtk_file_filter_add_mime_type(filter, "audio/*")
+    gtk_file_dialog_set_default_filter(dialog, filter)
+    g_object_unref(filter.raw)
+    gtk_file_dialog_open(dialog, window.cast(), nil, { source, result, data in
+        let done = Unmanaged<Box<(URL?) -> Void>>.fromOpaque(data!).takeRetainedValue().value
+        guard let source, let file = gtk_file_dialog_open_finish(OpaquePointer(source), result, nil) else {
+            done(nil)
+            return
+        }
+        let path = g_file_get_path(file).map { String(cString: $0) }
+        g_object_unref(file.raw)
+        done(path.map { URL(fileURLWithPath: $0) })
+    }, retained(done))
+    g_object_unref(dialog.raw)
 }
 
 // MARK: - What the app's state looks like to a widget

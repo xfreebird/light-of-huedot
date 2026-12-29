@@ -70,10 +70,14 @@ final class CommunitySoundTests: XCTestCase {
     }
 
     private func vectors() throws -> Vectors {
+        #if os(Linux)
+        let url = SpecFile.url("community-sound-vectors.json")
+        #else
         let url = try XCTUnwrap(
             Bundle(for: Self.self).url(forResource: "community-sound-vectors", withExtension: "json"),
             "spec/community-sound-vectors.json is not in the test bundle"
         )
+        #endif
         return try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: url))
     }
 
@@ -557,6 +561,8 @@ final class CommunitySoundTests: XCTestCase {
     }
 
     // MARK: - The fetch itself, against a stand-in for the network
+    // The Linux app asks through another library; its tests are in WebSoundFetcherTests.
+    #if !os(Linux)
 
     private func fetcherOnStandIn() -> WebSoundFetcher {
         StandInWebsite.reset()
@@ -669,8 +675,10 @@ final class CommunitySoundTests: XCTestCase {
         let offline = await failure(of: fetcher, address, limit: 100)
         XCTAssertEqual(offline, .unreachable)
     }
+    #endif
 }
 
+#if !os(Linux)
 /// Stands in for the network under `WebSoundFetcher`: it answers every request itself, with what a test
 /// put here, so that nothing ever leaves the machine.
 final class StandInWebsite: URLProtocol, @unchecked Sendable {
@@ -742,3 +750,4 @@ final class StandInWebsite: URLProtocol, @unchecked Sendable {
 
     override func stopLoading() {}
 }
+#endif

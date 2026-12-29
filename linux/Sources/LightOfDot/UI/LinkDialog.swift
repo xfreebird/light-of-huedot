@@ -54,9 +54,9 @@ final class LinkDialog {
         case .paste:
             adw_dialog_set_title(dialog.cast(), L10n.importAction)
             buildPaste()
-        case .offer(let show):
+        case .offer(let show, let sound):
             adw_dialog_set_title(dialog.cast(), L10n.importTitle)
-            buildOffer(show)
+            buildOffer(show, sound: sound)
         }
     }
 
@@ -75,8 +75,8 @@ final class LinkDialog {
             let text = String(cString: gtk_editable_get_text(field.cast()))
             guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
             switch self.model.read(link: text) {
-            case .offer(let show):
-                self.model.linkEntry = .offer(show)
+            case .offer(let show, let sound):
+                self.model.linkEntry = .offer(show, sound: sound)
             case .already(let id):
                 self.model.openExisting(showID: id)
             case .unreadable:
@@ -104,7 +104,7 @@ final class LinkDialog {
 
     // MARK: - The show a link holds
 
-    private func buildOffer(_ show: CustomShow) {
+    private func buildOffer(_ show: CustomShow, sound: CommunitySound?) {
         let config = show.config
         let name = label(config.name, "title-2", wraps: true)
         let tagline = label(config.tagline, "huedot-secondary", wraps: true)

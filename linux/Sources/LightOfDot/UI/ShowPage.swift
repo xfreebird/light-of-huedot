@@ -185,8 +185,6 @@ final class ShowPage {
                 title = L10n.showNoLights
             } else if starting {
                 title = L10n.showStarting
-            } else if model.isDemo {
-                title = model.hidesDemoCaption ? L10n.showPlayIn(model.selectedGroup?.name ?? L10n.homeYourLights) : L10n.showPlayInDemo
             } else {
                 title = L10n.showPlayIn(model.selectedGroup?.name ?? L10n.homeYourLights)
             }
@@ -210,7 +208,9 @@ final class ShowPage {
 
     private func playOrStop() {
         if isActive {
-            model.stopShow()
+            if let place = model.currentSession?.place.id {
+                model.stop(placeID: place)
+            }
             return
         }
         guard let config, !starting else { return }

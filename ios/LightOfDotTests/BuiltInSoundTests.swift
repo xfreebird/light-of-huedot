@@ -1,4 +1,6 @@
+#if canImport(AVFoundation)
 import AVFoundation
+#endif
 import XCTest
 @testable import LightOfDot
 
@@ -55,11 +57,19 @@ final class BuiltInSoundTests: XCTestCase {
         var sounds: [Sound]
     }
 
+    /// The folder of the sounds in the built app. The Linux app has it beside the program once it is
+    /// installed; here the repository's own is used.
+    private func soundsFolder() throws -> URL {
+        #if os(Linux)
+        SpecFile.repository.appendingPathComponent("sounds/builtin", isDirectory: true)
+        #else
+        try XCTUnwrap(Bundle.main.resourceURL).appendingPathComponent(BuiltInSounds.folder)
+        #endif
+    }
+
     /// `sounds/builtin/sounds.json` as it is in the built app, beside the files it lists.
     private func listed() throws -> [Listed.Sound] {
-        let file = try XCTUnwrap(
-            Bundle.main.url(forResource: "sounds", withExtension: "json", subdirectory: BuiltInSounds.folder), "the folder is not in the app"
-        )
+        let file = try soundsFolder().appendingPathComponent("sounds.json")
         return try JSONDecoder().decode(Listed.self, from: try Data(contentsOf: file)).sounds
     }
 
@@ -73,7 +83,7 @@ final class BuiltInSoundTests: XCTestCase {
             XCTAssertEqual(data.count, sound.size, sound.id)
             XCTAssertEqual(SoundSum.of(data), sound.sha256, sound.id)
         }
-        let folder = try XCTUnwrap(Bundle.main.resourceURL).appendingPathComponent(BuiltInSounds.folder)
+        let folder = try soundsFolder()
         XCTAssertEqual(Set(try FileManager.default.contentsOfDirectory(atPath: folder.path)), Set(listed.map(\.file) + ["sounds.json"]))
     }
 
@@ -86,6 +96,8 @@ final class BuiltInSoundTests: XCTestCase {
     }
 
     // MARK: - The turn of the loop
+    // The Linux app has a player of its own; its tests are in ShowSoundPlayerTests.
+    #if canImport(AVFoundation)
 
     /// One side of a file as the system decodes it.
     private func decoded(_ url: URL) throws -> (samples: [Float], rate: Double) {
@@ -209,6 +221,7 @@ final class BuiltInSoundTests: XCTestCase {
         }
         XCTAssertTrue(player.player.items().isEmpty)
     }
+    #endif
 
     // MARK: - A built-in show's sound
 

@@ -5,6 +5,9 @@ import Foundation
 ///     $XDG_CONFIG_HOME/lightofhuedot/settings.json   the bridge, the room, the settings
 ///     $XDG_DATA_HOME/lightofhuedot/shows.json        the shows made in the editor
 ///
+/// Beside them, and not written here, are the audio files of shows (`$XDG_DATA_HOME/lightofhuedot/Sounds`)
+/// and which places the Hue Bridge was left with (`$XDG_STATE_HOME/lightofhuedot/handed-over.json`).
+///
 /// The shared `Storage` reads and writes a `UserDefaults`; this is one, so that file is the same in the iOS
 /// app and here. Foundation's own defaults on Linux are not kept between runs for a name of the app's
 /// choosing, and their file is not one a person can read. Here every value is plain JSON: what `Storage`
@@ -41,7 +44,9 @@ final class FileDefaults: UserDefaults {
     }
 
     /// Where the files are for the person who is logged in, by the XDG base directory rules.
-    static func standardFiles(environment: [String: String] = ProcessInfo.processInfo.environment) -> (settings: URL, shows: URL) {
+    static func standardFiles(
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> (settings: URL, shows: URL, sounds: URL, handedOver: URL) {
         func base(_ variable: String, _ fallback: String) -> URL {
             // A relative path in these variables is to be ignored.
             if let value = environment[variable], value.hasPrefix("/") {
@@ -53,7 +58,9 @@ final class FileDefaults: UserDefaults {
         let folder = "lightofhuedot"
         return (
             base("XDG_CONFIG_HOME", ".config").appendingPathComponent(folder, isDirectory: true).appendingPathComponent("settings.json"),
-            base("XDG_DATA_HOME", ".local/share").appendingPathComponent(folder, isDirectory: true).appendingPathComponent("shows.json")
+            base("XDG_DATA_HOME", ".local/share").appendingPathComponent(folder, isDirectory: true).appendingPathComponent("shows.json"),
+            base("XDG_DATA_HOME", ".local/share").appendingPathComponent(folder, isDirectory: true).appendingPathComponent("Sounds", isDirectory: true),
+            base("XDG_STATE_HOME", ".local/state").appendingPathComponent(folder, isDirectory: true).appendingPathComponent("handed-over.json")
         )
     }
 
@@ -99,6 +106,15 @@ final class FileDefaults: UserDefaults {
 
     override func data(forKey defaultName: String) -> Data? {
         object(forKey: defaultName) as? Data
+    }
+
+    override func stringArray(forKey defaultName: String) -> [String]? {
+        switch object(forKey: defaultName) {
+        case let list as [String]: return list
+        // As it comes out of the file, where a list is a list, whatever it was stored as.
+        case let data as Data: return (try? JSONSerialization.jsonObject(with: data)) as? [String]
+        default: return nil
+        }
     }
 
     override func bool(forKey defaultName: String) -> Bool {

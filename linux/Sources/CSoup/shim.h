@@ -17,6 +17,24 @@ static inline SoupSession *huedot_soup_session_new(guint timeout_seconds, int ma
     return session;
 }
 
+// A session for one fetch from the website: the computer's own proxy settings and its own check of the
+// certificate, no cookies (a session has none unless it is given a jar), and the answer as it was sent,
+// not unpacked on the way. `trusted` is a file with the certificates to trust instead, for tests.
+static inline SoupSession *huedot_soup_session_new_for_website(guint timeout_seconds, const char *trusted) {
+    SoupSession *session = soup_session_new_with_options("timeout", timeout_seconds, NULL);
+    soup_session_remove_feature_by_type(session, SOUP_TYPE_CONTENT_DECODER);
+    if (trusted) {
+        GTlsDatabase *database = g_tls_file_database_new(trusted, NULL);
+        if (!database) {
+            g_object_unref(session);
+            return NULL;
+        }
+        soup_session_set_tls_database(session, database);
+        g_object_unref(database);
+    }
+    return session;
+}
+
 // The certificate itself (DER) of a GTlsCertificate; g_object_get() is variadic. NULL when it has none.
 static inline GByteArray *huedot_certificate_der(GTlsCertificate *certificate) {
     GByteArray *der = NULL;

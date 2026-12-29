@@ -777,7 +777,7 @@ final class ShowSoundTests: XCTestCase {
         XCTAssertEqual(Array(tone.dropFirst(44).prefix(2)), [0, 0])
     }
 
-    #if os(iOS) || os(macOS) || os(visionOS)
+    #if os(iOS) || os(macOS) || os(visionOS) || os(Linux)
     func testThePlayerTakesTheTestToneAndRefusesWhatIsNoSound() async throws {
         let tone = try audioFile("tone.wav")
         let playable = await ShowSoundPlayer.shared.canPlay(tone)

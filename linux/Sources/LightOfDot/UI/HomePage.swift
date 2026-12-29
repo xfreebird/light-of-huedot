@@ -100,7 +100,7 @@ final class HomePage {
         }
         gtk_widget_add_controller(words, open.cast())
         let stop = iconTextButton("media-playback-stop-symbolic", L10n.commonStop, "pill", "huedot-stop") { [weak self] in
-            self?.model.stopShow()
+            self?.model.stopAll()
         }
         append(bar, words, stop)
         let barClamp = adw_clamp_new()!

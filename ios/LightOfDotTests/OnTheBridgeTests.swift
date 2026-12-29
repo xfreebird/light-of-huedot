@@ -7,10 +7,14 @@ import XCTest
 /// app is held to; `tools/on_the_bridge.py` wrote them.
 final class OnTheBridgeTests: XCTestCase {
     private func json(_ name: String) throws -> [String: Any] {
+        #if os(Linux)
+        let url = SpecFile.url(name + ".json")
+        #else
         let url = try XCTUnwrap(
             Bundle(for: Self.self).url(forResource: name, withExtension: "json"),
             "spec/\(name).json is not in the test bundle"
         )
+        #endif
         return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
     }
 

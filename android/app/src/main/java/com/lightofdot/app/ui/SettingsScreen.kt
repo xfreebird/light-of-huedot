@@ -14,17 +14,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -33,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -120,6 +119,12 @@ fun SettingsScreen(vm: AppViewModel) {
                     onChange = { vm.updateKeepAwake(it) },
                 )
                 SwitchRow(
+                    title = L10n.settingsPlaySounds,
+                    detail = L10n.settingsPlaySoundsDetail,
+                    checked = vm.playSounds,
+                    onChange = { vm.updatePlaySounds(it) },
+                )
+                SwitchRow(
                     title = L10n.settingsCarryOn,
                     detail = L10n.settingsCarryOnDetail,
                     checked = vm.showsGoOn,
@@ -195,7 +200,9 @@ fun SettingsScreen(vm: AppViewModel) {
                     },
                 ) { Text(L10n.settingsDisconnect, color = DotColors.Danger) }
             },
-            dismissButton = { TextButton(onClick = { confirmDisconnect = null }) { Text(L10n.commonCancel) } },
+            dismissButton = {
+                TextButton(onClick = { confirmDisconnect = null }, modifier = Modifier.focusedWhenAsked()) { Text(L10n.commonCancel) }
+            },
         )
     }
 }
@@ -316,10 +323,12 @@ private fun AppearanceChoice(chosen: Appearance, onChoose: (Appearance) -> Unit)
     val options = Appearance.entries
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         options.forEachIndexed { index, option ->
+            val shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size)
             SegmentedButton(
                 selected = option == chosen,
                 onClick = { onChoose(option) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                modifier = Modifier.focusEdge(shape, color = if (option == chosen) DotColors.OnAccent else Color.Unspecified),
+                shape = shape,
                 colors = SegmentedButtonDefaults.colors(
                     activeContainerColor = DotColors.Accent,
                     activeContentColor = DotColors.OnAccent,
@@ -349,6 +358,7 @@ private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange:
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .focusEdge(RoundedCornerShape(14.dp), outset = 8.dp)
             .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

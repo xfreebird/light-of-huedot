@@ -36,10 +36,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -177,7 +175,7 @@ private fun HomeTop(vm: AppViewModel, onChoose: () -> Unit, edge: Dp) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Wordmark(modifier = Modifier.weight(1f))
-            IconButton(onClick = { vm.open(Screen.Settings) }) {
+            IconButton(onClick = { vm.open(Screen.Settings) }, modifier = Modifier.keepsFocus("settings")) {
                 Icon(
                     painter = painterResource(R.drawable.ic_settings),
                     contentDescription = L10n.settingsTitle,
@@ -273,6 +271,7 @@ private fun ShowCard(show: ShowConfig, playing: Boolean, onClick: () -> Unit) {
             }
             .background(DotColors.Surface)
             .border(1.5.dp, edge, shape)
+            .keepsFocus("show:${show.id}")
             .clickable(
                 interactionSource = interactions,
                 indication = LocalIndication.current,
@@ -352,6 +351,8 @@ private fun ActionCard(icon: Int, title: String, line: String, clickLabel: Strin
             .fillMaxWidth()
             .clip(shape)
             .border(1.5.dp, DotColors.TextDim.copy(alpha = 0.45f), shape)
+            .keepsFocus("action:$title")
+            .focusEdge(shape)
             .clickable(onClickLabel = clickLabel, role = Role.Button, onClick = onClick),
     ) {
         Box(
@@ -459,6 +460,8 @@ private fun NowPlayingRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .keepsFocus("playing:$label")
+            .focusEdge(RoundedCornerShape(20.dp))
             .clickable(onClickLabel = L10n.homeOpenShow(show.name), role = Role.Button, onClick = onOpen)
             .padding(start = 12.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

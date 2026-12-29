@@ -819,6 +819,31 @@ desktop window), a show's tile on the home screen rises a little and lights up, 
 pressed. The rule is `spec/tiles.md`, and `ui/TileLook.kt` is what it comes to. A finger changes nothing,
 keyboard focus shows the same lighter edge, and with "Remove animations" on only the edge changes.
 
+**With a keyboard alone.** On a tablet or a Chromebook with a keyboard, and with a D-pad, every screen
+can be used without touching it (`spec/keyboard.md`). Tab and Shift-Tab go through the controls, the arrow
+keys move between the tiles of the home screen and the rows of a list, Return or Space presses, and the
+arrow keys move a slider. Escape goes back: it closes a dialog or the list of places, leaves a screen, and
+on the home screen does nothing. Android no longer turns Escape into Back for an app, so the app does it
+(`MainActivity`), and the list of places, a sheet, closes on it too.
+
+- What the keyboard is on shows the lighter edge a tile has under a pointer: the app's buttons, switches,
+  sliders, rows and chips draw it (`ui/Buttons.kt`, `Modifier.focusEdge` in `ui/Focus.kt`), because the
+  faint layer of colour Material lays on a focused control cannot be seen on the dark page. A finger never
+  brings it up.
+- A screen that opens has the focus on its first control, and a screen that comes back has it where it
+  was: on the tile that opened a show, on Edit after the editor (`FocusMemory`). A dialog takes the focus
+  and gives it back, which is the system's doing. A question before deleting a show, discarding what was
+  changed or disconnecting a bridge comes up with the keyboard on the answer that changes nothing, so
+  Return never deletes.
+- A step of a show of one's own is moved earlier or later, duplicated and deleted with the buttons under
+  the steps; nothing in the app is done by dragging only.
+- Shortcuts, with Control: comma opens Settings, N starts a new show, Return plays the show on screen or
+  stops it if it plays here, and the full stop stops every show. The app hands them to the system's
+  list of keyboard shortcuts (the Search key with the slash, on a keyboard that has one). No screen has a search
+  field, so Control with F does nothing. While the editor is open, Control with N does nothing: the show
+  being made there would be lost without a question.
+- A key ends the intro, as a tap does, and reaches nothing under it.
+
 **Several places at once.** A show plays in a place: a room, a zone or the whole home. More than one place
 can play at the same time, each with its own show; the rules are in `spec/rooms.md`. This is how the
 Android app looks with them:
@@ -901,6 +926,45 @@ to remove the sound; they are kept to one row so that Play stays on the screen u
   transfer to a new phone takes. The name of the file and the volume are kept with the show's other
   settings, so after a restore the show's screen says that the sound is missing and offers to choose the
   file again; until then the show plays without it.
+
+**The sounds that come with the app, and silence.** Every built-in show except Live Sound comes with a
+sound (`spec/show-sound.md`, section 5). The files are in the repository once, in `sounds/builtin`: the
+build takes `sounds/` as a folder of assets (`android/app/build.gradle.kts`), so they are in the app as
+`builtin/<show id>.mp3` and nothing is copied into `android/`. The app's list of them is
+`android/.../playback/BuiltInSounds.kt`, and a test holds it to `sounds/builtin/sounds.json`.
+
+- A built-in show's screen names its sound "The sound that came with the app" and has the switch "Play
+  this show's sound", a volume, and a button to choose a file of your own in its place. With a file of
+  your own the card names the file, and a second button goes back to the sound that came with the app,
+  which deletes your copy. If your copy is gone, as after a restore, the show plays without a sound
+  until you choose the file again or go back.
+- Settings has "Play sounds with shows", on unless it is switched off. Off, no show makes a sound and
+  every show keeps the sound it has. The switch is kept with what belongs to the device, so it is in no
+  backup; what a built-in show's sound is set to (off, its volume) is kept with the show's other settings.
+- Only a sound that is heard counts. A show whose sound is switched off or turned down to nothing, and
+  every show while sounds are off in Settings, is a show without a sound: no media session and no media
+  notification, the service is `connectedDevice` only, the device's sound is not asked for, and it is not
+  the show that the one sound belongs to (`SoundSetting.heard` in `android/.../playback/SoundCue.kt`).
+- The files are MP3s made to loop (`tools/starter_sounds.py`). ExoPlayer plays one as a single item that
+  repeats, reads the encoder's delay and padding from the file's header and leaves those samples out, so
+  the end meets the beginning without the silence an MP3 otherwise has there.
+
+**A community show with its sound.** A link from the community gallery can name a sound beside its show
+(`spec/community-sound.md`). The sheet that offers the show then says so, with the file's size, and has
+"Add with its sound", "Add without the sound" and "Cancel". Nothing is fetched before that choice. With
+the sound, the show is added and the file is fetched from
+`https://xfreebird.github.io/light-of-huedot/community/sounds/`: only the file's name comes from the link,
+the request is one plain GET over HTTPS with no cookies, no cache and nothing about you or the device, a
+redirect is followed only to the same host over HTTPS, and it ends as soon as more bytes arrive than the
+link promised. The file is kept only if it has exactly the promised size and SHA-256 and the device can
+play it; from then on it is the show's sound like one you picked, under the link's file name, at full
+volume. If any of that fails the show stays, and its screen says that the sound could not be fetched, with
+"Try again" and "Leave it"; that offer is kept on the device only, until you choose. It works in demo
+mode, and it is the only time the app asks the website for anything. The app already had the `INTERNET`
+permission, for the bridge, and has no network security configuration of its own: Android's default lets
+no request go out unencrypted. The link's three parameters are read by `ShareLink.soundIn`
+(`android/.../shows/ShareLink.kt`), whose tests read `spec/community-sound-vectors.json`; the website is
+behind the interface `SoundFetcher` (`android/.../playback/CommunitySounds.kt`), so no test asks it.
 
 **Sharing a show.** A show made in the editor has a Share button on its screen and in the editor. It hands
 the system's share sheet two lines of text: the show's name and a link. The link holds the show itself, its

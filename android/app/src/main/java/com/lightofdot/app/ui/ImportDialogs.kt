@@ -2,6 +2,7 @@ package com.lightofdot.app.ui
 
 import android.content.ClipboardManager
 import android.content.Context
+import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +19,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -109,6 +109,9 @@ private fun clipboardText(context: Context): String = try {
 @Composable
 fun IncomingShowDialog(vm: AppViewModel) {
     val shared = vm.incomingShow ?: return
+    // A show from the community gallery may come with a sound. It is fetched only if the person says so.
+    val itsSound = vm.incomingSound
+    val context = LocalContext.current
     val show = remember(shared) { vm.incomingAsShow(shared) }
     val config = remember(show) { show.toConfig() }
     val count = if (vm.targetCount > 0) vm.targetCount else AppViewModel.DEMO_DOTS
@@ -170,10 +173,33 @@ fun IncomingShowDialog(vm: AppViewModel) {
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(text = L10n.importNote, style = MaterialTheme.typography.bodyMedium, color = DotColors.TextDim)
+                if (itsSound != null) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = L10n.importSoundNote(Formatter.formatShortFileSize(context, itsSound.size.toLong())),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = DotColors.Text,
+                    )
+                }
             }
         },
-        confirmButton = { TextButton(onClick = { vm.addIncomingShow() }) { Text(L10n.importAdd) } },
-        dismissButton = { TextButton(onClick = { vm.dismissIncomingShow() }) { Text(L10n.commonCancel) } },
+        confirmButton = {
+            if (itsSound == null) {
+                TextButton(onClick = { vm.addIncomingShow() }) { Text(L10n.importAdd) }
+            } else {
+                // Three answers, one under the other: their words are too long to stand side by side.
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = { vm.addIncomingShow(withSound = true) }) { Text(L10n.importAddWithSound) }
+                    TextButton(onClick = { vm.addIncomingShow(withSound = false) }) { Text(L10n.importAddWithoutSound) }
+                    TextButton(onClick = { vm.dismissIncomingShow() }) { Text(L10n.commonCancel) }
+                }
+            }
+        },
+        dismissButton = if (itsSound == null) {
+            { TextButton(onClick = { vm.dismissIncomingShow() }) { Text(L10n.commonCancel) } }
+        } else {
+            null
+        },
     )
 }
 

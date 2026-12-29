@@ -167,7 +167,7 @@ class ShowSound(context: Context, private val controls: Controls) {
         val exo = player ?: newPlayer().also { player = it }
         if (loaded == null) {
             setGain(0f)
-            exo.setMediaItem(MediaItem.fromUri(Uri.fromFile(File(want.path))))
+            exo.setMediaItem(MediaItem.fromUri(Uri.parse(want.uri)))
             exo.repeatMode = Player.REPEAT_MODE_ONE
             exo.prepare()
             loaded = want.key

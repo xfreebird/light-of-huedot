@@ -6,20 +6,14 @@ import SwiftUI
 struct PlacePicker: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    /// The place whose row has the keyboard's focus: the arrow keys move it up and down the list.
+    @FocusState private var focusedPlace: String?
 
     var body: some View {
         NavigationStack {
-            List {
-                if model.groups.isEmpty {
-                    Text(L10n.homeNoDimmableLights)
-                        .foregroundStyle(Theme.secondaryText)
-                        .listRowBackground(Theme.surface)
-                }
-                ForEach(model.groups) { group in
-                    row(for: group)
-                        .pressableRow()
-                }
-            }
+            places
+            // The sheet takes the focus when it opens, on the place that is the current one.
+            .defaultFocus($focusedPlace, model.selectedGroup?.id)
             .scrollContentBackground(.hidden)
             .sheetBackground()
             .tint(Theme.accent)
@@ -34,6 +28,61 @@ struct PlacePicker: View {
                 .worksInSideBar()
             }
         }
+        #if os(macOS)
+        // A sheet on a Mac is as large as what is in it asks for, and a list asks for nothing.
+        .frame(minWidth: 420, idealWidth: 460, minHeight: 320, idealHeight: Self.height(places: model.groups.count))
+        #endif
+        .keyReach()
+        // Escape closes the sheet, and nothing else happens.
+        .escapeCloses { dismiss() }
+    }
+
+    /// The height the sheet asks for on a Mac: its rows, up to a height that fits a small window.
+    static func height(places: Int) -> CGFloat {
+        min(CGFloat(max(places, 1)) * 59 + 110, 560)
+    }
+
+    /// The places, one under the other. On a Mac a list keeps the keyboard's focus to itself and gives
+    /// none to what is in its rows, so there the rows stand in a plain column that scrolls: each row
+    /// and each Stop takes the focus (spec/keyboard.md).
+    @ViewBuilder
+    private var places: some View {
+        #if os(macOS)
+        ScrollView {
+            VStack(spacing: 0) {
+                if model.groups.isEmpty {
+                    Text(L10n.homeNoDimmableLights)
+                        .foregroundStyle(Theme.secondaryText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14)
+                }
+                ForEach(model.groups) { group in
+                    row(for: group)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        .pressableRow()
+                    if group.id != model.groups.last?.id {
+                        Theme.hairline.frame(height: 1)
+                    }
+                }
+            }
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .padding(16)
+        }
+        #else
+        List {
+            if model.groups.isEmpty {
+                Text(L10n.homeNoDimmableLights)
+                    .foregroundStyle(Theme.secondaryText)
+                    .listRowBackground(Theme.surface)
+            }
+            ForEach(model.groups) { group in
+                row(for: group)
+                    .pressableRow()
+            }
+        }
+        #endif
     }
 
     private func row(for group: HueGroup) -> some View {
@@ -68,7 +117,8 @@ struct PlacePicker: View {
                 .contentShape(Rectangle())
             }
             // Two buttons in one row: each answers only where it is drawn.
-            .buttonStyle(.plain)
+            .pressStyle(.plain)
+            .arrowKeys(group.id, among: model.groups.map(\.id), focus: $focusedPlace, along: .vertical)
             .accessibilityIdentifier("place-\(group.id)")
             if let session {
                 Button {
@@ -80,7 +130,7 @@ struct PlacePicker: View {
                         .frame(width: 36, height: 36)
                         .background(Theme.accent, in: Circle())
                 }
-                .buttonStyle(.borderless)
+                .pressStyle(.borderless)
                 .accessibilityLabel(L10n.playingStopIn(name: session.show.name, place: group.name))
             }
         }

@@ -45,6 +45,8 @@ struct RootView: View {
         // The icon's scene coming together, once, when the app starts (spec/intro.md). A link that comes
         // in is not kept waiting behind it.
         .modifier(IntroGate(ready: model.phase != .launching, interrupted: model.linkEntry != nil || model.linkNotice != nil))
+        // With a keyboard alone (spec/keyboard.md): the buttons and switches of every screen take the focus.
+        .keyReach()
         .tint(Theme.accent)
         #if os(iOS) || os(visionOS)
         // For the first frame; the windows themselves are set right after (see Platform.apply).
@@ -68,6 +70,7 @@ struct RootView: View {
         }
         .sheet(item: $model.linkEntry, onDismiss: { model.linkSheetClosed() }) { entry in
             ImportShowView(entry: entry)
+                .keyReach()
                 .environment(model)
                 .tint(Theme.accent)
         }

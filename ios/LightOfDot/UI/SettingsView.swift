@@ -122,6 +122,13 @@ struct SettingsView: View {
                         Text(appearance.title).tag(appearance)
                     }
                 }
+                // With the focus on it the arrow keys choose, as they move a slider.
+                .arrowsMove { step in
+                    let all = Appearance.allCases
+                    if let index = all.firstIndex(of: model.appearance), all.indices.contains(index + step) {
+                        model.setAppearance(all[index + step])
+                    }
+                }
                 #if os(iOS)
                 // Three short words fit side by side; the heading above says what they choose.
                 .pickerStyle(.segmented)

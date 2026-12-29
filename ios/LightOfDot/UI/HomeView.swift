@@ -12,8 +12,71 @@ struct HomeView: View {
     private var width: CGFloat { space.size.width }
     private var sidePadding: CGFloat { Layout.isWide(width) ? Layout.paneSpacing : 20 }
 
+    /// The tile that had the focus when another screen was opened over the home screen.
+    @State private var tileLeft: String?
     private static let newTile = "new"
     private static let linkTile = "link"
+
+    #if os(iOS)
+    /// An iPhone has no focus for a keyboard to move, as an iPad and a Mac have: without Full Keyboard
+    /// Access, Tab and the arrow keys go nowhere there. So on an iPhone the home screen keeps a mark of
+    /// its own on one tile, which the same keys move and Return or Space opens. It is there from the
+    /// first of those keys on, and where it was when one comes back to the home screen.
+    @State private var markedTile: String?
+    private var keepsItsOwnMark: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+
+    /// The keys act on the home screen only while it is what is seen.
+    private var isInFront: Bool {
+        model.path.isEmpty && !model.showsPlaces && model.linkEntry == nil
+    }
+
+    private func moveMark(_ direction: GridKeys.Direction) {
+        guard let from = markedTile else { return markedTile = builtInTiles.first ?? ownTiles.first }
+        markedTile = tile(from: from, direction) ?? from
+    }
+
+    /// Tab and Shift-Tab: the tile after or before in reading order, as far as there is one.
+    private func stepMark(by offset: Int) {
+        let all = builtInTiles + ownTiles
+        guard let from = markedTile, let index = all.firstIndex(of: from) else { return markedTile = all.first }
+        markedTile = all[min(max(index + offset, 0), all.count - 1)]
+    }
+
+    private func pressMark() {
+        guard let id = markedTile else { return }
+        switch id {
+        case Self.newTile: model.path.append(.editor(nil))
+        case Self.linkTile: model.linkEntry = .paste
+        default: model.path.append(.show(id))
+        }
+    }
+
+    /// The keys of the mark, as shortcuts without a modifier: the home screen has no field to type in.
+    private var markKeys: some View {
+        Group {
+            Button("") { moveMark(.left) }.keyboardShortcut(.leftArrow, modifiers: [])
+            Button("") { moveMark(.right) }.keyboardShortcut(.rightArrow, modifiers: [])
+            Button("") { moveMark(.up) }.keyboardShortcut(.upArrow, modifiers: [])
+            Button("") { moveMark(.down) }.keyboardShortcut(.downArrow, modifiers: [])
+            Button("") { stepMark(by: 1) }.keyboardShortcut(.tab, modifiers: [])
+            Button("") { stepMark(by: -1) }.keyboardShortcut(.tab, modifiers: .shift)
+            Button("") { pressMark() }.keyboardShortcut(.return, modifiers: [])
+            Button("") { pressMark() }.keyboardShortcut(.space, modifiers: [])
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .accessibilityHidden(true)
+        .disabled(!isInFront)
+    }
+    #endif
+
+    private func isMarked(_ id: String) -> Bool {
+        #if os(iOS)
+        markedTile == id
+        #else
+        false
+        #endif
+    }
 
     /// The tiles of the two grids in the order they are read.
     private var builtInTiles: [String] { ShowCatalog.all.map(\.id) }
@@ -50,6 +113,7 @@ struct HomeView: View {
     var body: some View {
         @Bindable var model = model
         ScrollView {
+            ScrollViewReader { reader in
             VStack(alignment: .leading, spacing: 20) {
                 #if os(iOS)
                 header
@@ -73,6 +137,22 @@ struct HomeView: View {
             .padding(.top, 16)
             #endif
             .padding(.bottom, 24)
+            #if os(iOS)
+            .background {
+                if keepsItsOwnMark {
+                    markKeys
+                }
+            }
+            // The tile that is marked is brought onto the screen.
+            .onChange(of: markedTile) { _, marked in
+                if let marked {
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        reader.scrollTo(marked, anchor: .center)
+                    }
+                }
+            }
+            #endif
+            }
         }
         // Where the tiles are glass, the colours of the show that plays lie softly behind them.
         .tilePage(palette: model.leadingSession?.show.palette ?? [])
@@ -107,9 +187,20 @@ struct HomeView: View {
         .refreshable {
             await model.refresh()
         }
-        .sheet(isPresented: $model.showsPlaces) {
+        // The list of places belongs to the screen that is seen: a show's screen opens it over itself.
+        .sheet(isPresented: Binding(get: { model.showsPlaces && model.path.isEmpty }, set: { model.showsPlaces = $0 })) {
             PlacePicker()
                 .presentationDetents([.medium, .large])
+        }
+        // The focus is back on its tile when one comes back to the home screen.
+        .onChange(of: model.path.isEmpty) { _, isHome in
+            if isHome {
+                if let tile = tileLeft {
+                    focusedTile = tile
+                }
+            } else {
+                tileLeft = focusedTile
+            }
         }
     }
 
@@ -122,7 +213,7 @@ struct HomeView: View {
         #if DEBUG
         .environment(\.tileIsPictured, Tile.picturedUnderPointer == config.id)
         #endif
-        .tileKeys(config.id, focus: $focusedTile, to: { tile(from: config.id, $0) }) {
+        .tileKeys(config.id, focus: $focusedTile, isMarked: isMarked(config.id), to: { tile(from: config.id, $0) }) {
             model.path.append(.show(config.id))
         }
         .accessibilityIdentifier("show-\(config.id)")
@@ -147,9 +238,10 @@ struct HomeView: View {
                     ActionCard(systemImage: "plus", title: L10n.homeNewShow, hint: L10n.homeNewShowHint)
                 }
                 .tileButton()
-                .tileKeys(Self.newTile, focus: $focusedTile, to: { tile(from: Self.newTile, $0) }) {
+                .tileKeys(Self.newTile, focus: $focusedTile, isMarked: isMarked(Self.newTile), to: { tile(from: Self.newTile, $0) }) {
                     model.path.append(.editor(nil))
                 }
+                .id(Self.newTile)
                 .accessibilityIdentifier("new-show")
                 // A show someone shared comes in here.
                 Button {
@@ -158,9 +250,10 @@ struct HomeView: View {
                     ActionCard(systemImage: "link", title: L10n.importAction, hint: L10n.importPrompt)
                 }
                 .tileButton()
-                .tileKeys(Self.linkTile, focus: $focusedTile, to: { tile(from: Self.linkTile, $0) }) {
+                .tileKeys(Self.linkTile, focus: $focusedTile, isMarked: isMarked(Self.linkTile), to: { tile(from: Self.linkTile, $0) }) {
                     model.linkEntry = .paste
                 }
+                .id(Self.linkTile)
             }
             .tileGrid()
         }
@@ -217,7 +310,7 @@ struct HomeView: View {
             .frame(minHeight: 44)
             .floatingControl(in: Capsule())
         }
-        .buttonStyle(.plain)
+        .pressStyle(.plain)
         .accessibilityHint(L10n.homeChoosePlaceHint)
     }
 
@@ -411,7 +504,7 @@ private struct NowPlayingRow: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .pressStyle(.plain)
             .accessibilityIdentifier("now-playing-\(session.place.id)")
 
             Button {

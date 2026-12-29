@@ -8,7 +8,6 @@ struct ShowView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var preview: ShowEngine?
     @State private var isStarting = false
-    @State private var showingPlaces = false
     @State private var space = ScreenSpace()
     @State private var shared = SharedText()
 
@@ -50,7 +49,11 @@ struct ShowView: View {
             stopPreview()
             startPreview()
         }
-        .sheet(isPresented: $showingPlaces) {
+        // One flag says the list of places is open, whichever screen opened it; it opens over the screen
+        // that is seen.
+        .sheet(isPresented: Binding(
+            get: { model.showsPlaces && model.path.last == .show(config.id) }, set: { model.showsPlaces = $0 }
+        )) {
             PlacePicker()
                 .presentationDetents([.medium, .large])
         }
@@ -72,6 +75,7 @@ struct ShowView: View {
                     } label: {
                         Label(L10n.commonEdit, systemImage: "pencil")
                     }
+                    .keyboardShortcut("e", modifiers: .command)
                 }
                 .worksInSideBar()
             }
@@ -255,12 +259,12 @@ struct ShowView: View {
                 } label: {
                     Label(L10n.showCarryOn, systemImage: "play.fill")
                 }
-                .buttonStyle(PrimaryButtonStyle())
+                .pressStyle(PrimaryButtonStyle())
                 .accessibilityIdentifier("carry-on")
             }
             if model.hasSeveralPlaces {
                 Button {
-                    showingPlaces = true
+                    model.showsPlaces = true
                 } label: {
                     Image(systemName: "lightbulb.fill")
                         .font(.headline)
@@ -277,35 +281,30 @@ struct ShowView: View {
         }
     }
 
-    @ViewBuilder
+    /// One button for both, so that the keyboard's focus stays on it when the show starts and stops.
     private var playButton: some View {
-        if isActive {
-            Button {
+        Button {
+            if isActive {
                 if let place = model.selectedGroup {
                     model.stop(placeID: place.id)
                 }
-            } label: {
-                Label(L10n.commonStop, systemImage: "stop.fill")
-            }
-            .buttonStyle(PrimaryButtonStyle(tint: Theme.text, foreground: Theme.onText))
-            .keyboardShortcut(.space, modifiers: [])
-            .accessibilityIdentifier("stop-button")
-        } else {
-            Button {
+            } else if !isStarting {
                 isStarting = true
                 Task {
                     await model.start(config)
                     isStarting = false
                 }
-            } label: {
-                Label(playTitle, systemImage: "play.fill")
             }
-            .buttonStyle(PrimaryButtonStyle())
-            .keyboardShortcut(.space, modifiers: [])
-            .accessibilityIdentifier("play-button")
-            .disabled(targetCount == 0 || isStarting)
-            .opacity(targetCount == 0 ? 0.5 : 1)
+        } label: {
+            Label(isActive ? L10n.commonStop : playTitle, systemImage: isActive ? "stop.fill" : "play.fill")
         }
+        .pressStyle(
+            PrimaryButtonStyle(tint: isActive ? Theme.text : Theme.accent, foreground: isActive ? Theme.onText : Theme.onAccent)
+        )
+        .keyboardShortcut(.space, modifiers: [])
+        .accessibilityIdentifier(isActive ? "stop-button" : "play-button")
+        .disabled(!isActive && targetCount == 0)
+        .opacity(!isActive && targetCount == 0 ? 0.5 : 1)
     }
 
     /// Names the place, in demo mode as well: there are several, and their names say that they are demo places.
@@ -413,6 +412,12 @@ struct StepSlider: View {
     let step: Double
 
     var body: some View {
+        slider
+            .arrowsMove { value = SliderKeys.moved(value, by: $0, in: range, step: step) }
+    }
+
+    @ViewBuilder
+    private var slider: some View {
         #if os(macOS)
         Slider(value: Binding(get: { value }, set: { value = Self.nearestStep(to: $0, in: range, step: step) }), in: range)
         #else

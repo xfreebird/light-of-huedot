@@ -228,7 +228,8 @@ extension View {
         buttonStyle(.plain)
             .buttonBorderShape(shape)
         #elseif os(macOS)
-        buttonStyle(.plain)
+        // With the keyboard's focus, as the other buttons of the Mac app have it (UI/Keyboard.swift).
+        pressStyle(.plain)
         #else
         self
         #endif

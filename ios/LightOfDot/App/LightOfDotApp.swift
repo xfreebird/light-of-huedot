@@ -32,8 +32,6 @@ struct LightOfDotApp: App {
         // The Apple Watch app is a remote for this one (Watch/WatchLink.swift).
         WatchLink.connect(model)
         #else
-        // Tab stops at every control of this app, unless the person chose otherwise in System Settings.
-        KeyboardNavigation.turnOnByDefault()
         MacAppDelegate.model = model
         #endif
     }

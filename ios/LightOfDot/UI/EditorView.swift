@@ -15,6 +15,9 @@ struct EditorView: View {
     @State private var selectedStep = 0
     @State private var selectedColor = 0
     @State private var preview: ShowEngine?
+    /// The step and the colour whose button has the keyboard's focus: the arrow keys move along the row.
+    @FocusState private var focusedStep: Int?
+    @FocusState private var focusedColour: Int?
     @State private var confirmingDiscard = false
     @State private var confirmingDelete = false
     @State private var space = ScreenSpace()
@@ -69,6 +72,8 @@ struct EditorView: View {
                         close()
                     }
                 }
+                // Escape: it asks before changes are thrown away, as the button does.
+                .keyboardShortcut(.cancelAction)
             }
             .worksInSideBar()
             // The show as it stands in the editor, saved or not.
@@ -83,6 +88,7 @@ struct EditorView: View {
             ToolbarItem(placement: .confirmationAction) {
                 Button(L10n.commonSave, systemImage: "checkmark", action: save)
                     .disabled(draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .keyboardShortcut("s", modifiers: .command)
             }
             .worksInSideBar()
         }
@@ -206,7 +212,7 @@ struct EditorView: View {
                             .frame(minHeight: 44)
                             .background(Theme.stageControl, in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .pressStyle(.plain)
                     .foregroundStyle(Theme.onStageAccent)
                 }
             }
@@ -230,7 +236,8 @@ struct EditorView: View {
                             } label: {
                                 StepBlock(step: item, isSelected: index == stepIndex, isPlaying: index == playingStep)
                             }
-                            .buttonStyle(.plain)
+                            .pressStyle(.plain)
+                            .arrowKeys(index, among: Array(draft.steps.indices), focus: $focusedStep, along: .horizontal)
                             .id(index)
                             .accessibilityLabel(L10n.editorStepOfWithLength(number: index + 1, count: draft.steps.count, length: formatDuration(item.durationMs)))
                             .accessibilityAddTraits(index == stepIndex ? .isSelected : [])
@@ -250,7 +257,7 @@ struct EditorView: View {
                                     .foregroundStyle(Theme.secondaryText)
                             }
                         }
-                        .buttonStyle(.plain)
+                        .pressStyle(.plain)
                         .disabled(draft.steps.count >= CustomShow.maxSteps)
                         .opacity(draft.steps.count >= CustomShow.maxSteps ? 0.4 : 1)
                         .accessibilityLabel(L10n.editorAddStep)
@@ -347,7 +354,8 @@ struct EditorView: View {
                             .frame(height: 50)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .pressStyle(.plain)
+                    .arrowKeys(index, among: Array(step.colors.indices), focus: $focusedColour, along: .horizontal)
                     .accessibilityLabel(L10n.editorColourOf(number: index + 1, count: step.colors.count))
                     .accessibilityAddTraits(index == colorIndex ? .isSelected : [])
                 }
@@ -367,7 +375,7 @@ struct EditorView: View {
                             .frame(width: 34, height: 34)
                             .frame(width: 44, height: 44)
                     }
-                    .buttonStyle(.plain)
+                    .pressStyle(.plain)
                     .accessibilityLabel(preset.name)
                 }
                 Button {
@@ -381,7 +389,7 @@ struct EditorView: View {
                         .overlay(Circle().stroke(Theme.hairline, lineWidth: 1))
                         .frame(width: 44, height: 44)
                 }
-                .buttonStyle(.plain)
+                .pressStyle(.plain)
                 .accessibilityLabel(L10n.editorOff)
             }
 
@@ -684,7 +692,7 @@ private struct StepActionButton: View {
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14))
             .opacity(isEnabled ? 1 : 0.4)
         }
-        .buttonStyle(.plain)
+        .pressStyle(.plain)
     }
 }
 
@@ -703,7 +711,7 @@ private struct RoundIconButton: View {
                 .background(Theme.surfaceRaised, in: Circle())
                 .opacity(isEnabled ? 1 : 0.4)
         }
-        .buttonStyle(.plain)
+        .pressStyle(.plain)
         .accessibilityLabel(label)
     }
 }

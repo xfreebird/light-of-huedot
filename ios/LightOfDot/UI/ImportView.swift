@@ -71,20 +71,20 @@ struct ImportShowView: View {
                                 stopPreview()
                                 model.add(shared: show, sound: sound)
                             }
-                            .buttonStyle(PrimaryButtonStyle())
+                            .pressStyle(PrimaryButtonStyle())
                             .accessibilityIdentifier("import-add-with-sound")
                             Button(L10n.importAddWithoutSound) {
                                 stopPreview()
                                 model.add(shared: show)
                             }
-                            .buttonStyle(SecondaryButtonStyle())
+                            .pressStyle(SecondaryButtonStyle())
                             .accessibilityIdentifier("import-add-without-sound")
                         } else {
                             Button(L10n.importAdd) {
                                 stopPreview()
                                 model.add(shared: show)
                             }
-                            .buttonStyle(PrimaryButtonStyle())
+                            .pressStyle(PrimaryButtonStyle())
                         }
                     }
                     .frame(maxWidth: Layout.columnWidth)
@@ -100,6 +100,7 @@ struct ImportShowView: View {
                     Button(L10n.commonCancel, systemImage: "xmark") {
                         dismiss()
                     }
+                    .keyboardShortcut(.cancelAction)
                 }
                 .worksInSideBar()
             }
@@ -230,7 +231,7 @@ struct ImportShowView: View {
                             .frame(minHeight: 44)
                             .background(Theme.stageControl, in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .pressStyle(.plain)
                     .foregroundStyle(Theme.onStageAccent)
                 }
             }

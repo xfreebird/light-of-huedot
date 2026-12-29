@@ -149,19 +149,4 @@ final class KeyboardTests: XCTestCase {
         XCTAssertEqual(GridKeys.columns(in: 1032, minimum: 180, spacing: 14), 5, "a Mac window as it opens")
         XCTAssertEqual(GridKeys.columns(in: 40, minimum: 156, spacing: 14), 1, "never none")
     }
-
-    #if os(macOS)
-    func testOnAMacKeyboardNavigationIsOnUnlessThePersonChoseOtherwise() {
-        let suite = "keys-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defer { defaults.removePersistentDomain(forName: suite) }
-        KeyboardNavigation.turnOnByDefault(in: defaults)
-        if UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?[KeyboardNavigation.key] == nil {
-            XCTAssertEqual(defaults.integer(forKey: KeyboardNavigation.key), 2)
-        }
-        // What the person chose comes before what the app registers.
-        defaults.set(0, forKey: KeyboardNavigation.key)
-        XCTAssertEqual(defaults.integer(forKey: KeyboardNavigation.key), 0)
-    }
-    #endif
 }

@@ -92,17 +92,20 @@ extension View {
     }
 
     /// A tile with a keyboard (spec/keyboard.md): the focus can be on it, the arrow keys lead from it to
-    /// the tile beside, above or below, and Return or Space presses it. On a Mac a tile is a button and
-    /// has the focus as buttons do; on an iPad or an iPhone a button takes the keyboard's focus only with
-    /// Full Keyboard Access, so there the tile takes it in its own right.
+    /// the tile beside, above or below, and Return or Space presses it. A button takes the keyboard's
+    /// focus only with the system's setting for it on (Keyboard navigation on a Mac, Full Keyboard
+    /// Access on an iPad), so the tile takes it in its own right.
+    ///
+    /// `isMarked` is for an iPhone, which has no focus for a keyboard to move: the home screen keeps a
+    /// mark of its own there, and the tile that has it is drawn as the one that has the focus.
     func tileKeys(
-        _ id: String, focus: FocusState<String?>.Binding, to neighbour: @escaping (GridKeys.Direction) -> String?,
-        press: @escaping () -> Void
+        _ id: String, focus: FocusState<String?>.Binding, isMarked: Bool = false,
+        to neighbour: @escaping (GridKeys.Direction) -> String?, press: @escaping () -> Void
     ) -> some View {
         #if os(visionOS)
         self
         #else
-        modifier(TileKeys(id: id, focus: focus, neighbour: neighbour, press: press))
+        modifier(TileKeys(id: id, focus: focus, isMarked: isMarked, neighbour: neighbour, press: press))
         #endif
     }
 
@@ -134,6 +137,8 @@ struct TileButtonStyle: ButtonStyle {
         @State private var isHovered = false
 
         @Environment(\.tileIsPictured) private var isPictured
+        /// Set from outside for the tile that has the keyboard's focus.
+        @Environment(\.tileIsLit) private var hasTheFocus
 
         private var isUnderPointer: Bool { isHovered || isPictured }
 
@@ -149,7 +154,7 @@ struct TileButtonStyle: ButtonStyle {
                 // The tile grows and draws its lighter edge itself: its glass and what is on the glass
                 // have to change together, and the system draws the glass apart from what is laid on a
                 // tile or done to it from outside.
-                .environment(\.tileIsLit, isUnderPointer || isFocused)
+                .environment(\.tileIsLit, isUnderPointer || isFocused || hasTheFocus)
                 .environment(\.tileScale, scale)
                 .shadow(color: .black.opacity(isRaised ? 0.38 : 0.12), radius: isRaised ? 18 : 6, y: isRaised ? 10 : 3)
                 .animation(.easeOut(duration: Tile.hoverSeconds), value: isRaised)
@@ -164,7 +169,7 @@ private struct RowHover: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .listRowBackground(isHovered ? Theme.surfaceRaised : Theme.surface)
+            .background(isHovered ? Theme.surfaceRaised : .clear)
             .onHover { isHovered = $0 }
     }
 }
@@ -174,6 +179,7 @@ private struct RowHover: ViewModifier {
 private struct TileKeys: ViewModifier {
     let id: String
     let focus: FocusState<String?>.Binding
+    let isMarked: Bool
     let neighbour: (GridKeys.Direction) -> String?
     let press: () -> Void
 
@@ -197,17 +203,19 @@ private struct TileKeys: ViewModifier {
                 press()
                 return .handled
             }
+            .accessibilityAddTraits(isMarked ? .isSelected : [])
     }
 
     @ViewBuilder
     private func focusable(_ content: Content) -> some View {
-        #if os(macOS)
+        // The tile that has the focus shows the lighter edge a Mac's tile has under a pointer, in
+        // place of the system's mark, which does not follow the tile's shape. The button inside gives
+        // up the focus it would take with the system's setting on: Tab stops once at a tile.
         content
-        #else
-        content
+            .environment(\.tileIsLit, focus.wrappedValue == id || isMarked)
+            .focusable(false)
             .focusable()
-            .contentShape(.focusEffect, RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
-        #endif
+            .focusEffectDisabled()
     }
 }
 #endif

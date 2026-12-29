@@ -544,8 +544,8 @@ with tests of when each can be used).
 - **The tiles of the home screen** take the focus, the arrow keys move it to the tile beside, above or
   below (from the last row of the built-in shows down to your own and back up), and Return or Space opens
   the tile. At the edge of the grid an arrow key is left to the system, which scrolls with it. The tile
-  that has the focus shows the lighter edge it has under a pointer on a Mac, and the system's focus mark
-  on an iPad or iPhone.
+  that has the focus shows the lighter edge a Mac's tile has under a pointer, on an iPad and iPhone
+  too.
 - **On a Mac** Tab stops at buttons, switches and sliders only with "Keyboard navigation" on in System
   Settings, which is off until someone turns it on. Within this app it counts as on unless you chose
   otherwise: the app registers it as a default, and a choice made in System Settings comes before that.

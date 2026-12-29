@@ -72,6 +72,28 @@ final class WatchMessageTests: XCTestCase {
         XCTAssertEqual(WatchCommand(dictionary: ["v": 1, "do": "speed", "percent": 125]), .speed(125, show: nil))
     }
 
+    func testPlacesOfSeveralBridgesAreGroupedAsOnTheIPhone() throws {
+        func playing(_ id: String, on bridge: String?) -> WatchState.Playing {
+            WatchState.Playing(placeID: id, place: id, showID: "zen", bridge: bridge)
+        }
+        var state = WatchState(
+            shows: [WatchState.Show(id: "zen", name: "Zen", colors: [], isCustom: false)], link: .ready,
+            sessions: [playing("a/1", on: "Upstairs"), playing("b/1", on: "Downstairs"), playing("a/2", on: "Upstairs")],
+            bridges: ["Upstairs", "Attic", "Downstairs"]
+        )
+        let read = try XCTUnwrap(WatchState(dictionary: state.dictionary))
+        XCTAssertEqual(read, state)
+        XCTAssertEqual(read.groups.map(\.bridge), ["Upstairs", "Downstairs"], "in the iPhone's order, without a bridge where nothing plays")
+        XCTAssertEqual(read.groups.map { $0.sessions.map(\.placeID) }, [["a/2", "a/1"], ["b/1"]], "the one started last first")
+
+        // With one bridge, and from an iPhone app that knew one, nothing names it.
+        state.bridges = []
+        state.sessions = [playing("1", on: nil), playing("2", on: nil)]
+        XCTAssertNil(state.dictionary["bridges"])
+        XCTAssertEqual(state.groups.map(\.bridge), [nil])
+        XCTAssertEqual(state.groups.first?.sessions.map(\.placeID), ["2", "1"])
+    }
+
     func testThePlayingPlacesTravelInTheOrderTheyWereStarted() {
         let read = WatchState(dictionary: state.dictionary)
         XCTAssertEqual(read?.sessions.map(\.placeID), ["r-kitchen", "r-living"])

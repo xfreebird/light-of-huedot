@@ -387,10 +387,10 @@ final class CarryOnTests: XCTestCase {
         await play("zen", in: "living", on: model, bridge)
         XCTAssertEqual(bridge.now.scenes.count, 3)
 
-        model.disconnectBridge()
+        model.disconnectBridge(Self.paired.id)
         await wait("the app's scenes are gone") { bridge.now.scenes.count == 1 }
         XCTAssertEqual(bridge.now.scenes.map(\.id), ["relax"])
-        XCTAssertNil(model.bridge)
+        XCTAssertEqual(model.bridges, [])
     }
 
     // MARK: - Handing over (section 4)
@@ -417,7 +417,7 @@ final class CarryOnTests: XCTestCase {
         XCTAssertEqual(bridge.now.scenes.map(\.active), ["dynamic_palette", "dynamic_palette"])
         XCTAssertEqual(bridge.now.lamps.values.filter(\.drifts).count, 6, "the lights drift by themselves now")
 
-        XCTAssertEqual(model.sessions.map(\.place.id), ["kitchen", "living"])
+        XCTAssertEqual(model.sessions.map(\.place.localID), ["kitchen", "living"])
         XCTAssertEqual(model.sessions.map(\.isOnBridge), [true, true])
         XCTAssertEqual(model.sessions.map(\.isPaused), [false, false], "a place the bridge has is not paused")
         XCTAssertEqual(model.sessions.map(\.stateWord), ["On the bridge", "On the bridge"])
@@ -425,11 +425,11 @@ final class CarryOnTests: XCTestCase {
         XCTAssertEqual(model.playback.map(\.isOnBridge), [true, true], "the Lock Screen says so")
         XCTAssertEqual(model.playback.map(\.isPaused), [false, false])
         XCTAssertTrue(model.isPlaying, "a carried place counts as playing")
-        XCTAssertNil(model.carryOnRefusal)
+        XCTAssertEqual(model.carryOnRefusals, [])
 
         // What the app remembers of them, for a later run.
         let records = storage.handOvers
-        XCTAssertEqual(records.map(\.place.id), ["kitchen", "living"])
+        XCTAssertEqual(records.map(\.place.localID), ["kitchen", "living"])
         XCTAssertEqual(records.map(\.showID), ["campfire", "zen"])
         XCTAssertEqual(records.map(\.bridgeID), ["test-bridge", "test-bridge"])
         XCTAssertEqual(records.map(\.startedAt), started)
@@ -471,7 +471,7 @@ final class CarryOnTests: XCTestCase {
         bridge.change { $0.hasStrayLight = true }
         let storage = storage()
         let model = await model(on: bridge, storage: storage)
-        XCTAssertEqual(model.groups.first?.id, "home")
+        XCTAssertEqual(model.groups.first?.localID, "home")
         XCTAssertEqual(model.groups.first?.lightIDs.count, 7)
         await play("rainbow", in: "home", on: model, bridge)
         let started = try XCTUnwrap(model.sessions.first?.startedAt)
@@ -481,12 +481,12 @@ final class CarryOnTests: XCTestCase {
 
         await leave(model)
         XCTAssertEqual(bridge.recalls.count, 2, "a recall for each room")
-        XCTAssertEqual(model.sessions.map(\.place.id).sorted(), ["kitchen", "living"], "the place is its rooms now")
+        XCTAssertEqual(model.sessions.map(\.place.localID).sorted(), ["kitchen", "living"], "the place is its rooms now")
         XCTAssertEqual(model.sessions.map(\.show.id), ["rainbow", "rainbow"])
         XCTAssertEqual(model.sessions.map(\.isOnBridge), [true, true])
         XCTAssertEqual(model.sessions.map(\.startedAt), [started, started])
         XCTAssertNil(model.session(in: "home"))
-        XCTAssertEqual(storage.handOvers.map(\.place.id).sorted(), ["kitchen", "living"])
+        XCTAssertEqual(storage.handOvers.map(\.place.localID).sorted(), ["kitchen", "living"])
         XCTAssertEqual(Set(storage.handOvers.map(\.mark)).count, 1)
         XCTAssertEqual(storage.handOvers.flatMap { $0.lights.map(\.id) }.sorted(), ["l1", "l2", "l3", "l4", "l5", "l6"])
 
@@ -498,8 +498,8 @@ final class CarryOnTests: XCTestCase {
 
         // Each room stops by itself from now on.
         await model.stopAndSettle(placeID: "kitchen")
-        XCTAssertEqual(model.sessions.map(\.place.id), ["living"])
-        XCTAssertEqual(storage.handOvers.map(\.place.id), ["living"])
+        XCTAssertEqual(model.sessions.map(\.place.localID), ["living"])
+        XCTAssertEqual(storage.handOvers.map(\.place.localID), ["living"])
         await model.stopAndSettle()
     }
 
@@ -551,7 +551,7 @@ final class CarryOnTests: XCTestCase {
         XCTAssertEqual(model.sessions.map(\.isPaused), [true], "the show pauses, as it did before")
         XCTAssertEqual(model.playback.map(\.isPaused), [true])
         XCTAssertEqual(storage.handOvers, [])
-        XCTAssertNil(model.carryOnRefusal, "nothing was refused: nothing was asked")
+        XCTAssertEqual(model.carryOnRefusals, [], "nothing was refused: nothing was asked")
 
         await comeBack(model)
         XCTAssertEqual(model.sessions.map(\.isPaused), [false])
@@ -571,7 +571,7 @@ final class CarryOnTests: XCTestCase {
         XCTAssertEqual(model.sessions.map(\.isOnBridge), [false])
         XCTAssertEqual(model.sessions.map(\.isPaused), [true], "it pauses, as it did before shows went on without the app")
         XCTAssertEqual(model.playback.map(\.isOnBridge), [false], "what was said when the bridge was asked is taken back")
-        XCTAssertEqual(model.carryOnRefusal, "Test", "Settings names the bridge")
+        XCTAssertEqual(model.carryOnRefusals, ["Test"], "Settings names the bridge")
         XCTAssertEqual(storage.refusedBridges, ["test-bridge"])
         XCTAssertEqual(storage.handOvers, [])
 
@@ -583,7 +583,7 @@ final class CarryOnTests: XCTestCase {
         bridge.change { $0.refusesScenes = false }
         await leave(model)
         XCTAssertEqual(model.sessions.map(\.isOnBridge), [true])
-        XCTAssertNil(model.carryOnRefusal, "and Settings no longer says it could not")
+        XCTAssertEqual(model.carryOnRefusals, [], "and Settings no longer says it could not")
         XCTAssertEqual(storage.refusedBridges, [])
         await model.stopAndSettle()
     }
@@ -597,7 +597,7 @@ final class CarryOnTests: XCTestCase {
         await leave(model)
         XCTAssertEqual(model.sessions.map(\.isOnBridge), [false, false])
         XCTAssertEqual(model.sessions.map(\.isPaused), [true, true])
-        XCTAssertEqual(model.carryOnRefusal, "Test")
+        XCTAssertEqual(model.carryOnRefusals, ["Test"])
         bridge.change { $0.isSilent = false }
         XCTAssertEqual(bridge.recalls.count, 0)
         model.stopAll()
@@ -847,7 +847,7 @@ final class CarryOnTests: XCTestCase {
 
         // The system closed the app. Its next run starts off screen, as for the watch or a widget.
         let second = await model(on: bridge, storage: self.storage(), offScreen: true)
-        XCTAssertEqual(second.sessions.map(\.place.id), ["kitchen"])
+        XCTAssertEqual(second.sessions.map(\.place.localID), ["kitchen"])
         XCTAssertEqual(second.sessions.map(\.show.id), ["campfire"])
         XCTAssertEqual(second.sessions.map(\.isOnBridge), [true])
         XCTAssertEqual(second.sessions.map(\.startedAt), [started])
@@ -941,7 +941,7 @@ final class CarryOnTests: XCTestCase {
         await model.start(show("zen"), in: "corner", announce: false)
         await model.bridgeSettled()
         await wait("the lights are told") { bridge.now.lamps.values.filter(\.drifts).count == 0 }
-        XCTAssertEqual(model.sessions.map(\.place.id), ["corner"])
+        XCTAssertEqual(model.sessions.map(\.place.localID), ["corner"])
         XCTAssertEqual(model.sessions.map(\.isOnBridge), [false])
         model.stopAll()
     }
@@ -998,7 +998,7 @@ final class CarryOnTests: XCTestCase {
         await model.quit()
         XCTAssertEqual(model.sessions.count, 0, "it stops, as quitting always stopped it")
         XCTAssertEqual((bridge.commands(to: "l4").last?["dimming"] as? [String: Double])?["brightness"], 40)
-        XCTAssertEqual(model.carryOnRefusal, "Test")
+        XCTAssertEqual(model.carryOnRefusals, ["Test"])
     }
 
     func testQuittingNeverWaitsLongerThanItsBound() {
@@ -1051,7 +1051,7 @@ final class CarryOnTests: XCTestCase {
         await second.bridgeSettled()
         XCTAssertTrue(second.isDemo)
         XCTAssertEqual(second.sessions.map(\.show.id), ["campfire"])
-        XCTAssertEqual(second.sessions.map(\.place.id), [DemoPlace.kitchen.groupID])
+        XCTAssertEqual(second.sessions.map(\.place.localID), [DemoPlace.kitchen.groupID])
         XCTAssertEqual(second.sessions.map(\.isOnBridge), [false])
         XCTAssertEqual(second.sessions.first?.engine?.isRunning, true)
         second.stopAll()
@@ -1091,9 +1091,9 @@ final class CarryOnTests: XCTestCase {
         XCTAssertEqual(model.session(in: DemoPlace.kitchen.groupID)?.isOnBridge, true, "it stays as it is shown")
         XCTAssertEqual(storage().handOvers.filter { $0.place.id == DemoPlace.kitchen.groupID }, [], "and is not remembered")
 
-        XCTAssertNil(model.carryOnRefusal)
+        XCTAssertEqual(model.carryOnRefusals, [])
         model.showCarryOnRefused()
-        XCTAssertEqual(model.carryOnRefusal, L10n.hueBridge)
+        XCTAssertEqual(model.carryOnRefusals, [L10n.hueBridge])
         model.stop(placeID: DemoPlace.kitchen.groupID)
         XCTAssertNil(model.session(in: DemoPlace.kitchen.groupID))
         model.stopAll()

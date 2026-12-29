@@ -125,8 +125,9 @@ The app people get drops all of these: no argument can make it play on real ligh
 
 ## Pictures
 
-`screenshots/` shows the app on GNOME, in demo mode: Home in both appearances, once with two places playing, a show with its sound, the editor
-and the intro at rest. Each is the window of a development build started with the arguments above:
+`screenshots/` shows the app on GNOME, in demo mode: Home in both appearances, once with two places playing,
+a show with its sound, the editor and the intro at rest. Each is the window of a development build started
+with the arguments above:
 
 ```sh
 swift run lightofhuedot --demo --appearance dark --screen home --playing room=aurora,kitchen=campfire   # home-dark.png

@@ -12,8 +12,8 @@ struct BuiltInSound: Equatable, Sendable {
 
 /// The sounds the built-in shows come with, one for each show but Live Sound, which listens and would
 /// hear itself. The files are in the repository once, in `sounds/builtin`; the Xcode project puts that
-/// folder into the app as it is. The list is `sounds/builtin/sounds.json`, and a test holds the two and
-/// the files in the built app together.
+/// folder into the app as it is, and the Linux packages put the files beside the program. The list is
+/// `sounds/builtin/sounds.json`, and a test holds the two and the files in the built app together.
 enum BuiltInSounds {
     /// The folder of the app's resources the files are in.
     static let folder = "builtin"
@@ -26,7 +26,11 @@ enum BuiltInSounds {
     private static let byShow = Dictionary(uniqueKeysWithValues: all.map { ($0.showID, $0) })
 
     fileprivate static let urls: [String: URL] = byShow.compactMapValues { sound in
+        #if os(Linux)
+        InstalledFiles.sound(sound.file)
+        #else
         Bundle.main.url(forResource: sound.showID, withExtension: "mp3", subdirectory: folder)
+        #endif
     }
 
     /// The sound a show came with; nil for a show of the person's own and for Live Sound.

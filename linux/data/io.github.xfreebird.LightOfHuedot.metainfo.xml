@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.xfreebird.LightOfHuedot</id>
+  <name>Light of Huedot</name>
+  <summary>Light shows for Philips Hue lights</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.xfreebird">
+    <name>Nicolae Ghimbovschi</name>
+  </developer>
+  <description>
+    <p>
+      Light of Huedot plays light shows on Philips Hue lights: slow northern lights, a campfire, a
+      thunderstorm, a turning colour wheel and thirteen more, in a room, a zone or the whole home.
+    </p>
+    <p>
+      The app finds the Hue Bridge on your network and pairs with it once, when you press the button on
+      the bridge. It talks to the bridge directly; there is no account.
+    </p>
+    <ul>
+      <li>Seventeen built-in shows, each with its own speed and brightness</li>
+      <li>A different show in every room at the same time</li>
+      <li>Quiet sounds for sixteen of the shows, and a sound file of your own for any show</li>
+      <li>Shows can go on in the bridge, more simply, when you quit the app or the computer sleeps</li>
+      <li>An editor for shows of your own, step by step</li>
+      <li>Share a show as a link, and add one from a link</li>
+      <li>Live Sound: the lights follow what the microphone hears</li>
+      <li>A demo mode that plays every show on screen without touching a light</li>
+      <li>The lights are put back the way they were when a show stops</li>
+    </ul>
+    <p>
+      Some shows contain flashes; the app says so on those shows.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.xfreebird.LightOfHuedot.desktop</launchable>
+  <url type="homepage">https://xfreebird.github.io/light-of-huedot/</url>
+  <url type="bugtracker">https://github.com/xfreebird/light-of-huedot/issues</url>
+  <url type="help">https://xfreebird.github.io/light-of-huedot/support/</url>
+  <url type="vcs-browser">https://github.com/xfreebird/light-of-huedot</url>
+  <provides>
+    <binary>lightofhuedot</binary>
+  </provides>
+  <branding>
+    <color type="primary" scheme_preference="light">#ffd9a0</color>
+    <color type="primary" scheme_preference="dark">#1b1f3a</color>
+  </branding>
+  <recommends>
+    <display_length compare="ge">360</display_length>
+  </recommends>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <screenshots>
+    <screenshot type="default">
+      <caption>The shows, and what plays in which room</caption>
+      <image>https://raw.githubusercontent.com/xfreebird/light-of-huedot/main/linux/screenshots/home-dark.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>A show playing, with its sound</caption>
+      <image>https://raw.githubusercontent.com/xfreebird/light-of-huedot/main/linux/screenshots/show-playing.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The editor for shows of your own</caption>
+      <image>https://raw.githubusercontent.com/xfreebird/light-of-huedot/main/linux/screenshots/editor.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The light appearance</caption>
+      <image>https://raw.githubusercontent.com/xfreebird/light-of-huedot/main/linux/screenshots/home-light.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.0" date="2026-12-28">
+      <description>
+        <p>The first version for Linux.</p>
+      </description>
+    </release>
+  </releases>
+</component>

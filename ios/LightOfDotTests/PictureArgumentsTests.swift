@@ -314,6 +314,7 @@ final class PictureArgumentsTests: XCTestCase {
         XCTAssertNil(model.soundFetcher, "nothing is put in the website's place")
     }
 
+    #if canImport(Darwin)
     @MainActor
     func testTheStandInForICloudIsOnlyForDemoRunsThatAskForIt() {
         XCTAssertEqual(StandInSoundCloud.behaviour(in: defaults(["demo": "YES", "soundcloud": "full"])), .full)
@@ -322,6 +323,7 @@ final class PictureArgumentsTests: XCTestCase {
         XCTAssertNil(StandInSoundCloud.behaviour(in: defaults(["demo": "YES"])))
         XCTAssertNil(StandInSoundCloud.behaviour(in: defaults(["demo": "YES", "soundcloud": "something"])))
     }
+    #endif
 
     @MainActor
     func testTheArgumentsAreReadFromTheDefaultsTheyAreGivenIn() async {

@@ -543,9 +543,10 @@ scene fades in at rest. Apple Watch has no intro.
 `spec/intro.md` is the contract, with the scene's numbers and the motion's formulas. `tools/intro.py` is the
 reference: `python3 tools/intro.py vectors` writes `spec/intro-vectors.json`, the moments each app's tests
 compare its own code with (`IntroMotion` in Swift and Kotlin), and `check` fails when that file is out of
-date. Start an Apple app with `-intro NO`, or the Android app with `--ez intro false`, to go without it;
-the pictures for the stores and the tests do. A build made for development holds the intro at one moment with
-`-introAt 1.2` (Android: `--ef introAt 1.2`), which is how the apps' intros are compared with each other.
+date. Start an Apple app with `-intro NO`, the Android app with `--ez intro false`, or the Linux app with
+`--no-intro`, to go without it; the pictures for the stores and the tests do. A build made for development
+holds the intro at one moment with `-introAt 1.2` (Android: `--ef introAt 1.2`, Linux: `--intro-at 1.2`),
+which is how the apps' intros are compared with each other.
 The website plays the same scene on its first page (`docs/assets/intro.js`, `?intro-at=1.2` holds it).
 
 ## Appearance
@@ -713,6 +714,7 @@ python3 tools/strings.py check    # changes nothing; fails if something is out o
 | --- | --- |
 | iOS and macOS | `ios/Shared/Generated/Localizable.xcstrings`, `InfoPlist.xcstrings` and `L10n.swift` |
 | Android | `android/app/src/main/res/values/strings.xml` and `android/.../l10n/L10n.kt` |
+| Linux | `linux/Sources/LightOfDot/Generated/L10n.swift` |
 
 The code names a text the same way in both apps: `L10n.homeYourShows`, `L10n.countLights(3)`.
 
@@ -1275,6 +1277,41 @@ come from the repository variables `LIGHTOFHUEDOT_MSIX_IDENTITY`, `LIGHTOFHUEDOT
 the tests on Windows, builds the packages and keeps them with the run; nothing is uploaded to the Store
 from there. More in [`windows/README.md`](windows/README.md).
 
+## Linux
+
+`linux/` holds the Linux app: Swift with GTK 4 and libadwaita, for distributions with GTK 4.14 and
+libadwaita 1.5 or later (Ubuntu 24.04, Fedora 40 and what came after), on x86-64 and ARM64. It has the
+screens of the Windows app: the same seventeen shows and pictures, a show for every place, the shows' sounds,
+the editor, shows shared as links and added from a link, demo mode, the intro, the same texts from
+`strings/strings.json`, and the light and the dark appearance. Its engine is not a port: `linux/Sources/LightOfDot/Shared` and the tests beside it are
+links into `ios/`, so the show engine, the Hue client and the show links are the very files of the iOS app,
+with a short `#if` in the few places where Apple's systems and Linux differ.
+
+```sh
+cd linux
+swift build && swift test
+.build/debug/lightofhuedot --demo        # six lights on screen, no bridge
+```
+
+What Linux does its own way:
+
+- Shows play for as long as the window is open, also behind other windows. When it closes and before the
+  computer sleeps (logind waits for it) they are handed to the bridge, or stopped when that setting is off.
+  There is no notification and no tray icon.
+- Sounds play through GStreamer; the built-in ones are in every package, in `share/lightofhuedot/sounds`.
+- A second start hands its link to the app that runs, and the desktop file says the app opens
+  `lightofhuedot:` links, so the button on a shared show's web page works.
+- The bridge is found with mDNS by the app itself, and its certificate is pinned from pairing on. The
+  bridge key is in the Secret Service (GNOME Keyring, KWallet); settings and shows are two JSON files under
+  `~/.config/lightofhuedot` and `~/.local/share/lightofhuedot`.
+- Live Sound listens through PulseAudio or PipeWire to the input chosen in the desktop's sound settings.
+- Not there: the assistant, and keeping shows and sounds in step between devices.
+
+`scripts/package-linux.sh <build number>` runs on Linux and writes an archive, a `.deb`, an `.rpm` and a
+Flatpak bundle for the architecture it runs on into `dist/linux/`. `.github/workflows/linux.yml` builds,
+tests and packages on Ubuntu 24.04 for both architectures and keeps the packages with the run; nothing is
+published from there. More in [`linux/README.md`](linux/README.md).
+
 ## Identifiers
 
 | App | Identifier |
@@ -1283,6 +1320,7 @@ from there. More in [`windows/README.md`](windows/README.md).
 | iOS extension that holds the Live Activity | `com.xfreebird.lightofhuedot.widgets` |
 | iCloud container of the Apple apps, for the sounds of shows | `iCloud.com.xfreebird.lightofhuedot` |
 | Android app | `com.xfreebird.lightofhuedot` |
+| Linux app | `io.github.xfreebird.LightOfHuedot` |
 
 The iOS and the Mac app share the identifier on purpose, so that they are one record, and one purchase,
 in the App Store. Folders, Xcode targets and the Kotlin package (`com.lightofdot.app`) still say

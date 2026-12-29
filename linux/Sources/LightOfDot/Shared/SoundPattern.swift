@@ -1,0 +1,1 @@
+../../../../ios/LightOfDot/Sound/SoundPattern.swift

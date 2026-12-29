@@ -431,7 +431,7 @@ SHOT_SOURCES = [
     ("watch-playing", "fastlane/screenshots/ios/en-US/watch-s10-02-playing.png", 416),
     ("android-home", "fastlane/metadata/android/en-US/images/phoneScreenshots/1.png", 540),
     ("windows-dark", "windows/store/screenshots/01-home-dark.png", 1360),
-    ("windows-light", "windows/store/screenshots/04-home-light.png", 1360),
+    ("windows-light", "windows/store/screenshots/07-home-light.png", 1360),
     # The first page's stage: the app icon, large enough for a sharp screen. The intro is drawn over it.
     ("icon-large", "ios/LightOfDot/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png", 640),
 ]

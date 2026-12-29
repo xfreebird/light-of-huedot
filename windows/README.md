@@ -248,16 +248,25 @@ Nothing is uploaded to the Store from here.
 
 ## Pictures for the Store
 
-`store/screenshots/` holds five pictures of 2720 × 1604 pixels: Home in the dark appearance, a show playing,
-the editor, Home in the light appearance, and Settings. They were taken from the ARM64 Debug build in demo
-mode, in a maximised window on a desktop of 2720 × 1700 pixels at 200 %, and cut to the window, so no
-taskbar and no pointer is in them. To take them again: start `LightOfHuedot.exe --demo`, maximise the
-window, and capture each screen.
+`store/screenshots/` holds eight pictures of 2720 × 1604 pixels, in the order of the listing: Home in the dark
+appearance with shows playing in two rooms, a show playing, a show with its sound, the list of places with two
+bridges, the editor, a community show about to be added with its sound, Home in the light appearance, and
+Settings. They were taken in demo mode from the ARM64 app of the ZIP (the community show from a Debug build), in a
+maximised window on a desktop of 2720 × 1700 pixels at 200 %, and cut to the window, so no taskbar and no
+pointer is in them. To take them again, start the app with these arguments, maximise the window, and capture each
+screen:
 
-The app writes numbers in the regional format of Windows, and the listing is in English. The picture of the
-playing show has the speed in it, so for that picture the app was started with
-`DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` in its own environment: .NET then writes `1.00×` whatever the
-regional format is, and nothing in Windows is changed. Do the same on a desktop that is not set to English.
+| Picture | Arguments after `--demo --no-intro` |
+| --- | --- |
+| Home, the editor, Settings | none; `--link lightofhuedot://show/<id>` opens a show, and its pencil the editor |
+| A show playing, a show with its sound | `--link lightofhuedot://show/rainbow`, `--link lightofhuedot://show/ocean` |
+| The list of places | `--demo-bridges 2` |
+| The community show | `--link "lightofhuedot://import/<token>?sound=<file>&size=<bytes>&sum=<sha256>"`, with the values from `docs/community/shows.json` |
+
+The app writes numbers in the regional format of Windows, and the listing is in English. For the pictures the
+app was started with `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` in its own environment: .NET then writes `1.00×`
+whatever the regional format is, and nothing in Windows is changed. Do the same on a desktop that is not set to
+English.
 
 ## The Store listing
 
@@ -266,7 +275,7 @@ product features, the keywords and the notes for certification. Partner Center h
 them here first.
 
 The first submission is filled in Partner Center by hand: price and markets, properties (category Lifestyle,
-the privacy page, the website and the support page), the listing with the five pictures, and "Don't publish
+the privacy page, the website and the support page), the listing with the pictures, and "Don't publish
 this submission until I select Publish now". Two things are left to a person there: the age rating, which
 is a questionnaire, and the package, which is the `.msixupload` file from the workflow's Store artifact,
 dragged onto the Packages page (tick "Windows 10/11 Desktop" below it). Then "Submit for certification".

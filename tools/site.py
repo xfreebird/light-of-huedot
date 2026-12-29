@@ -321,6 +321,8 @@ def check_downloads():
         if not isinstance(files, list):
             faults.append(f"{where}: \"files\" is a list")
             continue
+        if files and platform != "linux":
+            faults.append(f"{where}: only Linux has files; the other cards lead to their store")
         for index, item in enumerate(files, start=1):
             at = f"{where}, file {index}"
             if not isinstance(item, dict):

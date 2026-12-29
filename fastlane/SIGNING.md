@@ -100,7 +100,7 @@ file, base64) in place of `ANDROID_KEYSTORE_PATH`.
 | `certs` | Owner only, on a Mac: creates missing certificates and profiles and stores them. `force:true` renews the profiles. |
 | `ios_release` | Archives the iOS app, with the watch app inside it, and exports the App Store `.ipa` into `dist/ios`. Uploads to TestFlight in CI, or with `upload:true`. |
 | `mac_release` | The same for the Mac app: a signed `.pkg` in `dist/macos`. |
-| `mac_download` | The Mac app for the downloads page: signed with Developer ID, notarized by Apple, a disk image `LightOfHuedot-<version>-<build>.dmg` in `dist/macos`. Nothing goes to a store. |
+| `mac_download` | The Mac app outside the store, which the website does not offer: signed with Developer ID, notarized by Apple, a disk image `LightOfHuedot-<version>-<build>.dmg` in `dist/macos`. Nothing goes to a store. |
 | `tv_release` | The same for the Apple TV app: an `.ipa` in `dist/tvos`. |
 | `vision_release` | The same for the Vision Pro app: an `.ipa` in `dist/visionos`. It is signed with the iOS profile, which covers visionOS. |
 | `apple_metadata` | Sends texts and pictures to App Store Connect. `platform:ios`, `osx`, `appletvos` or `xros`; `screenshots:false` sends texts only. The Apple TV has its own texts in `fastlane/metadata/apple-tv`; the others share `fastlane/metadata/apple`. |
@@ -130,7 +130,7 @@ Releases are built on the owner's Mac; the release workflows are for when that i
 |---|---|---|
 | `scripts/release-apple.sh <build> [ios] [mac] [tv] [vision]` | the release lanes, one after another, signed from a keychain of its own that is removed at the end, uploaded to TestFlight (`UPLOAD=false`: archive and export only) | `dist/ios`, `dist/macos`, `dist/tvos`, `dist/visionos`, logs in `dist/logs` |
 | `scripts/release-apple.sh <build> download` | `mac_download`: the notarized disk image of the Mac app | `dist/macos` |
-| `scripts/package-android.sh <build>` | unit tests, the signed bundle for Google Play and a signed APK for the downloads page | `dist/android` |
+| `scripts/package-android.sh <build>` | unit tests, the signed bundle for Google Play and a signed APK for trying it on a device | `dist/android` |
 
 Both take what they need from the environment under the names in the table above. The bundle goes to a
 track with `AAB_PATH=dist/android/….aab bundle exec fastlane android_upload track:internal`.

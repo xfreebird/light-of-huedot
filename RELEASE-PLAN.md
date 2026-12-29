@@ -104,7 +104,7 @@ Written on 2026-12-29 in the evening, after build 9 was sent.
 | App Store: Vision Pro | **sent for review** again with build 9 and new texts; "Contains High Motion" is answered "No" |
 | Google Play | build 7 **passed review** and was published to the closed test; build 9 and the new description are **in review**; build 6 is live on internal testing |
 | Microsoft Store | first submission **in certification** again with build 9 (package 1.0.9.0), new texts and eight new pictures; it is published by itself when it passes |
-| Downloads | GitHub releases `v1.0.0-7` (Mac, Android, Linux) and `v1.0.0-8` (Windows); the downloads page points at them |
+| Website | the downloads page leads to the stores only; Linux, which has no store, has its packages there. A store button appears with `python3 tools/downloads.py store <platform>` once that store has published the app |
 
 Google Play: the closed test runs in 178 countries for a list of testers. Its first build, 7, passed review on
 2026-12-29. The declaration for the foreground service permissions names two tasks (continuous data transfer to

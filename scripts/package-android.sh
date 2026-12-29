@@ -1,6 +1,6 @@
 #!/bin/bash
-# Builds the Android app for release on this machine: the bundle Google Play takes, and an APK for the
-# downloads page and the GitHub release. Both come out signed with the upload key.
+# Builds the Android app for release on this machine: the bundle Google Play takes, and an APK for
+# trying the release on a device. Both come out signed with the upload key.
 #
 #   scripts/package-android.sh <build number>
 #

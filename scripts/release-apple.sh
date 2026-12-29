@@ -4,7 +4,7 @@
 #
 #   scripts/release-apple.sh <build number> [ios] [mac] [tv] [vision]     all four when none is named
 #   UPLOAD=false scripts/release-apple.sh 7 mac                           archive and export only
-#   scripts/release-apple.sh 7 download                                   the Mac app for the downloads page:
+#   scripts/release-apple.sh 7 download                                   the Mac app outside the store:
 #                                                                         Developer ID, notarized, a disk image
 #
 # From the environment, as in the TestFlight workflow (fastlane/SIGNING.md):

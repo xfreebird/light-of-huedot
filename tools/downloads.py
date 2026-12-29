@@ -1,20 +1,25 @@
 #!/usr/bin/env python3
-"""The files of a release, for the Downloads page and the GitHub release.
+"""The Downloads page: the Linux packages of a release, and the store pages of all the other apps.
 
     python3 tools/downloads.py list  <version> <build>             what dist/ holds for that build: size and SHA-256
-    python3 tools/downloads.py write <version> <build> [date]      write docs/downloads/downloads.json for it
+    python3 tools/downloads.py write <version> <build> [date]      put them into docs/downloads/downloads.json
     python3 tools/downloads.py notes <version> <build>             the text of the GitHub release, with the checksums
+    python3 tools/downloads.py store <platform> [<platform> ...]   link these cards to their store page, when it answers
 
-The packages are built on this machine into dist/ (fastlane/SIGNING.md), which is not in the repository. Each
-is published in the GitHub release `v<version>-<build>` under the name it has in dist/. A platform that has no
-package in this build, because nothing changed for it, keeps the files the page names now. The stores' own
-pages are named in STORES below once an app is in a store.
+The website sends people to the stores; only Linux, which has none, has files to download. Its packages are
+put into dist/linux/, which is not in the repository, and are published in the GitHub release
+`v<version>-<build>` under the name they have there.
+
+The apps for iPhone, Mac, Apple TV and Vision Pro share one page in the App Store and are released one by one,
+so `store` takes the platforms that are out: `store ios watch mac`.
 """
 
 import datetime
 import hashlib
 import json
 import sys
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -22,28 +27,20 @@ DIST = ROOT / "dist"
 DATA = ROOT / "docs/downloads/downloads.json"
 REPOSITORY = "https://github.com/xfreebird/light-of-huedot"
 
-# The store page of each app: "soon" until it is in the store. The watch app comes with the iPhone app.
+# The store page of each app. A page exists only once its store has published the app, so the website names it
+# when `store` is run for it, and says "soon" until then. The watch app comes with the iPhone app. Linux has no
+# store: its packages are the only files the website offers.
+APP_STORE = "https://apps.apple.com/app/id6852855674"
 STORES = {
-    "ios": "soon", "mac": "soon", "tv": "soon", "vision": "soon", "watch": "soon",
-    "android": "soon", "windows": "soon", "linux": "soon",
+    "ios": APP_STORE, "mac": APP_STORE, "tv": APP_STORE, "vision": APP_STORE, "watch": APP_STORE,
+    "android": "https://play.google.com/store/apps/details?id=com.xfreebird.lightofhuedot",
+    "windows": "https://apps.microsoft.com/detail/9PCCQ7Q1DZ1W",
 }
+PLATFORMS = [*STORES, "linux"]
 
 # Platform, where the file is in dist/, what it is called on the page, what is said about it, what it runs on.
 # {v} is the version and {b} the build. The order is the order on the page.
 FILES = [
-    ("mac", "macos/LightOfHuedot-{v}-{b}.dmg", "Disk image",
-     "Open it and drag the app into Applications. It is signed and checked by Apple, and it is the same app "
-     "as the one for the Mac App Store.", "Apple silicon and Intel"),
-    ("android", "android/LightOfHuedot-{v}-{b}.apk", "Android package",
-     "For a phone or tablet without Google Play. Android asks before it installs a file from a browser. "
-     "It cannot be installed over the app from Google Play, or the other way round: remove the one first.",
-     "arm64, arm, x86-64, x86"),
-    ("windows", "windows/LightOfHuedot-{v}-{b}-windows-x64.zip", "Windows, x64",
-     "Unpack it anywhere and start Light of Huedot. It is not signed, so Windows asks once whether to run it.",
-     "x64"),
-    ("windows", "windows/LightOfHuedot-{v}-{b}-windows-arm64.zip", "Windows, ARM64",
-     "Unpack it anywhere and start Light of Huedot. It is not signed, so Windows asks once whether to run it.",
-     "ARM64"),
     ("linux", "linux/lightofhuedot-{v}-{b}-x86_64.flatpak", "Flatpak, x86-64",
      "For any distribution with Flatpak: flatpak install --user followed by the file.", "x86-64"),
     ("linux", "linux/lightofhuedot-{v}-{b}-aarch64.flatpak", "Flatpak, ARM64",
@@ -91,22 +88,45 @@ def listing(version, build):
     return files
 
 
-def write(version, build, date):
-    files = listing(version, build)
-    platforms = {name: {"store": store, "files": []} for name, store in STORES.items()}
-    for platform, path, label, what, architecture, size, digest in files:
-        platforms[platform]["files"].append({
-            "label": label, "what": what,
-            "url": f"{REPOSITORY}/releases/download/{tag(version, build)}/{path.name}",
-            "version": f"{version} ({build})", "architecture": architecture, "size": size, "sha256": digest,
-        })
-    published = json.loads(DATA.read_text())["platforms"] if DATA.is_file() else {}
-    for name, platform in platforms.items():
-        platform["files"] = platform["files"] or published.get(name, {}).get("files", [])
-    data = {"version": version, "date": date, "release": f"{REPOSITORY}/releases/tag/{tag(version, build)}",
-            "platforms": platforms}
+def published():
+    """What the page says now, with an entry for every card."""
+    data = json.loads(DATA.read_text()) if DATA.is_file() else {"version": None, "date": None, "release": None}
+    now = data.get("platforms", {})
+    data["platforms"] = {name: {"store": now.get(name, {}).get("store") or "soon",
+                                "files": now.get(name, {}).get("files", []) if name == "linux" else []}
+                         for name in PLATFORMS}
+    return data
+
+
+def save(data):
     DATA.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
     print(f"wrote {DATA.relative_to(ROOT)}: check it with python3 tools/site.py check")
+
+
+def write(version, build, date):
+    files = listing(version, build)
+    data = published()
+    data.update(version=version, date=date, release=f"{REPOSITORY}/releases/tag/{tag(version, build)}")
+    data["platforms"]["linux"]["files"] = [{
+        "label": label, "what": what,
+        "url": f"{REPOSITORY}/releases/download/{tag(version, build)}/{path.name}",
+        "version": f"{version} ({build})", "architecture": architecture, "size": size, "sha256": digest,
+    } for _, path, label, what, architecture, size, digest in files]
+    save(data)
+
+
+def store(names):
+    data = published()
+    for name in names:
+        if name not in STORES:
+            sys.exit(f"{name} has no store; the cards with one are {', '.join(STORES)}")
+        try:
+            request = urllib.request.Request(STORES[name], headers={"User-Agent": "Mozilla/5.0"})
+            urllib.request.urlopen(request, timeout=20).close()
+        except (urllib.error.URLError, TimeoutError) as error:
+            sys.exit(f"{name}: {STORES[name]} is not there yet ({error}); nothing was written")
+        data["platforms"][name]["store"] = STORES[name]
+    save(data)
 
 
 def notes(version, build):
@@ -121,7 +141,9 @@ def notes(version, build):
 
 
 def main(arguments):
-    if len(arguments) >= 3 and arguments[0] in ("list", "write", "notes"):
+    if len(arguments) >= 2 and arguments[0] == "store":
+        store(arguments[1:])
+    elif len(arguments) >= 3 and arguments[0] in ("list", "write", "notes"):
         command, version, build = arguments[:3]
         if command == "list":
             listing(version, build)

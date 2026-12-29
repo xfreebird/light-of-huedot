@@ -1,7 +1,7 @@
-// The Downloads page. The cards are written in the page and say "not released yet"; this reads
+// The Downloads page. The cards are written in the page and say "not in the store yet"; this reads
 // downloads.json beside the page (its shape is described in README.md in this folder) and puts into each card
-// what the file knows: the link to the store, and the files of the release. If the file cannot be read the
-// page stays as it is written.
+// what the file knows: the link to the store, and for Linux, which has no store, the packages. If the file
+// cannot be read the page stays as it is written.
 (function () {
   "use strict";
 
@@ -38,10 +38,10 @@
     return item;
   }
 
-  // Returns whether the card now offers something to get. A card's data-store is the text of its store
-  // button; a platform without a store (Linux) has none, and its "not released yet" gives way to the files.
+  // Returns whether the card still waits for its store. A card's data-store is the text of its store button; a
+  // platform without a store (Linux) has none, and its line about GitHub gives way to the packages.
   function fillCard(card, entry) {
-    var store = card.querySelector("[data-store]"), list = card.querySelector("[data-files]"), offers = false;
+    var store = card.querySelector("[data-store]"), list = card.querySelector("[data-files]");
     var rows = (entry && Array.isArray(entry.files) ? entry.files : []).map(fileRow).filter(Boolean);
     var button = store ? store.getAttribute("data-store") : "", to = entry ? address(entry.store) : "";
     if (store && button && to) {
@@ -49,7 +49,6 @@
       link.href = to;
       store.textContent = "";
       store.appendChild(link);
-      offers = true;
     } else if (store && !button && rows.length) {
       store.hidden = true;
     }
@@ -57,26 +56,24 @@
       list.textContent = "";
       rows.forEach(function (row) { list.appendChild(row); });
       list.hidden = false;
-      offers = true;
       // A line of the card that only holds while there are no files goes away.
       Array.prototype.forEach.call(card.querySelectorAll("[data-before-files]"), function (line) { line.hidden = true; });
     }
-    return offers;
+    return Boolean(button && !to);
   }
 
   function fill(data) {
-    var platforms = data && typeof data.platforms === "object" && data.platforms ? data.platforms : {}, offers = false;
+    var platforms = data && typeof data.platforms === "object" && data.platforms ? data.platforms : {}, waiting = false;
     Array.prototype.forEach.call(document.querySelectorAll("[data-platform]"), function (card) {
-      if (fillCard(card, platforms[card.getAttribute("data-platform")])) { offers = true; }
+      if (fillCard(card, platforms[card.getAttribute("data-platform")])) { waiting = true; }
     });
-    if (!offers) { return; }
     var version = words(data.version), place = document.getElementById("version");
     if (version && place) { place.textContent = version; }
     var notice = document.getElementById("unreleased");
-    if (notice) { notice.hidden = true; }
+    if (notice) { notice.hidden = !waiting; }
     var release = address(data.release), released = document.getElementById("released");
     if (released && (version || release)) {
-      released.textContent = version ? "Version " + version + (/^\d{4}-\d{2}-\d{2}$/.test(data.date || "") ? ", released on " + data.date : "") + ". " : "";
+      released.textContent = version ? "The Linux packages are version " + version + (/^\d{4}-\d{2}-\d{2}$/.test(data.date || "") ? ", released on " + data.date : "") + ". " : "";
       if (release) {
         var link = make("a", "", "What changed, on GitHub");
         link.href = release;

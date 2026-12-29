@@ -107,14 +107,20 @@ private struct LockScreenShowView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }
-                HStack(spacing: 8) {
+                // Where the line and the clock do not fit side by side, the line says more than the clock.
+                ViewThatFits(in: .horizontal) {
+                    if !place.isPaused {
+                        HStack(spacing: 8) {
+                            Text(state.statusLine)
+                                .font(.subheadline)
+                                .lineLimit(1)
+                            ShowClock(place: place, alignment: .leading)
+                                .frame(width: 60, alignment: .leading)
+                        }
+                    }
                     Text(state.statusLine)
                         .font(.subheadline)
                         .lineLimit(2)
-                        .layoutPriority(1)
-                    if !place.isPaused {
-                        ShowClock(place: place, alignment: .leading)
-                    }
                 }
                 .foregroundStyle(.white.opacity(0.7))
             }
@@ -145,6 +151,7 @@ private struct LockScreenShowView: View {
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.white)
                                 .lineLimit(1)
+                                .layoutPriority(1)
                             Text(place.place)
                                 .font(.subheadline)
                                 .foregroundStyle(.white.opacity(0.7))

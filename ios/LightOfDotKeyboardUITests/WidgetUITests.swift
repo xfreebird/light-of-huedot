@@ -80,6 +80,10 @@ final class WidgetUITests: XCTestCase {
 
     func testTheLiveActivityOnTheLockScreen() {
         let cases: [(String, [String])] = [
+            // The first activity after the app was installed is not always drawn: the system is still taking
+            // in the new extension. This round is not counted.
+            ("warm-up", ["-playing", "kitchen=campfire"]),
+            ("tapped", ["-screen", "show", "-show", "campfire", "-place", "kitchen"]),
             ("two", ["-playing", "kitchen=campfire,bedroom=ocean"]),
             ("one", ["-playing", "kitchen=campfire"]),
             ("one-carried", ["-carried", "kitchen=sunset"]),
@@ -89,6 +93,11 @@ final class WidgetUITests: XCTestCase {
             app.launchArguments = ["-demo", "YES", "-playsSounds", "NO", "-intro", "NO"] + arguments
             app.launch()
             XCTAssertTrue(app.wait(for: .runningForeground, timeout: 60))
+            if name == "tapped" {
+                let play = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Play in'")).firstMatch
+                XCTAssertTrue(play.waitForExistence(timeout: 20))
+                play.tap()
+            }
             sleep(3)
             picture("live-activity-\(name)-app")
             // Locks the simulator, and lights its screen up again.
@@ -96,7 +105,8 @@ final class WidgetUITests: XCTestCase {
             sleep(2)
             XCUIDevice.shared.press(.home)
             let says = home.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Campfire' OR label CONTAINS 'Sunset Drift' OR label CONTAINS 'Ocean Tide'"))
-            XCTAssertTrue(says.firstMatch.waitForExistence(timeout: 15), "the Lock Screen says what plays (\(name))")
+            let isThere = says.firstMatch.waitForExistence(timeout: 15)
+            XCTAssertTrue(isThere || name == "warm-up", "the Lock Screen says what plays (\(name))")
             sleep(1)
             picture("live-activity-\(name)")
             // Asked once by the system, under the first activity it shows.
@@ -105,6 +115,13 @@ final class WidgetUITests: XCTestCase {
             XCUIDevice.shared.press(.home)
             sleep(2)
             app.terminate()
+            if name == "warm-up" {
+                // Started with nothing playing, the app ends the activity; the next round asks for its own.
+                app.launchArguments = ["-demo", "YES", "-playsSounds", "NO", "-intro", "NO"]
+                app.launch()
+                sleep(4)
+                app.terminate()
+            }
         }
     }
 }

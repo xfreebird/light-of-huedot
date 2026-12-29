@@ -106,8 +106,11 @@ Light of Huedot $version (build $build) for Linux, $arch
 Start it:     bin/lightofhuedot
 Demo mode:    bin/lightofhuedot --demo
 
-It needs GTK 4.14 and libadwaita 1.5 or later, libsoup 3, libsecret and the PulseAudio client library
-(PipeWire's stand-in for it will do).
+It needs GTK 4.14 and libadwaita 1.5 or later, libsoup 3, libsecret, the PulseAudio client library
+(PipeWire's stand-in for it will do) and GStreamer 1.24 or later with its "base" and "good" plugins, which
+play the sounds. With GStreamer's "libav" plugin it also plays M4A files.
+
+Keep bin and share side by side: the sounds of the shows are in share.
 
 For the desktop to list it and to open show links with it, copy the folders into ~/.local:
     cp -r bin share ~/.local/

@@ -1235,9 +1235,9 @@ from there. More in [`windows/README.md`](windows/README.md).
 
 `linux/` holds the Linux app: Swift with GTK 4 and libadwaita, for distributions with GTK 4.14 and
 libadwaita 1.5 or later (Ubuntu 24.04, Fedora 40 and what came after), on x86-64 and ARM64. It has the
-screens of the Windows app: the same seventeen shows and pictures, the editor, shows shared as links and
-added from a link, demo mode, the intro, the same texts from `strings/strings.json`, and the light and the
-dark appearance. Its engine is not a port: `linux/Sources/LightOfDot/Shared` and the tests beside it are
+screens of the Windows app: the same seventeen shows and pictures, a show for every place, the shows' sounds,
+the editor, shows shared as links and added from a link, demo mode, the intro, the same texts from
+`strings/strings.json`, and the light and the dark appearance. Its engine is not a port: `linux/Sources/LightOfDot/Shared` and the tests beside it are
 links into `ios/`, so the show engine, the Hue client and the show links are the very files of the iOS app,
 with a short `#if` in the few places where Apple's systems and Linux differ.
 
@@ -1249,15 +1249,17 @@ swift build && swift test
 
 What Linux does its own way:
 
-- A show plays for as long as the window is open, also behind other windows. Closing the window stops the
-  show and puts the lights back first. There is no notification and no tray icon.
+- Shows play for as long as the window is open, also behind other windows. When it closes and before the
+  computer sleeps (logind waits for it) they are handed to the bridge, or stopped when that setting is off.
+  There is no notification and no tray icon.
+- Sounds play through GStreamer; the built-in ones are in every package, in `share/lightofhuedot/sounds`.
 - A second start hands its link to the app that runs, and the desktop file says the app opens
   `lightofhuedot:` links, so the button on a shared show's web page works.
 - The bridge is found with mDNS by the app itself, and its certificate is pinned from pairing on. The
   bridge key is in the Secret Service (GNOME Keyring, KWallet); settings and shows are two JSON files under
   `~/.config/lightofhuedot` and `~/.local/share/lightofhuedot`.
 - Live Sound listens through PulseAudio or PipeWire to the input chosen in the desktop's sound settings.
-- Not there: the assistant, and keeping shows in step between devices.
+- Not there: the assistant, and keeping shows and sounds in step between devices.
 
 `scripts/package-linux.sh <build number>` runs on Linux and writes an archive, a `.deb`, an `.rpm` and a
 Flatpak bundle for the architecture it runs on into `dist/linux/`. `.github/workflows/linux.yml` builds,

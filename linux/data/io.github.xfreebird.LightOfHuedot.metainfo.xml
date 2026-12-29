@@ -15,10 +15,13 @@
     </p>
     <p>
       The app finds the Hue Bridge on your network and pairs with it once, when you press the button on
-      the bridge. It talks to the bridge directly; there is no account and nothing leaves your network.
+      the bridge. It talks to the bridge directly; there is no account.
     </p>
     <ul>
       <li>Seventeen built-in shows, each with its own speed and brightness</li>
+      <li>A different show in every room at the same time</li>
+      <li>Quiet sounds for sixteen of the shows, and a sound file of your own for any show</li>
+      <li>Shows can go on in the bridge, more simply, when you quit the app or the computer sleeps</li>
       <li>An editor for shows of your own, step by step</li>
       <li>Share a show as a link, and add one from a link</li>
       <li>Live Sound: the lights follow what the microphone hears</li>

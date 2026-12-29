@@ -27,14 +27,22 @@ BuildRequires:  pkgconfig(gtk4) >= 4.14
 BuildRequires:  pkgconfig(libsoup-3.0)
 BuildRequires:  pkgconfig(libsecret-1)
 BuildRequires:  pkgconfig(libpulse-simple)
+BuildRequires:  pkgconfig(gstreamer-app-1.0)
 BuildRequires:  pkgconfig(zlib)
 # The libraries themselves are required by what the program links to; rpmbuild finds that out.
 Requires:       hicolor-icon-theme
+# GStreamer loads its decoders and the sound output while it runs, so rpmbuild cannot see these: MP3, WAV,
+# FLAC and Ogg, and PulseAudio (which PipeWire answers).
+Requires:       gstreamer1-plugins-base
+Requires:       gstreamer1-plugins-good
+# M4A and AAC files of one's own.
+Recommends:     gstreamer1-plugin-libav
 Recommends:     gnome-keyring
 
 %description
 Light of Huedot plays light shows on Philips Hue lights: slow northern lights, a campfire, a thunderstorm,
-a turning colour wheel and thirteen more, in a room, a zone or the whole home. It has an editor for shows of
+a turning colour wheel and thirteen more, in a room, a zone or the whole home, and a different one in every
+room at the same time. Sixteen of them come with a quiet sound. It has an editor for shows of
 your own, which can be shared as a link, a show that follows the microphone, and a demo mode that plays
 every show on screen without touching a light.
 
@@ -64,6 +72,7 @@ cp -a %{huedot_stage}/. %{buildroot}/
 %{_datadir}/applications/%{app_id}.desktop
 %{_datadir}/metainfo/%{app_id}.metainfo.xml
 %{_datadir}/icons/hicolor/*/apps/%{app_id}.png
+%{_datadir}/lightofhuedot/
 
 %changelog
 * Mon Dec 28 2026 Light of Huedot <packaging@lightofhuedot.invalid> - 1.0.0-1

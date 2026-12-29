@@ -27,8 +27,11 @@ finish-args:
   - --share=network
   # The bridge's key: libsecret, in GNOME Keyring or any other Secret Service.
   - --talk-name=org.freedesktop.secrets
-  # The Live Sound show listens to the microphone, through PulseAudio or PipeWire's stand-in for it.
+  # The shows' sounds are heard, and the Live Sound show listens to the microphone, through PulseAudio or
+  # PipeWire's stand-in for it.
   - --socket=pulseaudio
+  # Before the computer sleeps the shows are handed to the bridge: logind says when, and waits for it.
+  - --system-talk-name=org.freedesktop.login1
   # Settings and shows are kept under ~/.var/app/io.github.xfreebird.LightOfHuedot (config/ and data/):
   # no permission for the home folder is needed.
 

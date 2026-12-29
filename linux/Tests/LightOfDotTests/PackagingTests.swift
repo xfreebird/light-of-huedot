@@ -66,11 +66,28 @@ final class PackagingTests: XCTestCase {
         }
     }
 
+    func testEveryPackageHasTheSoundsOfTheBuiltInShows() throws {
+        // One script puts the files in place for all of them, beside the program, where the app looks.
+        let install = try text("packaging/install.sh")
+        XCTAssertTrue(install.contains("\"$root/share/lightofhuedot/sounds/$(basename \"$sound\")\""))
+        XCTAssertEqual(
+            InstalledFiles.sounds(besideProgram: URL(fileURLWithPath: "/usr/bin/lightofhuedot")).path, "/usr/share/lightofhuedot/sounds"
+        )
+        XCTAssertTrue(try text("packaging/rpm/lightofhuedot.spec").contains("\n%{_datadir}/lightofhuedot/\n"))
+        // And something that can decode them.
+        XCTAssertTrue(try text("packaging/debian/control").contains("gstreamer1.0-plugins-good"))
+        XCTAssertTrue(try text("packaging/rpm/lightofhuedot.spec").contains("\nRequires:       gstreamer1-plugins-good"))
+        for sound in BuiltInSounds.all {
+            XCTAssertNotNil(sound.url, sound.file)
+        }
+    }
+
     func testTheFlatpakAsksForWhatTheAppNeedsAndNothingOfThePersonsFiles() throws {
         let manifest = try text("flatpak/\(App.identifier).yml")
         XCTAssertTrue(manifest.contains("id: \(App.identifier)\n"))
         XCTAssertTrue(manifest.contains("command: lightofhuedot\n"))
-        for needed in ["--share=network", "--talk-name=org.freedesktop.secrets", "--socket=pulseaudio", "--socket=wayland"] {
+        // The last one: to hand the shows over before the computer sleeps.
+        for needed in ["--share=network", "--system-talk-name=org.freedesktop.login1", "--talk-name=org.freedesktop.secrets", "--socket=pulseaudio", "--socket=wayland"] {
             XCTAssertTrue(manifest.contains("- \(needed)\n"), needed)
         }
         XCTAssertFalse(manifest.contains("--filesystem"), "settings and shows are in the app's own folders")

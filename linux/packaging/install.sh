@@ -29,3 +29,10 @@ for icon in "$linux"/data/icons/hicolor/*/apps/"$id".png; do
   size="$(basename "$(dirname "$(dirname "$icon")")")"
   install -Dm644 "$icon" "$root/share/icons/hicolor/$size/apps/$id.png"
 done
+# The sounds of the built-in shows, and the list that says how long each one is. The app looks for them beside
+# itself (../share from the program), so they are found wherever the two folders are unpacked together.
+sounds="$linux/../sounds/builtin"
+[[ -f "$sounds/sounds.json" ]] || { echo "install.sh: missing $sounds/sounds.json" >&2; exit 1; }
+for sound in "$sounds"/*.mp3 "$sounds/sounds.json"; do
+  install -Dm644 "$sound" "$root/share/lightofhuedot/sounds/$(basename "$sound")"
+done

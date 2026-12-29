@@ -13,6 +13,7 @@ on:
       - 'ios/LightOfDot/**'
       - 'ios/LightOfDotTests/**'
       - 'spec/**'
+      - 'sounds/**'
       - 'strings/**'
       - 'tools/strings.py'
       - 'scripts/package-linux.sh'
@@ -23,6 +24,7 @@ on:
       - 'ios/LightOfDot/**'
       - 'ios/LightOfDotTests/**'
       - 'spec/**'
+      - 'sounds/**'
       - 'strings/**'
       - 'tools/strings.py'
       - 'scripts/package-linux.sh'
@@ -74,7 +76,8 @@ jobs:
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             libadwaita-1-dev libsoup-3.0-dev libsecret-1-dev libpulse-dev zlib1g-dev pkg-config \
-            python3 openssl ca-certificates \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
+            python3 python3-gi openssl ca-certificates \
             dpkg-dev debhelper rpm desktop-file-utils appstream \
             xvfb xauth dbus-daemon adwaita-icon-theme
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -96,6 +99,7 @@ jobs:
       - name: Install the .deb, start the app in demo mode and close it again
         run: |
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ./dist/linux/lightofhuedot_*.deb
+          test "$(find /usr/share/lightofhuedot/sounds -name '*.mp3' | wc -l)" = "$(find sounds/builtin -name '*.mp3' | wc -l)"
           desktop-file-validate /usr/share/applications/io.github.xfreebird.LightOfHuedot.desktop
           export GSK_RENDERER=cairo XDG_RUNTIME_DIR="$RUNNER_TEMP/runtime"
           mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"

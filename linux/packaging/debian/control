@@ -11,6 +11,8 @@ Build-Depends: debhelper-compat (= 13),
                libsoup-3.0-dev,
                libsecret-1-dev,
                libpulse-dev,
+               libgstreamer1.0-dev,
+               libgstreamer-plugins-base1.0-dev,
                zlib1g-dev
 Standards-Version: 4.7.0
 Homepage: https://xfreebird.github.io/light-of-huedot/
@@ -25,14 +27,22 @@ Depends: ${shlibs:Depends},
          libsoup-3.0-0,
          libsecret-1-0,
          libpulse0,
+         libgstreamer1.0-0,
+         libgstreamer-plugins-base1.0-0,
+         gstreamer1.0-plugins-base,
+         gstreamer1.0-plugins-good,
          zlib1g
-Recommends: gnome-keyring | org.freedesktop.secrets
+Recommends: gnome-keyring | org.freedesktop.secrets,
+            gstreamer1.0-pulseaudio | gstreamer1.0-pipewire | gstreamer1.0-alsa,
+            gstreamer1.0-libav
 Description: light shows for Philips Hue lights
  Light of Huedot plays light shows on Philips Hue lights: slow northern
  lights, a campfire, a thunderstorm, a turning colour wheel and thirteen
  more, in a room, a zone or the whole home.
  .
-  * seventeen built-in shows, each with its own speed and brightness
+  * seventeen built-in shows, each with its own speed and brightness, and
+    sixteen of them with a quiet sound
+  * a show of its own in every room, several at once
   * an editor for shows of your own, which can be shared as a link
   * Live Sound: the lights follow what the microphone hears
   * a demo mode that plays every show on screen without touching a light

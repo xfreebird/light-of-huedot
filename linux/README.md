@@ -3,9 +3,9 @@
 The Linux app of Light of Huedot: Swift, with GTK 4 and libadwaita called through their C API. It needs
 GTK 4.14 and libadwaita 1.5 or later (Ubuntu 24.04, Fedora 40 and what came after), on x86-64 and ARM64.
 
-It has the screens of the Windows app: Connect and pairing, Home with the shows' pictures, a show with its
-stage, the editor for shows of your own, shows shared as links and added from a link, demo mode, the
-settings, and the light and the dark appearance. The engine is not a port: it is the iOS app's own Swift
+It has the screens of the Windows app: Connect and pairing, Home with the shows' pictures, a show for every
+place and what plays where, a show with its stage and its sound, the editor for shows of your own, shows
+shared as links and added from a link, demo mode, the settings, and the light and the dark appearance. The engine is not a port: it is the iOS app's own Swift
 code, so a show plays here exactly as it does there.
 
 ## Project map
@@ -18,14 +18,21 @@ linux/
                                   tests import it as they are)
       Shared/                     links into ../ios/LightOfDot: the show engine and its patterns, the
                                   seventeen shows, the editor's shows, show links, the Hue API client, the
-                                  queue that keeps to the bridge's rate limit, the sound analysis, AppModel,
-                                  Storage, the intro's motion, the outlines of the show pictures
+                                  queue that keeps to the bridge's rate limit, the sound analysis, the
+                                  places and their sessions, the shows' sounds, the bridge's own scenes,
+                                  AppModel, Storage, the intro's motion, the outlines of the show pictures
       Linux/                      what Linux does itself, under the names the shared code asks for:
         Network.swift, HueTransport.swift   HTTPS with libsoup 3, pinned to the bridge's certificate
         Mdns.swift, HueDiscovery.swift      finding a bridge: mDNS, the cloud lookup, a typed address
         KeychainStore.swift                 the bridge's key in the Secret Service (libsecret)
         FileDefaults.swift                  settings and shows as two JSON files (see below)
         SoundListener.swift                 the microphone, through PulseAudio or PipeWire
+        ShowSoundPlayer.swift               the sound of a show: SoundSource.swift decodes and turns the
+                                            loop, SoundMixer.swift fades, MP3Turn.swift reads where an MP3
+                                            begins and ends
+        InstalledFiles.swift                where the built-in sounds are
+        WebSoundFetcher.swift, SoundSum.swift   the sound of a community show, and its checksum
+        SleepWatch.swift                    the computer's going to sleep, from systemd's logind
         Deflate.swift                       zlib, where Apple's systems have the Compression framework
         MainLoop.swift                      Swift's main actor inside GLib's loop
         L10n+Lookup.swift                   the texts in the desktop's language
@@ -33,8 +40,10 @@ linux/
       UI/                         the window and its screens; Painters.swift and IntroView.swift draw the
                                   dots, the show pictures and the intro with Cairo
     lightofhuedot/main.swift      the program: it only starts the app
-    CAdwaita/, CSoup/, CLibSecret/, CPulse/, CZlib/     the C libraries, as Swift sees them
-    CHuedot/                      one small GTK widget class in C (a height that follows the width)
+    CAdwaita/, CSoup/, CLibSecret/, CPulse/, CGStreamer/, CZlib/     the C libraries, as Swift sees them
+    CHuedot/                      a small GTK widget class (a height that follows the width) and the calls to
+                                  logind, in C
+    CHuedotSound/                 GStreamer's decoder and sound output, in C
     Accelerate/                   the six sums the shared sound analysis asks Apple's Accelerate for
   Tests/LightOfDotTests/
     Shared/                       links into ../ios/LightOfDotTests: the engine's tests as they are
@@ -57,9 +66,11 @@ packages:
 
 ```sh
 # Fedora
-sudo dnf install libadwaita-devel libsoup3-devel libsecret-devel pulseaudio-libs-devel zlib-devel
+sudo dnf install libadwaita-devel libsoup3-devel libsecret-devel pulseaudio-libs-devel zlib-devel \
+  gstreamer1-devel gstreamer1-plugins-base-devel gstreamer1-plugins-good
 # Ubuntu, Debian
-sudo apt install libadwaita-1-dev libsoup-3.0-dev libsecret-1-dev libpulse-dev zlib1g-dev
+sudo apt install libadwaita-1-dev libsoup-3.0-dev libsecret-1-dev libpulse-dev zlib1g-dev \
+  libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good
 ```
 
 ```sh
@@ -73,9 +84,10 @@ swift test
 written to the settings, the shows or the keyring, and the app stands apart from one that is already
 running.
 
-The tests need no bridge, no network and no desktop. The ones for the connection start a stand-in bridge
-on 127.0.0.1 (a few lines of Python, with a certificate made by `openssl`) and are skipped where either is
-missing. Two tests touch the desktop and run only when asked:
+The tests need no bridge, no network, no desktop and no loudspeaker. The ones for the connection start a
+stand-in bridge or website on 127.0.0.1 (a few lines of Python, with a certificate made by `openssl`), the
+one for sleep a stand-in for logind on a bus of its own (`dbus-daemon`, Python's GObject bindings); they are
+skipped where one of these is missing. What the player would sound goes into a file and is counted. Two tests touch the desktop and run only when asked:
 
 ```sh
 LIGHTOFHUEDOT_TEST_KEYRING=1 swift test --filter SystemTests                        # one key in, out again
@@ -102,6 +114,12 @@ only. They open one screen, for pictures and for looking at one thing:
 | `--storeshots` | The stage does not say that the show plays in demo mode |
 | `--intro-at <seconds>` | The intro held still at that moment (`2.2` is where it comes to rest) |
 | `--motion on\|off` | Things move, or do not, whatever the desktop says |
+| `--place <id>` | The place that is chosen: `room`, `kitchen` or `bedroom` |
+| `--playing <place>=<show>,…` | Shows that play already, such as `room=aurora,kitchen=campfire` |
+| `--carried <place>=<show>,…` | Shows the bridge is playing by itself |
+| `--refused` | A bridge without room for the shows |
+| `--sound <file>\|off\|missing` | The sound of the show on the screen |
+| `--linksound <answer>` | What fetching a community show's sound comes to, such as `offline` |
 
 The app people get drops all of these: no argument can make it play on real lights by itself.
 
@@ -124,9 +142,22 @@ The AppStream metainfo names the first four by their address in the repository, 
 
 - **One app, one window.** A second start hands its link to the app that runs and ends. That is also how
   a show link from the browser arrives: the desktop file says the app opens `lightofhuedot:` links.
-- **A show plays for as long as the window is open**, also behind other windows and while minimised, and
-  the desktop is kept from going to sleep meanwhile when that setting is on. Closing the window stops the
-  show and puts the lights back first. There is no notification and no tray icon.
+- **Shows play for as long as the window is open**, also behind other windows and while minimised, and
+  the desktop is kept from going to sleep meanwhile when that setting is on. When the window closes, the
+  session ends or the computer goes to sleep, the shows are handed to the bridge, which plays them more
+  simply (`spec/on-the-bridge.md`); at the next start and after waking the app takes them over again. With
+  "Continue shows without the app" off they stop and the lights are put back first. There is no
+  notification and no tray icon; the window's title says what plays.
+- **Before sleep** logind waits for the app while a show plays: a delay lock, let go of as soon as the bridge
+  has the shows and after four and a half seconds at the latest (logind itself waits five).
+- **A show's sound** is decoded by GStreamer; the loop, the fades and the volume are the app's own. An MP3
+  says in its first frame how many samples its encoder put in front and behind: the app reads that and drops
+  exactly those, so a loop turns without a gap. Up to about a minute and a half stays in memory decoded;
+  longer files are decoded again each turn, two seconds ahead. Which files can be played depends on the
+  plugins that are installed; a file that cannot be is refused when it is chosen. Other programs go on
+  sounding beside it.
+- **The sounds of the built-in shows** are files in `share/lightofhuedot/sounds`, beside the program's
+  `bin`. A development build takes them from `sounds/builtin`.
 - **The bridge's certificate is pinned.** While pairing, the certificate the bridge shows is remembered;
   afterwards only that one is accepted, and nothing is sent to a device that shows another.
 - **Finding a bridge** asks the local network first (mDNS, `_hue._tcp`, with a socket of the app's own:
@@ -134,17 +165,22 @@ The AppStream metainfo names the first four by their address in the repository, 
   (`discovery.meethue.com`). An address can always be typed.
 - **The bridge key is in the Secret Service** (GNOME Keyring, KWallet), through libsecret.
 - **Settings and shows are two files a person can read**, written whole each time:
-  `$XDG_CONFIG_HOME/lightofhuedot/settings.json` and `$XDG_DATA_HOME/lightofhuedot/shows.json`
-  (`~/.config` and `~/.local/share` when those are not set; `~/.var/app/io.github.xfreebird.LightOfHuedot/`
+  `$XDG_CONFIG_HOME/lightofhuedot/settings.json` and `$XDG_DATA_HOME/lightofhuedot/shows.json`, with the
+  sound files of one's own in `Sounds/` beside the shows. What the bridge was handed is in
+  `$XDG_STATE_HOME/lightofhuedot/handed-over.json`
+  (`~/.config`, `~/.local/share` and `~/.local/state` when those are not set; `~/.var/app/io.github.xfreebird.LightOfHuedot/`
   for the Flatpak).
 - **Live Sound** listens through PulseAudio's simple API, which PipeWire answers as well, to the input
   chosen in the desktop's sound settings.
+- **Keys.** Everything can be reached with Tab, the arrows, Enter, Space and Escape. Ctrl+N makes a new
+  show, Ctrl+, opens the settings, Ctrl+Enter plays or stops the show on the screen, and Ctrl+. stops all
+  shows from anywhere.
 - **Less motion.** When the desktop's animations are switched off (GNOME: Settings > Accessibility >
-  Seeing), the show pictures stand still, previews are off and the intro fades in at rest.
+  Seeing), the show pictures and the tiles stand still, previews are off and the intro fades in at rest.
 - **Texts** are the shared ones (`strings/strings.json`), in the language of the desktop (`LANGUAGE`,
   `LC_ALL`, `LC_MESSAGES`, `LANG`) when the file has it.
-- **Not there:** the assistant, notifications, a tray icon, and keeping shows in step between devices. To
-  move a show, share it.
+- **Not there:** the assistant, notifications, a tray icon, media keys, and keeping shows and sounds in step
+  between devices. To move a show, share it.
 
 ## Icons
 
@@ -191,7 +227,8 @@ podman run --rm -v "$PWD":/src:Z -w /src swift:6.4.1-noble bash -euc '
   apt-get update
   DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     libadwaita-1-dev libsoup-3.0-dev libsecret-1-dev libpulse-dev zlib1g-dev pkg-config \
-    python3 openssl ca-certificates dpkg-dev debhelper rpm desktop-file-utils appstream
+    libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
+    python3 python3-gi openssl dbus-daemon ca-certificates dpkg-dev debhelper rpm desktop-file-utils appstream
   LIGHTOFHUEDOT_PACKAGES="tar deb rpm" scripts/package-linux.sh 5'
 ```
 

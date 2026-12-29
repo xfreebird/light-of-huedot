@@ -45,6 +45,8 @@ struct RootView: View {
         // The icon's scene coming together, once, when the app starts (spec/intro.md). A link that comes
         // in is not kept waiting behind it.
         .modifier(IntroGate(ready: model.phase != .launching, interrupted: model.linkEntry != nil || model.linkNotice != nil))
+        // With a keyboard alone (spec/keyboard.md): the buttons and switches of every screen take the focus.
+        .keyReach()
         .tint(Theme.accent)
         #if os(iOS) || os(visionOS)
         // For the first frame; the windows themselves are set right after (see Platform.apply).
@@ -60,13 +62,15 @@ struct RootView: View {
             // A tap on the Live Activity (iOS), or a link from elsewhere: it opens a show or offers to add
             // one, it never starts one.
             if let id = DeepLink.showID(from: url) {
-                Task { _ = await model.reveal(showID: id) }
-            } else if let token = DeepLink.sharedShowToken(from: url) {
-                Task { await model.receive(link: token) }
+                Task { _ = await model.reveal(showID: id, placeID: DeepLink.placeID(from: url)) }
+            } else if let link = DeepLink.sharedShowLink(from: url) {
+                // The link as it is written: a community show's sound is named after the token.
+                Task { await model.receive(link: link) }
             }
         }
         .sheet(item: $model.linkEntry, onDismiss: { model.linkSheetClosed() }) { entry in
             ImportShowView(entry: entry)
+                .keyReach()
                 .environment(model)
                 .tint(Theme.accent)
         }
@@ -74,12 +78,20 @@ struct RootView: View {
             model.linkNotice ?? "",
             isPresented: Binding(get: { model.linkNotice != nil }, set: { if !$0 { model.linkNotice = nil } })
         ) {}
+        .onAppear {
+            // The app starts off screen as far as the model knows (see LightOfDotApp): the system may
+            // have started it for Siri or the watch. With a window that is to be seen, it is on screen.
+            if !Platform.playsInBackground, scenePhase != .background {
+                model.setForeground(true)
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
             // Back in front: what the person's other devices did to the shows in the meantime is taken in.
             if phase == .active {
                 model.syncShows()
             }
-            // A Mac does not suspend an app behind other windows, so a show carries on there.
+            // A Mac does not suspend an app behind other windows, so the app plays on there. Elsewhere
+            // the Hue Bridge carries the shows on while the app is away (spec/on-the-bridge.md).
             guard !Platform.playsInBackground else { return }
             switch phase {
             case .active: model.setForeground(true)

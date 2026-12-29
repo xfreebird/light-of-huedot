@@ -1,7 +1,10 @@
 package com.lightofdot.app.ui
 
+import android.content.Context
 import android.content.Intent
+import android.media.MediaRouter2
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,25 +21,27 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,11 +52,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lightofdot.app.AppViewModel
 import com.lightofdot.app.R
 import com.lightofdot.app.core.DotColor
 import com.lightofdot.app.l10n.L10n
+import com.lightofdot.app.playback.PlaceSession
+import com.lightofdot.app.playback.AwaitedSound
+import com.lightofdot.app.playback.ShowSoundInfo
 import com.lightofdot.app.shows.DotState
 import com.lightofdot.app.shows.DotVisual
 import com.lightofdot.app.shows.ShowCatalog
@@ -61,14 +70,23 @@ import com.lightofdot.app.shows.ShowTuning
 import kotlin.math.roundToInt
 
 /**
- * One show: a live picture of the lights, its two controls, and play/stop. While the show is not playing the
- * dots run a silent preview, so the user sees what it does before it reaches the lights. The preview of a show
- * that follows sound plays a made-up tune: the microphone is opened only when the show itself plays.
+ * One show: a live picture of the lights, its two controls, its sound, and play/stop. While the show is not
+ * playing the dots run a silent preview, so the user sees what it does before it reaches the lights. The
+ * preview of a show that follows sound plays a made-up tune: the microphone is opened only when the show
+ * itself plays.
+ *
+ * The screen acts on the current place: Play starts the show there, and it shows as playing when it plays
+ * there. The show may be playing in other places as well, which a line under the button says.
  */
 @Composable
 fun ShowScreen(vm: AppViewModel, showId: String) {
     val config = vm.showFor(showId) ?: ShowCatalog.all.first()
-    val playing = vm.activeShowId == config.id
+    // The show of the current place, when it is this one.
+    val session = vm.sessionHere?.takeIf { it.config.id == config.id }
+    // Or the bridge carries it on here by itself, which counts as playing.
+    val carriedHere = vm.carriedIn(vm.currentPlace?.key)?.takeIf { it.showId == config.id }
+    val playing = session != null || carriedHere != null
+    var choosingPlace by rememberSaveable { mutableStateOf(false) }
     val count = vm.targetCount
     val groupAvailable = vm.groupAvailable
     val tuning = vm.tuningFor(config.id)
@@ -82,12 +100,15 @@ fun ShowScreen(vm: AppViewModel, showId: String) {
         preview?.speed = tuning.speed
         preview?.brightness = tuning.brightness
     }
-    LaunchedEffect(preview, playing, animationsOn) {
-        if (preview != null && !playing && animationsOn) preview.play()
+    // While the bridge carries the show on, the app does not know what each light is doing: the picture is
+    // the show's preview, as when nothing plays.
+    val played = session != null
+    LaunchedEffect(preview, played, animationsOn) {
+        if (preview != null && !played && animationsOn) preview.play()
     }
 
     val liveEngine = when {
-        playing -> vm.activeEngine
+        session != null -> session.engine
         animationsOn -> preview
         else -> null
     }
@@ -106,11 +127,12 @@ fun ShowScreen(vm: AppViewModel, showId: String) {
         val wanted = vm.permissionsToAskBeforePlaying(config)
         if (wanted.isEmpty()) vm.startShow(config) else askFirst.launch(wanted.toTypedArray())
     }
-    // A launcher shortcut or an assistant opened this screen to play the show: the same as pressing Play.
-    // Right after the app has started the lights are still being fetched, and the request waits for them.
-    val ready = count > 0 || !vm.refreshing
+    // A launcher shortcut or an assistant opened this screen to play the show: the same as pressing Play,
+    // in the place the request names if it names one. Right after the app has started the lights are still
+    // being fetched, and the request waits for them.
+    val ready = vm.playRequestIsReady
     LaunchedEffect(vm.playRequest, config.id, ready) {
-        if (ready && vm.takePlayRequest(config.id) && !playing) play()
+        if (ready && vm.takePlayRequest(config.id) && vm.sessionHere?.config?.id != config.id) play()
     }
 
     // The layout follows the window, not the device, so split-screen and resized windows get the right one too.
@@ -150,10 +172,12 @@ fun ShowScreen(vm: AppViewModel, showId: String) {
                         ShowDetails(
                             vm = vm,
                             config = config,
-                            playing = playing,
+                            session = session,
+                            carried = carriedHere != null,
                             count = count,
                             tuning = tuning,
                             onPlay = play,
+                            onChoosePlace = { choosingPlace = true },
                         )
                     }
                 }
@@ -180,16 +204,20 @@ fun ShowScreen(vm: AppViewModel, showId: String) {
                         ShowDetails(
                             vm = vm,
                             config = config,
-                            playing = playing,
+                            session = session,
+                            carried = carriedHere != null,
                             count = count,
                             tuning = tuning,
                             onPlay = play,
+                            onChoosePlace = { choosingPlace = true },
                         )
                     }
                 }
             }
         }
     }
+
+    if (choosingPlace) PlaceSheet(vm = vm, onDismiss = { choosingPlace = false })
 }
 
 @Composable
@@ -209,7 +237,7 @@ private fun ShowHeader(vm: AppViewModel, config: ShowConfig) {
                         tint = DotColors.Accent,
                     )
                 }
-                TextButton(onClick = { vm.openEditor(config.id) }) {
+                TextButton(onClick = { vm.openEditor(config.id) }, modifier = Modifier.keepsFocus("edit")) {
                     Icon(
                         painter = painterResource(R.drawable.ic_edit),
                         contentDescription = null,
@@ -240,16 +268,20 @@ private fun StageContent(count: Int, dots: List<DotVisual>, description: String,
     }
 }
 
-/** What the show is, its two controls, and play/stop. */
+/** What the show is, its two controls, its sound, and play/stop. */
 @Composable
 private fun ShowDetails(
     vm: AppViewModel,
     config: ShowConfig,
-    playing: Boolean,
+    session: PlaceSession?,
+    /** The bridge carries the show on in the current place by itself. It counts as playing. */
+    carried: Boolean,
     count: Int,
     tuning: ShowTuning,
     onPlay: () -> Unit,
+    onChoosePlace: () -> Unit,
 ) {
+    val playing = session != null || carried
     Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ShowIllustration(
@@ -307,7 +339,35 @@ private fun ShowDetails(
             onFinished = { vm.saveTuning(config.id) },
         )
 
+        // A show that follows sound has none of its own: it would hear itself.
+        if (!config.listens) {
+            Spacer(Modifier.height(16.dp))
+            SoundSection(vm = vm, config = config)
+        }
+
         Spacer(Modifier.height(20.dp))
+        if (session?.pausedByUser == true) {
+            // Paused from the controls of its sound, on the lock screen or a headset. Here it carries on.
+            OutlinedButton(
+                onClick = { vm.carryOn(session.place.key) },
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+            ) {
+                Icon(painter = painterResource(R.drawable.ic_play), contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(L10n.commonTwoParts(L10n.commonPaused, L10n.showCarryOn))
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+        if (carried) {
+            Text(
+                text = L10n.carriedNote,
+                style = MaterialTheme.typography.bodyMedium,
+                color = DotColors.TextDim,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+        }
         Button(
             onClick = { if (playing) vm.stopShow() else onPlay() },
             enabled = playing || (count > 0 && !vm.starting),
@@ -333,14 +393,25 @@ private fun ShowDetails(
             )
         }
         Spacer(Modifier.height(10.dp))
-        Text(
-            text = vm.targetLabel,
-            style = MaterialTheme.typography.bodySmall,
-            color = DotColors.TextDim,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        val problem = vm.errorMessage
+        // Where Play plays it. With more than one place this opens the place picker.
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            PlaceChip(vm = vm, onChoose = onChoosePlace)
+        }
+        // The same show can be playing in other places too; the home screen is where those are stopped.
+        val here = vm.currentPlace?.key
+        val elsewhere = vm.sessions.filter { it.config.id == config.id && it.place.key != here }.map { vm.nameOf(it.place) } +
+            vm.carried.filter { it.showId == config.id && it.key != here }.map { it.placeName }
+        if (elsewhere.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = L10n.commonTwoParts(L10n.commonPlaying, elsewhere.joinToString()),
+                style = MaterialTheme.typography.bodySmall,
+                color = DotColors.TextDim,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        val problem = vm.trouble?.message
         if (problem != null) {
             Spacer(Modifier.height(10.dp))
             Text(
@@ -351,6 +422,189 @@ private fun ShowDetails(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
+}
+
+/**
+ * The sound of the show (spec/show-sound.md). A built-in show comes with one, which can be switched off, or
+ * given up for a file of the person's own and taken back. A show of the person's own has the audio file
+ * they pick, or, when it came from the community gallery with a sound, the one fetched for it. The system's
+ * own picker is what chooses a file, so the app asks for no access to storage.
+ */
+@Composable
+private fun SoundSection(vm: AppViewModel, config: ShowConfig) {
+    val context = LocalContext.current
+    val setting = vm.soundSetting(config.id)
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked ->
+        if (picked != null) vm.addSound(config.id, picked)
+    }
+    val choose = { pick.launch(SOUND_TYPES) }
+
+    if (!setting.has) {
+        val awaited = vm.awaitedSounds[config.id]
+        if (awaited != null) {
+            AwaitedSoundCard(vm, config.id, awaited)
+            Spacer(Modifier.height(10.dp))
+        }
+        OutlinedButton(onClick = choose, enabled = !vm.addingSound, modifier = Modifier.fillMaxWidth()) {
+            Icon(painter = painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(L10n.showSoundAdd)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(text = L10n.showSoundHint, style = MaterialTheme.typography.bodySmall, color = DotColors.TextDim)
+        return
+    }
+
+    val own = setting.own
+    val cameWithApp = setting.cameWithApp != null
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(DotColors.Surface)
+            .padding(start = 14.dp, top = 6.dp, end = 4.dp, bottom = 10.dp),
+    ) {
+        // One row for the sound and what can be done with it, so that Play stays on the screen under it.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                if (cameWithApp) {
+                    // A built-in show always has a sound: what leads is its switch, at the end of this row,
+                    // and under its words is which sound it is. That keeps the card as high as it was.
+                    Text(text = L10n.showSoundOn, style = MaterialTheme.typography.labelLarge, color = DotColors.Text)
+                    Text(
+                        text = own?.name ?: L10n.showSoundCameWithApp,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DotColors.TextDim,
+                        maxLines = if (own != null) 1 else 2,
+                        overflow = if (own != null) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
+                    )
+                } else {
+                    Text(text = L10n.showSoundTitle, style = MaterialTheme.typography.labelSmall, color = DotColors.TextDim)
+                    Text(
+                        text = own?.name.orEmpty(),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = DotColors.Text,
+                        maxLines = 1,
+                        overflow = TextOverflow.MiddleEllipsis,
+                    )
+                }
+            }
+            val heard = vm.soundIsOf(config.id) && !vm.soundState.takenOver
+            if (heard && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                // The system's own choice of speakers and headphones, the one the notification has too.
+                SoundAction(R.drawable.ic_speaker, L10n.showSoundSpeakers) { chooseSpeakers(context) }
+            }
+            SoundAction(
+                icon = R.drawable.ic_folder,
+                label = if (own != null) L10n.showSoundReplace else L10n.showSoundUseOwn,
+                enabled = !vm.addingSound,
+                onClick = choose,
+            )
+            when {
+                own == null -> Unit
+                // Deletes the person's copy, and the show has the sound it came with again.
+                cameWithApp -> SoundAction(R.drawable.ic_undo, L10n.showSoundBackToOwn, enabled = !vm.addingSound) {
+                    vm.removeSound(config.id)
+                }
+                else -> SoundAction(R.drawable.ic_delete, L10n.showSoundRemove, enabled = !vm.addingSound) {
+                    vm.removeSound(config.id)
+                }
+            }
+            if (cameWithApp) {
+                Switch(
+                    checked = !setting.off,
+                    onCheckedChange = { vm.setSoundOn(config.id, it) },
+                    modifier = Modifier.padding(start = 4.dp, end = 10.dp).semantics { contentDescription = L10n.showSoundOn },
+                )
+            }
+        }
+        Column(Modifier.padding(end = 10.dp)) {
+            when {
+                config.id in vm.missingSounds -> {
+                    // The copy is gone, as after the device's backup was restored. The show plays without it.
+                    Text(
+                        text = if (cameWithApp && own != null) L10n.showSoundMissingOwn else L10n.showSoundMissing,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DotColors.Warning,
+                    )
+                }
+                setting.off -> Unit
+                else -> {
+                    LabeledSlider(
+                        label = L10n.showSoundVolume,
+                        valueText = L10n.commonPercent((setting.volume * 100).roundToInt()),
+                        value = setting.volume.toFloat(),
+                        range = ShowSoundInfo.MIN_VOLUME.toFloat()..ShowSoundInfo.MAX_VOLUME.toFloat(),
+                        onChange = { vm.setSoundVolume(config.id, it.toDouble()) },
+                        onFinished = { vm.saveSoundVolume(config.id) },
+                    )
+                    if (!vm.playSounds) {
+                        Text(text = L10n.showSoundAllOff, style = MaterialTheme.typography.bodySmall, color = DotColors.TextDim)
+                    } else if (vm.soundIsOf(config.id) && vm.soundState.takenOver) {
+                        Text(text = L10n.showSoundTakenOver, style = MaterialTheme.typography.bodySmall, color = DotColors.TextDim)
+                        // Moved left by the button's own inner margin, so that its words line up with the text.
+                        TextButton(onClick = { vm.playSoundAgain() }, modifier = Modifier.offset(x = (-12).dp)) {
+                            Text(L10n.showSoundPlayAgain)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The sound a community show comes with is on its way from the website, or could not be fetched
+ * (spec/community-sound.md, section 4). The show can be played meanwhile. When it could not be fetched, the
+ * person tries again or leaves it; until then this stays.
+ */
+@Composable
+private fun AwaitedSoundCard(vm: AppViewModel, showId: String, awaited: AwaitedSound) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(DotColors.Surface)
+            .padding(start = 14.dp, top = 10.dp, end = 6.dp, bottom = if (awaited.fetching) 10.dp else 2.dp),
+    ) {
+        if (awaited.fetching) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = DotColors.Accent)
+                Spacer(Modifier.width(10.dp))
+                Text(text = L10n.showSoundFetching, style = MaterialTheme.typography.bodyMedium, color = DotColors.Text)
+            }
+        } else {
+            Text(text = L10n.showSoundFetchFailed, style = MaterialTheme.typography.bodyMedium, color = DotColors.Warning)
+            Row(Modifier.offset(x = (-12).dp)) {
+                TextButton(onClick = { vm.fetchSoundAgain(showId) }) { Text(L10n.showSoundFetchAgain) }
+                TextButton(onClick = { vm.leaveSound(showId) }) { Text(L10n.showSoundFetchLeave) }
+            }
+        }
+    }
+}
+
+/** One of the small buttons beside a show's sound. Its [label] is what a screen reader says. */
+@Composable
+private fun SoundAction(icon: Int, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = enabled) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = label,
+            tint = if (enabled) DotColors.Accent else DotColors.TextDim,
+            modifier = Modifier.size(22.dp),
+        )
+    }
+}
+
+/** What the picker offers: audio. Ogg files are often filed under "application". */
+private val SOUND_TYPES = arrayOf("audio/*", "application/ogg")
+
+/** Opens the system's panel for choosing where sound plays. Before Android 14 only the notification has it. */
+private fun chooseSpeakers(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        MediaRouter2.getInstance(context).showSystemOutputSwitcher()
     }
 }
 

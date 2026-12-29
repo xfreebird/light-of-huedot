@@ -7,9 +7,23 @@ import Foundation
 /// Start arguments that open the app on one screen, so that its pictures for the stores can be taken
 /// without a hand on the device:
 ///
-///     -screen home|show|editor|settings|import
+///     -screen home|show|editor|settings|import|places|sound
 ///     -show <id>       a built-in show (`aurora`, `ocean`, …), or `custom` for a show of the kind people make
 ///     -autoplay YES    the show is playing when the app is up
+///     -place <name>    the place the screens act on: `room`, `kitchen` or `bedroom`, demo mode's three
+///     -playing <list>  what plays in which place when the app is up, started in this order:
+///                      `kitchen=campfire,bedroom=ocean`
+///     -carried <list>  the same, for places that are shown as the Hue Bridge carrying their show on
+///                      while the app could not play (spec/on-the-bridge.md). Demo mode has no bridge
+///                      that could, so this stands in for one; nothing of it is kept beyond the run
+///     -refused YES     Settings as it is after a bridge could not carry a show on
+///     -sound <path>    gives the show of `-show` the audio file at this path as its sound, as if it had
+///                      been picked; `tone` for a short tone the app makes itself; `none` takes that
+///                      file away; `off` and `on` turn the switch of a built-in show's sound
+///     -linksound <path>  stands in for the website: with `-screen import` the show on offer comes with
+///                      the audio file at this path as its sound; with `-screen show` the show of `-show`
+///                      is as if it had just been added with it. `offline` for a website that does not
+///                      answer, `none` to take such an offer away again (see `StandInSoundSite`)
 ///
 /// They go beside `-demo YES`, `-appearance light|dark|system` and `-storeshots YES`. Only a build made for
 /// development listens to them, and only in demo mode, where a show plays on the screen and nowhere else:
@@ -19,27 +33,70 @@ struct PictureArguments: Equatable {
         case home, show, editor, settings
         /// The sheet that offers a show which came in a link.
         case link = "import"
+        /// The home screen with the list of places up.
+        case places
+        /// A show's screen, moved up to its sound.
+        case sound
     }
 
     var screen = Screen.home
     /// What `-show` named, as it was typed; nil when it was not given.
     var show: String?
     var autoplay = false
+    /// What `-place` named: the demo place the screens act on; nil when it was not given or names none.
+    var place: DemoPlace?
+    /// What `-playing` listed, as it was typed: the demo places that play when the app is up.
+    var playing: String?
+    /// What `-carried` listed, as it was typed: the demo places shown as carried on by the bridge.
+    var carried: String?
+    /// `-refused YES`: Settings says that the bridge could not carry a show on.
+    var refused = false
+    /// What `-sound` named: a path, `tone`, `none`, `off` or `on`; nil when it was not given.
+    var sound: String?
+    /// What `-linksound` named: a path, `offline` or `none`; nil when it was not given.
+    var linkSound: String?
 
-    init(screen: Screen = .home, show: String? = nil, autoplay: Bool = false) {
+    init(
+        screen: Screen = .home, show: String? = nil, autoplay: Bool = false, place: DemoPlace? = nil,
+        playing: String? = nil, carried: String? = nil, refused: Bool = false, sound: String? = nil, linkSound: String? = nil
+    ) {
         self.screen = screen
         self.show = show
         self.autoplay = autoplay
+        self.place = place
+        self.playing = playing
+        self.carried = carried
+        self.refused = refused
+        self.sound = sound
+        self.linkSound = linkSound
     }
 
-    /// The arguments the app was started with; nil when none of the three was among them. A screen that
-    /// does not exist counts as the home screen.
+    /// The arguments the app was started with; nil when none of them was given. A screen that does not
+    /// exist counts as the home screen.
     init?(defaults: UserDefaults) {
         let screen = defaults.string(forKey: "screen")
         let show = defaults.string(forKey: "show")
         let autoplay = defaults.bool(forKey: "autoplay")
-        guard screen != nil || show != nil || autoplay else { return nil }
-        self.init(screen: screen.flatMap(Screen.init(rawValue:)) ?? .home, show: show, autoplay: autoplay)
+        let place = defaults.string(forKey: "place")
+        let playing = defaults.string(forKey: "playing")
+        let carried = defaults.string(forKey: "carried")
+        let refused = defaults.bool(forKey: "refused")
+        let sound = defaults.string(forKey: "sound")
+        let linkSound = defaults.string(forKey: "linksound")
+        guard screen != nil || show != nil || autoplay || place != nil || playing != nil || carried != nil || refused
+            || sound != nil || linkSound != nil
+        else { return nil }
+        self.init(
+            screen: screen.flatMap(Screen.init(rawValue:)) ?? .home,
+            show: show,
+            autoplay: autoplay,
+            place: place.flatMap { DemoPlace(rawValue: $0.lowercased()) },
+            playing: playing,
+            carried: carried,
+            refused: refused,
+            sound: sound,
+            linkSound: linkSound
+        )
     }
 
     /// What `-show` is given to stand for a show the person made.
@@ -83,11 +140,17 @@ struct PictureArguments: Equatable {
         }
         // A name that is no show's is passed over, like no name at all.
         let config = named ?? ShowCatalog.all.first
+        // In place of the website, for this run of the app: no start argument ever asks the real one.
+        let site = linkSound.flatMap { $0 == StandInSoundSite.none ? nil : StandInSoundSite($0) }
+        if let site {
+            model.soundFetcher = site
+        }
         switch screen {
         case .home:
             model.path = []
-        case .show:
+        case .show, .sound:
             if let config {
+                model.opensAtSound = screen == .sound
                 model.path = [.show(config.id)]
             }
         case .editor:
@@ -96,11 +159,64 @@ struct PictureArguments: Equatable {
         case .settings:
             model.path = [.settings]
         case .link:
-            model.linkEntry = .offer(Self.sample)
+            model.linkEntry = .offer(Self.sample, sound: site?.sound)
+        case .places:
+            model.path = []
+            model.showsPlaces = true
+        }
+        if let place {
+            model.select(groupID: place.groupID)
+        }
+        if let sound, let config {
+            await Self.give(sound, to: config, in: model)
+        }
+        if screen != .link, let config {
+            if linkSound == StandInSoundSite.none {
+                model.leaveOfferedSound(for: config.id)
+            } else if let offered = site?.sound {
+                model.fetchSound(offered, for: config.id)
+            }
         }
         // The show that follows sound is left out: it would ask for the microphone and listen.
+        for (place, showID) in DemoPlace.plays(from: playing ?? "") {
+            if let playing = model.show(id: showID), playing.pattern != .sound {
+                await model.start(playing, in: place.groupID, announce: false)
+            }
+        }
         if autoplay, let config, config.pattern != .sound {
             await model.start(config, announce: false)
+        }
+        // After everything that plays: a place that is carried is shown so, whatever was started there.
+        for (place, showID) in DemoPlace.plays(from: carried ?? "") {
+            model.showAsCarried(showID: showID, in: place.groupID)
+        }
+        if refused {
+            model.showCarryOnRefused()
+        }
+    }
+
+    /// What `-sound` named.
+    static let soundTone = "tone"
+    static let noSound = "none"
+    static let soundOff = "off"
+    static let soundOn = "on"
+
+    /// Gives a show a sound as if the file had been picked, or takes it away.
+    @MainActor
+    private static func give(_ sound: String, to config: ShowConfig, in model: AppModel) async {
+        switch sound {
+        case noSound:
+            model.removeSound(for: config.id)
+        case soundOff, soundOn:
+            model.setSoundOn(sound == soundOn, for: config.id)
+        case soundTone:
+            // Made here, so that no file has to be reachable from inside the app's sandbox.
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("Test tone.wav")
+            guard (try? SoundLibrary.testTone().write(to: file)) != nil else { return }
+            _ = await model.setSound(from: file, for: config.id)
+            try? FileManager.default.removeItem(at: file)
+        default:
+            _ = await model.setSound(from: URL(fileURLWithPath: sound), for: config.id)
         }
     }
     #endif

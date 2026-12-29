@@ -38,8 +38,20 @@ public partial class App : Application
             new VaultSecrets(),
             new HueDiscovery(),
             microphone,
-            startInDemo: _request.Demo);
-        _window = new MainWindow(_model, scheduler, microphone);
+            startInDemo: _request.Demo,
+            demoBridges: _request.DemoBridges,
+            sounds: new SoundFiles(AppPaths.SoundFolder),
+            soundPlayer: new MediaSoundPlayer(scheduler),
+            builtInSounds: AppPaths.BuiltInSoundFolder,
+            soundFetcher: new WebSoundFetcher());
+        // The intro plays when the app is started by itself: not when a link opened it, and not with --no-intro.
+        var intro = _request.Intro && _request.Link is null;
+        double? introAt = null;
+#if DEBUG
+        // Only a build made for development holds the intro at one moment (--intro-at 1.2).
+        introAt = _request.IntroAt;
+#endif
+        _window = new MainWindow(_model, scheduler, microphone, intro, introAt);
         _window.Activate();
         if (_request.Link is { } link) _model.OpenLink(link);
     }
@@ -48,6 +60,9 @@ public partial class App : Application
     public void Arrived(string? link)
     {
         _window?.ComeForward();
-        if (link is not null) _model?.OpenLink(link);
+        if (link is null) return;
+        // The question a link asks is not kept waiting behind the intro.
+        _window?.EndIntro();
+        _model?.OpenLink(link);
     }
 }

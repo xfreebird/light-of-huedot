@@ -62,7 +62,7 @@ class HueApiTest {
     fun commandsArePutToTheirResource() = runTest {
         val bridge = FakeBridge { empty }
         val command = HueCommand(HueCommand.GROUPED_LIGHT, "g-1", mapOf("on" to mapOf("on" to false)))
-        HueApi(bridge, "k").put(command)
+        HueApi(bridge, "k").send(command)
 
         val call = bridge.calls.single()
         assertEquals("PUT", call.method)

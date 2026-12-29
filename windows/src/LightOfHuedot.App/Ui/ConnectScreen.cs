@@ -8,6 +8,8 @@ namespace LightOfHuedot.App.Ui;
 /// <summary>
 /// The first screen: the app looks for Hue Bridges on the network and lists what it finds. A bridge that
 /// does not show up can be reached by its address, and the app can be tried without any bridge.
+/// The same search is what "Add a bridge" in Settings opens, for one more bridge: there it has a way back and
+/// no demo, and a bridge that is already paired is shown as paired and cannot be chosen (spec/bridges.md).
 /// </summary>
 internal sealed class ConnectScreen : IScreen
 {
@@ -17,11 +19,14 @@ internal sealed class ConnectScreen : IScreen
     private readonly TextBlock _help;
     private readonly StackPanel _bridges = new() { Spacing = 8 };
     private readonly Button _again;
+    private readonly bool _adding;
     private string _listed = "";
 
-    public ConnectScreen(AppUi ui)
+    /// <param name="adding">True when it was opened from Settings for one more bridge.</param>
+    public ConnectScreen(AppUi ui, bool adding = false)
     {
         _ui = ui;
+        _adding = adding;
         var model = ui.Model;
         var name = Look.Text(L10n.AppName, 30, bold: true, wrap: false);
         name.HorizontalAlignment = HorizontalAlignment.Center;
@@ -45,8 +50,8 @@ internal sealed class ConnectScreen : IScreen
         var column = Look.Column(
             14,
             _dot,
-            name,
-            intro,
+            adding ? null : name,
+            adding ? null : intro,
             new Border { Height = 8 },
             _status,
             _help,
@@ -54,11 +59,23 @@ internal sealed class ConnectScreen : IScreen
             new Border { Height = 4 },
             _again,
             address,
-            demo);
+            adding ? null : demo);
         column.MaxWidth = 440;
-        column.Margin = new Thickness(28, 36, 28, 36);
+        column.Margin = new Thickness(28, adding ? 12 : 36, 28, 36);
         column.VerticalAlignment = VerticalAlignment.Center;
-        View = new ScrollViewer { Content = column, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var scroll = new ScrollViewer { Content = column, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        if (!adding)
+        {
+            View = scroll;
+            return;
+        }
+        var page = new Grid();
+        page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        page.Children.Add(Look.TopBar(L10n.SettingsAddBridge, () => model.Back()));
+        Grid.SetRow(scroll, 1);
+        page.Children.Add(scroll);
+        View = page;
     }
 
     public FrameworkElement View { get; }
@@ -72,10 +89,11 @@ internal sealed class ConnectScreen : IScreen
         _help.Visibility = found.Count == 0 && !model.Scanning ? Visibility.Visible : Visibility.Collapsed;
         _again.Visibility = model.Scanning ? Visibility.Collapsed : Visibility.Visible;
 
-        var listed = string.Join("|", found.Select(bridge => $"{bridge.Id}@{bridge.Host}@{bridge.Name}"));
+        var listed = string.Join("|", found.Select(bridge => $"{bridge.Id}@{bridge.Host}@{bridge.Name}@{model.IsPaired(bridge.Id)}"));
         if (listed == _listed) return;
         _listed = listed;
         _bridges.Children.Clear();
+        Keys.Arrows(_bridges);
         foreach (var bridge in found) _bridges.Children.Add(BridgeRow(bridge));
     }
 
@@ -86,7 +104,11 @@ internal sealed class ConnectScreen : IScreen
         var name = bridge.Name ?? L10n.HueBridge;
         var detail = L10n.CommonTwoParts(bridge.Host, tail.ToUpperInvariant());
         var words = Look.Column(2, Look.Text(name, 15, bold: true, wrap: false), Look.Text(detail, 13, Look.Dim(Look.Palette.Surface), wrap: false));
-        var row = Look.Split(words, Look.Icon(Glyph.Later, 12, Look.Dim(Look.Palette.Surface)));
+        // A bridge this device is paired with already is shown as paired and cannot be chosen.
+        var paired = _ui.Model.IsPaired(bridge.Id);
+        var row = Look.Split(
+            words,
+            paired ? Look.Text(L10n.ConnectPaired, 13, Look.Dim(Look.Palette.Surface), wrap: false) : Look.Icon(Glyph.Later, 12, Look.Dim(Look.Palette.Surface)));
         var button = new Button
         {
             Content = row,
@@ -95,7 +117,8 @@ internal sealed class ConnectScreen : IScreen
             Padding = new Thickness(18, 12, 16, 12),
             CornerRadius = new CornerRadius(16),
         };
-        AutomationProperties.SetName(button, L10n.CommonTwoParts(name, detail));
+        AutomationProperties.SetName(button, paired ? L10n.CommonTwoParts(L10n.CommonTwoParts(name, detail), L10n.ConnectPaired) : L10n.CommonTwoParts(name, detail));
+        button.IsEnabled = !paired;
         button.Click += (_, _) => _ui.Model.BeginPairing(bridge);
         return Look.Tint(button, Look.Palette.Surface, Look.Palette.Text, border: Look.Palette.Outline);
     }
@@ -269,8 +292,20 @@ internal static class ImportDialogs
         ui.Model.OfferImport(box.Text);
     }
 
-    /// <summary>Shows what a link holds (its name, its steps, how it looks) and asks whether to keep it.</summary>
-    public static async Task<bool> Confirm(AppUi ui, CustomShow show)
+    /// <summary>What the person answered to a show a link brought.</summary>
+    public enum Choice
+    {
+        Cancel,
+        Add,
+        AddWithSound,
+    }
+
+    /// <summary>
+    /// Shows what a link holds (its name, its steps, how it looks) and asks whether to keep it. When the link
+    /// names a sound beside the show, it says so and how large the file is, and offers the show with its sound
+    /// or without it; nothing is fetched before that choice (spec/community-sound.md, section 4).
+    /// </summary>
+    public static async Task<Choice> Confirm(AppUi ui, CustomShow show, CommunitySound? sound)
     {
         var config = show.ToConfig();
         // Small dots, so six of them stand in one row of the dialog.
@@ -281,17 +316,53 @@ internal static class ImportDialogs
         var name = Look.Text(show.Name.Length > 0 ? show.Name : CustomShow.DefaultName, 18, bold: true);
         var facts = Look.Text(config.Tagline, 14, Look.Dim(Look.Palette.Surface));
         var note = Look.Text(L10n.ImportNote, 13, Look.Dim(Look.Palette.Surface));
+        // With a sound there are two ways to add the show. Three buttons in the dialog's own row are a third of
+        // its width each, which cuts their texts; the two stand in the sheet instead, one under the other.
+        var choice = Choice.Cancel;
+        ContentDialog? asked = null;
+        void Choose(Choice chosen)
+        {
+            choice = chosen;
+            asked?.Hide();
+        }
+        Grid? comesWith = null;
+        StackPanel? ways = null;
+        if (sound is not null)
+        {
+            var icon = Look.Icon(Glyph.Sound, 16, Look.Dim(Look.Palette.Surface));
+            icon.VerticalAlignment = VerticalAlignment.Top;
+            icon.Margin = new Thickness(0, 2, 8, 0);
+            var says = Look.Text(L10n.ImportSoundNote(AppModel.SizeText(sound.Size)), 13, Look.Dim(Look.Palette.Surface));
+            Grid.SetColumn(says, 1);
+            comesWith = new Grid();
+            comesWith.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            comesWith.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            comesWith.Children.Add(icon);
+            comesWith.Children.Add(says);
+            var with = Look.Primary(L10n.ImportAddWithSound, () => Choose(Choice.AddWithSound));
+            var without = Look.Tonal(L10n.ImportAddWithoutSound, () => Choose(Choice.Add));
+            with.HorizontalAlignment = HorizontalAlignment.Stretch;
+            without.HorizontalAlignment = HorizontalAlignment.Stretch;
+            ways = Look.Column(8, with, without);
+            ways.Margin = new Thickness(0, 4, 0, 0);
+        }
         var dialog = new ContentDialog
         {
             Title = L10n.ImportTitle,
-            Content = Look.Column(12, stage, name, facts, note),
-            PrimaryButtonText = L10n.ImportAdd,
+            Content = Look.Column(12, stage, name, facts, comesWith, note, ways),
             CloseButtonText = L10n.CommonCancel,
-            DefaultButton = ContentDialogButton.Primary,
         };
+        if (sound is null)
+        {
+            dialog.PrimaryButtonText = L10n.ImportAdd;
+            dialog.DefaultButton = ContentDialogButton.Primary;
+        }
+        asked = dialog;
         try
         {
-            return await ui.Ask(dialog) == ContentDialogResult.Primary;
+            var answer = await ui.Ask(dialog);
+            if (sound is null) return answer == ContentDialogResult.Primary ? Choice.Add : Choice.Cancel;
+            return choice;
         }
         finally
         {

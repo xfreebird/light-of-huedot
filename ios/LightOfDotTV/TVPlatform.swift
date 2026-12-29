@@ -9,7 +9,7 @@ import UIKit
 /// The few things an Apple TV does differently from an iPhone and a Mac, apart from how the screens look.
 @MainActor
 enum Platform {
-    /// tvOS suspends an app that leaves the screen, as iOS does, so a show pauses there.
+    /// tvOS suspends an app that leaves the screen, as iOS does, so the app plays no show there.
     static let playsInBackground = false
 
     /// Call when a show starts or ends. An Apple TV left alone starts its screen saver and then sleeps,
@@ -46,4 +46,27 @@ enum Route: Hashable {
 /// What is said about lights and dots: demo mode has dots on the screen, a bridge has lights.
 func lightCount(_ count: Int, demo: Bool) -> String {
     demo ? L10n.countDots(count) : L10n.countLights(count)
+}
+
+extension View {
+    /// The buttons of a screen as Liquid Glass, which tvOS 26 brought: the bar at the top of the home
+    /// screen, and what a show's screen is steered with. Before that they are as tvOS drew them.
+    @ViewBuilder
+    func glassButtons() -> some View {
+        if #available(tvOS 26.0, *) {
+            buttonStyle(.glass)
+        } else {
+            self
+        }
+    }
+
+    /// The main button of a screen: glass in the tint from tvOS 26.
+    @ViewBuilder
+    func mainGlassButton() -> some View {
+        if #available(tvOS 26.0, *) {
+            buttonStyle(.glassProminent)
+        } else {
+            self
+        }
+    }
 }

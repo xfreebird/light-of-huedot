@@ -1,7 +1,8 @@
-Seventeen light shows, each with its own speed and brightness
+Seventeen light shows, each with a sound of its own
+A different show in every room, on one Hue Bridge or several
+The Hue Bridge carries a show on when the app is closed
 Live Sound: the lights follow your voice or your music
 An editor for your own shows, with a preview on screen
-Share a show as a link and add shows from a link
+Community shows from the website, added with one click
 Demo mode: try every show without a bridge
 No account and no cloud: the app talks to the bridge on your network
-Light and dark appearance

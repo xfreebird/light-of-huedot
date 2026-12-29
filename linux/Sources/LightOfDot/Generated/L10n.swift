@@ -34,6 +34,10 @@ enum L10n {
     static var commonPlaying: String { text("common.playing") }
     /// Paused
     static var commonPaused: String { text("common.paused") }
+    /// On the bridge
+    static var commonOnTheBridge: String { text("common.on_the_bridge") }
+    /// The Hue Bridge is carrying this show on.
+    static var carriedNote: String { text("carried.note") }
     /// Selected
     static var commonSelected: String { text("common.selected") }
     /// Try again
@@ -94,6 +98,10 @@ enum L10n {
     static var errorBridgeLost: String { text("error.bridge_lost") }
     /// Demo room
     static var demoRoom: String { text("demo.room") }
+    /// Demo kitchen
+    static var demoKitchen: String { text("demo.kitchen") }
+    /// Demo bedroom
+    static var demoBedroom: String { text("demo.bedroom") }
     /// Dot {number:d}
     static func demoDotName(_ number: Int) -> String { text("demo.dot_name", ["number": String(number)]) }
     /// Light shows for your Philips Hue lights. Start by connecting to your Hue Bridge.
@@ -176,6 +184,16 @@ enum L10n {
     static var homeNoDimmableLights: String { text("home.no_dimmable_lights") }
     /// Where should shows play?
     static var homePlacePickerTitle: String { text("home.place_picker_title") }
+    /// Playing in {count:d} places
+    static func playingInPlaces(_ count: Int) -> String { plural("playing.in_places", "count", count) }
+    /// Stop all
+    static var playingStopAll: String { text("playing.stop_all") }
+    /// Stop {name} in {place}
+    static func playingStopIn(name: String, place: String) -> String { text("playing.stop_in", ["name": name, "place": place]) }
+    /// {place} +{count:d}
+    static func playingPlaceAndOthers(place: String, count: Int) -> String { text("playing.place_and_others", ["place": place, "count": String(count)]) }
+    /// {count:d} more
+    static func playingMore(_ count: Int) -> String { plural("playing.more", "count", count) }
     /// Slower
     static var stepSlower: String { text("step.slower") }
     /// Faster
@@ -194,9 +212,9 @@ enum L10n {
     static var tvShowRemoteHint: String { text("tv.show.remote_hint") }
     /// On Apple TV
     static var tvSettingsReadOnlyTitle: String { text("tv.settings.read_only_title") }
-    /// Here you play shows. You make and change them on iPhone, iPad or Mac, and they appear here through iCloud.
-    static var tvSettingsReadOnlyNote: String { text("tv.settings.read_only_note") }
-    /// A show runs while Light of Huedot is on screen, and the Apple TV stays awake for as long as one plays. It p…
+    /// Here you play shows. You make and change them on iPhone, iPad or Mac, and they appear here through iCloud, …
+    static var tvSettingsShowsAndSoundsNote: String { text("tv.settings.shows_and_sounds_note") }
+    /// A show runs while Light of Huedot is on screen, and the Apple TV stays awake for as long as one plays. When…
     static var tvSettingsAwakeNote: String { text("tv.settings.awake_note") }
     /// Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes. Abrupt changes are kept below three per seco…
     static var tvSettingsFlashingNote: String { text("tv.settings.flashing_note") }
@@ -214,7 +232,7 @@ enum L10n {
     static var watchNotReachableNote: String { text("watch.not_reachable_note") }
     /// Open Light of Huedot on your iPhone
     static var watchOpenOnIphone: String { text("watch.open_on_iphone") }
-    /// A show plays only while the app is on the iPhone's screen.
+    /// Right now a show can only be started with the app on the iPhone's screen.
     static var watchOpenOnIphoneNote: String { text("watch.open_on_iphone_note") }
     /// No bridge connected
     static var watchNoBridge: String { text("watch.no_bridge") }
@@ -240,8 +258,6 @@ enum L10n {
     static var watchOk: String { text("watch.ok") }
     /// Starting…
     static var showStarting: String { text("show.starting") }
-    /// Play in demo
-    static var showPlayInDemo: String { text("show.play_in_demo") }
     /// Play in {place}
     static func showPlayIn(_ place: String) -> String { text("show.play_in", ["place": place]) }
     /// No lights to play on
@@ -258,6 +274,56 @@ enum L10n {
     static var showPreviewReducedMotionLinux: String { text("show.preview_reduced_motion_linux") }
     /// Contains flashes. Skip this show if flashing lights affect you or anyone in the room.
     static var showFlashesNote: String { text("show.flashes_note") }
+    /// Sound
+    static var showSoundTitle: String { text("show.sound.title") }
+    /// Add a sound
+    static var showSoundAdd: String { text("show.sound.add") }
+    /// An audio file that plays in a loop for as long as the show plays. It stays on this device.
+    static var showSoundHint: String { text("show.sound.hint") }
+    /// An audio file that plays in a loop for as long as the show plays. It goes with the show to your other Apple…
+    static var showSoundHintCloud: String { text("show.sound.hint_cloud") }
+    /// Choose another file
+    static var showSoundReplace: String { text("show.sound.replace") }
+    /// Remove the sound
+    static var showSoundRemove: String { text("show.sound.remove") }
+    /// Volume
+    static var showSoundVolume: String { text("show.sound.volume") }
+    /// The sound is missing, so the show plays without it. Choose the file again, or remove the sound.
+    static var showSoundMissing: String { text("show.sound.missing") }
+    /// That file is larger than 100 MB. Choose a smaller one.
+    static var showSoundTooLarge: String { text("show.sound.too_large") }
+    /// This device cannot play that file. Choose an MP3, AAC or WAV file.
+    static var showSoundUnplayable: String { text("show.sound.unplayable") }
+    /// Choose speakers
+    static var showSoundSpeakers: String { text("show.sound.speakers") }
+    /// While the sound is heard, this device keeps playing the show itself with the screen locked.
+    static var showSoundLockedNote: String { text("show.sound.locked_note") }
+    /// The sound of this show is on its way from iCloud. The show can play meanwhile.
+    static var showSoundAwaited: String { text("show.sound.awaited") }
+    /// Plays with a sound: {name}
+    static func showSoundPlaysWith(_ name: String) -> String { text("show.sound.plays_with", ["name": name]) }
+    /// Fetching the sound…
+    static var showSoundFetching: String { text("show.sound.fetching") }
+    /// The sound of this show could not be fetched.
+    static var showSoundFetchFailed: String { text("show.sound.fetch_failed") }
+    /// Try again
+    static var showSoundFetchAgain: String { text("show.sound.fetch_again") }
+    /// Leave it
+    static var showSoundFetchLeave: String { text("show.sound.fetch_leave") }
+    /// The sound that came with the app
+    static var showSoundCameWithApp: String { text("show.sound.came_with_app") }
+    /// Play this show's sound
+    static var showSoundOn: String { text("show.sound.on") }
+    /// Choose a file of your own
+    static var showSoundUseOwn: String { text("show.sound.use_own") }
+    /// Go back to the sound that came with the app
+    static var showSoundBackToOwn: String { text("show.sound.back_to_own") }
+    /// Your file for this show is missing, so the show plays without a sound. Choose the file again, or go back to…
+    static var showSoundMissingOwn: String { text("show.sound.missing_own") }
+    /// Sounds are switched off in Settings, so the show plays without its sound.
+    static var showSoundAllOff: String { text("show.sound.all_off") }
+    /// Carry on
+    static var showCarryOn: String { text("show.carry_on") }
     /// Contains flashes
     static var showFlashesTitle: String { text("show.flashes_title") }
     /// This show has sudden changes in light. Skip it if flashing lights affect you or anyone in the room.
@@ -416,9 +482,19 @@ enum L10n {
     static var settingsRestoreLights: String { text("settings.restore_lights") }
     /// Puts every light back the way it was before the show.
     static var settingsRestoreLightsDetail: String { text("settings.restore_lights_detail") }
+    /// Shows go on without the app
+    static var settingsCarryOn: String { text("settings.carry_on") }
+    /// When the app can't keep playing, the Hue Bridge carries the show on: its colours drift across the lights at…
+    static var settingsCarryOnDetail: String { text("settings.carry_on_detail") }
+    /// {bridge} couldn't carry the show on. Shows there pause when the app can't keep playing.
+    static func settingsCarryOnRefused(_ bridge: String) -> String { text("settings.carry_on_refused", ["bridge": bridge]) }
+    /// Play sounds with shows
+    static var settingsPlaySounds: String { text("settings.play_sounds") }
+    /// When this is off, no show makes a sound. Each show keeps its sound for when you switch it on again.
+    static var settingsPlaySoundsDetail: String { text("settings.play_sounds_detail") }
     /// Keep screen awake during shows
     static var settingsKeepAwake: String { text("settings.keep_awake") }
-    /// Shows are sent from this device, so they run while Light of Huedot is open and pause when it goes to the ba…
+    /// While the sound of a show is heard, this device keeps playing it when you leave the app or lock the screen.…
     static var settingsBackgroundNoteIos: String { text("settings.background_note_ios") }
     /// A show keeps playing behind other windows and after this window is closed. While one plays, the menu bar sh…
     static var settingsBackgroundNoteMac: String { text("settings.background_note_mac") }
@@ -466,10 +542,22 @@ enum L10n {
     static var macMenuShow: String { text("mac.menu.show") }
     /// Stop Show
     static var macMenuStop: String { text("mac.menu.stop") }
+    /// Stop in {place}
+    static func macMenuStopIn(_ place: String) -> String { text("mac.menu.stop_in", ["place": place]) }
+    /// Stop All Shows
+    static var macMenuStopAll: String { text("mac.menu.stop_all") }
     /// Open Light of Huedot
     static var macMenuOpen: String { text("mac.menu.open") }
     /// Settings…
     static var macMenuSettings: String { text("mac.menu.settings") }
+    /// New Show
+    static var keysNewShow: String { text("keys.new_show") }
+    /// Play This Show
+    static var keysPlayThis: String { text("keys.play_this") }
+    /// Stop This Show
+    static var keysStopThis: String { text("keys.stop_this") }
+    /// Back
+    static var keysBack: String { text("keys.back") }
     /// {name} is playing
     static func macMenuPlaying(_ name: String) -> String { text("mac.menu.playing", ["name": name]) }
     /// This show needs the microphone to hear the room. Allow the microphone for Light of Huedot in System Setting…
@@ -484,12 +572,18 @@ enum L10n {
     static func intentPlayPlayingOnScreen(_ name: String) -> String { text("intent.play.playing_on_screen", ["name": name]) }
     /// Stopped {name}.
     static func intentStopStopped(_ name: String) -> String { text("intent.stop.stopped", ["name": name]) }
+    /// Stopped {count:d} shows.
+    static func intentStopStoppedSeveral(_ count: Int) -> String { plural("intent.stop.stopped_several", "count", count) }
+    /// No show is playing in {place}.
+    static func intentStopNothingIn(_ place: String) -> String { text("intent.stop.nothing_in", ["place": place]) }
     /// {show} is now at {percent:d} percent brightness.
     static func intentBrightnessDone(show: String, percent: Int) -> String { text("intent.brightness.done", ["show": show, "percent": String(percent)]) }
     /// {show} now plays at {percent:d} percent speed.
     static func intentSpeedDone(show: String, percent: Int) -> String { text("intent.speed.done", ["show": show, "percent": String(percent)]) }
     /// {name} is playing.
     static func intentPlayingIsPlaying(_ name: String) -> String { text("intent.playing.is_playing", ["name": name]) }
+    /// {name} is playing in {place}.
+    static func intentPlayingIsPlayingIn(name: String, place: String) -> String { text("intent.playing.is_playing_in", ["name": name, "place": place]) }
     /// Light of Huedot is not connected to a Hue Bridge yet. Open the app to connect it.
     static var intentErrorNotConnected: String { text("intent.error.not_connected") }
     /// Light of Huedot can't reach the Hue Bridge. Check that this device is on the same Wi-Fi network.
@@ -498,6 +592,8 @@ enum L10n {
     static var intentErrorNoLights: String { text("intent.error.no_lights") }
     /// That show no longer exists.
     static var intentErrorUnknownShow: String { text("intent.error.unknown_show") }
+    /// Your Hue Bridge has no such room or zone.
+    static var intentErrorUnknownPlace: String { text("intent.error.unknown_place") }
     /// No show is playing. Say which show to change.
     static var intentErrorNothingToAdjust: String { text("intent.error.nothing_to_adjust") }
     /// {name} follows sound as fast as the lights allow, so it has no speed to set.
@@ -512,7 +608,7 @@ enum L10n {
     static var showMicrophoneOpenSettings: String { text("show.microphone_open_settings") }
     /// Stops this device from locking while a show plays.
     static var settingsKeepAwakeDetail: String { text("settings.keep_awake_detail") }
-    /// Shows are sent from this device, so they run while Light of Huedot is open and pause when its window is clo…
+    /// While the sound of a show is heard, this device keeps playing it when the window is closed. Without a sound…
     static var settingsBackgroundNoteVision: String { text("settings.background_note_vision") }
     /// Continue
     static var importContinue: String { text("import.continue") }
@@ -646,16 +742,28 @@ enum L10n {
     static var importInvalid: String { text("import.invalid") }
     /// You already have this show.
     static var importAlready: String { text("import.already") }
+    /// This show comes with a sound ({size}). It is downloaded from the Light of Huedot website if you add the sho…
+    static func importSoundNote(_ size: String) -> String { text("import.sound_note", ["size": size]) }
+    /// Add with its sound
+    static var importAddWithSound: String { text("import.add_with_sound") }
+    /// Add without the sound
+    static var importAddWithoutSound: String { text("import.add_without_sound") }
     /// iCloud
     static var syncTitle: String { text("sync.title") }
     /// Keep my shows in iCloud
     static var syncToggle: String { text("sync.toggle") }
     /// Shows you make appear on your other Apple devices that use the same iCloud account. The bridge key stays on…
     static var syncNote: String { text("sync.note") }
+    /// Shows you make, the sounds you give to shows and the built-in sounds you switch off are the same on your ot…
+    static var syncNoteWithSounds: String { text("sync.note_with_sounds") }
     /// Sign in to iCloud on this device to use this.
     static var syncUnavailable: String { text("sync.unavailable") }
     /// Your shows no longer fit in iCloud. They stay on this device.
     static var syncFull: String { text("sync.full") }
+    /// Your iCloud storage has no room for the sound of a show. It stays on this device.
+    static var syncSoundsNoRoom: String { text("sync.sounds_no_room") }
+    /// A sound larger than 50 MB is not kept in iCloud. It stays on this device.
+    static var syncSoundsTooLarge: String { text("sync.sounds_too_large") }
 
     static let sourceLanguage = "en"
 
@@ -678,6 +786,8 @@ enum L10n {
             "common.preview": "Preview",
             "common.playing": "Playing",
             "common.paused": "Paused",
+            "common.on_the_bridge": "On the bridge",
+            "carried.note": "The Hue Bridge is carrying this show on.",
             "common.selected": "Selected",
             "common.try_again": "Try again",
             "common.percent": "{value} %",
@@ -711,6 +821,8 @@ enum L10n {
             "hue.error.no_answer": "It did not answer in time.",
             "error.bridge_lost": "The Hue Bridge stopped answering, so the show was stopped.",
             "demo.room": "Demo room",
+            "demo.kitchen": "Demo kitchen",
+            "demo.bedroom": "Demo bedroom",
             "demo.dot_name": "Dot {number}",
             "connect.intro": "Light shows for your Philips Hue lights. Start by connecting to your Hue Bridge.",
             "connect.searching": "Looking for your Hue Bridge…",
@@ -752,6 +864,13 @@ enum L10n {
             "home.trying": "Trying…",
             "home.no_dimmable_lights": "No dimmable lights were found on this bridge.",
             "home.place_picker_title": "Where should shows play?",
+            "playing.in_places/one": "Playing in {count} place",
+            "playing.in_places/other": "Playing in {count} places",
+            "playing.stop_all": "Stop all",
+            "playing.stop_in": "Stop {name} in {place}",
+            "playing.place_and_others": "{place} +{count}",
+            "playing.more/one": "{count} more",
+            "playing.more/other": "{count} more",
             "step.slower": "Slower",
             "step.faster": "Faster",
             "step.dimmer": "Dimmer",
@@ -761,8 +880,8 @@ enum L10n {
             "tv.home.sign_in_hint": "Sign in to iCloud on this Apple TV to see the shows you make on iPhone, iPad or Mac.",
             "tv.show.remote_hint": "Play/Pause on the remote starts and stops the show.",
             "tv.settings.read_only_title": "On Apple TV",
-            "tv.settings.read_only_note": "Here you play shows. You make and change them on iPhone, iPad or Mac, and they appear here through iCloud.",
-            "tv.settings.awake_note": "A show runs while Light of Huedot is on screen, and the Apple TV stays awake for as long as one plays. It pauses when you leave the app.",
+            "tv.settings.shows_and_sounds_note": "Here you play shows. You make and change them on iPhone, iPad or Mac, and they appear here through iCloud, with the sounds you gave them.",
+            "tv.settings.awake_note": "A show runs while Light of Huedot is on screen, and the Apple TV stays awake for as long as one plays. When you leave the app, the Hue Bridge carries the show on if “Shows go on without the app” is on; if it is off, the show pauses.",
             "tv.settings.flashing_note": "Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes. Abrupt changes are kept below three per second, but skip those shows if flashing lights affect you or anyone in the room.",
             "tv.settings.disconnect_note": "Disconnecting removes the bridge's key from this Apple TV. To revoke it on the bridge as well, remove Light of Huedot in the Hue app.",
             "watch.shows_title": "Shows",
@@ -771,7 +890,7 @@ enum L10n {
             "watch.not_reachable": "iPhone not reachable",
             "watch.not_reachable_note": "Keep your iPhone nearby and switched on.",
             "watch.open_on_iphone": "Open Light of Huedot on your iPhone",
-            "watch.open_on_iphone_note": "A show plays only while the app is on the iPhone's screen.",
+            "watch.open_on_iphone_note": "Right now a show can only be started with the app on the iPhone's screen.",
             "watch.no_bridge": "No bridge connected",
             "watch.no_bridge_note": "Connect your Hue Bridge in the app on your iPhone.",
             "watch.now_playing": "Now playing",
@@ -784,7 +903,6 @@ enum L10n {
             "watch.refused.failed": "That did not work. Try again.",
             "watch.ok": "OK",
             "show.starting": "Starting…",
-            "show.play_in_demo": "Play in demo",
             "show.play_in": "Play in {place}",
             "show.no_lights": "No lights to play on",
             "show.playing_in_demo_mode": "Playing in demo mode",
@@ -793,6 +911,31 @@ enum L10n {
             "show.preview_reduced_motion": "Preview is off because Reduce Motion is on",
             "show.preview_reduced_motion_linux": "Preview is off because animations are switched off on this computer",
             "show.flashes_note": "Contains flashes. Skip this show if flashing lights affect you or anyone in the room.",
+            "show.sound.title": "Sound",
+            "show.sound.add": "Add a sound",
+            "show.sound.hint": "An audio file that plays in a loop for as long as the show plays. It stays on this device.",
+            "show.sound.hint_cloud": "An audio file that plays in a loop for as long as the show plays. It goes with the show to your other Apple devices, through your iCloud.",
+            "show.sound.replace": "Choose another file",
+            "show.sound.remove": "Remove the sound",
+            "show.sound.volume": "Volume",
+            "show.sound.missing": "The sound is missing, so the show plays without it. Choose the file again, or remove the sound.",
+            "show.sound.too_large": "That file is larger than 100 MB. Choose a smaller one.",
+            "show.sound.unplayable": "This device cannot play that file. Choose an MP3, AAC or WAV file.",
+            "show.sound.speakers": "Choose speakers",
+            "show.sound.locked_note": "While the sound is heard, this device keeps playing the show itself with the screen locked.",
+            "show.sound.awaited": "The sound of this show is on its way from iCloud. The show can play meanwhile.",
+            "show.sound.plays_with": "Plays with a sound: {name}",
+            "show.sound.fetching": "Fetching the sound…",
+            "show.sound.fetch_failed": "The sound of this show could not be fetched.",
+            "show.sound.fetch_again": "Try again",
+            "show.sound.fetch_leave": "Leave it",
+            "show.sound.came_with_app": "The sound that came with the app",
+            "show.sound.on": "Play this show's sound",
+            "show.sound.use_own": "Choose a file of your own",
+            "show.sound.back_to_own": "Go back to the sound that came with the app",
+            "show.sound.missing_own": "Your file for this show is missing, so the show plays without a sound. Choose the file again, or go back to the sound that came with the app.",
+            "show.sound.all_off": "Sounds are switched off in Settings, so the show plays without its sound.",
+            "show.carry_on": "Carry on",
             "show.flashes_title": "Contains flashes",
             "show.flashes_detail": "This show has sudden changes in light. Skip it if flashing lights affect you or anyone in the room.",
             "sound.silence": "Silence",
@@ -873,9 +1016,14 @@ enum L10n {
             "settings.shows_section": "Shows",
             "settings.restore_lights": "Restore lights when a show stops",
             "settings.restore_lights_detail": "Puts every light back the way it was before the show.",
+            "settings.carry_on": "Shows go on without the app",
+            "settings.carry_on_detail": "When the app can't keep playing, the Hue Bridge carries the show on: its colours drift across the lights at the show's pace. Steps, flashes and beats come back when the app plays again. For this the app keeps a scene named Light of Huedot in each room it has played in. An assistant linked to your Hue account, such as Alexa, may announce that scene once.",
+            "settings.carry_on_refused": "{bridge} couldn't carry the show on. Shows there pause when the app can't keep playing.",
+            "settings.play_sounds": "Play sounds with shows",
+            "settings.play_sounds_detail": "When this is off, no show makes a sound. Each show keeps its sound for when you switch it on again.",
             "settings.keep_awake": "Keep screen awake during shows",
-            "settings.background_note_ios": "Shows are sent from this device, so they run while Light of Huedot is open and pause when it goes to the background. While a show is paused, the Lock Screen says so and has a Stop button.",
-            "settings.background_note_mac": "A show keeps playing behind other windows and after this window is closed. While one plays, the menu bar shows what it is and has a Stop command. Quitting Light of Huedot stops the show and puts the lights back.",
+            "settings.background_note_ios": "While the sound of a show is heard, this device keeps playing it when you leave the app or lock the screen. Without a sound, the Hue Bridge carries the show on instead if “Shows go on without the app” is on; if that is off, the show pauses. The Lock Screen says what plays and has a Stop button.",
+            "settings.background_note_mac": "A show keeps playing behind other windows and after this window is closed. While one plays, the menu bar shows what it is and has a Stop command. When you quit Light of Huedot or the Mac goes to sleep, the Hue Bridge carries the show on if “Shows go on without the app” is on; if it is off, quitting stops the show and puts the lights back.",
             "settings.keep_awake_mac": "Keep this Mac awake during shows",
             "settings.flashing_section": "Flashing lights",
             "settings.flashing_note": "Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes, and Live Sound jumps with sudden sounds. Abrupt changes are kept below three per second, but skip those shows if flashing lights affect you or anyone in the room.",
@@ -898,8 +1046,14 @@ enum L10n {
             "assistant.working": "Working on it",
             "mac.menu.show": "Show",
             "mac.menu.stop": "Stop Show",
+            "mac.menu.stop_in": "Stop in {place}",
+            "mac.menu.stop_all": "Stop All Shows",
             "mac.menu.open": "Open Light of Huedot",
             "mac.menu.settings": "Settings…",
+            "keys.new_show": "New Show",
+            "keys.play_this": "Play This Show",
+            "keys.stop_this": "Stop This Show",
+            "keys.back": "Back",
             "mac.menu.playing": "{name} is playing",
             "sound.microphone_needed_mac": "This show needs the microphone to hear the room. Allow the microphone for Light of Huedot in System Settings, under Privacy & Security, then press Play again.",
             "live.paused_open_app": "Paused. Open the app to carry on.",
@@ -907,13 +1061,18 @@ enum L10n {
             "intent.play.playing_in": "Playing {name} in {place}.",
             "intent.play.playing_on_screen": "Playing {name} on screen. Connect a Hue Bridge to see it on your lights.",
             "intent.stop.stopped": "Stopped {name}.",
+            "intent.stop.stopped_several/one": "Stopped {count} show.",
+            "intent.stop.stopped_several/other": "Stopped {count} shows.",
+            "intent.stop.nothing_in": "No show is playing in {place}.",
             "intent.brightness.done": "{show} is now at {percent} percent brightness.",
             "intent.speed.done": "{show} now plays at {percent} percent speed.",
             "intent.playing.is_playing": "{name} is playing.",
+            "intent.playing.is_playing_in": "{name} is playing in {place}.",
             "intent.error.not_connected": "Light of Huedot is not connected to a Hue Bridge yet. Open the app to connect it.",
             "intent.error.unreachable": "Light of Huedot can't reach the Hue Bridge. Check that this device is on the same Wi-Fi network.",
             "intent.error.no_lights": "There are no lights to play on. Choose a room with lights in Light of Huedot.",
             "intent.error.unknown_show": "That show no longer exists.",
+            "intent.error.unknown_place": "Your Hue Bridge has no such room or zone.",
             "intent.error.nothing_to_adjust": "No show is playing. Say which show to change.",
             "intent.error.no_speed": "{name} follows sound as fast as the lights allow, so it has no speed to set.",
             "intent.error.microphone_denied": "Live Sound needs the microphone. Allow it for Light of Huedot in Settings, then try again.",
@@ -921,7 +1080,7 @@ enum L10n {
             "show.microphone_needed_title": "Microphone needed",
             "show.microphone_open_settings": "Open Settings",
             "settings.keep_awake_detail": "Stops this device from locking while a show plays.",
-            "settings.background_note_vision": "Shows are sent from this device, so they run while Light of Huedot is open and pause when its window is closed or the device is taken off.",
+            "settings.background_note_vision": "While the sound of a show is heard, this device keeps playing it when the window is closed. Without a sound, when the window is closed or the device is taken off, the Hue Bridge carries the show on if “Shows go on without the app” is on; if that is off, the show pauses.",
             "import.continue": "Continue",
             "share.copied": "The link is on the clipboard.",
             "connect.none_found_help_linux": "Check that this computer is on the same network as the bridge and that the bridge is switched on, then search again. You can also type the bridge's IP address.",
@@ -988,11 +1147,17 @@ enum L10n {
             "import.add": "Add to my shows",
             "import.invalid": "This link does not hold a show that Light of Huedot can read.",
             "import.already": "You already have this show.",
+            "import.sound_note": "This show comes with a sound ({size}). It is downloaded from the Light of Huedot website if you add the show with its sound.",
+            "import.add_with_sound": "Add with its sound",
+            "import.add_without_sound": "Add without the sound",
             "sync.title": "iCloud",
             "sync.toggle": "Keep my shows in iCloud",
             "sync.note": "Shows you make appear on your other Apple devices that use the same iCloud account. The bridge key stays on this device.",
+            "sync.note_with_sounds": "Shows you make, the sounds you give to shows and the built-in sounds you switch off are the same on your other Apple devices that use the same iCloud account. The bridge key stays on this device.",
             "sync.unavailable": "Sign in to iCloud on this device to use this.",
             "sync.full": "Your shows no longer fit in iCloud. They stay on this device.",
+            "sync.sounds_no_room": "Your iCloud storage has no room for the sound of a show. It stays on this device.",
+            "sync.sounds_too_large": "A sound larger than 50 MB is not kept in iCloud. It stays on this device.",
         ],
     ]
 }

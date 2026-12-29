@@ -2,6 +2,7 @@
   "name": "Candlelit table",
   "by": "Light of Huedot",
   "about": "Low amber and gold that waver a little, like candles on a table.",
+  "sound": {"file": "candlelit-table.mp3", "by": "Light of Huedot", "licence": "MIT"},
   "steps": [
     {
       "seconds": 3.5,

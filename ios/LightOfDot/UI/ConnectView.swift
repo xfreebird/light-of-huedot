@@ -83,7 +83,7 @@ struct ConnectView: View {
                 } label: {
                     BridgeRow(bridge: bridge)
                 }
-                .buttonStyle(.plain)
+                .pressStyle(.plain)
             }
 
             if discovery.bridges.isEmpty && !discovery.isSearching {
@@ -115,13 +115,13 @@ struct ConnectView: View {
                     Text(L10n.connectEnterAddress)
                 }
             }
-            .buttonStyle(SecondaryButtonStyle())
+            .pressStyle(SecondaryButtonStyle())
             .disabled(isProbing)
 
             Button(L10n.connectTryDemo) {
                 model.enterDemo()
             }
-            .buttonStyle(SecondaryButtonStyle())
+            .pressStyle(SecondaryButtonStyle())
 
             Text(L10n.connectDemoHint)
                 .font(.footnote)

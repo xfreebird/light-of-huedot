@@ -19,10 +19,12 @@ pair of comments:
     <!-- site:footer -->  …  <!-- /site:footer -->    the foot of the page
 
 `<!-- site:head fetch -->` is for a page whose script reads a data file of this site (the gallery, the
-downloads): its policy also allows connections to the site itself. Every other page may load scripts, styles
-and pictures from this site and nothing else, so a page cannot break the promise the privacy page makes.
-The policy also refuses scripts and styles written into a page, so there are none: `check` says so before a
-browser does.
+downloads): its policy also allows connections to the site itself. `<!-- site:head sound -->` is for a page
+that can play the sound of a community show: its policy also allows audio from the site itself. A page may
+ask for both, `<!-- site:head fetch sound -->`. Every other page may load scripts, styles and pictures from
+this site and nothing else, so a page cannot break the promise the privacy page makes. The policy also
+refuses scripts and styles written into a page, so there are none: `check` says so before a browser does,
+and it says when a page loads a script that plays audio without allowing audio.
 
 The home page gets the hero's animation when docs/assets/intro.css and docs/assets/intro.js exist: `build`
 then links them from that page.
@@ -47,9 +49,10 @@ SHARE_FORM = REPOSITORY + "/issues/new?template=share-a-show.yml"
 # The bar at the top: folder, text.
 SECTIONS = [("community", "Community shows"), ("downloads", "Downloads"), ("support", "Support")]
 
-# What a script of the site may name: places it links to, never places it loads from.
+# What a script of the site may name: places it links to, never places it loads from. The last is where the
+# licences are that a community sound may have.
 SITE = "https://xfreebird.github.io/light-of-huedot/"
-SCRIPT_MAY_NAME = (REPOSITORY, SITE, "http://www.w3.org/2000/svg")
+SCRIPT_MAY_NAME = (REPOSITORY, SITE, "http://www.w3.org/2000/svg", "https://creativecommons.org/")
 
 PLATFORMS = ("ios", "mac", "tv", "vision", "watch", "android", "windows", "linux")
 
@@ -81,6 +84,8 @@ def section_of(page):
 def head(page, options):
     root = root_of(page)
     policy = ["default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self'"]
+    if "sound" in options:
+        policy.append("media-src 'self'")
     if "fetch" in options:
         policy.append("connect-src 'self'")
     policy += ["base-uri 'none'", "form-action 'none'"]
@@ -231,6 +236,9 @@ def check_page(page, readers):
         target, _ = target_of(page, address)
         if not target.is_file() or DOCS.resolve() not in target.parents:
             faults.append(f"{name}: loads {address}, which is not there")
+        elif target.suffix == ".js" and "new Audio(" in target.read_text(encoding="utf-8") and "media-src 'self'" not in (reader.policy or ""):
+            faults.append(f"{name}: loads {address}, which plays audio, and its policy allows none: "
+                          "write <!-- site:head sound --> in the page")
     for address in reader.links:
         if address.startswith(("https://", "lightofhuedot://")):
             continue

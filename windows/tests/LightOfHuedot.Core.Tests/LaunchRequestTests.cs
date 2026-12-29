@@ -14,6 +14,42 @@ public class LaunchRequestTests
     }
 
     [Fact]
+    public void TheIntroPlaysUnlessTheStartSaysOtherwise()
+    {
+        Assert.True(new LaunchRequest().Intro);
+        Assert.Null(new LaunchRequest().IntroAt);
+        Assert.True(LaunchRequest.From(["--demo"]).Intro);
+        Assert.False(LaunchRequest.From(["--no-intro"]).Intro);
+        Assert.False(LaunchRequest.From(["--demo", "--NO-INTRO"]).Intro);
+        Assert.True(LaunchRequest.From(["--no-introduction"]).Intro);
+        Assert.Equal(new LaunchRequest(Demo: true, Intro: false), LaunchRequest.FromCommandLine("LightOfHuedot.exe --demo --no-intro"));
+
+        // One moment to hold, in seconds with a point, whatever the regional format of Windows is.
+        Assert.Equal(1.2, LaunchRequest.From(["--intro-at", "1.2"]).IntroAt);
+        Assert.Equal(0.0, LaunchRequest.From(["--intro-at", "0"]).IntroAt);
+        Assert.Equal(new LaunchRequest(Demo: true, IntroAt: 2.2), LaunchRequest.From(["--demo", "--intro-at", "2.2"]));
+        Assert.Null(LaunchRequest.From(["--intro-at"]).IntroAt);
+        Assert.Null(LaunchRequest.From(["--intro-at", "soon"]).IntroAt);
+        Assert.Null(LaunchRequest.From(["--intro-at", "-1"]).IntroAt);
+        Assert.Null(LaunchRequest.From(["--intro-at", "NaN"]).IntroAt);
+        // What follows the option is its moment, never a link or another option.
+        Assert.Equal(new LaunchRequest(IntroAt: 1.5, Link: Import), LaunchRequest.From(["--intro-at", "1.5", Import]));
+        Assert.False(LaunchRequest.From(["--intro-at", "--demo"]).Demo);
+    }
+
+    [Fact]
+    public void ADemoCanBeStartedWithTwoBridges()
+    {
+        Assert.Equal(1, LaunchRequest.From(["--demo"]).DemoBridges);
+        Assert.Equal(new LaunchRequest(Demo: true, DemoBridges: 2), LaunchRequest.From(["--demo", "--demo-bridges", "2"]));
+        Assert.Equal(2, LaunchRequest.FromCommandLine("LightOfHuedot.exe --demo --demo-bridges 2 --no-intro").DemoBridges);
+        // Never more than two, never fewer than one, and what is not a number changes nothing.
+        Assert.Equal(2, LaunchRequest.From(["--demo-bridges", "9"]).DemoBridges);
+        Assert.Equal(1, LaunchRequest.From(["--demo-bridges", "0"]).DemoBridges);
+        Assert.Equal(1, LaunchRequest.From(["--demo-bridges", "two"]).DemoBridges);
+    }
+
+    [Fact]
     public void TheDemoArgumentMakesTheRunADemo()
     {
         Assert.True(LaunchRequest.From(["--demo"]).Demo);

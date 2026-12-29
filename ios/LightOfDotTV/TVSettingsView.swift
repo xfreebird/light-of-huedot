@@ -23,12 +23,38 @@ struct TVSettingsView: View {
                     }
                     .accessibilityIdentifier("appearance-picker")
                 }
-                Section(L10n.settingsShowsSection) {
+                Section {
+                    // The Hue Bridge carries a show on when the app leaves the screen (spec/on-the-bridge.md).
+                    Toggle(L10n.settingsCarryOn, isOn: Binding(
+                        get: { model.carriesOn },
+                        set: { model.setCarriesOn($0) }
+                    ))
+                    .accessibilityIdentifier("carry-on-toggle")
+                    if let bridge = model.carryOnRefusal {
+                        Label(L10n.settingsCarryOnRefused(bridge), systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(Theme.warning)
+                            .accessibilityIdentifier("carry-on-refused")
+                    }
                     Toggle(L10n.settingsRestoreLights, isOn: Binding(
                         get: { model.restoreOnStop },
                         set: { model.setRestoreOnStop($0) }
                     ))
                     .accessibilityIdentifier("restore-toggle")
+                } header: {
+                    Text(L10n.settingsShowsSection)
+                } footer: {
+                    Text(L10n.settingsCarryOnDetail)
+                }
+                Section {
+                    // Off, no show makes a sound (spec/show-sound.md, section 5).
+                    Toggle(L10n.settingsPlaySounds, isOn: Binding(
+                        get: { model.playsSounds },
+                        set: { model.setPlaysSounds($0) }
+                    ))
+                    .accessibilityIdentifier("play-sounds-toggle")
+                } footer: {
+                    Text(L10n.settingsPlaySoundsDetail)
                 }
             }
             .frame(width: 860)
@@ -61,7 +87,7 @@ struct TVSettingsView: View {
                     .font(.caption)
                     .foregroundStyle(Theme.secondaryText)
             }
-            note(L10n.tvSettingsReadOnlyTitle, L10n.tvSettingsReadOnlyNote)
+            note(L10n.tvSettingsReadOnlyTitle, L10n.tvSettingsShowsAndSoundsNote)
             note(L10n.settingsShowsSection, L10n.tvSettingsAwakeNote)
             note(L10n.settingsFlashingSection, L10n.tvSettingsFlashingNote)
         }

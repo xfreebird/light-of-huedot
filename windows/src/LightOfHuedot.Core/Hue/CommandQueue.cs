@@ -44,6 +44,15 @@ public sealed class CommandQueue(
     /// <summary>Drops everything that has not been sent yet. Requests already on their way are left to finish.</summary>
     public void Clear() => _pending.Clear();
 
+    /// <summary>
+    /// Drops the waiting commands with these keys (<see cref="HueCommand.Key"/>), and leaves the others in
+    /// line: what one place stops sending is no business of the other places on the bridge.
+    /// </summary>
+    public void Drop(IEnumerable<string> keys)
+    {
+        foreach (var key in keys) _pending.Remove(key);
+    }
+
     private void Pump()
     {
         if (_cooling || _backingOff || _inFlight >= maxInFlight) return;

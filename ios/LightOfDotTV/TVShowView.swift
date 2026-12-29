@@ -30,6 +30,7 @@ struct TVShowView: View {
                     .padding(.top, 6)
             }
             .frame(width: 700, alignment: .leading)
+            .glassButtons()
         }
         .padding(.top, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -99,7 +100,39 @@ struct TVShowView: View {
                     .foregroundStyle(Theme.warning)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            sound
         }
+    }
+
+    /// The show's sound: the one it was given on another of the person's devices and which iCloud brought
+    /// (spec/show-sound.md, section 4), by its name, or that it is still on its way; for a built-in show
+    /// otherwise the sound that came with the app. A sound that was switched off on another device is
+    /// none. An Apple TV changes nothing about it, except that Settings silences every show.
+    @ViewBuilder
+    private var sound: some View {
+        let setting = model.soundSetting(for: config.id)
+        if setting.isOff {
+            EmptyView()
+        } else if !model.playsSounds, setting.hasSound {
+            soundLine(L10n.showSoundAllOff, symbol: "speaker.slash")
+                .accessibilityIdentifier("show-sound-all-off")
+        } else if let own = setting.own {
+            soundLine(L10n.showSoundPlaysWith(own.name), symbol: "music.note")
+                .accessibilityIdentifier("show-sound")
+        } else if model.awaitedSound(for: config.id) != nil {
+            soundLine(L10n.showSoundAwaited, symbol: "icloud.and.arrow.down")
+                .accessibilityIdentifier("show-sound-awaited")
+        } else if setting.cameWithApp != nil {
+            soundLine(L10n.showSoundCameWithApp, symbol: "music.note")
+                .accessibilityIdentifier("show-sound")
+        }
+    }
+
+    private func soundLine(_ text: String, symbol: String) -> some View {
+        Label(text, systemImage: symbol)
+            .font(.caption)
+            .foregroundStyle(Theme.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var playButton: some View {
@@ -108,6 +141,7 @@ struct TVShowView: View {
                 Label(isActive ? L10n.commonStop : playTitle, systemImage: isActive ? "stop.fill" : "play.fill")
                     .frame(maxWidth: .infinity)
             }
+            .mainGlassButton()
             .focused($focus, equals: .play)
             .disabled(!isActive && (targetCount == 0 || isStarting))
             .accessibilityIdentifier("play-button")
@@ -144,13 +178,17 @@ struct TVShowView: View {
         }
     }
 
+    /// Names the place, in demo mode as well: there are several, and their names say that they are demo places.
     private var playTitle: String {
         if targetCount == 0 { return L10n.showNoLights }
-        if model.isDemo && !TVLaunch.isForStorePictures { return L10n.showPlayInDemo }
         return L10n.showPlayIn(model.selectedGroup.map(TVLaunch.name(of:)) ?? L10n.homeYourLights)
     }
 
     private var stageCaption: String {
+        // The app is back and has not yet heard from the bridge, or the bridge cannot be reached.
+        if isActive, model.currentSession?.isOnBridge == true {
+            return L10n.carriedNote
+        }
         if isActive {
             return model.isDemo && !TVLaunch.isForStorePictures
                 ? L10n.showPlayingInDemoMode
@@ -177,7 +215,9 @@ struct TVShowView: View {
 
     private func playOrStop() {
         if isActive {
-            model.stopShow()
+            if let place = model.selectedGroup {
+                model.stop(placeID: place.id)
+            }
         } else if targetCount > 0, !isStarting {
             isStarting = true
             Task {

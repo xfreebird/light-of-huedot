@@ -527,7 +527,7 @@ final class ShowSyncTests: XCTestCase {
         mac.syncShows()
 
         XCTAssertNil(mac.activeShowID)
-        mac.stopShow()
+        mac.stopAll()
     }
 
     @MainActor

@@ -48,6 +48,15 @@ internal static partial class AppPaths
 
     public static string SettingsFile => Path.Combine(DataFolder, "settings.json");
 
+    /// <summary>Where the copies of the shows' sounds are kept (spec/show-sound.md): beside the settings, never anywhere else.</summary>
+    public static string SoundFolder => Path.Combine(DataFolder, "sounds");
+
+    /// <summary>
+    /// Where the sounds the built-in shows come with are: a folder beside the app, in a package as in a plain
+    /// folder. They are read from there and never copied.
+    /// </summary>
+    public static string BuiltInSoundFolder => Path.Combine(AppContext.BaseDirectory, Core.BuiltInSounds.Folder);
+
     public static string LogFile => Path.Combine(DataFolder, "last-error.txt");
 
     [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
@@ -57,6 +66,21 @@ internal static partial class AppPaths
 /// <summary>What went wrong last, for the person who has to find out why. No light, key or address is written.</summary>
 internal static class AppLog
 {
+    /// <summary>Something that went wrong without an exception, such as a sound Windows would not play.</summary>
+    public static void Write(string what)
+    {
+        try
+        {
+            Directory.CreateDirectory(AppPaths.DataFolder);
+            File.WriteAllText(AppPaths.LogFile, $"{DateTime.UtcNow:O}\n{what}\n");
+        }
+        catch (Exception)
+        {
+            // There is nowhere left to say so.
+        }
+    }
+
+
     public static void Write(Exception error)
     {
         try

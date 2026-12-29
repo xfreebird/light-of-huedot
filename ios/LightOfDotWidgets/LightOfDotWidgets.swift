@@ -10,55 +10,73 @@ struct LightOfDotWidgets: WidgetBundle {
     }
 }
 
-/// The show that is playing, on the Lock Screen and in the Dynamic Island. A show is sent from the app
-/// and pauses when the app is not in front, so what this mostly says is "paused, tap to carry on", with
-/// a button that stops the show and puts the lights back without opening the app.
+/// The shows that are playing, on the Lock Screen and in the Dynamic Island. When the app is not in front
+/// the Hue Bridge carries a show on, unless a sound that is heard keeps the app playing; a show the bridge
+/// cannot carry pauses. So what this says is what plays where, that the bridge has it ("On the bridge"),
+/// or "paused, open the app to carry on", with buttons that stop a show and put the lights back without
+/// opening the app.
+///
+/// With one place it shows that place. With several, the Lock Screen lists them, each with its own Stop
+/// button, and the Dynamic Island, which has room for one, shows the place started last with the number
+/// of the others and one button that stops all (spec/rooms.md, section 4).
 struct ShowLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ShowActivityAttributes.self) { context in
             LockScreenShowView(state: context.state)
                 .activityBackgroundTint(ShowActivityStyle.background.opacity(0.9))
                 .activitySystemActionForegroundColor(.white)
-                .widgetURL(ShowActivityStyle.link(to: context.state.showID))
+                .widgetURL(ShowActivityStyle.link(to: context.state.latest))
         } dynamicIsland: { context in
-            DynamicIsland {
+            let state = context.state
+            let colors = state.latest?.colors ?? []
+            return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    ColorDots(colors: context.state.colors, size: 18)
+                    ColorDots(colors: colors, size: 18)
                         .padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    ShowClock(state: context.state)
-                        .padding(.trailing, 4)
+                    if let latest = state.latest {
+                        ShowClock(place: latest)
+                            .padding(.trailing, 4)
+                    }
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    Text(context.state.showName)
+                    Text(state.latest?.showName ?? "")
                         .font(.headline)
                         .lineLimit(1)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack {
-                        Text(ShowActivityStyle.statusLine(for: context.state))
+                        Text(state.statusLine)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
                         Spacer(minLength: 8)
-                        StopButton()
+                        StopButton(all: state.placeCount > 1)
                     }
                 }
             } compactLeading: {
-                ColorDots(colors: Array(context.state.colors.prefix(3)), size: 10)
+                ColorDots(colors: Array(colors.prefix(3)), size: 10)
             } compactTrailing: {
-                Image(systemName: context.state.isPaused ? "pause.fill" : "play.fill")
-                    .foregroundStyle(ShowActivityStyle.color(context.state.colors.first))
-                    .accessibilityLabel(context.state.isPaused ? L10n.commonPaused : L10n.commonPlaying)
+                if state.placeCount > 1 {
+                    // No room for a list: how many places play.
+                    Text(verbatim: "\(state.placeCount)")
+                        .font(.caption.weight(.bold).monospacedDigit())
+                        .foregroundStyle(ShowActivityStyle.color(colors.first))
+                        .accessibilityLabel(L10n.playingInPlaces(state.placeCount))
+                } else {
+                    Image(systemName: state.isPaused ? "pause.fill" : "play.fill")
+                        .foregroundStyle(ShowActivityStyle.color(colors.first))
+                        .accessibilityLabel(state.stateWord)
+                }
             } minimal: {
                 Circle()
-                    .fill(ShowActivityStyle.color(context.state.colors.first))
+                    .fill(ShowActivityStyle.color(colors.first))
                     .padding(3)
-                    .accessibilityLabel(context.state.showName)
+                    .accessibilityLabel(state.latest?.showName ?? "")
             }
-            .keylineTint(ShowActivityStyle.color(context.state.colors.first))
-            .widgetURL(ShowActivityStyle.link(to: context.state.showID))
+            .keylineTint(ShowActivityStyle.color(colors.first))
+            .widgetURL(ShowActivityStyle.link(to: state.latest))
         }
     }
 }
@@ -67,40 +85,103 @@ private struct LockScreenShowView: View {
     let state: ShowActivityAttributes.ContentState
 
     var body: some View {
+        if state.placeCount > 1 {
+            places
+        } else if let only = state.latest {
+            single(only)
+        }
+    }
+
+    private func single(_ place: ShowActivityAttributes.ContentState.Place) -> some View {
         HStack(spacing: 12) {
-            ColorDots(colors: state.colors, size: 22)
+            ColorDots(colors: place.colors, size: 22)
             VStack(alignment: .leading, spacing: 2) {
-                Text(state.showName)
+                Text(place.showName)
                     .font(.headline)
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                Text(ShowActivityStyle.statusLine(for: state))
+                Text(state.statusLine)
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.7))
                     .lineLimit(2)
             }
             Spacer(minLength: 8)
-            if !state.isPaused {
-                ShowClock(state: state)
+            if !place.isPaused {
+                ShowClock(place: place)
                     .foregroundStyle(.white.opacity(0.7))
             }
-            StopButton()
+            StopButton(all: false)
         }
         .padding(16)
     }
+
+    /// Several places: what plays where, each row with a button that stops that place, under a line that
+    /// says how many there are and stops them all.
+    private var places: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Text(state.headline)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                Spacer(minLength: 8)
+                StopButton(all: true)
+            }
+            ForEach(state.places) { place in
+                HStack(spacing: 8) {
+                    Link(destination: ShowActivityStyle.link(to: place) ?? ShowActivityStyle.fallbackLink) {
+                        HStack(spacing: 8) {
+                            ColorDots(colors: Array(place.colors.prefix(3)), size: 14)
+                            Text(place.showName)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                            Text(place.place)
+                                .font(.subheadline)
+                                .foregroundStyle(.white.opacity(0.7))
+                                .lineLimit(1)
+                            if place.isPaused, !state.isPaused {
+                                Image(systemName: "pause.fill")
+                                    .font(.caption)
+                                    .foregroundStyle(.white.opacity(0.7))
+                                    .accessibilityLabel(L10n.commonPaused)
+                            }
+                        }
+                    }
+                    Spacer(minLength: 4)
+                    Button(intent: StopShowActivityIntent(placeID: place.id)) {
+                        Image(systemName: "stop.fill")
+                            .font(.caption)
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.circle)
+                    .tint(.white)
+                    .accessibilityLabel(L10n.playingStopIn(name: place.showName, place: place.place))
+                }
+            }
+            if state.placeCount > state.places.count {
+                Text(L10n.playingMore(state.placeCount - state.places.count))
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.7))
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+    }
 }
 
-/// How long the show has been playing. Nothing while it is paused, because the time would not be true.
+/// How long the show has been playing, also while the Hue Bridge carries it on. Nothing while it is
+/// paused, because the time would not be true.
 private struct ShowClock: View {
-    let state: ShowActivityAttributes.ContentState
+    let place: ShowActivityAttributes.ContentState.Place
 
     var body: some View {
-        if state.isPaused {
+        if place.isPaused {
             Image(systemName: "pause.fill")
                 .foregroundStyle(.secondary)
                 .accessibilityLabel(L10n.commonPaused)
         } else {
-            Text(state.startedAt, style: .timer)
+            Text(place.startedAt, style: .timer)
                 .font(.subheadline.monospacedDigit())
                 .multilineTextAlignment(.trailing)
                 .frame(maxWidth: 56)
@@ -108,10 +189,13 @@ private struct ShowClock: View {
     }
 }
 
+/// Stops every show. `all` only changes what the button says: "Stop" for one place, "Stop all" for several.
 private struct StopButton: View {
+    let all: Bool
+
     var body: some View {
-        Button(intent: StopShowActivityIntent()) {
-            Label(L10n.commonStop, systemImage: "stop.fill")
+        Button(intent: StopShowActivityIntent(placeID: nil)) {
+            Label(all ? L10n.playingStopAll : L10n.commonStop, systemImage: "stop.fill")
                 .font(.subheadline.weight(.semibold))
         }
         .buttonStyle(.borderedProminent)
@@ -143,6 +227,8 @@ enum ShowActivityStyle {
     static let background = Color(red: 0.04, green: 0.05, blue: 0.09)
     /// The app's tint as it is on a dark page (0x8C9EFF): the Live Activity is dark in both appearances.
     static let accent = Color(red: 0x8C / 255.0, green: 0x9E / 255.0, blue: 1.0)
+    /// Opens the app, for a row whose own link could not be made.
+    static let fallbackLink = URL(string: "lightofhuedot://")!
 
     static func color(_ hex: Int?) -> Color {
         guard let hex else { return accent }
@@ -153,22 +239,15 @@ enum ShowActivityStyle {
         )
     }
 
-    static func statusLine(for state: ShowActivityAttributes.ContentState) -> String {
-        if state.isPaused {
-            return L10n.livePausedOpenApp
-        }
-        guard let place = state.place else {
-            return L10n.livePlayingOnScreen
-        }
-        return L10n.commonTwoParts(first: place, second: L10n.countLights(state.lightCount))
-    }
-
-    /// Opens the show's screen in the app. Has to match `DeepLink` in the app.
-    static func link(to showID: String) -> URL? {
+    /// Opens the show's screen in the app, with the place it plays in as the current one. Has to match
+    /// `DeepLink` in the app.
+    static func link(to place: ShowActivityAttributes.ContentState.Place?) -> URL? {
+        guard let place else { return nil }
         var parts = URLComponents()
         parts.scheme = "lightofhuedot"
         parts.host = "show"
-        parts.path = "/" + showID
+        parts.path = "/" + place.showID
+        parts.queryItems = [URLQueryItem(name: "place", value: place.id)]
         return parts.url
     }
 }

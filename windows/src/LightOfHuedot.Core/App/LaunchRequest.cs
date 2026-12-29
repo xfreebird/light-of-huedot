@@ -1,11 +1,18 @@
+using System.Globalization;
+
 namespace LightOfHuedot.Core;
 
 /// <summary>
-/// What the app was started with: whether this run is a demo, and a link to open. Windows hands a link over
-/// in more than one way (as the argument of a registered protocol, as a plain argument, or inside the whole
-/// command line of a second start that is passed to the window already open), so all of them are read here.
+/// What the app was started with: whether this run is a demo, a link to open, and what was said about the
+/// intro. Windows hands a link over in more than one way (as the argument of a registered protocol, as a
+/// plain argument, or inside the whole command line of a second start that is passed to the window already
+/// open), so all of them are read here.
 /// </summary>
-public sealed record LaunchRequest(bool Demo = false, string? Link = null)
+/// <param name="Demo"><c>--demo</c>: every show plays on screen and no bridge is touched.</param>
+/// <param name="Link">The link to open, however it was handed over.</param>
+/// <param name="Intro">False with <c>--no-intro</c>: the app starts on its first screen at once (spec/intro.md).</param>
+/// <param name="IntroAt"><c>--intro-at 1.2</c>: the intro stays at that many seconds, to compare it with the other apps'.</param>
+public sealed record LaunchRequest(bool Demo = false, string? Link = null, bool Intro = true, double? IntroAt = null, int DemoBridges = 1)
 {
     /// <summary>What Windows puts before a link when it starts an app that registered a protocol for itself.</summary>
     private const string ProtocolArgument = "----ms-protocol:";
@@ -14,7 +21,12 @@ public sealed record LaunchRequest(bool Demo = false, string? Link = null)
     {
         var demo = false;
         string? link = null;
+        var intro = true;
+        double? introAt = null;
+        var demoBridges = 1;
         var linkComesNext = false;
+        var momentComesNext = false;
+        var bridgesComeNext = false;
         foreach (var raw in arguments)
         {
             var argument = raw.Trim().Trim('"');
@@ -25,6 +37,25 @@ public sealed record LaunchRequest(bool Demo = false, string? Link = null)
                 linkComesNext = false;
                 continue;
             }
+            if (momentComesNext)
+            {
+                // Seconds, written with a point whatever the regional format is.
+                if (double.TryParse(argument, NumberStyles.Float, CultureInfo.InvariantCulture, out var at) && double.IsFinite(at) && at >= 0)
+                {
+                    introAt ??= at;
+                }
+                momentComesNext = false;
+                continue;
+            }
+            if (bridgesComeNext)
+            {
+                if (int.TryParse(argument, NumberStyles.None, CultureInfo.InvariantCulture, out var bridges))
+                {
+                    demoBridges = Math.Clamp(bridges, 1, DemoPlaces.MaxBridges);
+                }
+                bridgesComeNext = false;
+                continue;
+            }
             if (argument.Equals("--demo", StringComparison.OrdinalIgnoreCase) || argument.Equals("/demo", StringComparison.OrdinalIgnoreCase))
             {
                 demo = true;
@@ -32,6 +63,18 @@ public sealed record LaunchRequest(bool Demo = false, string? Link = null)
             else if (argument.Equals("--link", StringComparison.OrdinalIgnoreCase))
             {
                 linkComesNext = true;
+            }
+            else if (argument.Equals("--no-intro", StringComparison.OrdinalIgnoreCase))
+            {
+                intro = false;
+            }
+            else if (argument.Equals("--intro-at", StringComparison.OrdinalIgnoreCase))
+            {
+                momentComesNext = true;
+            }
+            else if (argument.Equals("--demo-bridges", StringComparison.OrdinalIgnoreCase))
+            {
+                bridgesComeNext = true;
             }
             else if (argument.StartsWith(ProtocolArgument, StringComparison.OrdinalIgnoreCase))
             {
@@ -42,7 +85,7 @@ public sealed record LaunchRequest(bool Demo = false, string? Link = null)
                 link ??= argument;
             }
         }
-        return new LaunchRequest(demo, link);
+        return new LaunchRequest(demo, link, intro, introAt, demoBridges);
     }
 
     /// <summary>The same, from a command line in one piece: split at spaces, except inside double quotes.</summary>

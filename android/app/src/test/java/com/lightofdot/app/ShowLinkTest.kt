@@ -23,6 +23,34 @@ class ShowLinkTest {
     }
 
     @Test
+    fun theLinkTheAppHandsItselfToPlayCarriesThePlace() {
+        assertEquals("lightofhuedot://show/aurora", ShowLink.forPlaying("aurora", null))
+        assertEquals("lightofhuedot://show/aurora", ShowLink.forPlaying("aurora", "  "))
+        assertNull(ShowLink.place(ShowLink.forPlaying("aurora", null)))
+
+        // A place is named by its name or by its id, which has its bridge's id before it (spec/bridges.md).
+        val places = listOf(
+            "Kitchen", "Living room", "Bed & bath", "Küche", "a=b?c#d", "5f1c2d3e-0000-4000-8000-0123456789ab",
+            "001788fffe1a2b3c/5f1c2d3e-0000-4000-8000-0123456789ab", "001788fffe1a2b3c/home", "Kitchen (Garden house)",
+        )
+        for (place in places) {
+            val link = ShowLink.forPlaying("aurora", place)
+            assertEquals(place, ShowLink.place(link))
+            // The show is still read from it, whatever the place is called.
+            assertEquals("aurora", ShowLink.showId(link))
+        }
+    }
+
+    @Test
+    fun aLinkWithoutAPlaceNamesNone() {
+        assertNull(ShowLink.place(null))
+        assertNull(ShowLink.place("lightofhuedot://show/aurora"))
+        assertNull(ShowLink.place("lightofhuedot://show/aurora?play=1"))
+        assertNull(ShowLink.place("lightofhuedot://show/aurora?place="))
+        assertNull(ShowLink.place("not a link"))
+    }
+
+    @Test
     fun whatComesAfterTheShowIsIgnored() {
         assertEquals("aurora", ShowLink.showId("lightofhuedot://show/aurora/"))
         assertEquals("aurora", ShowLink.showId("lightofhuedot://show/aurora?play=1"))

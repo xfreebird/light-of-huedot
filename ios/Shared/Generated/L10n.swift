@@ -36,6 +36,10 @@ enum L10n {
     static var commonPlaying: String { text("common.playing", "Playing") }
     /// Paused
     static var commonPaused: String { text("common.paused", "Paused") }
+    /// On the bridge
+    static var commonOnTheBridge: String { text("common.on_the_bridge", "On the bridge") }
+    /// The Hue Bridge is carrying this show on.
+    static var carriedNote: String { text("carried.note", "The Hue Bridge is carrying this show on.") }
     /// Selected
     static var commonSelected: String { text("common.selected", "Selected") }
     /// Try again
@@ -94,6 +98,10 @@ enum L10n {
     static var errorBridgeLost: String { text("error.bridge_lost", "The Hue Bridge stopped answering, so the show was stopped.") }
     /// Demo room
     static var demoRoom: String { text("demo.room", "Demo room") }
+    /// Demo kitchen
+    static var demoKitchen: String { text("demo.kitchen", "Demo kitchen") }
+    /// Demo bedroom
+    static var demoBedroom: String { text("demo.bedroom", "Demo bedroom") }
     /// Dot {number:d}
     static func demoDotName(_ number: Int) -> String { text("demo.dot_name", "Dot %lld", number) }
     /// Light shows for your Philips Hue lights. Start by connecting to your Hue Bridge.
@@ -170,6 +178,16 @@ enum L10n {
     static var homeNoDimmableLights: String { text("home.no_dimmable_lights", "No dimmable lights were found on this bridge.") }
     /// Where should shows play?
     static var homePlacePickerTitle: String { text("home.place_picker_title", "Where should shows play?") }
+    /// Playing in {count:d} places
+    static func playingInPlaces(_ count: Int) -> String { plural("playing.in_places", "Playing in %lld place", "Playing in %lld places", count) }
+    /// Stop all
+    static var playingStopAll: String { text("playing.stop_all", "Stop all") }
+    /// Stop {name} in {place}
+    static func playingStopIn(name: String, place: String) -> String { text("playing.stop_in", "Stop %1$@ in %2$@", name, place) }
+    /// {place} +{count:d}
+    static func playingPlaceAndOthers(place: String, count: Int) -> String { text("playing.place_and_others", "%1$@ +%2$lld", place, count) }
+    /// {count:d} more
+    static func playingMore(_ count: Int) -> String { plural("playing.more", "%lld more", "%lld more", count) }
     /// Slower
     static var stepSlower: String { text("step.slower", "Slower") }
     /// Faster
@@ -188,10 +206,10 @@ enum L10n {
     static var tvShowRemoteHint: String { text("tv.show.remote_hint", "Play/Pause on the remote starts and stops the show.") }
     /// On Apple TV
     static var tvSettingsReadOnlyTitle: String { text("tv.settings.read_only_title", "On Apple TV") }
-    /// Here you play shows. You make and change them on iPhone, iPad or Mac, and they appear here through iCloud.
-    static var tvSettingsReadOnlyNote: String { text("tv.settings.read_only_note", "Here you play shows. You make and change them on iPhone, iPad or Mac, and they appear here through iCloud.") }
-    /// A show runs while Light of Huedot is on screen, and the Apple TV stays awake for as long as one plays. It p…
-    static var tvSettingsAwakeNote: String { text("tv.settings.awake_note", "A show runs while Light of Huedot is on screen, and the Apple TV stays awake for as long as one plays. It pauses when you leave the app.") }
+    /// Here you play shows. You make and change them on iPhone, iPad or Mac, and they appear here through iCloud, …
+    static var tvSettingsShowsAndSoundsNote: String { text("tv.settings.shows_and_sounds_note", "Here you play shows. You make and change them on iPhone, iPad or Mac, and they appear here through iCloud, with the sounds you gave them.") }
+    /// A show runs while Light of Huedot is on screen, and the Apple TV stays awake for as long as one plays. When…
+    static var tvSettingsAwakeNote: String { text("tv.settings.awake_note", "A show runs while Light of Huedot is on screen, and the Apple TV stays awake for as long as one plays. When you leave the app, the Hue Bridge carries the show on if “Shows go on without the app” is on; if it is off, the show pauses.") }
     /// Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes. Abrupt changes are kept below three per seco…
     static var tvSettingsFlashingNote: String { text("tv.settings.flashing_note", "Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes. Abrupt changes are kept below three per second, but skip those shows if flashing lights affect you or anyone in the room.") }
     /// Disconnecting removes the bridge's key from this Apple TV. To revoke it on the bridge as well, remove Light…
@@ -208,8 +226,8 @@ enum L10n {
     static var watchNotReachableNote: String { text("watch.not_reachable_note", "Keep your iPhone nearby and switched on.") }
     /// Open Light of Huedot on your iPhone
     static var watchOpenOnIphone: String { text("watch.open_on_iphone", "Open Light of Huedot on your iPhone") }
-    /// A show plays only while the app is on the iPhone's screen.
-    static var watchOpenOnIphoneNote: String { text("watch.open_on_iphone_note", "A show plays only while the app is on the iPhone's screen.") }
+    /// Right now a show can only be started with the app on the iPhone's screen.
+    static var watchOpenOnIphoneNote: String { text("watch.open_on_iphone_note", "Right now a show can only be started with the app on the iPhone's screen.") }
     /// No bridge connected
     static var watchNoBridge: String { text("watch.no_bridge", "No bridge connected") }
     /// Connect your Hue Bridge in the app on your iPhone.
@@ -232,8 +250,6 @@ enum L10n {
     static var watchRefusedFailed: String { text("watch.refused.failed", "That did not work. Try again.") }
     /// OK
     static var watchOk: String { text("watch.ok", "OK") }
-    /// Play in demo
-    static var showPlayInDemo: String { text("show.play_in_demo", "Play in demo") }
     /// Play in {place}
     static func showPlayIn(_ place: String) -> String { text("show.play_in", "Play in %@", place) }
     /// No lights to play on
@@ -248,6 +264,56 @@ enum L10n {
     static var showPreviewReducedMotion: String { text("show.preview_reduced_motion", "Preview is off because Reduce Motion is on") }
     /// Contains flashes. Skip this show if flashing lights affect you or anyone in the room.
     static var showFlashesNote: String { text("show.flashes_note", "Contains flashes. Skip this show if flashing lights affect you or anyone in the room.") }
+    /// Sound
+    static var showSoundTitle: String { text("show.sound.title", "Sound") }
+    /// Add a sound
+    static var showSoundAdd: String { text("show.sound.add", "Add a sound") }
+    /// An audio file that plays in a loop for as long as the show plays. It stays on this device.
+    static var showSoundHint: String { text("show.sound.hint", "An audio file that plays in a loop for as long as the show plays. It stays on this device.") }
+    /// An audio file that plays in a loop for as long as the show plays. It goes with the show to your other Apple…
+    static var showSoundHintCloud: String { text("show.sound.hint_cloud", "An audio file that plays in a loop for as long as the show plays. It goes with the show to your other Apple devices, through your iCloud.") }
+    /// Choose another file
+    static var showSoundReplace: String { text("show.sound.replace", "Choose another file") }
+    /// Remove the sound
+    static var showSoundRemove: String { text("show.sound.remove", "Remove the sound") }
+    /// Volume
+    static var showSoundVolume: String { text("show.sound.volume", "Volume") }
+    /// The sound is missing, so the show plays without it. Choose the file again, or remove the sound.
+    static var showSoundMissing: String { text("show.sound.missing", "The sound is missing, so the show plays without it. Choose the file again, or remove the sound.") }
+    /// That file is larger than 100 MB. Choose a smaller one.
+    static var showSoundTooLarge: String { text("show.sound.too_large", "That file is larger than 100 MB. Choose a smaller one.") }
+    /// This device cannot play that file. Choose an MP3, AAC or WAV file.
+    static var showSoundUnplayable: String { text("show.sound.unplayable", "This device cannot play that file. Choose an MP3, AAC or WAV file.") }
+    /// Choose speakers
+    static var showSoundSpeakers: String { text("show.sound.speakers", "Choose speakers") }
+    /// While the sound is heard, this device keeps playing the show itself with the screen locked.
+    static var showSoundLockedNote: String { text("show.sound.locked_note", "While the sound is heard, this device keeps playing the show itself with the screen locked.") }
+    /// The sound of this show is on its way from iCloud. The show can play meanwhile.
+    static var showSoundAwaited: String { text("show.sound.awaited", "The sound of this show is on its way from iCloud. The show can play meanwhile.") }
+    /// Plays with a sound: {name}
+    static func showSoundPlaysWith(_ name: String) -> String { text("show.sound.plays_with", "Plays with a sound: %@", name) }
+    /// Fetching the sound…
+    static var showSoundFetching: String { text("show.sound.fetching", "Fetching the sound…") }
+    /// The sound of this show could not be fetched.
+    static var showSoundFetchFailed: String { text("show.sound.fetch_failed", "The sound of this show could not be fetched.") }
+    /// Try again
+    static var showSoundFetchAgain: String { text("show.sound.fetch_again", "Try again") }
+    /// Leave it
+    static var showSoundFetchLeave: String { text("show.sound.fetch_leave", "Leave it") }
+    /// The sound that came with the app
+    static var showSoundCameWithApp: String { text("show.sound.came_with_app", "The sound that came with the app") }
+    /// Play this show's sound
+    static var showSoundOn: String { text("show.sound.on", "Play this show's sound") }
+    /// Choose a file of your own
+    static var showSoundUseOwn: String { text("show.sound.use_own", "Choose a file of your own") }
+    /// Go back to the sound that came with the app
+    static var showSoundBackToOwn: String { text("show.sound.back_to_own", "Go back to the sound that came with the app") }
+    /// Your file for this show is missing, so the show plays without a sound. Choose the file again, or go back to…
+    static var showSoundMissingOwn: String { text("show.sound.missing_own", "Your file for this show is missing, so the show plays without a sound. Choose the file again, or go back to the sound that came with the app.") }
+    /// Sounds are switched off in Settings, so the show plays without its sound.
+    static var showSoundAllOff: String { text("show.sound.all_off", "Sounds are switched off in Settings, so the show plays without its sound.") }
+    /// Carry on
+    static var showCarryOn: String { text("show.carry_on", "Carry on") }
     /// Silence
     static var soundSilence: String { text("sound.silence", "Silence") }
     /// No clear note
@@ -394,12 +460,22 @@ enum L10n {
     static var settingsShowsSection: String { text("settings.shows_section", "Shows") }
     /// Restore lights when a show stops
     static var settingsRestoreLights: String { text("settings.restore_lights", "Restore lights when a show stops") }
+    /// Shows go on without the app
+    static var settingsCarryOn: String { text("settings.carry_on", "Shows go on without the app") }
+    /// When the app can't keep playing, the Hue Bridge carries the show on: its colours drift across the lights at…
+    static var settingsCarryOnDetail: String { text("settings.carry_on_detail", "When the app can't keep playing, the Hue Bridge carries the show on: its colours drift across the lights at the show's pace. Steps, flashes and beats come back when the app plays again. For this the app keeps a scene named Light of Huedot in each room it has played in. An assistant linked to your Hue account, such as Alexa, may announce that scene once.") }
+    /// {bridge} couldn't carry the show on. Shows there pause when the app can't keep playing.
+    static func settingsCarryOnRefused(_ bridge: String) -> String { text("settings.carry_on_refused", "%@ couldn't carry the show on. Shows there pause when the app can't keep playing.", bridge) }
+    /// Play sounds with shows
+    static var settingsPlaySounds: String { text("settings.play_sounds", "Play sounds with shows") }
+    /// When this is off, no show makes a sound. Each show keeps its sound for when you switch it on again.
+    static var settingsPlaySoundsDetail: String { text("settings.play_sounds_detail", "When this is off, no show makes a sound. Each show keeps its sound for when you switch it on again.") }
     /// Keep screen awake during shows
     static var settingsKeepAwake: String { text("settings.keep_awake", "Keep screen awake during shows") }
-    /// Shows are sent from this device, so they run while Light of Huedot is open and pause when it goes to the ba…
-    static var settingsBackgroundNoteIos: String { text("settings.background_note_ios", "Shows are sent from this device, so they run while Light of Huedot is open and pause when it goes to the background. While a show is paused, the Lock Screen says so and has a Stop button.") }
+    /// While the sound of a show is heard, this device keeps playing it when you leave the app or lock the screen.…
+    static var settingsBackgroundNoteIos: String { text("settings.background_note_ios", "While the sound of a show is heard, this device keeps playing it when you leave the app or lock the screen. Without a sound, the Hue Bridge carries the show on instead if “Shows go on without the app” is on; if that is off, the show pauses. The Lock Screen says what plays and has a Stop button.") }
     /// A show keeps playing behind other windows and after this window is closed. While one plays, the menu bar sh…
-    static var settingsBackgroundNoteMac: String { text("settings.background_note_mac", "A show keeps playing behind other windows and after this window is closed. While one plays, the menu bar shows what it is and has a Stop command. Quitting Light of Huedot stops the show and puts the lights back.") }
+    static var settingsBackgroundNoteMac: String { text("settings.background_note_mac", "A show keeps playing behind other windows and after this window is closed. While one plays, the menu bar shows what it is and has a Stop command. When you quit Light of Huedot or the Mac goes to sleep, the Hue Bridge carries the show on if “Shows go on without the app” is on; if it is off, quitting stops the show and puts the lights back.") }
     /// Keep this Mac awake during shows
     static var settingsKeepAwakeMac: String { text("settings.keep_awake_mac", "Keep this Mac awake during shows") }
     /// Flashing lights
@@ -444,10 +520,22 @@ enum L10n {
     static var macMenuShow: String { text("mac.menu.show", "Show") }
     /// Stop Show
     static var macMenuStop: String { text("mac.menu.stop", "Stop Show") }
+    /// Stop in {place}
+    static func macMenuStopIn(_ place: String) -> String { text("mac.menu.stop_in", "Stop in %@", place) }
+    /// Stop All Shows
+    static var macMenuStopAll: String { text("mac.menu.stop_all", "Stop All Shows") }
     /// Open Light of Huedot
     static var macMenuOpen: String { text("mac.menu.open", "Open Light of Huedot") }
     /// Settings…
     static var macMenuSettings: String { text("mac.menu.settings", "Settings…") }
+    /// New Show
+    static var keysNewShow: String { text("keys.new_show", "New Show") }
+    /// Play This Show
+    static var keysPlayThis: String { text("keys.play_this", "Play This Show") }
+    /// Stop This Show
+    static var keysStopThis: String { text("keys.stop_this", "Stop This Show") }
+    /// Back
+    static var keysBack: String { text("keys.back", "Back") }
     /// {name} is playing
     static func macMenuPlaying(_ name: String) -> String { text("mac.menu.playing", "%@ is playing", name) }
     /// This show needs the microphone to hear the room. Allow the microphone for Light of Huedot in System Setting…
@@ -462,12 +550,18 @@ enum L10n {
     static func intentPlayPlayingOnScreen(_ name: String) -> String { text("intent.play.playing_on_screen", "Playing %@ on screen. Connect a Hue Bridge to see it on your lights.", name) }
     /// Stopped {name}.
     static func intentStopStopped(_ name: String) -> String { text("intent.stop.stopped", "Stopped %@.", name) }
+    /// Stopped {count:d} shows.
+    static func intentStopStoppedSeveral(_ count: Int) -> String { plural("intent.stop.stopped_several", "Stopped %lld show.", "Stopped %lld shows.", count) }
+    /// No show is playing in {place}.
+    static func intentStopNothingIn(_ place: String) -> String { text("intent.stop.nothing_in", "No show is playing in %@.", place) }
     /// {show} is now at {percent:d} percent brightness.
     static func intentBrightnessDone(show: String, percent: Int) -> String { text("intent.brightness.done", "%1$@ is now at %2$lld percent brightness.", show, percent) }
     /// {show} now plays at {percent:d} percent speed.
     static func intentSpeedDone(show: String, percent: Int) -> String { text("intent.speed.done", "%1$@ now plays at %2$lld percent speed.", show, percent) }
     /// {name} is playing.
     static func intentPlayingIsPlaying(_ name: String) -> String { text("intent.playing.is_playing", "%@ is playing.", name) }
+    /// {name} is playing in {place}.
+    static func intentPlayingIsPlayingIn(name: String, place: String) -> String { text("intent.playing.is_playing_in", "%1$@ is playing in %2$@.", name, place) }
     /// Light of Huedot is not connected to a Hue Bridge yet. Open the app to connect it.
     static var intentErrorNotConnected: String { text("intent.error.not_connected", "Light of Huedot is not connected to a Hue Bridge yet. Open the app to connect it.") }
     /// Light of Huedot can't reach the Hue Bridge. Check that this device is on the same Wi-Fi network.
@@ -476,6 +570,8 @@ enum L10n {
     static var intentErrorNoLights: String { text("intent.error.no_lights", "There are no lights to play on. Choose a room with lights in Light of Huedot.") }
     /// That show no longer exists.
     static var intentErrorUnknownShow: String { text("intent.error.unknown_show", "That show no longer exists.") }
+    /// Your Hue Bridge has no such room or zone.
+    static var intentErrorUnknownPlace: String { text("intent.error.unknown_place", "Your Hue Bridge has no such room or zone.") }
     /// No show is playing. Say which show to change.
     static var intentErrorNothingToAdjust: String { text("intent.error.nothing_to_adjust", "No show is playing. Say which show to change.") }
     /// {name} follows sound as fast as the lights allow, so it has no speed to set.
@@ -486,8 +582,8 @@ enum L10n {
     static func intentEntityAsText(name: String, tagline: String, about: String) -> String { text("intent.entity.as_text", "%1$@: %2$@. %3$@", name, tagline, about) }
     /// Open Settings
     static var showMicrophoneOpenSettings: String { text("show.microphone_open_settings", "Open Settings") }
-    /// Shows are sent from this device, so they run while Light of Huedot is open and pause when its window is clo…
-    static var settingsBackgroundNoteVision: String { text("settings.background_note_vision", "Shows are sent from this device, so they run while Light of Huedot is open and pause when its window is closed or the device is taken off.") }
+    /// While the sound of a show is heard, this device keeps playing it when the window is closed. Without a sound…
+    static var settingsBackgroundNoteVision: String { text("settings.background_note_vision", "While the sound of a show is heard, this device keeps playing it when the window is closed. Without a sound, when the window is closed or the device is taken off, the Hue Bridge carries the show on if “Shows go on without the app” is on; if that is off, the show pauses.") }
     /// Aurora
     static var catalogAuroraName: String { text("catalog.aurora.name", "Aurora") }
     /// Slow northern lights
@@ -610,16 +706,28 @@ enum L10n {
     static var importInvalid: String { text("import.invalid", "This link does not hold a show that Light of Huedot can read.") }
     /// You already have this show.
     static var importAlready: String { text("import.already", "You already have this show.") }
+    /// This show comes with a sound ({size}). It is downloaded from the Light of Huedot website if you add the sho…
+    static func importSoundNote(_ size: String) -> String { text("import.sound_note", "This show comes with a sound (%@). It is downloaded from the Light of Huedot website if you add the show with its sound.", size) }
+    /// Add with its sound
+    static var importAddWithSound: String { text("import.add_with_sound", "Add with its sound") }
+    /// Add without the sound
+    static var importAddWithoutSound: String { text("import.add_without_sound", "Add without the sound") }
     /// iCloud
     static var syncTitle: String { text("sync.title", "iCloud") }
     /// Keep my shows in iCloud
     static var syncToggle: String { text("sync.toggle", "Keep my shows in iCloud") }
     /// Shows you make appear on your other Apple devices that use the same iCloud account. The bridge key stays on…
     static var syncNote: String { text("sync.note", "Shows you make appear on your other Apple devices that use the same iCloud account. The bridge key stays on this device.") }
+    /// Shows you make, the sounds you give to shows and the built-in sounds you switch off are the same on your ot…
+    static var syncNoteWithSounds: String { text("sync.note_with_sounds", "Shows you make, the sounds you give to shows and the built-in sounds you switch off are the same on your other Apple devices that use the same iCloud account. The bridge key stays on this device.") }
     /// Sign in to iCloud on this device to use this.
     static var syncUnavailable: String { text("sync.unavailable", "Sign in to iCloud on this device to use this.") }
     /// Your shows no longer fit in iCloud. They stay on this device.
     static var syncFull: String { text("sync.full", "Your shows no longer fit in iCloud. They stay on this device.") }
+    /// Your iCloud storage has no room for the sound of a show. It stays on this device.
+    static var syncSoundsNoRoom: String { text("sync.sounds_no_room", "Your iCloud storage has no room for the sound of a show. It stays on this device.") }
+    /// A sound larger than 50 MB is not kept in iCloud. It stays on this device.
+    static var syncSoundsTooLarge: String { text("sync.sounds_too_large", "A sound larger than 50 MB is not kept in iCloud. It stays on this device.") }
 
     private static func text(_ key: String, _ fallback: String) -> String {
         Bundle.main.localizedString(forKey: key, value: fallback, table: nil)

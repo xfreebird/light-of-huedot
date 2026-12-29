@@ -122,6 +122,13 @@ struct SettingsView: View {
                         Text(appearance.title).tag(appearance)
                     }
                 }
+                // With the focus on it the arrow keys choose, as they move a slider.
+                .arrowsMove { step in
+                    let all = Appearance.allCases
+                    if let index = all.firstIndex(of: model.appearance), all.indices.contains(index + step) {
+                        model.setAppearance(all[index + step])
+                    }
+                }
                 #if os(iOS)
                 // Three short words fit side by side; the heading above says what they choose.
                 .pickerStyle(.segmented)
@@ -130,6 +137,38 @@ struct SettingsView: View {
                 #endif
             } header: {
                 Text(L10n.settingsAppearance)
+            }
+            .listRowBackground(Theme.surface)
+
+            // The Hue Bridge carries a show on when the app cannot keep playing (spec/on-the-bridge.md).
+            Section {
+                Toggle(L10n.settingsCarryOn, isOn: Binding(
+                    get: { model.carriesOn },
+                    set: { model.setCarriesOn($0) }
+                ))
+                .accessibilityIdentifier("carry-on-toggle")
+                if let bridge = model.carryOnRefusal {
+                    Label(L10n.settingsCarryOnRefused(bridge), systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.warning)
+                        .accessibilityIdentifier("carry-on-refused")
+                }
+            } header: {
+                Text(L10n.settingsShowsSection)
+            } footer: {
+                Text(L10n.settingsCarryOnDetail)
+            }
+            .listRowBackground(Theme.surface)
+
+            // Off, no show makes a sound (spec/show-sound.md, section 5).
+            Section {
+                Toggle(L10n.settingsPlaySounds, isOn: Binding(
+                    get: { model.playsSounds },
+                    set: { model.setPlaysSounds($0) }
+                ))
+                .accessibilityIdentifier("play-sounds-toggle")
+            } footer: {
+                Text(L10n.settingsPlaySoundsDetail)
             }
             .listRowBackground(Theme.surface)
 
@@ -145,8 +184,6 @@ struct SettingsView: View {
                     set: { model.setKeepAwake($0) }
                 ))
                 #endif
-            } header: {
-                Text(L10n.settingsShowsSection)
             } footer: {
                 Text(backgroundNote)
             }
@@ -167,10 +204,23 @@ struct SettingsView: View {
                         .font(.subheadline)
                         .foregroundStyle(Theme.warning)
                 }
+                // A sound that iCloud did not take stays on this device, and nothing else changes.
+                if model.keepsShowsInCloud, model.cloudSoundsHaveNoRoom {
+                    Label(L10n.syncSoundsNoRoom, systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.warning)
+                        .accessibilityIdentifier("sync-sounds-no-room")
+                }
+                if model.keepsShowsInCloud, model.cloudSoundsTooLarge {
+                    Label(L10n.syncSoundsTooLarge, systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.warning)
+                        .accessibilityIdentifier("sync-sounds-too-large")
+                }
             } header: {
                 Text(L10n.syncTitle)
             } footer: {
-                Text(L10n.syncNote)
+                Text(model.syncsSounds ? L10n.syncNoteWithSounds : L10n.syncNote)
             }
             .listRowBackground(Theme.surface)
 

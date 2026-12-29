@@ -57,6 +57,41 @@ struct HueAPI: Sendable {
         try check(response.status)
     }
 
+    // MARK: - Scenes (spec/on-the-bridge.md)
+
+    /// Every scene of the bridge, the app's own and the others.
+    func scenes() async throws -> [HueScene] {
+        try HueParser.scenes(try await get("scene"))
+    }
+
+    /// Makes a scene and returns its id. `content` is the request's body as JSON.
+    func makeScene(_ content: Data) async throws -> String {
+        let data = try await sendScene(method: "POST", id: nil, content: content)
+        guard let id = HueParser.madeResource(data) else { throw HueError.malformed }
+        return id
+    }
+
+    /// Writes into a scene: a show's colours and pace, or a recall.
+    func writeScene(id: String, _ content: Data) async throws {
+        _ = try await sendScene(method: "PUT", id: id, content: content)
+    }
+
+    func deleteScene(id: String) async throws {
+        _ = try await sendScene(method: "DELETE", id: id, content: nil)
+    }
+
+    /// Making a scene took a real bridge more than a second, so these get longer than a light command.
+    private func sendScene(method: String, id: String?, content: Data?) async throws -> Data {
+        let path = "/clip/v2/resource/scene" + (id.map { "/" + $0 } ?? "")
+        let response = try await http.send(method: method, path: path, headers: keyHeaders(), body: content, timeout: 5)
+        try check(response.status)
+        // The bridge also answers "done in part", with what it refused.
+        if let refusal = HueParser.refusal(response.data) {
+            throw HueError.bridge(refusal)
+        }
+        return response.data
+    }
+
     private func get(_ resource: String) async throws -> Data {
         let path = "/clip/v2/resource/\(resource)"
         let response = try await http.send(method: "GET", path: path, headers: keyHeaders(), body: nil, timeout: 5)

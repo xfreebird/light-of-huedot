@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="en">
 <head>
-<!-- site:head fetch -->
+<!-- site:head fetch sound -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../icon.png">
@@ -48,7 +48,7 @@
 <p data-gallery-count>The shows</p>
 <button class="button small" type="button" data-gallery-previews hidden>Stop the previews</button>
 </div>
-<ul class="show-grid" data-gallery="shows.json" data-show-page="../show/" data-downloads="../downloads/"></ul>
+<ul class="show-grid" data-gallery="shows.json" data-show-page="../show/" data-downloads="../downloads/" data-sounds="sounds/"></ul>
 <noscript><p class="gallery-empty">This page needs JavaScript to list the shows and draw their previews. It loads nothing from other sites.</p></noscript>
 </div>
 </section>
@@ -59,15 +59,30 @@
 <h2>How adding works</h2>
 </header>
 <ol class="steps">
-<li><h3>Press “Add to the app”</h3><p>The button hands the show to Light of Huedot on this device. The show travels in the link itself: its name and its steps, and nothing else.</p></li>
-<li><h3>The app asks first</h3><p>It shows the name, how many steps the show has, how long the loop is and a preview, and you choose whether to add it. A show you already have is opened, not added twice.</p></li>
+<li><h3>Press “Add to the app”</h3><p>The button hands the show to Light of Huedot on this device. The show travels in the link itself: its name and its steps. For a show with a sound the link also names the sound's file; the sound itself is not in it.</p></li>
+<li><h3>The app asks first</h3><p>It shows the name, how many steps the show has, how long the loop is and a preview, and you choose whether to add it. If the show comes with a sound, you also choose whether to take the sound. A show you already have is opened, not added twice.</p></li>
 <li><h3>Play it when you like</h3><p>The show is added to your shows. Nothing plays because a link arrived: the lights change only when you press Play.</p></li>
 </ol>
 <p class="aside-note">If nothing happens when you press the button, the app is not on this device. <a href="../downloads/">See where to get it</a>, or copy the show's link and open it on the device that has the app. There you can also choose “Add from a link” on the app's first screen and paste it. Apple TV and Apple Watch do not add shows: add one on iPhone, iPad, Mac or Vision Pro.</p>
 </div>
 </section>
 
-<section class="section" id="share">
+<section class="section" id="sounds">
+<div class="wrap two-up">
+<div>
+<h2>Shows with a sound</h2>
+<p>A show can come with a sound that plays, in a loop, for as long as the show plays. Its card says whose sound it is and under which licence, and “Play the sound” lets you hear it here. The sound is loaded only when you press that button.</p>
+<p>When you add such a show, the app tells you how large the sound is and offers the show with it or without it. Only if you take the sound does the app fetch the file, from this website and from nowhere else. The show plays the same without it.</p>
+</div>
+<div>
+<h2>A sound for a show of yours</h2>
+<p>A sound comes with a pull request, not with the form: an MP3 or M4A file of at most 5 MiB beside the show's file, with the name it is credited to and its licence, which is MIT, CC0 1.0 or CC BY 4.0.</p>
+<p>Whoever sends a sound in says that they may publish it under the licence they name, and answers for that themselves. <a href="https://github.com/xfreebird/light-of-huedot/blob/main/CONTRIBUTING.md#a-sound-for-a-show">CONTRIBUTING.md says how to add one</a>.</p>
+</div>
+</div>
+</section>
+
+<section class="section tinted" id="share">
 <div class="wrap two-up">
 <div>
 <h2>Share a show you made</h2>

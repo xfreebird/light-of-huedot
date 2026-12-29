@@ -222,6 +222,12 @@ figcaption strong { display: block; color: var(--text); font-size: 1.12rem; lett
 .show-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin: 0; padding: 0; list-style: none; }
 .show-card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: 22px; background: var(--surface); overflow: hidden; scroll-margin-top: calc(var(--bar) + 24px); }
 .show-card.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+/* A card under a pointer rises and lights up (spec/tiles.md); touch is unchanged, and with reduced motion only the edge changes. */
+.show-card { transition: transform 150ms ease-out, border-color 150ms ease-out, box-shadow 150ms ease-out; }
+@media (hover: hover) and (pointer: fine) {
+  .show-card:hover { transform: translateY(-3px); border-color: var(--accent); box-shadow: var(--shadow); }
+}
+.show-card:focus-within { border-color: var(--accent); }
 .show-card .stage { padding: 2rem 1.4rem 3.6rem; }
 .show-card-body { display: flex; flex: 1; flex-direction: column; padding: 20px 22px 22px; }
 .show-card h3 { font-size: 1.28rem; line-height: 1.2; letter-spacing: -0.025em; }
@@ -229,6 +235,13 @@ figcaption strong { display: block; color: var(--text); font-size: 1.12rem; lett
 .show-about { margin: 12px 0 0; line-height: 1.5; }
 .show-meta { margin: 10px 0 0; color: var(--muted); font-size: 0.93rem; }
 .show-flash { margin: 12px 0 0; padding: 9px 12px; border: 1px solid var(--warn-line); border-radius: 12px; background: var(--warn-bg); color: var(--warn-text); font-size: 0.9rem; line-height: 1.45; }
+.show-sound { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 14px 0 0; }
+.show-sound p { flex: 1 1 11rem; margin: 0; color: var(--muted); font-size: 0.9rem; line-height: 1.45; }
+.sound-button { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 7px 16px 7px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--soft); color: var(--text); font: inherit; font-size: 0.9rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.sound-button:hover { border-color: var(--accent); color: var(--accent); }
+.sound-button::before { content: ""; flex: none; width: 0; height: 0; border-style: solid; border-width: 6px 0 6px 10px; border-color: transparent transparent transparent currentColor; }
+.sound-button.loading::before { opacity: 0.45; }
+.sound-button.playing::before { width: 10px; height: 10px; border: 0; border-radius: 2px; background: currentColor; }
 .show-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: auto; padding-top: 18px; }
 .show-actions .button { flex: 1 1 auto; }
 .show-links { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 14px 0 0; font-size: 0.95rem; }
@@ -312,6 +325,8 @@ figcaption strong { display: block; color: var(--text); font-size: 1.12rem; lett
 .show-head p { margin: 6px 0 0; color: var(--muted); }
 .prose .stage { margin: 0 0 14px; padding: 2.6rem 1.6rem; border: 1px solid var(--night-line); border-radius: 22px; }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 18px; }
+.prose .show-sound { margin: 0 0 18px; }
+.prose .show-sound p { flex-basis: 16rem; font-size: 0.95rem; }
 .muted { color: var(--muted); }
 
 /* ---------------------------------------------------------------------------------------- small screens */
@@ -355,6 +370,7 @@ figcaption strong { display: block; color: var(--text); font-size: 1.12rem; lett
 
 /* ------------------------------------------------------------------------------------------ less motion */
 @media (prefers-reduced-motion: reduce) {
+  .show-card, .show-card:hover { transition: none; transform: none; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }

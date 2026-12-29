@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="en">
 <head>
-<!-- site:head -->
+<!-- site:head sound -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../icon.png">
@@ -38,8 +38,13 @@
 <div class="stage" id="stage" role="img" aria-label="A preview of the show: six dots stand for six lights."></div>
 <p class="notice warning" id="flash" hidden>This show changes colour abruptly. Skip the preview and the show if flashing lights affect you.</p>
 <p class="controls"><button class="button small" type="button" id="toggle" aria-pressed="false">Play the preview</button></p>
+<div class="show-sound" id="sound" hidden>
+<button class="sound-button" type="button" id="listen">Play the sound</button>
+<p>This show comes with a sound, <span id="sound-size"></span>. Who made it and its licence are on <a id="sound-card" href="../community/">its card in the community shows</a>.</p>
+</div>
+<p class="muted" id="sound-failed" role="status" hidden>The sound could not be played here. The show can still be opened in the app.</p>
 <p><a class="button primary" id="open" href="#">Open in Light of Huedot</a></p>
-<p class="muted">The app asks before it adds the show, and no light changes until you press Play there. If nothing happens when you press the button, the app is not on this device: <a href="../downloads/">see where to get it</a>, then open this link again.</p>
+<p class="muted">The app asks before it adds the show<span id="sound-asked" hidden>, with its sound or without it</span>, and no light changes until you press Play there. If nothing happens when you press the button, the app is not on this device: <a href="../downloads/">see where to get it</a>, then open this link again.</p>
 </section>
 
 <section id="missing" hidden>
@@ -50,6 +55,7 @@
 
 <h2>What is in the link</h2>
 <p>Only the show: its name, and for each step how long it lasts and which colours the lights take. Nothing about the person who made it, their bridge or their lights. The show sits in the part of the link after the <code>#</code>, which a browser never sends to a website, so this page reads it on your device and this site does not receive it.</p>
+<p>A show from the community shows can come with a sound. Its link then also names the sound: a file on this site, with its size and a checksum. The sound itself is not in the link. This page loads it only when you press “Play the sound”, and the app fetches it only if you choose to add the show with its sound.</p>
 <p class="muted">More shows to add are in the <a href="../community/">community shows</a>.</p>
 </main>
 <!-- site:footer -->

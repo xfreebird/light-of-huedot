@@ -47,8 +47,15 @@ struct TVRootView: View {
             await TVLaunch.apply(to: model)
             #endif
         }
+        .onAppear {
+            // The app starts off screen as far as the model knows (see LightOfDotTVApp).
+            if scenePhase != .background {
+                model.setForeground(true)
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
-            // tvOS suspends the app when it leaves the screen: the show pauses and carries on afterwards.
+            // tvOS suspends the app when it leaves the screen: the Hue Bridge carries the shows on, and
+            // the app takes them over when it is back (spec/on-the-bridge.md).
             switch phase {
             case .active:
                 model.setForeground(true)

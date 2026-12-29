@@ -1,0 +1,966 @@
+{
+  "about": "Cases for spec/on-the-bridge.md, written by tools/on_the_bridge.py. 'shows' (section 3): the steps of a show made in the editor, as the apps store them (hue 0…1), and what the bridge is given: colours as [hue 0…360, saturation, brightness] and the speed; compare numbers within 0.001. 'cases' (section 5): the mark the app remembered; its scene in that place as the bridge has it now (null when it is gone); 'other' says whether another scene that has one of these lights reports dynamic_palette; then each light of the place in order: is it on, does it still drift, can it drift at all. Expected: 'playing' or 'over', and the lights (by position, from 0) that are given the colour and brightness they had before.",
+  "shows": [
+    {
+      "name": "two slow steps",
+      "steps": [
+        {
+          "durationMs": 4000,
+          "fadeMs": 800,
+          "colors": [
+            {
+              "h": 0.6,
+              "s": 0.8,
+              "b": 0.7
+            }
+          ]
+        },
+        {
+          "durationMs": 4000,
+          "fadeMs": 800,
+          "colors": [
+            {
+              "h": 0.1,
+              "s": 0.9,
+              "b": 0.9
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "colours": [
+          [
+            216.0,
+            0.8,
+            0.7
+          ],
+          [
+            36.0,
+            0.9,
+            0.9
+          ]
+        ],
+        "speed": 0.6
+      }
+    },
+    {
+      "name": "a colour that comes back is counted once",
+      "steps": [
+        {
+          "durationMs": 1000,
+          "fadeMs": 800,
+          "colors": [
+            {
+              "h": 0.0,
+              "s": 1,
+              "b": 1
+            }
+          ]
+        },
+        {
+          "durationMs": 1000,
+          "fadeMs": 800,
+          "colors": [
+            {
+              "h": 0.33,
+              "s": 1,
+              "b": 1
+            }
+          ]
+        },
+        {
+          "durationMs": 1000,
+          "fadeMs": 800,
+          "colors": [
+            {
+              "h": 0.0,
+              "s": 1,
+              "b": 1
+            },
+            {
+              "h": 0.66,
+              "s": 1,
+              "b": 0.5
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "colours": [
+          [
+            0.0,
+            1.0,
+            1.0
+          ],
+          [
+            118.8,
+            1.0,
+            1.0
+          ],
+          [
+            237.6,
+            1.0,
+            0.5
+          ]
+        ],
+        "speed": 1.0
+      }
+    },
+    {
+      "name": "colours that round to the same hundredth are one colour",
+      "steps": [
+        {
+          "durationMs": 2000,
+          "fadeMs": 800,
+          "colors": [
+            {
+              "h": 0.501,
+              "s": 0.7,
+              "b": 0.8
+            }
+          ]
+        },
+        {
+          "durationMs": 2000,
+          "fadeMs": 800,
+          "colors": [
+            {
+              "h": 0.504,
+              "s": 0.704,
+              "b": 0.796
+            }
+          ]
+        },
+        {
+          "durationMs": 2000,
+          "fadeMs": 800,
+          "colors": [
+            {
+              "h": 0.506,
+              "s": 0.7,
+              "b": 0.8
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "colours": [
+          [
+            180.4,
+            0.7,
+            0.8
+          ],
+          [
+            182.2,
+            0.7,
+            0.8
+          ]
+        ],
+        "speed": 0.8
+      }
+    },
+    {
+      "name": "a light that is off in a step adds no colour",
+      "steps": [
+        {
+          "durationMs": 500,
+          "fadeMs": 500,
+          "colors": [
+            {
+              "h": 0.9,
+              "s": 1,
+              "b": 1
+            }
+          ]
+        },
+        {
+          "durationMs": 500,
+          "fadeMs": 500,
+          "colors": [
+            {
+              "h": 0.9,
+              "s": 1,
+              "b": 0
+            }
+          ]
+        },
+        {
+          "durationMs": 500,
+          "fadeMs": 500,
+          "colors": [
+            {
+              "h": 0.2,
+              "s": 0.5,
+              "b": 0.6
+            },
+            {
+              "h": 0,
+              "s": 0,
+              "b": 0
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "colours": [
+          [
+            324.0,
+            1.0,
+            1.0
+          ],
+          [
+            72.0,
+            0.5,
+            0.6
+          ]
+        ],
+        "speed": 1.0
+      }
+    },
+    {
+      "name": "nothing but darkness",
+      "steps": [
+        {
+          "durationMs": 3000,
+          "fadeMs": 800,
+          "colors": [
+            {
+              "h": 0.4,
+              "s": 1,
+              "b": 0
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "colours": [
+          [
+            0.0,
+            0.0,
+            0.5
+          ]
+        ],
+        "speed": 0.683
+      }
+    },
+    {
+      "name": "twelve colours become nine, the first and the last among them",
+      "steps": [
+        {
+          "durationMs": 1500,
+          "fadeMs": 800,
+          "colors": [
+            {
+              "h": 0.0,
+              "s": 1,
+              "b": 0.8
+            },
+            {
+              "h": 0.083,
+              "s": 1,
+              "b": 0.8
+            },
+            {
+              "h": 0.167,
+              "s": 1,
+              "b": 0.8
+            },
+            {
+              "h": 0.25,
+              "s": 1,
+              "b": 0.8
+            },
+            {
+              "h": 0.333,
+              "s": 1,
+              "b": 0.8
+            },
+            {
+              "h": 0.417,
+              "s": 1,
+              "b": 0.8
+            }
+          ]
+        },
+        {
+          "durationMs": 1500,
+          "fadeMs": 800,
+          "colors": [
+            {
+              "h": 0.5,
+              "s": 1,
+              "b": 0.8
+            },
+            {
+              "h": 0.583,
+              "s": 1,
+              "b": 0.8
+            },
+            {
+              "h": 0.667,
+              "s": 1,
+              "b": 0.8
+            },
+            {
+              "h": 0.75,
+              "s": 1,
+              "b": 0.8
+            },
+            {
+              "h": 0.833,
+              "s": 1,
+              "b": 0.8
+            },
+            {
+              "h": 0.917,
+              "s": 1,
+              "b": 0.8
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "colours": [
+          [
+            0.0,
+            1.0,
+            0.8
+          ],
+          [
+            29.9,
+            1.0,
+            0.8
+          ],
+          [
+            90.0,
+            1.0,
+            0.8
+          ],
+          [
+            119.9,
+            1.0,
+            0.8
+          ],
+          [
+            180.0,
+            1.0,
+            0.8
+          ],
+          [
+            209.9,
+            1.0,
+            0.8
+          ],
+          [
+            240.1,
+            1.0,
+            0.8
+          ],
+          [
+            299.9,
+            1.0,
+            0.8
+          ],
+          [
+            330.1,
+            1.0,
+            0.8
+          ]
+        ],
+        "speed": 0.883
+      }
+    },
+    {
+      "name": "quick steps are full speed",
+      "steps": [
+        {
+          "durationMs": 300,
+          "fadeMs": 300,
+          "colors": [
+            {
+              "h": 0.0,
+              "s": 1,
+              "b": 1
+            }
+          ]
+        },
+        {
+          "durationMs": 500,
+          "fadeMs": 500,
+          "colors": [
+            {
+              "h": 0.5,
+              "s": 1,
+              "b": 1
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "colours": [
+          [
+            0.0,
+            1.0,
+            1.0
+          ],
+          [
+            180.0,
+            1.0,
+            1.0
+          ]
+        ],
+        "speed": 1.0
+      }
+    },
+    {
+      "name": "very long steps are the slowest",
+      "steps": [
+        {
+          "durationMs": 60000,
+          "fadeMs": 800,
+          "colors": [
+            {
+              "h": 0.7,
+              "s": 0.6,
+              "b": 0.4
+            }
+          ]
+        },
+        {
+          "durationMs": 45000,
+          "fadeMs": 800,
+          "colors": [
+            {
+              "h": 0.75,
+              "s": 0.6,
+              "b": 0.4
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "colours": [
+          [
+            252.0,
+            0.6,
+            0.4
+          ],
+          [
+            270.0,
+            0.6,
+            0.4
+          ]
+        ],
+        "speed": 0.05
+      }
+    },
+    {
+      "name": "the show's speed setting counts",
+      "speedSetting": 0.5,
+      "steps": [
+        {
+          "durationMs": 2000,
+          "fadeMs": 800,
+          "colors": [
+            {
+              "h": 0.3,
+              "s": 1,
+              "b": 1
+            }
+          ]
+        },
+        {
+          "durationMs": 2000,
+          "fadeMs": 800,
+          "colors": [
+            {
+              "h": 0.4,
+              "s": 1,
+              "b": 1
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "colours": [
+          [
+            108.0,
+            1.0,
+            1.0
+          ],
+          [
+            144.0,
+            1.0,
+            1.0
+          ]
+        ],
+        "speed": 0.4
+      }
+    },
+    {
+      "name": "values out of range are brought in",
+      "steps": [
+        {
+          "durationMs": 2000,
+          "fadeMs": 800,
+          "colors": [
+            {
+              "h": 1.4,
+              "s": 2,
+              "b": 3
+            }
+          ]
+        },
+        {
+          "durationMs": 2000,
+          "fadeMs": 800,
+          "colors": [
+            {
+              "h": -1,
+              "s": -0.5,
+              "b": 0.5
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "colours": [
+          [
+            360.0,
+            1.0,
+            1.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.5
+          ]
+        ],
+        "speed": 0.8
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "nobody touched anything",
+      "mark": "k3v9x0a7q2m",
+      "scene": {
+        "appdata": "lohd.k3v9x0a7q2m",
+        "active": "dynamic_palette"
+      },
+      "other": false,
+      "lights": [
+        {
+          "on": true,
+          "drifts": true,
+          "can": true
+        },
+        {
+          "on": true,
+          "drifts": true,
+          "can": true
+        },
+        {
+          "on": true,
+          "drifts": true,
+          "can": true
+        }
+      ],
+      "expect": {
+        "result": "playing",
+        "still": []
+      }
+    },
+    {
+      "name": "the scene plays, whatever the lights report",
+      "mark": "k3v9x0a7q2m",
+      "scene": {
+        "appdata": "lohd.k3v9x0a7q2m",
+        "active": "dynamic_palette"
+      },
+      "other": false,
+      "lights": [
+        {
+          "on": true,
+          "drifts": true,
+          "can": true
+        },
+        {
+          "on": true,
+          "drifts": false,
+          "can": false
+        }
+      ],
+      "expect": {
+        "result": "playing",
+        "still": []
+      }
+    },
+    {
+      "name": "another device put its own show into the scene and handed it over",
+      "mark": "k3v9x0a7q2m",
+      "scene": {
+        "appdata": "lohd.zz81b4c0d5e",
+        "active": "dynamic_palette"
+      },
+      "other": false,
+      "lights": [
+        {
+          "on": true,
+          "drifts": true,
+          "can": true
+        },
+        {
+          "on": true,
+          "drifts": true,
+          "can": true
+        }
+      ],
+      "expect": {
+        "result": "over",
+        "still": []
+      }
+    },
+    {
+      "name": "another device put its own show into the scene and plays it itself",
+      "mark": "k3v9x0a7q2m",
+      "scene": {
+        "appdata": "lohd.zz81b4c0d5e",
+        "active": "inactive"
+      },
+      "other": false,
+      "lights": [
+        {
+          "on": true,
+          "drifts": false,
+          "can": true
+        },
+        {
+          "on": true,
+          "drifts": false,
+          "can": true
+        }
+      ],
+      "expect": {
+        "result": "over",
+        "still": []
+      }
+    },
+    {
+      "name": "the scene was deleted by someone while the lights drift on",
+      "mark": "k3v9x0a7q2m",
+      "scene": null,
+      "other": false,
+      "lights": [
+        {
+          "on": true,
+          "drifts": true,
+          "can": true
+        },
+        {
+          "on": true,
+          "drifts": true,
+          "can": true
+        }
+      ],
+      "expect": {
+        "result": "playing",
+        "still": []
+      }
+    },
+    {
+      "name": "another scene of the room was chosen",
+      "mark": "k3v9x0a7q2m",
+      "scene": {
+        "appdata": "lohd.k3v9x0a7q2m",
+        "active": "inactive"
+      },
+      "other": false,
+      "lights": [
+        {
+          "on": true,
+          "drifts": false,
+          "can": true
+        },
+        {
+          "on": true,
+          "drifts": false,
+          "can": true
+        },
+        {
+          "on": true,
+          "drifts": false,
+          "can": true
+        }
+      ],
+      "expect": {
+        "result": "over",
+        "still": []
+      }
+    },
+    {
+      "name": "another scene with these lights drifts now",
+      "mark": "k3v9x0a7q2m",
+      "scene": {
+        "appdata": "lohd.k3v9x0a7q2m",
+        "active": "inactive"
+      },
+      "other": true,
+      "lights": [
+        {
+          "on": true,
+          "drifts": true,
+          "can": true
+        },
+        {
+          "on": true,
+          "drifts": true,
+          "can": true
+        }
+      ],
+      "expect": {
+        "result": "over",
+        "still": []
+      }
+    },
+    {
+      "name": "the room was switched off and on again",
+      "mark": "k3v9x0a7q2m",
+      "scene": {
+        "appdata": "lohd.k3v9x0a7q2m",
+        "active": "inactive"
+      },
+      "other": false,
+      "lights": [
+        {
+          "on": true,
+          "drifts": true,
+          "can": true
+        },
+        {
+          "on": true,
+          "drifts": true,
+          "can": true
+        },
+        {
+          "on": true,
+          "drifts": true,
+          "can": true
+        }
+      ],
+      "expect": {
+        "result": "playing",
+        "still": []
+      }
+    },
+    {
+      "name": "switched off and on again, with a light that cannot drift",
+      "mark": "k3v9x0a7q2m",
+      "scene": {
+        "appdata": "lohd.k3v9x0a7q2m",
+        "active": "inactive"
+      },
+      "other": false,
+      "lights": [
+        {
+          "on": true,
+          "drifts": true,
+          "can": true
+        },
+        {
+          "on": true,
+          "drifts": false,
+          "can": false
+        }
+      ],
+      "expect": {
+        "result": "playing",
+        "still": []
+      }
+    },
+    {
+      "name": "the room was switched off: the lights are stilled and stay off",
+      "mark": "k3v9x0a7q2m",
+      "scene": {
+        "appdata": "lohd.k3v9x0a7q2m",
+        "active": "inactive"
+      },
+      "other": false,
+      "lights": [
+        {
+          "on": false,
+          "drifts": true,
+          "can": true
+        },
+        {
+          "on": false,
+          "drifts": true,
+          "can": true
+        },
+        {
+          "on": false,
+          "drifts": true,
+          "can": true
+        }
+      ],
+      "expect": {
+        "result": "over",
+        "still": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "name": "someone gave one light another colour: the rest is stilled",
+      "mark": "k3v9x0a7q2m",
+      "scene": {
+        "appdata": "lohd.k3v9x0a7q2m",
+        "active": "inactive"
+      },
+      "other": false,
+      "lights": [
+        {
+          "on": true,
+          "drifts": false,
+          "can": true
+        },
+        {
+          "on": true,
+          "drifts": true,
+          "can": true
+        },
+        {
+          "on": true,
+          "drifts": true,
+          "can": true
+        }
+      ],
+      "expect": {
+        "result": "over",
+        "still": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "name": "someone switched one light off: every light that drifts is stilled, that one too",
+      "mark": "k3v9x0a7q2m",
+      "scene": {
+        "appdata": "lohd.k3v9x0a7q2m",
+        "active": "inactive"
+      },
+      "other": false,
+      "lights": [
+        {
+          "on": false,
+          "drifts": true,
+          "can": true
+        },
+        {
+          "on": true,
+          "drifts": true,
+          "can": true
+        }
+      ],
+      "expect": {
+        "result": "over",
+        "still": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "name": "the scene was recalled as it stands, from the Hue app or an assistant",
+      "mark": "k3v9x0a7q2m",
+      "scene": {
+        "appdata": "lohd.k3v9x0a7q2m",
+        "active": "static"
+      },
+      "other": false,
+      "lights": [
+        {
+          "on": true,
+          "drifts": false,
+          "can": true
+        },
+        {
+          "on": true,
+          "drifts": false,
+          "can": true
+        }
+      ],
+      "expect": {
+        "result": "over",
+        "still": []
+      }
+    },
+    {
+      "name": "no light of the place can drift and the scene no longer plays",
+      "mark": "k3v9x0a7q2m",
+      "scene": {
+        "appdata": "lohd.k3v9x0a7q2m",
+        "active": "inactive"
+      },
+      "other": false,
+      "lights": [
+        {
+          "on": true,
+          "drifts": false,
+          "can": false
+        },
+        {
+          "on": true,
+          "drifts": false,
+          "can": false
+        }
+      ],
+      "expect": {
+        "result": "over",
+        "still": []
+      }
+    },
+    {
+      "name": "the scene was deleted and the room switched off",
+      "mark": "k3v9x0a7q2m",
+      "scene": null,
+      "other": false,
+      "lights": [
+        {
+          "on": false,
+          "drifts": true,
+          "can": true
+        },
+        {
+          "on": false,
+          "drifts": true,
+          "can": true
+        }
+      ],
+      "expect": {
+        "result": "over",
+        "still": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "name": "a place without lights",
+      "mark": "k3v9x0a7q2m",
+      "scene": {
+        "appdata": "lohd.k3v9x0a7q2m",
+        "active": "inactive"
+      },
+      "other": false,
+      "lights": [],
+      "expect": {
+        "result": "over",
+        "still": []
+      }
+    }
+  ]
+}

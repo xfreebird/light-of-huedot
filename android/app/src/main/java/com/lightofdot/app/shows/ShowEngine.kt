@@ -23,6 +23,13 @@ data class RenderedFrame(val dots: Map<Int, DotCommand> = emptyMap(), val all: D
 data class FrameTiming(val realHoldMs: Double, val stretch: Double)
 
 /**
+ * What the bridge is being asked to do by all the shows that play at one time: how many [lights] they drive
+ * between them, and how many of them reach their lights with a room command ([groups]). A show paces itself
+ * by these and not only by its own lights, because the bridge's budget is one for all places (spec/rooms.md).
+ */
+data class ShowLoad(val lights: Int, val groups: Int)
+
+/**
  * Runs one show: asks the pattern for frames, paces them, and hands them to the lights and the screen.
  *
  * With no [output] the engine only drives the on-screen dots, which is how previews and demo mode work.
@@ -32,11 +39,18 @@ data class FrameTiming(val realHoldMs: Double, val stretch: Double)
 class ShowEngine(
     val config: ShowConfig,
     count: Int,
-    private val groupAvailable: Boolean,
+    val groupAvailable: Boolean,
     private val output: ((RenderedFrame) -> Unit)? = null,
     random: Random = Random.Default,
 ) {
     val count: Int = count.coerceAtLeast(1)
+
+    /**
+     * Everything that plays at this moment, this show included. While it is null the show paces itself as
+     * the only one, which is what a preview does.
+     */
+    @Volatile
+    var load: ShowLoad? = null
 
     /** Playback speed, 0.25×–2×. Can be changed while the show runs. */
     @Volatile
@@ -122,7 +136,7 @@ class ShowEngine(
         context.sound = soundSource?.invoke() ?: SoundReading.demo(context.elapsedMs)
         val frame = pattern.next(context)
         // A show that follows sound has no pace of its own: it answers as fast as the lights allow.
-        val pace = timing(frame, count, groupAvailable, if (config.listens) 1.0 else speed)
+        val pace = timing(frame, count, groupAvailable, if (config.listens) 1.0 else speed, load)
 
         fun render(command: DotCommand) = DotCommand(
             state = DotState(command.state.color, (command.state.brightness * level).coerceIn(0.0, 1.0)),
@@ -171,13 +185,29 @@ class ShowEngine(
         /**
          * A frame lasts at least as long as its commands take to send, never less than its own lower bound,
          * and otherwise its hold divided by the speed. Transitions are stretched by the same factor.
+         *
+         * With shows in several places ([load]) the bridge reaches each light less often: its one command
+         * every 125 ms goes round all the lights that are driven, and its one room command a second round all
+         * the places that use one. So a light command counts for as many as there are lights in all places
+         * for each light of this one: twice the lights, twice as long.
          */
-        fun timing(frame: ShowFrame, count: Int, groupAvailable: Boolean, speed: Double): FrameTiming {
+        fun timing(
+            frame: ShowFrame,
+            count: Int,
+            groupAvailable: Boolean,
+            speed: Double,
+            load: ShowLoad? = null,
+        ): FrameTiming {
             val holdMs = frame.holdMs.coerceAtLeast(1.0)
+            val lightMs = LIGHT_INTERVAL_MS * maxOf(load?.lights ?: count, count) / count.coerceAtLeast(1)
             val floorMs = if (frame.all != null) {
-                if (groupAvailable && count > 1) GROUP_INTERVAL_MS else count * LIGHT_INTERVAL_MS
+                if (groupAvailable && count > 1) {
+                    GROUP_INTERVAL_MS * maxOf(load?.groups ?: 1, 1)
+                } else {
+                    count * lightMs
+                }
             } else {
-                frame.dots.size * LIGHT_INTERVAL_MS
+                frame.dots.size * lightMs
             }
             val realHoldMs = maxOf(holdMs / speed, frame.minHoldMs, floorMs)
             return FrameTiming(realHoldMs = realHoldMs, stretch = realHoldMs / holdMs)

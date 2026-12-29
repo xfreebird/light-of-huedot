@@ -1,0 +1,193 @@
+# A show goes on without the app
+
+A show is started by the app, and it does not end because the app stopped running. While the app runs it
+plays the show as it is written, light by light. When the app cannot go on (the phone is locked, the app is
+left or quit, the device goes to sleep) the Hue system carries the show on by itself, until someone stops
+it. This is what every app does about it. Section 8 lists what a real bridge was seen to do; the rules
+below follow from it.
+
+## 1. Two ways a show plays
+
+- **Played by the app.** The app sends every change, as before: the steps, their timing and which light
+  does what are exact. This needs the app to be running.
+- **Carried on by the bridge.** The lights move through the show's colours by themselves, at the show's
+  pace. It needs nothing but the bridge and the lights: not the app, not the device. What the bridge
+  cannot do is follow a show's steps: on the bridge a show is **its colours, drifting at its pace, at one
+  brightness**. A flash of lightning, a dot that runs along the lights, a beat: these are there only while
+  the app plays.
+- A show that follows sound (Live Sound) cannot be carried on: it needs the microphone. It pauses when the
+  app cannot go on, as before.
+
+## 2. The scene the app keeps in a room
+
+- The app keeps **one scene in each room or zone it has played in**, and keeps it for good: it is made the
+  first time a show starts there and used again for every show after that. It is not made and deleted with
+  every show, because services linked to the Hue account (Alexa, for one) copy every new scene and tell
+  the person about it. Made once, it is announced once.
+- The scene (`scene` of the Hue API, version 2):
+  - `group`: the room or zone.
+  - `metadata.name`: `Light of Huedot`.
+  - `metadata.appdata`: `lohd.` and the **mark** of the show that was last put into it: eleven characters
+    out of `a`…`z` and `0`…`9`, chosen anew each time a show starts in a place. A scene is the app's own
+    when its `appdata` begins with `lohd.`. The app never changes or deletes any other scene.
+  - `auto_dynamic`: `false`.
+- **Finding it.** The app's scene of a place is the scene of that group whose `appdata` begins with
+  `lohd.`. If there is none, the app makes it. If there are several (two devices made one at the same
+  moment), the one whose id comes first in order is kept and the others are deleted.
+- **Putting a show into it.** When a show starts in a place, after the show's first changes have been
+  sent (a show never waits for this), the app writes into the scene, in one request:
+  - `actions`: one for each light the show drives: on, the mean brightness of the bridge colours, and
+    for light number *k* in the place's order the bridge colour number *k* modulo their count (a light
+    without colour gets the brightness alone);
+  - `palette.color`: the show's bridge colours (section 3), each with its brightness; `palette.dimming`:
+    one entry, the mean brightness; `palette.color_temperature` and `palette.effects`: empty;
+  - `speed`: the show's bridge speed (section 3);
+  - `metadata`: the name and the new mark.
+
+  Making the scene for the first time is the same content in a `POST`, with `group`.
+- **All the lights of a bridge** have no scene of their own. That place uses the scenes of the bridge's
+  rooms, one each, all with the same mark.
+- Requests about scenes count as group commands of that bridge's budget ([`bridges.md`](bridges.md)): one
+  a second.
+- **Disconnecting a bridge** in Settings deletes the app's scenes on it. Nothing else deletes them.
+
+## 3. A show's colours and pace for the bridge
+
+[`bridge-shows.json`](bridge-shows.json) lists, for every built-in show except Live Sound, the colours
+(hue 0…360, saturation 0…1, brightness 0…1; nine at most) and a speed from 0 to 1. Every app takes them
+from its own catalogue and tests that they are the ones in that file.
+
+A show made in the editor, from a link or from the community gallery:
+
+- **Colours:** the colours of its steps in the order they first appear, a colour counting as the same when
+  hue, saturation and brightness all round to the same hundredth. If there are more than nine, nine of
+  them evenly spread over that list, the first and the last included.
+- **Speed:** from the mean length of a step, `s` seconds: `clamp(1 − log2(s) / 5, 0.05, 1)`. One second or
+  less is 1; four seconds is 0.6; thirty seconds is 0.05.
+
+The show's own speed setting multiplies the speed (the result is kept between 0.05 and 1); its brightness
+setting multiplies every brightness.
+
+## 4. Handing over
+
+- The app hands a place over whenever it is about to stop playing there without having been told to stop:
+  - iPhone, iPad, Vision Pro: the app leaves the screen or the device is locked, and no show's sound keeps
+    the app running ([`show-sound.md`](show-sound.md)). With a sound that is heard, the app plays on and
+    nothing is handed over.
+  - Mac, Windows, Linux: the app is quit, or the computer goes to sleep. An app that is only in the
+    background plays on.
+  - Android: the service that plays the shows is being ended. While it runs, the app plays on.
+  - Apple TV: the app leaves the screen.
+- **Handing over a place is one request:** its scene is recalled with
+  `{"recall": {"action": "dynamic_palette", "duration": 2000}}`, and nothing else in that request. If the
+  show has not been put into the scene yet (the app was sent away within the first moments), that is done
+  first.
+- Every playing place is handed over, each on its own bridge.
+- **A place that is all the lights of a bridge is handed over as its rooms**, one recall each, and from
+  then on it *is* its rooms: each room is a place of its own that plays that show, with the records of
+  its own lights, and is taken over or found over by itself (section 5). A light that is in no room is
+  put back as before when the place is handed over, since nothing would carry it.
+- A show the person has paused is not handed over. It stays paused, as before.
+- A show's sound does not go with it: a sound is played by the app, and ends when the app does. When the
+  app takes the show over again, its sound plays again as at any start.
+- A show that is **started while the app cannot play** (from a widget, Siri, a shortcut, the watch, while
+  no heard sound keeps the app running) is put into the scene and handed over at once.
+- The app remembers on the device what it handed over: the place, the show, the mark, when it started,
+  and the record of what the lights were before (`rooms.md`, section 3). This is not synced and not
+  backed up.
+- If the bridge refuses the scene or the recall, or cannot be reached, the place is not handed over: the
+  show pauses or stops there as it did before this, and Settings says that this bridge could not take
+  the show.
+- Where the system shows what plays (Live Activity, notification, menu bar), a place carried on by the
+  bridge is shown as playing, with words that say the bridge has it, not as paused. This is written
+  before the app stops running.
+
+## 5. Taking over
+
+When the app runs again and finds a place it handed over, it reads that bridge's scenes and lights (two
+requests for a bridge, whatever the number of places) and decides, for each place:
+
+1. Its scene carries another mark than the one the app remembered: **over**. Another device has put its
+   own show there. Nothing is touched.
+2. Its scene's `status.active` is `dynamic_palette`: **playing**.
+3. Otherwise (the scene is `inactive` or `static`, or it is gone) someone has used the lights since.
+   - Another scene that has one of these lights reports `dynamic_palette`: **over**, nothing is touched.
+   - Every light of the place is on, every one that can drift still does (`dynamics.status` is
+     `dynamic_palette`), and at least one does: **playing**. This is a room that was switched off and on
+     again: the lights went back to drifting, and the show never left.
+   - Anything else: **over**. Each light that still drifts is given the colour and the brightness it had
+     before the show, without being switched on or off: a light that someone switched off keeps drifting
+     inside, and would drift again when switched on. The other lights are left as they are, because they
+     are now what someone chose.
+
+- **Playing:** the app plays the show again as written, from the show's beginning, and the screens show
+  it as having played all along.
+- **Over:** the app forgets the record. Its scene stays.
+- The bridge cannot be reached: the place is shown as playing on the bridge, and asked about again later.
+
+[`on-the-bridge-vectors.json`](on-the-bridge-vectors.json) has this decision as cases; every app runs
+them.
+
+## 6. Stop, the switch, demo mode
+
+- **Stop** ends a show whoever plays it, the app or the bridge: from the app, a widget, a Live Activity,
+  the menu bar, a notification, Siri or a shortcut, the watch. "Stop all" does it for every place.
+- Putting the lights back (`rooms.md`, section 3) now always writes each light's colour and brightness,
+  also for a light that is off, and only then switches off a light that was off before: writing its
+  state is what ends the drift in a light. Deleting or changing the scene does not.
+- When putting the lights back is switched off in Settings, stopping a place that the bridge carries
+  recalls its scene with `{"recall": {"action": "static"}}`: the drift ends and the lights keep the
+  show's colours.
+- A place that the bridge carries on counts as playing for everything in `rooms.md`: starting a show in a
+  place that shares lights with it stops it first.
+- **The switch.** Settings has "Shows go on without the app", on by default. Under it the app says that
+  it keeps a scene named Light of Huedot in each room it has played in, and that an assistant linked to
+  the Hue account may announce it once. Off: nothing is handed over, no scene is made or written, and a
+  show pauses or stops when the app cannot go on, as it did before this. Scenes already made stay.
+- **Demo mode.** There is no bridge to carry anything. A show that was playing when the app was left is
+  playing when the app is back, from its beginning.
+
+## 7. What this does not do
+
+- It does not make the bridge follow the steps of a show. Nothing an app can give a bridge does that.
+- It does not use the lamps' own effects (candle, fire, sparkle and the like) or flashing signals.
+- A device that is switched off or loses the network without warning cannot hand over. The lights then
+  stay as the last step left them until the app is back.
+- One device does not show or stop what another device handed over. It can start a show in that place,
+  which takes the lights; the first device then finds its show over.
+
+## 8. What a real bridge did
+
+Checked on 2026-12-28 on a Hue Bridge of the square kind (model BSB002) with three colour lights in one
+room, with requests as written above.
+
+- A scene with `palette`, `speed` and `actions` is made in one `POST` (it took 1.3 s). The bridge stores
+  the palette as given.
+- `recall` with `dynamic_palette`: the scene's `status.active` becomes `dynamic_palette`, and each
+  light's `dynamics.status` becomes `dynamic_palette` with the scene's speed. A `duration` in the recall
+  is accepted. A light that was off is switched on.
+- **The lights do the drifting, not the bridge.** The colour the API reports for a light changes once or
+  twice after the recall and then stands still, and the brightness it reports is the one in `actions`:
+  how it looks cannot be read back, only whether a light still drifts.
+- `speed` written while the scene plays is not used until the next recall. A recall together with
+  `speed` in one request is refused (`Recall cannot be combined with modifying 'speed'`).
+- Writing another `palette` and `speed` into a playing scene is accepted and makes the scene `inactive`,
+  while the lights drift on with the old colours; the next recall starts the new ones.
+- A command to one light ends the drift in that light (`dynamics.status` `none`), makes the scene
+  `inactive`, and leaves the other lights drifting. A command to every light ends it everywhere.
+- Changing the room's brightness through its `grouped_light` changes nothing else: scene and lights go
+  on.
+- Switching the room off through its `grouped_light` makes the scene `inactive`; the lights are off and
+  still report `dynamic_palette`. Switched on again the same way, they still report it. The same holds
+  for one light switched off by itself.
+- Colour and brightness written to a light that is off, without `on`, end its drift and leave it off.
+- Recalling another scene of the room ends the drift in all lights and makes ours `inactive`.
+- Deleting a scene while it plays does not stop the lights: they drift on.
+- `recall` with `static` ends the drift and makes the scene `static`.
+- A service linked to the Hue account (Alexa) announced every scene that was made, within a minute.
+
+Seen in the room by its owner during that check: the colours drift smoothly.
+
+Not checked on a real bridge: how fast each speed is; a palette of fewer than
+five or of nine colours; writing `metadata` into an existing scene; lights without colour, and lights
+that cannot drift; a zone; more than one bridge.

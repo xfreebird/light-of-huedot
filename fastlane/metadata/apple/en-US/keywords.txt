@@ -1,1 +1,1 @@
-hue,smart lights,light show,ambient,party,disco,aurora,meditation,yoga,music,sound,lamp,mood,bridge
+hue,smart lights,light show,ambient,party,disco,aurora,meditation,yoga,relax,sleep,lamp,mood,bridge

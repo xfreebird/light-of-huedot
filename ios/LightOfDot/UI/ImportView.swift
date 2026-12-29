@@ -3,6 +3,10 @@ import SwiftUI
 /// The sheet that adds a show someone shared. It opens with a place to paste a link ("Add from a link" on
 /// the home screen), or with the show itself when a link came in from outside the app. Either way the person
 /// sees what the show is and decides; nothing is stored and nothing plays before that.
+///
+/// A show from the community gallery may come with a sound (spec/community-sound.md). Then the sheet says
+/// so and how large the file is, and offers the show with its sound or without. Nothing is fetched before
+/// that choice.
 struct ImportShowView: View {
     let entry: LinkEntry
 
@@ -17,8 +21,15 @@ struct ImportShowView: View {
 
     /// The show the person is asked about, once there is one.
     private var offered: CustomShow? {
-        if case .offer(let show) = entry { return show }
-        if case .offer(let show) = content { return show }
+        if case .offer(let show, _) = entry { return show }
+        if case .offer(let show, _) = content { return show }
+        return nil
+    }
+
+    /// The sound that show comes with, when its link names one.
+    private var offeredSound: CommunitySound? {
+        if case .offer(_, let sound) = entry { return sound }
+        if case .offer(_, let sound) = content { return sound }
         return nil
     }
 
@@ -52,18 +63,34 @@ struct ImportShowView: View {
             .keyboardGoesWithScrolling()
             .pageBackground()
             // The button that adds the show stays in view however much there is above it.
-            .safeAreaInset(edge: .bottom) {
+            .bottomBar {
                 if let show = offered {
-                    Button(L10n.importAdd) {
-                        stopPreview()
-                        model.add(shared: show)
+                    VStack(spacing: 10) {
+                        if let sound = offeredSound {
+                            Button(L10n.importAddWithSound) {
+                                stopPreview()
+                                model.add(shared: show, sound: sound)
+                            }
+                            .pressStyle(PrimaryButtonStyle())
+                            .accessibilityIdentifier("import-add-with-sound")
+                            Button(L10n.importAddWithoutSound) {
+                                stopPreview()
+                                model.add(shared: show)
+                            }
+                            .pressStyle(SecondaryButtonStyle())
+                            .accessibilityIdentifier("import-add-without-sound")
+                        } else {
+                            Button(L10n.importAdd) {
+                                stopPreview()
+                                model.add(shared: show)
+                            }
+                            .pressStyle(PrimaryButtonStyle())
+                        }
                     }
-                    .buttonStyle(PrimaryButtonStyle())
                     .frame(maxWidth: Layout.columnWidth)
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 12)
-                    .background(Theme.bar)
                 }
             }
             .navigationTitle(offered == nil ? L10n.importAction : L10n.importTitle)
@@ -73,6 +100,7 @@ struct ImportShowView: View {
                     Button(L10n.commonCancel, systemImage: "xmark") {
                         dismiss()
                     }
+                    .keyboardShortcut(.cancelAction)
                 }
                 .worksInSideBar()
             }
@@ -155,10 +183,29 @@ struct ImportShowView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Theme.warning.opacity(0.14), in: RoundedRectangle(cornerRadius: 16))
             }
+            if let sound = offeredSound {
+                Label {
+                    Text(L10n.importSoundNote(Self.size(of: sound)))
+                } icon: {
+                    Image(systemName: "music.note")
+                        .foregroundStyle(Theme.accent)
+                }
+                .font(.subheadline)
+                .foregroundStyle(Theme.text)
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16))
+                .accessibilityIdentifier("import-sound-note")
+            }
             Text(L10n.importNote)
                 .font(.footnote)
                 .foregroundStyle(Theme.secondaryText)
         }
+    }
+
+    /// How large the sound is, as the system writes the size of a file: "403 KB", "2.1 MB".
+    static func size(of sound: CommunitySound) -> String {
+        ByteCountFormatter.string(fromByteCount: Int64(sound.size), countStyle: .file)
     }
 
     /// The show's first step, still. It moves only when the person asks for the preview: the show comes from
@@ -184,7 +231,7 @@ struct ImportShowView: View {
                             .frame(minHeight: 44)
                             .background(Theme.stageControl, in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .pressStyle(.plain)
                     .foregroundStyle(Theme.onStageAccent)
                 }
             }

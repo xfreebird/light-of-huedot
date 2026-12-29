@@ -26,7 +26,7 @@ struct BridgeConfig: Equatable, Sendable {
     var apiVersion: String?
 }
 
-struct HueLight: Identifiable, Equatable, Sendable {
+struct HueLight: Codable, Identifiable, Equatable, Sendable {
     let id: String
     var name: String
     /// The device that owns this light service. Rooms list devices, not lights.
@@ -42,10 +42,15 @@ struct HueLight: Identifiable, Equatable, Sendable {
     var xy: XYPoint?
     /// Set only while the light is in colour-temperature mode.
     var mirek: Int?
+    /// The light moves through the colours of a scene by itself (`dynamics.status` is `dynamic_palette`).
+    /// How it looks then cannot be read back, only that it does (spec/on-the-bridge.md, section 8).
+    var drifts = false
+    /// The light can do that at all.
+    var canDrift = false
 }
 
-struct HueGroup: Identifiable, Equatable, Sendable {
-    enum Kind: Int, Sendable {
+struct HueGroup: Codable, Identifiable, Equatable, Sendable {
+    enum Kind: Int, Codable, Sendable {
         case home, room, zone
     }
 
@@ -144,6 +149,10 @@ struct HueCommand: Equatable, Sendable {
     var resource: Resource
     var id: String
     var update: LightUpdate
+    /// A second change for the same target that is sent once this one is through, as a command of its
+    /// own. A light that is put back to "off" is first told its colour and brightness and only then
+    /// switched off: the two cannot be one command (spec/on-the-bridge.md, section 6).
+    var then: LightUpdate?
 
     var key: String { "\(resource.rawValue)/\(id)" }
     var isGroup: Bool { resource == .groupedLight }

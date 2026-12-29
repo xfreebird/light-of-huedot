@@ -19,6 +19,11 @@ targets:
     sources:
       - LightOfDot
       - Shared
+      # The sounds the built-in shows come with (spec/show-sound.md, section 5): the repository's one folder of
+      # them, put into the app as it is. Not into the widgets and not into the watch app, which plays none.
+      - path: ../sounds/builtin
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: LightOfDotWidgets
       # The Apple Watch app travels inside the iOS app.
@@ -48,6 +53,10 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         NSLocalNetworkUsageDescription: Light of Huedot looks for your Hue Bridge on this network and sends light shows to it.
         NSMicrophoneUsageDescription: Light of Huedot listens to sound around this device to set the colours of the Live Sound show. Nothing is recorded or sent anywhere.
+        # The sound of a show plays on with the screen locked, and for as long as it does the show is sent too
+        # (spec/show-sound.md, section 3).
+        UIBackgroundModes:
+          - audio
         NSBonjourServices:
           - _hue._tcp
         NSAppTransportSecurity:
@@ -65,6 +74,11 @@ targets:
       properties:
         # The shows a person made, kept the same on their devices (spec/show-link.md, section 6).
         com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)com.xfreebird.lightofhuedot
+        # The sounds of shows, as records in the person's private iCloud database (spec/show-sound.md, section 4).
+        com.apple.developer.icloud-container-identifiers:
+          - iCloud.com.xfreebird.lightofhuedot
+        com.apple.developer.icloud-services:
+          - CloudKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.xfreebird.lightofhuedot
@@ -100,8 +114,17 @@ targets:
       # The links every app must read the same way; the file stays where the other apps find it too.
       - path: ../spec/show-link-vectors.json
         buildPhase: resources
+      # The sound a link may name beside its show (spec/community-sound.md), read the same by every app.
+      - path: ../spec/community-sound-vectors.json
+        buildPhase: resources
       # The intro's moments, the same for every app (spec/intro.md).
       - path: ../spec/intro-vectors.json
+        buildPhase: resources
+      # What the bridge is given for a show, and when the app takes a show over again
+      # (spec/on-the-bridge.md): the same cases and the same values for every app.
+      - path: ../spec/on-the-bridge-vectors.json
+        buildPhase: resources
+      - path: ../spec/bridge-shows.json
         buildPhase: resources
     dependencies:
       - target: LightOfDot
@@ -122,6 +145,11 @@ targets:
           - LightOfDot.entitlements
       - Shared
       - LightOfDotMac
+      # The sounds the built-in shows come with (spec/show-sound.md, section 5): the repository's one folder of
+      # them, put into the app as it is. Not into the widgets and not into the watch app, which plays none.
+      - path: ../sounds/builtin
+        type: folder
+        buildPhase: resources
     info:
       path: LightOfDotMac/Info.plist
       properties:
@@ -150,9 +178,11 @@ targets:
               - lightofhuedot
     settings:
       # Two files of entitlements, both kept by hand in LightOfDotMac/: the sandbox, the network (to reach
-      # the bridge) and the microphone (for the Live Sound show) in both, and iCloud's key-value store in
-      # the Release one only. A Debug build is signed to run on this Mac without a team or a profile, and
-      # macOS does not start such an app when it asks for iCloud.
+      # the bridge), the microphone (for the Live Sound show) and reading a file the person picks (the
+      # sound of a show) in both, and iCloud in the Release one only: its key-value store for the shows,
+      # and CloudKit with the app's container for their sounds. A Debug build is signed to run on this Mac
+      # without a team or a profile, and macOS does not start such an app when it asks for iCloud; the app
+      # looks at what it was signed with before it touches CloudKit (CloudEntitlement).
       configs:
         Debug:
           CODE_SIGN_ENTITLEMENTS: LightOfDotMac/LightOfDotMac.entitlements
@@ -176,7 +206,16 @@ targets:
       - LightOfDotTests
       - path: ../spec/show-link-vectors.json
         buildPhase: resources
+      # The sound a link may name beside its show (spec/community-sound.md), read the same by every app.
+      - path: ../spec/community-sound-vectors.json
+        buildPhase: resources
       - path: ../spec/intro-vectors.json
+        buildPhase: resources
+      # What the bridge is given for a show, and when the app takes a show over again
+      # (spec/on-the-bridge.md): the same cases and the same values for every app.
+      - path: ../spec/on-the-bridge-vectors.json
+        buildPhase: resources
+      - path: ../spec/bridge-shows.json
         buildPhase: resources
     dependencies:
       - target: LightOfDotMac
@@ -216,6 +255,11 @@ targets:
         includes:
           - "Generated/**"
       - LightOfDotTV
+      # The sounds the built-in shows come with (spec/show-sound.md, section 5): the repository's one folder of
+      # them, put into the app as it is. Not into the widgets and not into the watch app, which plays none.
+      - path: ../sounds/builtin
+        type: folder
+        buildPhase: resources
     info:
       path: LightOfDotTV/Info.plist
       properties:
@@ -239,6 +283,11 @@ targets:
       properties:
         # The shows a person made arrive through iCloud's key-value store; this app only reads them.
         com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)com.xfreebird.lightofhuedot
+        # Their sounds are fetched from the person's private iCloud database (spec/show-sound.md, section 4).
+        com.apple.developer.icloud-container-identifiers:
+          - iCloud.com.xfreebird.lightofhuedot
+        com.apple.developer.icloud-services:
+          - CloudKit
     settings:
       base:
         # The same id as the iOS app: one App Store record.
@@ -263,14 +312,29 @@ targets:
           - MotionTests.swift
           - OutputTests.swift
           - PatternTests.swift
+          - PlaceBoardTests.swift
+          - PlacesTests.swift
           - SchedulerTests.swift
           # The shows that arrive through iCloud are merged by the same code on an Apple TV.
           - ShowSyncTests.swift
+          # And so are their sounds.
+          - SoundFakes.swift
+          - SoundSyncTests.swift
+          - BuiltInSoundTests.swift
           - SoundTests.swift
           - StringsTests.swift
           - ThemeTests.swift
           - TimelineTests.swift
+          # The bridge carries a show on when the Apple TV app leaves the screen.
+          - OnTheBridgeTests.swift
+          - CarryOnTests.swift
       - LightOfDotTVTests
+      # What the bridge is given for a show, and when the app takes a show over again
+      # (spec/on-the-bridge.md): the same cases and the same values for every app.
+      - path: ../spec/on-the-bridge-vectors.json
+        buildPhase: resources
+      - path: ../spec/bridge-shows.json
+        buildPhase: resources
     dependencies:
       - target: LightOfDotTV
     settings:
@@ -291,6 +355,20 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.xfreebird.lightofhuedot.uitests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: LightOfDotTV
+  # Goes through the iOS app with a hardware keyboard alone, in demo mode (spec/keyboard.md).
+  LightOfDotKeyboardUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - LightOfDotKeyboardUITests
+    dependencies:
+      - target: LightOfDot
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.xfreebird.lightofhuedot.keyboarduitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: LightOfDot
   # The Apple Watch app: a remote for the show the iPhone app plays. It never talks to the bridge; it
   # talks to the iPhone app, and shares with it only the texts and the form of their messages.
   LightOfDotWatch:
@@ -358,6 +436,11 @@ targets:
           - Resources/Assets.xcassets
       - Shared
       - LightOfDotVision
+      # The sounds the built-in shows come with (spec/show-sound.md, section 5): the repository's one folder of
+      # them, put into the app as it is. Not into the widgets and not into the watch app, which plays none.
+      - path: ../sounds/builtin
+        type: folder
+        buildPhase: resources
     info:
       path: LightOfDotVision/Info.plist
       properties:
@@ -375,6 +458,9 @@ targets:
           - INAlternativeAppName: Light of Hue Dot
         NSLocalNetworkUsageDescription: Light of Huedot looks for your Hue Bridge on this network and sends light shows to it.
         NSMicrophoneUsageDescription: Light of Huedot listens to sound around this device to set the colours of the Live Sound show. Nothing is recorded or sent anywhere.
+        # The sound of a show plays on when the window is closed (spec/show-sound.md, section 3).
+        UIBackgroundModes:
+          - audio
         NSBonjourServices:
           - _hue._tcp
         NSAppTransportSecurity:
@@ -391,6 +477,11 @@ targets:
       properties:
         # The shows a person made, kept the same on their devices (spec/show-link.md, section 6).
         com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)com.xfreebird.lightofhuedot
+        # The sounds of shows, as records in the person's private iCloud database (spec/show-sound.md, section 4).
+        com.apple.developer.icloud-container-identifiers:
+          - iCloud.com.xfreebird.lightofhuedot
+        com.apple.developer.icloud-services:
+          - CloudKit
     settings:
       base:
         # The same id as the iOS app: one App Store record.
@@ -409,7 +500,16 @@ targets:
       - LightOfDotTests
       - path: ../spec/show-link-vectors.json
         buildPhase: resources
+      # The sound a link may name beside its show (spec/community-sound.md), read the same by every app.
+      - path: ../spec/community-sound-vectors.json
+        buildPhase: resources
       - path: ../spec/intro-vectors.json
+        buildPhase: resources
+      # What the bridge is given for a show, and when the app takes a show over again
+      # (spec/on-the-bridge.md): the same cases and the same values for every app.
+      - path: ../spec/on-the-bridge-vectors.json
+        buildPhase: resources
+      - path: ../spec/bridge-shows.json
         buildPhase: resources
     dependencies:
       - target: LightOfDotVision
@@ -472,6 +572,18 @@ schemes:
       config: Debug
       targets:
         - LightOfDotTVUITests
+  # The iOS app with a hardware keyboard alone, on an iPhone or iPad simulator. Run when asked for.
+  LightOfDotKeyboardUITests:
+    build:
+      targets:
+        LightOfDot: all
+        LightOfDotKeyboardUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - LightOfDotKeyboardUITests
   # Builds the watch app alone, for a watch simulator. The iOS scheme builds it too and puts it inside the iOS app.
   LightOfDotWatch:
     build:

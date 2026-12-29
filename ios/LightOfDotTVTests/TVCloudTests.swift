@@ -60,7 +60,7 @@ final class TVCloudTests: XCTestCase {
         television.enterDemo()
         let outcome = await television.play(showID: CustomShow.idPrefix + "movie")
         XCTAssertEqual(outcome, .started(show: "Movie night", place: nil, lights: AppModel.demoDotCount))
-        television.stopShow()
+        television.stopAll()
         XCTAssertEqual(cloud.writes, written, "Listing and playing wrote nothing")
     }
 
@@ -122,7 +122,7 @@ final class TVCloudTests: XCTestCase {
         television.deleteCustomShow(id: CustomShow.idPrefix + "movie")
         television.syncShows()
         _ = await television.play(showID: CustomShow.idPrefix + "local")
-        television.stopShow()
+        television.stopAll()
         television.syncShows()
 
         XCTAssertEqual(cloud.writes, written, "Not one write")

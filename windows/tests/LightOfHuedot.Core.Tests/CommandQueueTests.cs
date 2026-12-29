@@ -29,6 +29,27 @@ public class CommandQueueTests
     }
 
     [Fact]
+    public void DroppingByKeyLeavesTheOtherWaitingCommandsInLine()
+    {
+        var time = new VirtualScheduler();
+        var sent = new List<string>();
+        var queue = new CommandQueue(time, command =>
+        {
+            sent.Add(command.Id);
+            return Task.CompletedTask;
+        });
+
+        queue.Submit(Light("a", 10.0));
+        queue.Submit(Light("b", 20.0));
+        queue.Submit(Group("g"));
+        queue.Submit(Light("c", 30.0));
+        queue.Drop(["light/b", "grouped_light/g", "light/never-sent"]);
+        time.AdvanceUntilIdle();
+
+        Assert.Equal(["a", "c"], sent);
+    }
+
+    [Fact]
     public void ItIsIdleOnlyOnceEverythingHasBeenSentAndAnswered()
     {
         var time = new VirtualScheduler();

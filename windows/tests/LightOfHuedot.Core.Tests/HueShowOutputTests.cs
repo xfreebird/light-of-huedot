@@ -183,6 +183,16 @@ public class HueShowOutputTests
         var wasOff = ColourLight with { IsOn = false, Brightness = 40.0, X = 0.4, Y = 0.3 };
         Assert.Equal("""{"on":{"on":false}}""", Json(HueShowOutput.RestoreCommand(wasOff).Body));
 
+        // Putting it back is two commands that are not folded into one: its colour and brightness, and only
+        // then the switching off.
+        var back = HueShowOutput.RestoreCommands(wasOff);
+        Assert.Equal(
+            ["""{"dimming":{"brightness":40.0},"color":{"xy":{"x":0.4,"y":0.3}}}""", """{"on":{"on":false}}"""],
+            back.Select(command => Json(command.Body)));
+        Assert.Equal(["light/" + wasOff.Id, "light/" + wasOff.Id + "#off"], back.Select(command => command.Key));
+        Assert.Null(back[0].MergedWith(back[0]).Lane);
+        Assert.Equal("""{"dimming":{"brightness":40.0},"color":{"xy":{"x":0.4,"y":0.3}}}""", Json(HueShowOutput.StateCommand(wasOff)!.Body));
+
         var wasColour = ColourLight with { IsOn = true, Brightness = 40.0, X = 0.4, Y = 0.3, Mirek = null };
         Assert.Equal(
             """{"on":{"on":true},"dimming":{"brightness":40.0},"color":{"xy":{"x":0.4,"y":0.3}},"dynamics":{"duration":400}}""",

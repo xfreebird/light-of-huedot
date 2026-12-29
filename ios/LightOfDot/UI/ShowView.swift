@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// One show: a live dot preview, its two settings, and the play button.
+/// One show: a live dot preview, its two settings, and the play button. It acts on the current place:
+/// Play starts the show there, and the stage shows what plays there.
 struct ShowView: View {
     let config: ShowConfig
     @Environment(AppModel.self) private var model
@@ -12,6 +13,7 @@ struct ShowView: View {
 
     private var arrangement: PaneArrangement { Layout.arrangement(for: space) }
 
+    /// This show plays in the current place. It may play in others as well; this screen is about this one.
     private var isActive: Bool { model.activeShowID == config.id }
     private var tuning: ShowTuning { model.tuning(for: config.id) }
     private var targetCount: Int { model.targetLights.count }
@@ -47,6 +49,14 @@ struct ShowView: View {
             stopPreview()
             startPreview()
         }
+        // One flag says the list of places is open, whichever screen opened it; it opens over the screen
+        // that is seen.
+        .sheet(isPresented: Binding(
+            get: { model.showsPlaces && model.path.last == .show(config.id) }, set: { model.showsPlaces = $0 }
+        )) {
+            PlacePicker()
+                .presentationDetents([.medium, .large])
+        }
         .toolbar {
             // Only a show the person made can be changed or handed on; everyone has the built-in ones.
             if let own = model.customShow(id: config.id) {
@@ -65,6 +75,7 @@ struct ShowView: View {
                     } label: {
                         Label(L10n.commonEdit, systemImage: "pencil")
                     }
+                    .keyboardShortcut("e", modifiers: .command)
                 }
                 .worksInSideBar()
             }
@@ -73,23 +84,27 @@ struct ShowView: View {
 
     /// One column: the stage, the words, the settings, and the play button fixed at the bottom.
     private var narrowBody: some View {
-        ScrollView {
-            VStack(spacing: 24) {
-                stage(fillsPane: false)
-                details
-                controls
+        ScrollViewReader { page in
+            ScrollView {
+                VStack(spacing: 24) {
+                    stage(fillsPane: false)
+                    details
+                    controls
+                    soundCard
+                        .id(Self.soundPlace)
+                }
+                .padding(20)
+                .frame(maxWidth: Layout.columnWidth)
+                .frame(maxWidth: .infinity)
             }
-            .padding(20)
-            .frame(maxWidth: Layout.columnWidth)
-            .frame(maxWidth: .infinity)
+            .onAppear { openAtSound(page) }
         }
-        .safeAreaInset(edge: .bottom) {
-            playButton
+        .bottomBar {
+            playBar
                 .frame(maxWidth: Layout.columnWidth)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
-                .background(Theme.bar)
         }
     }
 
@@ -104,7 +119,8 @@ struct ShowView: View {
                 VStack(spacing: 24) {
                     details
                     controls
-                    playButton
+                    soundCard
+                    playBar
                 }
                 .padding(.bottom, Layout.paneSpacing)
             }
@@ -206,42 +222,113 @@ struct ShowView: View {
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
     }
 
+    private static let soundPlace = "sound"
+
+    /// Moves the page up to the show's sound when the screen was asked for that way, once.
+    private func openAtSound(_ page: ScrollViewProxy) {
+        guard model.opensAtSound else { return }
+        model.opensAtSound = false
+        // After the page is laid out; before that there is nowhere to move to.
+        Task { @MainActor in
+            page.scrollTo(Self.soundPlace, anchor: .bottom)
+        }
+    }
+
+    /// The show's sound, where a show can have one: not the show that listens, which would hear itself.
     @ViewBuilder
-    private var playButton: some View {
-        if isActive {
-            Button {
-                model.stopShow()
-            } label: {
-                Label(L10n.commonStop, systemImage: "stop.fill")
+    private var soundCard: some View {
+        if model.canHaveSound(config) {
+            ShowSoundCard(config: config)
+        }
+    }
+
+    /// Whether this place's show is held although the app is in front: it was paused from the system's
+    /// controls, which a show with a sound has.
+    private var isPaused: Bool {
+        isActive && model.currentSession?.isPaused == true
+    }
+
+    /// The play button, and beside it the way to another place when there is more than one that could
+    /// play at the same time. With one room the button is alone, as it always was.
+    private var playBar: some View {
+        HStack(spacing: 12) {
+            playButton
+            if isPaused, let place = model.selectedGroup {
+                Button {
+                    model.carryOn(placeID: place.id)
+                } label: {
+                    Label(L10n.showCarryOn, systemImage: "play.fill")
+                }
+                .pressStyle(PrimaryButtonStyle())
+                .accessibilityIdentifier("carry-on")
             }
-            .buttonStyle(PrimaryButtonStyle(tint: Theme.text, foreground: Theme.onText))
-            .keyboardShortcut(.space, modifiers: [])
-        } else {
-            Button {
+            if model.hasSeveralPlaces {
+                Button {
+                    model.showsPlaces = true
+                } label: {
+                    Image(systemName: "lightbulb.fill")
+                        .font(.headline)
+                        .foregroundStyle(Theme.accent)
+                        .frame(width: 52, height: 52)
+                        .floatingControl(in: Circle(), outlined: true)
+                        .contentShape(Circle())
+                }
+                .drawnByTheApp(in: .circle)
+                .accessibilityLabel(model.selectedGroup?.name ?? L10n.homeYourLights)
+                .accessibilityHint(L10n.homeChoosePlaceHint)
+                .accessibilityIdentifier("place-button")
+            }
+        }
+    }
+
+    /// One button for both, so that the keyboard's focus stays on it when the show starts and stops.
+    private var playButton: some View {
+        Button {
+            if isActive {
+                if let place = model.selectedGroup {
+                    model.stop(placeID: place.id)
+                }
+            } else if !isStarting {
                 isStarting = true
                 Task {
                     await model.start(config)
                     isStarting = false
                 }
-            } label: {
-                Label(playTitle, systemImage: "play.fill")
             }
-            .buttonStyle(PrimaryButtonStyle())
-            .keyboardShortcut(.space, modifiers: [])
-            .disabled(targetCount == 0 || isStarting)
-            .opacity(targetCount == 0 ? 0.5 : 1)
+        } label: {
+            Label(isActive ? L10n.commonStop : playTitle, systemImage: isActive ? "stop.fill" : "play.fill")
         }
+        .pressStyle(
+            PrimaryButtonStyle(tint: isActive ? Theme.text : Theme.accent, foreground: isActive ? Theme.onText : Theme.onAccent)
+        )
+        .keyboardShortcut(.space, modifiers: [])
+        .accessibilityIdentifier(isActive ? "stop-button" : "play-button")
+        .disabled(!isActive && targetCount == 0)
+        .opacity(!isActive && targetCount == 0 ? 0.5 : 1)
     }
 
+    /// Names the place, in demo mode as well: there are several, and their names say that they are demo places.
     private var playTitle: String {
         if targetCount == 0 { return L10n.showNoLights }
-        if model.isDemo && !model.hidesDemoCaption { return L10n.showPlayInDemo }
         return L10n.showPlayIn(model.selectedGroup?.name ?? L10n.homeYourLights)
     }
 
     private var stageCaption: String {
+        if isPaused {
+            return L10n.commonPaused
+        }
+        // The app is back and has not yet heard from the bridge, or the bridge cannot be reached.
+        if isActive, model.currentSession?.isOnBridge == true {
+            return L10n.carriedNote
+        }
         if isActive {
-            guard model.isDemo else { return L10n.showPlayingOn(lightCount(targetCount, demo: false)) }
+            guard model.isDemo else {
+                // With several places the stage says which one it shows.
+                guard model.hasSeveralPlaces, let place = model.selectedGroup else {
+                    return L10n.showPlayingOn(lightCount(targetCount, demo: false))
+                }
+                return L10n.commonTwoParts(first: L10n.homePlayingIn(place.name), second: lightCount(targetCount, demo: false))
+            }
             // A space keeps the line, so the stage is as tall as with the caption.
             return model.hidesDemoCaption ? " " : L10n.showPlayingInDemoMode
         }
@@ -325,6 +412,12 @@ struct StepSlider: View {
     let step: Double
 
     var body: some View {
+        slider
+            .arrowsMove { value = SliderKeys.moved(value, by: $0, in: range, step: step) }
+    }
+
+    @ViewBuilder
+    private var slider: some View {
         #if os(macOS)
         Slider(value: Binding(get: { value }, set: { value = Self.nearestStep(to: $0, in: range, step: step) }), in: range)
         #else

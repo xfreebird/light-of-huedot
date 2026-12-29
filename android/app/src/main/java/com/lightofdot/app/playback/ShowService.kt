@@ -36,8 +36,18 @@ import kotlinx.coroutines.launch
  * that put the lights back to go out, and stops.
  *
  * It is started while the app is on screen (when Play is pressed), which is the only time the system lets an
- * app start one. If it cannot become a foreground service all the same, the show simply pauses off screen as
- * it did before there was a service.
+ * app start one. If it cannot become a foreground service all the same, the app cannot keep playing off
+ * screen: the bridge then carries the show on, or the show pauses as it did before there was a service.
+ *
+ * When it is being ended without Stop having been pressed, the shows go on without the app
+ * (spec/on-the-bridge.md, section 4): the app was swiped away from the recent apps, its last screen was
+ * closed or the device shuts down, and every place is handed over to its bridge before the service lets go.
+ * It is also what the Stop button of the notification reaches when no screen of the app exists and only
+ * bridges play: it then stops those.
+ *
+ * It is a service of the "connected device" kind, for the lights, and while a show's sound is heard
+ * (spec/show-sound.md) of the "media playback" kind as well, which is what lets the sound go on, and ask for
+ * the device's sound again after a call, with the screen locked.
  */
 class ShowService : Service() {
 
@@ -45,6 +55,9 @@ class ShowService : Service() {
     // still in the middle of making it.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var inForeground = false
+
+    /** The kinds of foreground service this one is right now: for the lights, and for a sound when there is one. */
+    private var foregroundKinds = 0
     private var keepingAwake: Job? = null
 
     private val wakeLock: PowerManager.WakeLock by lazy {
@@ -52,6 +65,8 @@ class ShowService : Service() {
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG)
             .apply { setReferenceCounted(false) }
     }
+
+    private var following: Job? = null
 
     /** The user switched the app's notifications, or this kind of them, off or on in the system settings. */
     private val blockStateReceiver = object : BroadcastReceiver() {
@@ -72,23 +87,32 @@ class ShowService : Service() {
             }
             ContextCompat.registerReceiver(this, blockStateReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         }
-        scope.launch {
-            combine(ShowRemote.nowPlaying, ShowRemote.sending) { playing, sending -> playing to sending }
-                .collect { (playing, sending) -> follow(playing, sending) }
-        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_STOP -> ShowRemote.live?.stop()
+            // The notification has one Stop button, so it stops the shows of every place, and what the
+            // bridges carry on with them. Without a screen of the app only bridges play, and it stops those.
+            ACTION_STOP -> (ShowRemote.live ?: StoredShows(this)).stop()
             ACTION_DISMISSED -> ShowRemote.live?.onNotificationDismissed()
+            ACTION_PAUSE_SOUND -> ShowRemote.live?.pauseSoundingShow()
+            ACTION_CARRY_ON_SOUND -> ShowRemote.live?.carryOnSoundingShow()
         }
-        // A plain start needs nothing here: the service follows ShowRemote from onCreate on. If the system
-        // ends the app there is no show left to come back to, so it is not to be started again.
+        // The service follows ShowRemote from its first start on, and only once what it was started for has
+        // been done: a Stop for what a bridge carries has then said that requests are on their way, and the
+        // service does not end before they are out.
+        if (following == null) {
+            following = scope.launch {
+                combine(ShowRemote.nowPlaying, ShowRemote.sending, ShowRemote.working) { playing, sending, working ->
+                    playing to (sending || working > 0)
+                }.collect { (playing, busy) -> follow(playing, busy) }
+            }
+        }
+        // If the system ends the app there is no show left here to come back to, so it is not started again.
         return START_NOT_STICKY
     }
 
-    private fun follow(playing: NowPlaying?, sending: Boolean) {
+    private fun follow(playing: PlayingStatus?, sending: Boolean) {
         if (playing != null) {
             show(playing)
         } else {
@@ -99,26 +123,40 @@ class ShowService : Service() {
         }
     }
 
-    private fun show(playing: NowPlaying) {
-        val notification = ShowNotification.build(this, playing)
-        if (inForeground) {
+    private fun show(playing: PlayingStatus) {
+        val notification = ShowNotification.build(this, playing, ShowRemote.mediaSession)
+        val kinds = if (playing.sound != null) LIGHTS_KIND or SOUND_KIND else LIGHTS_KIND
+        if (inForeground && kinds == foregroundKinds) {
             update(notification)
         } else {
-            try {
-                ServiceCompat.startForeground(this, ShowNotification.ID, notification, FOREGROUND_TYPE)
+            val accepted = try {
+                ServiceCompat.startForeground(this, ShowNotification.ID, notification, kinds)
+                true
             } catch (e: IllegalStateException) {
-                // The app left the screen before the service got here, and from there the system refuses.
-                stopSelf()
-                return
+                false
             } catch (e: SecurityException) {
-                stopSelf()
-                return
+                false
             }
-            inForeground = true
-            ShowRemote.keptAlive.value = true
-            ShowRemote.live?.onKeepAliveChanged()
+            when {
+                accepted -> {
+                    foregroundKinds = kinds
+                    if (!inForeground) {
+                        inForeground = true
+                        ShowRemote.keptAlive.value = true
+                        ShowRemote.live?.onKeepAliveChanged()
+                    }
+                }
+                // Only its kind could not be changed from behind other apps, where a sound came or went:
+                // the service stays what it was and shows the new notification.
+                inForeground -> update(notification)
+                // The app left the screen before the service got here, and from there the system refuses.
+                else -> {
+                    stopSelf()
+                    return
+                }
+            }
         }
-        keepAwake(!playing.paused)
+        keepAwake(!playing.allPaused)
     }
 
     @SuppressLint("MissingPermission") // The service runs only while the notification can be shown.
@@ -132,6 +170,7 @@ class ShowService : Service() {
         if (!inForeground) return
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         inForeground = false
+        foregroundKinds = 0
         ShowRemote.keptAlive.value = false
         ShowRemote.live?.onKeepAliveChanged()
     }
@@ -161,11 +200,13 @@ class ShowService : Service() {
     }
 
     /**
-     * The app was swiped away from the recent apps. Nobody is looking at the show any more, so it ends the
-     * way Stop ends it, lights put back and all.
+     * The app was swiped away from the recent apps. Nobody pressed Stop, so the shows go on: every place is
+     * handed over to its bridge, which carries the show on by itself. What cannot be handed over (a show
+     * that follows sound, a show the person paused, everything when shows are not to go on without the app)
+     * ends the way Stop ends it, lights put back and all, as all of them did before.
      */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (rootIntent?.component?.className == MainActivity::class.java.name) ShowRemote.live?.stop()
+        if (rootIntent?.component?.className == MainActivity::class.java.name) ShowRemote.live?.leave()
         super.onTaskRemoved(rootIntent)
     }
 
@@ -184,10 +225,16 @@ class ShowService : Service() {
     companion object {
         const val ACTION_STOP = "com.lightofdot.app.action.STOP_FROM_NOTIFICATION"
         const val ACTION_DISMISSED = "com.lightofdot.app.action.NOTIFICATION_DISMISSED"
+        const val ACTION_PAUSE_SOUND = "com.lightofdot.app.action.PAUSE_FROM_NOTIFICATION"
+        const val ACTION_CARRY_ON_SOUND = "com.lightofdot.app.action.CARRY_ON_FROM_NOTIFICATION"
 
         /** The show drives lights through a bridge on the local network. */
-        private val FOREGROUND_TYPE =
+        private val LIGHTS_KIND =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0
+
+        /** A show's sound is heard: the service plays media as well. */
+        private val SOUND_KIND =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0
 
         private const val WAKE_LOCK_TAG = "LightOfHuedot:show"
         private const val WAKE_LOCK_MS = 10 * 60 * 1_000L

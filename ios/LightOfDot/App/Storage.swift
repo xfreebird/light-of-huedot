@@ -14,13 +14,22 @@ final class Storage {
         static let showLedger = "showLedger"
         static let showsInCloud = "showsInCloud"
         static let storeShots = "storeshots"
+        static let carriesOn = "carriesOn"
+        static let refusedBridges = "refusedBridges"
+        static let handOvers = "handOvers"
+        static let playsSounds = "playsSounds"
+        static let builtInSounds = "builtInSounds"
     }
 
     private let defaults: UserDefaults
+    /// Where the places that were handed over to a bridge are remembered. Nil: among the other things,
+    /// which is right where nothing of the app is ever in a backup (Apple TV) and for tests.
+    private let handOverStore: (any HandOverStore)?
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, handOvers: (any HandOverStore)? = nil) {
         self.defaults = defaults
-        defaults.register(defaults: [Key.restoreOnStop: true, Key.keepAwake: true, Key.showsInCloud: true])
+        handOverStore = handOvers
+        defaults.register(defaults: [Key.restoreOnStop: true, Key.keepAwake: true, Key.showsInCloud: true, Key.carriesOn: true, Key.playsSounds: true])
     }
 
     var bridge: PairedBridge? {
@@ -82,6 +91,60 @@ final class Storage {
     var keepAwake: Bool {
         get { defaults.bool(forKey: Key.keepAwake) }
         set { defaults.set(newValue, forKey: Key.keepAwake) }
+    }
+
+    /// The switch "Shows go on without the app" (spec/on-the-bridge.md, section 6). On until the person
+    /// turns it off.
+    var carriesOn: Bool {
+        get { defaults.bool(forKey: Key.carriesOn) }
+        set { defaults.set(newValue, forKey: Key.carriesOn) }
+    }
+
+    /// The switch "Play sounds with shows" (spec/show-sound.md, section 5). It belongs to this device and
+    /// is not synced. On until the person turns it off.
+    var playsSounds: Bool {
+        get { defaults.bool(forKey: Key.playsSounds) }
+        set { defaults.set(newValue, forKey: Key.playsSounds) }
+    }
+
+    /// What was changed about the sounds the built-in shows came with, by the show's id. A show that is
+    /// not here has its sound as it came.
+    var builtInSounds: [String: BuiltInSoundSetting] {
+        get {
+            guard let data = defaults.data(forKey: Key.builtInSounds),
+                  let decoded = try? JSONDecoder().decode([String: BuiltInSoundSetting].self, from: data) else { return [:] }
+            return decoded.filter { BuiltInSounds.of($0.key) != nil }.mapValues(\.clamped)
+        }
+        set {
+            if let data = try? JSONEncoder().encode(newValue) {
+                defaults.set(data, forKey: Key.builtInSounds)
+            }
+        }
+    }
+
+    /// The bridges, by id, that could not take a show when the app last left. Settings says so.
+    var refusedBridges: Set<String> {
+        get { Set(defaults.stringArray(forKey: Key.refusedBridges) ?? []) }
+        set { defaults.set(newValue.sorted(), forKey: Key.refusedBridges) }
+    }
+
+    /// The places the app handed over to a bridge and has not taken back or found over yet. Kept on the
+    /// device only: not synced, and not in a backup. What cannot be read is as good as nothing.
+    var handOvers: [HandOver] {
+        get {
+            let data = handOverStore.map { $0.load() } ?? defaults.data(forKey: Key.handOvers)
+            return data.flatMap { try? JSONDecoder().decode([HandOver].self, from: $0) } ?? []
+        }
+        set {
+            let data = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue)
+            if let handOverStore {
+                handOverStore.save(data)
+            } else if let data {
+                defaults.set(data, forKey: Key.handOvers)
+            } else {
+                defaults.removeObject(forKey: Key.handOvers)
+            }
+        }
     }
 
     /// When each show was last changed or deleted on this device, for keeping the shows the same on the

@@ -104,10 +104,19 @@ jobs:
         shell: pwsh
         run: windows/scripts/smoke-test.ps1 -Executable (Get-ChildItem windows/src/LightOfHuedot.App/bin -Recurse -Filter LightOfHuedot.exe | Select-Object -First 1).FullName -Pictures "$env:RUNNER_TEMP/smoke"
 
-      - name: Package (MSIX for each architecture, and the bundle for the Store)
+      # The one script that builds the packages, here as on a developer's computer.
+      - name: Package (MSIX and ZIP for each architecture, and the bundle for the Store)
         id: package
         shell: pwsh
-        run: windows/scripts/package-windows.ps1 -Platforms x64,arm64 -SelfSignForTesting -StoreBundle
+        run: windows/scripts/package-windows.ps1 -Platforms x64,arm64 -SelfSignForTesting -StoreBundle -PortableZip
+
+      # The ZIP as a user gets it: unpacked into a folder of its own and started there.
+      - name: Unpack the x64 ZIP and start the app from it
+        shell: pwsh
+        run: |
+          $folder = Join-Path $env:RUNNER_TEMP 'unzipped'
+          Expand-Archive -Path (Get-ChildItem windows/dist/*-windows-x64.zip | Select-Object -First 1).FullName -DestinationPath $folder
+          windows/scripts/smoke-test.ps1 -Executable (Join-Path $folder 'LightOfHuedot/LightOfHuedot.exe') -Pictures "$env:RUNNER_TEMP/smoke"
 
       # The package as a user gets it: installed, and opened through a link to a show.
       - name: Install the x64 package and open a show link with it
@@ -121,6 +130,14 @@ jobs:
           path: |
             windows/dist/*.msix
             windows/dist/*.cer
+            windows/dist/SHA256SUMS.txt
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: light-of-huedot-windows-zip
+          retention-days: 30
+          path: |
+            windows/dist/*.zip
             windows/dist/SHA256SUMS.txt
           if-no-files-found: error
       # Only a build that carries the Store's identity is worth uploading there.

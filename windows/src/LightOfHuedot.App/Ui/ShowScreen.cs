@@ -7,9 +7,10 @@ using Microsoft.UI.Xaml.Controls;
 namespace LightOfHuedot.App.Ui;
 
 /// <summary>
-/// One show: a live picture of the lights, its two controls, and play/stop. While the show is not playing the
-/// dots run a silent preview, so the user sees what it does before it reaches the lights. The preview of the
-/// show that follows sound plays a made-up tune: the microphone is opened only when the show itself plays.
+/// One show: a live picture of the lights, its controls, its sound, and play/stop for the current place, which
+/// can be chosen here as well. While the show is not playing there the dots run a silent preview, so the user
+/// sees what it does before it reaches the lights. The preview of the show that follows sound plays a made-up
+/// tune: the microphone is opened only when the show itself plays.
 /// </summary>
 internal sealed class ShowScreen : IScreen
 {
@@ -30,8 +31,18 @@ internal sealed class ShowScreen : IScreen
     private readonly TextBlock _brightnessValue;
     private readonly Button _play;
     private readonly Button _stop;
-    private readonly TextBlock _target;
+    private readonly Button _place;
+    private readonly TextBlock _placeText;
+    private readonly FontIcon _placeArrow;
+    private readonly TextBlock _carried;
     private readonly TextBlock _problem;
+    private readonly StackPanel _sound = new() { Spacing = 10 };
+    private Slider? _volume;
+    private TextBlock? _volumeValue;
+    private ToggleSwitch? _soundSwitch;
+    private string _soundShown = "";
+    private string? _soundProblem;
+    private bool _left;
     private readonly Border _microphone;
     private ShowConfig? _config;
     private CustomShow? _custom;
@@ -136,14 +147,31 @@ internal sealed class ShowScreen : IScreen
             if (model.ShowFor(showId) is { } show) model.StartShow(show);
         }, Glyph.Play, height: 58);
         _stop = Look.Quiet(L10n.CommonStop, model.StopShow, Glyph.Stop, height: 58);
+        Keys.Says(_play, L10n.ShowPlay, Keys.PlayOrStop);
+        Keys.Says(_stop, L10n.CommonStop, Keys.PlayOrStop);
         _play.HorizontalAlignment = HorizontalAlignment.Stretch;
         _stop.HorizontalAlignment = HorizontalAlignment.Stretch;
-        _target = Look.Text("", 13, Look.Dim(), wrap: false);
-        _target.HorizontalAlignment = HorizontalAlignment.Center;
+        // Where Play starts the show, and what Stop stops: the current place. It can be changed here too.
+        _placeText = Look.Text("", 13, Look.Dim(), wrap: false);
+        _placeArrow = Look.Icon(Glyph.Down, 10, Look.Dim());
+        _placeArrow.VerticalAlignment = VerticalAlignment.Center;
+        _place = new Button
+        {
+            Content = Look.Row(6, _placeText, _placeArrow),
+            Padding = new Thickness(12, 5, 12, 6),
+            CornerRadius = new CornerRadius(14),
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        Look.Tint(_place, Look.Palette.Background, Look.Palette.Text, fillAlpha: 0.0);
+        _place.Click += (_, _) => PlacePicker.Show(ui, _place);
+        _carried = Look.Text(L10n.CarriedNote, 13, Look.Dim());
+        _carried.TextAlignment = TextAlignment.Center;
+        _carried.HorizontalAlignment = HorizontalAlignment.Center;
         _problem = Look.Text("", 14, Look.Palette.Danger);
         _problem.TextAlignment = TextAlignment.Center;
         AutomationProperties.SetLiveSetting(_problem, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
-        _column.Children.Add(Look.Column(10, _play, _stop, _target, _problem));
+        _column.Children.Add(_sound);
+        _column.Children.Add(Look.Column(10, _play, _stop, _carried, _place, _problem));
 
         _column.Padding = new Thickness(24, 8, 24, 28);
         _details = new ScrollViewer { Content = _column, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
@@ -210,7 +238,9 @@ internal sealed class ShowScreen : IScreen
         var model = _ui.Model;
         var config = model.ShowFor(_showId);
         if (config is null) return;
-        var playing = model.ActiveShowId == _showId;
+        // The show of the current place. A place the bridge carries counts as playing, and has no engine here.
+        var here = model.PlayingIn(model.CurrentPlace?.Key);
+        var playing = here?.Config.Id == _showId;
         var count = model.TargetCount;
         var group = model.GroupAvailable;
         var tuning = model.TuningFor(_showId);
@@ -264,7 +294,15 @@ internal sealed class ShowScreen : IScreen
         _stop.Visibility = playing ? Visibility.Visible : Visibility.Collapsed;
         Look.Relabel(_play, model.Starting ? L10n.ShowStarting : L10n.ShowPlay);
         _play.IsEnabled = !model.Starting && count > 0;
-        _target.Text = count > 0 ? model.TargetLabel : L10n.ShowNoLights;
+        _carried.Visibility = playing && here!.OnTheBridge ? Visibility.Visible : Visibility.Collapsed;
+        var label = count > 0 ? model.TargetLabel : L10n.ShowNoLights;
+        var canChoose = model.Groups.Count > 1;
+        _placeText.Text = label;
+        _place.IsHitTestVisible = canChoose;
+        _place.IsTabStop = canChoose;
+        _placeArrow.Visibility = canChoose ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetName(_place, canChoose ? L10n.CommonTwoParts(label, L10n.HomeChoosePlaceHint) : label);
+        ShowSound();
 
         _microphone.Visibility = config.Listens && model.MicrophoneBlocked ? Visibility.Visible : Visibility.Collapsed;
         var problem = model.Demo && !config.Listens ? null : model.ErrorMessage;
@@ -272,8 +310,152 @@ internal sealed class ShowScreen : IScreen
         _problem.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    /// <summary>
+    /// The show's sound (spec/show-sound.md): an audio file that plays in a loop with the show. A built-in show
+    /// comes with one, which can be switched off here or replaced by a file of one's own; any other show gets
+    /// one picked here, or fetched when it came from the community with a sound (spec/community-sound.md).
+    /// It is heard on the default output of Windows; there is nothing here for choosing other speakers,
+    /// because Windows gives an app no such button.
+    /// </summary>
+    private void ShowSound()
+    {
+        var model = _ui.Model;
+        if (!model.CanHaveSound(_showId))
+        {
+            _sound.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var sound = model.SoundOf(_showId);
+        var missing = model.SoundMissing(_showId);
+        var comesWith = model.ComesWithSound(_showId);
+        var fetching = model.FetchingSound(_showId);
+        var fetchFailed = model.SoundFetchFailed(_showId);
+        var shown = $"{sound?.FileName}|{sound?.CameWithApp}|{comesWith}|{missing}|{model.AddingSound}|{model.PlaySounds}|{fetching}|{fetchFailed}|{_soundProblem}|{L10n.LanguageTag}";
+        if (shown != _soundShown)
+        {
+            _soundShown = shown;
+            _sound.Children.Clear();
+            _volume = null;
+            _volumeValue = null;
+            _soundSwitch = null;
+            var heading = Look.Text(L10n.ShowSoundTitle, 14, bold: true, wrap: false);
+            AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+            _sound.Children.Add(heading);
+            if (!model.PlaySounds) _sound.Children.Add(Look.Text(L10n.ShowSoundOffInSettings, 13, Look.Palette.Warning));
+            if (sound is null && fetching)
+            {
+                // The show can be played meanwhile; the sound joins when it is there.
+                var ring = new ProgressRing { IsActive = true, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };
+                var waiting = Look.Row(10, ring, Look.Text(L10n.ShowSoundFetching, 14, Look.Dim()));
+                AutomationProperties.SetLiveSetting(waiting, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+                _sound.Children.Add(waiting);
+            }
+            else if (sound is null && fetchFailed)
+            {
+                var failed = Look.Text(L10n.ShowSoundFetchFailed, 13, Look.Palette.Warning);
+                AutomationProperties.SetLiveSetting(failed, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+                _sound.Children.Add(failed);
+                var again = Look.Tonal(L10n.ShowSoundFetchAgain, () => _ = model.FetchSoundAgain(_showId));
+                var leave = Look.Plain(L10n.ShowSoundFetchLeave, () => model.LeaveSound(_showId));
+                _sound.Children.Add(Look.Row(8, again, leave));
+            }
+            else if (sound is null)
+            {
+                _sound.Children.Add(Look.Text(L10n.ShowSoundHint, 13, Look.Dim()));
+                var add = Look.Tonal(L10n.ShowSoundAdd, PickSound, Glyph.Add);
+                add.HorizontalAlignment = HorizontalAlignment.Left;
+                add.IsEnabled = !model.AddingSound;
+                _sound.Children.Add(add);
+            }
+            else
+            {
+                if (comesWith)
+                {
+                    _soundSwitch = Look.Switch(model.SoundOn(_showId), L10n.ShowSoundOn, on => model.SetSoundOn(_showId, on));
+                    _sound.Children.Add(Look.Split(Look.Text(L10n.ShowSoundOn, 14), _soundSwitch));
+                }
+                var icon = Look.Icon(Glyph.Sound, 16, Look.Dim());
+                icon.VerticalAlignment = VerticalAlignment.Top;
+                icon.Margin = new Thickness(0, 2, 0, 0);
+                // The sound a built-in show came with has no file name to show.
+                var name = Look.Text(sound.CameWithApp ? L10n.ShowSoundCameWithApp : sound.FileName, 14);
+                name.IsTextSelectionEnabled = true;
+                var file = new Grid { ColumnSpacing = 10 };
+                file.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                file.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                file.Children.Add(icon);
+                Grid.SetColumn(name, 1);
+                file.Children.Add(name);
+                _sound.Children.Add(file);
+                if (missing) _sound.Children.Add(Look.Text(L10n.ShowSoundMissing, 13, Look.Palette.Warning));
+                _volumeValue = Look.Text("", 14, Look.Dim(), wrap: false);
+                _volume = Look.Slide(
+                    Core.ShowSound.MinVolume, Core.ShowSound.MaxVolume, sound.Volume, 0.01, L10n.ShowSoundVolume,
+                    value => model.SetSoundVolume(_showId, value),
+                    () => model.SaveSoundVolume(_showId));
+                _sound.Children.Add(Look.Column(2, Look.Split(Look.Text(L10n.ShowSoundVolume, 14, Look.Dim(), wrap: false), _volumeValue), _volume));
+                var replace = Look.Tonal(sound.CameWithApp ? L10n.ShowSoundUseOwn : L10n.ShowSoundReplace, PickSound);
+                replace.IsEnabled = !model.AddingSound;
+                if (sound.CameWithApp)
+                {
+                    replace.HorizontalAlignment = HorizontalAlignment.Left;
+                    _sound.Children.Add(replace);
+                }
+                else
+                {
+                    // A built-in show goes back to the sound it came with, which deletes the copy; any other show loses its sound.
+                    var remove = comesWith
+                        ? Look.Plain(L10n.ShowSoundBackToOwn, () =>
+                        {
+                            _soundProblem = null;
+                            model.BackToBuiltInSound(_showId);
+                        })
+                        : Look.Plain(L10n.ShowSoundRemove, () =>
+                        {
+                            _soundProblem = null;
+                            model.RemoveSound(_showId);
+                        }, color: Look.Palette.Danger);
+                    remove.IsEnabled = !model.AddingSound;
+                    _sound.Children.Add(comesWith ? Look.Column(8, Left(replace), Left(remove)) : Look.Row(8, replace, remove));
+                }
+            }
+            if (_soundProblem is not null)
+            {
+                var problem = Look.Text(_soundProblem, 13, Look.Palette.Danger);
+                AutomationProperties.SetLiveSetting(problem, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
+                _sound.Children.Add(problem);
+            }
+        }
+        if (_soundSwitch is { } toggle && toggle.IsOn != model.SoundOn(_showId)) toggle.IsOn = model.SoundOn(_showId);
+        if (sound is not null && _volume is not null && _volumeValue is not null)
+        {
+            _volume.Value = sound.Volume;
+            _volumeValue.Text = L10n.CommonPercent(Numbers.RoundToInt(sound.Volume * 100));
+        }
+    }
+
+    private static Button Left(Button button)
+    {
+        button.HorizontalAlignment = HorizontalAlignment.Left;
+        return button;
+    }
+
+    /// <summary>The person picks an audio file; the app copies it and plays the copy. A file that cannot be used is refused with a message.</summary>
+    private async void PickSound()
+    {
+        var model = _ui.Model;
+        if (model.AddingSound) return;
+        if (await Platform.Files.PickSound(_ui.Window.Handle) is not { } path) return;
+        _soundProblem = null;
+        var refused = await model.AddSound(_showId, path);
+        if (_left) return;
+        _soundProblem = refused;
+        ShowSound();
+    }
+
     public void Leave()
     {
+        _left = true;
         _preview?.Stop();
         _preview = null;
         _stage.Follow(null);

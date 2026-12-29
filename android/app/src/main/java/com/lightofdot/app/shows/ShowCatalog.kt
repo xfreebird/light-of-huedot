@@ -31,6 +31,14 @@ object ShowCatalog {
             minBrightness = 0.35,
             maxBrightness = 0.9,
             swellMs = 14_000.0,
+            bridge = onTheBridge(
+                speed = 0.25,
+                161.9, 1.0, 0.76,
+                189.1, 1.0, 0.72,
+                255.8, 0.698, 0.85,
+                165.0, 0.876, 0.78,
+                261.7, 0.467, 0.85,
+            ),
         ),
         ShowConfig(
             id = "sunset",
@@ -45,6 +53,14 @@ object ShowCatalog {
             minBrightness = 0.6,
             maxBrightness = 0.85,
             swellMs = 30_000.0,
+            bridge = onTheBridge(
+                speed = 0.2,
+                35.2, 0.722, 0.9,
+                14.4, 0.737, 0.9,
+                339.6, 0.871, 0.82,
+                287.5, 0.788, 0.6,
+                14.4, 0.604, 0.9,
+            ),
         ),
         ShowConfig(
             id = "ocean",
@@ -59,6 +75,14 @@ object ShowCatalog {
             minBrightness = 0.2,
             maxBrightness = 0.9,
             swellMs = 9_000.0,
+            bridge = onTheBridge(
+                speed = 0.3,
+                216.5, 0.919, 0.54,
+                201.2, 0.99, 0.7,
+                186.8, 1.0, 0.71,
+                186.7, 0.826, 0.73,
+                211.9, 0.891, 0.64,
+            ),
         ),
         ShowConfig(
             id = "rainbow",
@@ -75,6 +99,17 @@ object ShowCatalog {
             minBrightness = 0.85,
             maxBrightness = 0.85,
             swellMs = 10_000.0,
+            bridge = onTheBridge(
+                speed = 0.45,
+                0.0, 1.0, 1.0,
+                30.1, 1.0, 1.0,
+                54.1, 1.0, 1.0,
+                140.5, 1.0, 0.85,
+                192.9, 1.0, 1.0,
+                229.5, 0.831, 1.0,
+                271.0, 0.812, 1.0,
+                324.3, 0.824, 1.0,
+            ),
         ),
         ShowConfig(
             id = "campfire",
@@ -86,6 +121,13 @@ object ShowCatalog {
             stepMs = 160.0,
             minBrightness = 0.3,
             maxBrightness = 0.95,
+            bridge = onTheBridge(
+                speed = 0.7,
+                24.9, 1.0, 0.85,
+                29.9, 0.898, 0.7,
+                35.2, 0.722, 0.55,
+                14.3, 0.891, 0.9,
+            ),
         ),
         ShowConfig(
             id = "thunder",
@@ -98,6 +140,14 @@ object ShowCatalog {
             baseBrightness = 0.12,
             maxBrightness = 1.0,
             intense = true,
+            bridge = onTheBridge(
+                speed = 0.35,
+                234.6, 0.794, 0.3,
+                232.7, 0.728, 0.38,
+                231.9, 0.698, 0.45,
+                211.9, 0.891, 0.35,
+                220.6, 0.133, 0.6,
+            ),
         ),
         ShowConfig(
             id = "running-dot",
@@ -110,6 +160,13 @@ object ShowCatalog {
             baseBrightness = 0.06,
             maxBrightness = 1.0,
             stepMs = 340.0,
+            bridge = onTheBridge(
+                speed = 0.6,
+                0.0, 0.0, 0.7,
+                45.1, 0.49, 0.7,
+                186.8, 0.453, 0.64,
+                339.8, 0.414, 0.67,
+            ),
         ),
         ShowConfig(
             id = "disco",
@@ -122,6 +179,15 @@ object ShowCatalog {
             minBrightness = 0.5,
             maxBrightness = 1.0,
             intense = true,
+            bridge = onTheBridge(
+                speed = 1.0,
+                348.4, 0.91, 1.0,
+                217.6, 0.839, 1.0,
+                150.8, 1.0, 0.9,
+                55.1, 1.0, 1.0,
+                291.3, 1.0, 0.98,
+                186.1, 1.0, 1.0,
+            ),
         ),
         ShowConfig(
             id = "starlight",
@@ -137,6 +203,12 @@ object ShowCatalog {
             stepMs = 1_100.0,
             attackMs = 120.0,
             decayMs = 1_800.0,
+            bridge = onTheBridge(
+                speed = 0.4,
+                0.0, 0.0, 0.35,
+                42.4, 0.161, 0.5,
+                215.0, 0.188, 0.25,
+            ),
         ),
         ShowConfig(
             id = "fireworks",
@@ -154,6 +226,15 @@ object ShowCatalog {
             decayMs = 900.0,
             burst = true,
             intense = true,
+            bridge = onTheBridge(
+                speed = 0.85,
+                348.4, 0.91, 0.9,
+                55.1, 1.0, 0.9,
+                150.8, 1.0, 0.81,
+                217.6, 0.839, 0.9,
+                291.3, 1.0, 0.88,
+                34.1, 1.0, 0.9,
+            ),
         ),
         ShowConfig(
             id = "lava",
@@ -165,6 +246,14 @@ object ShowCatalog {
             stepMs = 900.0,
             minBrightness = 0.4,
             maxBrightness = 0.9,
+            bridge = onTheBridge(
+                speed = 0.15,
+                14.4, 1.0, 0.85,
+                25.6, 1.0, 0.85,
+                291.3, 1.0, 0.83,
+                280.0, 1.0, 0.85,
+                348.4, 0.91, 0.85,
+            ),
         ),
         ShowConfig(
             id = "zen",
@@ -176,6 +265,13 @@ object ShowCatalog {
             stepMs = 4_000.0,
             minBrightness = 0.15,
             maxBrightness = 0.8,
+            bridge = onTheBridge(
+                speed = 0.1,
+                36.0, 0.373, 0.6,
+                15.2, 0.31, 0.6,
+                270.5, 0.226, 0.59,
+                207.7, 0.256, 0.6,
+            ),
         ),
         ShowConfig(
             id = "yoga",
@@ -190,6 +286,14 @@ object ShowCatalog {
             minBrightness = 0.4,
             maxBrightness = 0.75,
             swellMs = 20_000.0,
+            bridge = onTheBridge(
+                speed = 0.12,
+                143.4, 0.298, 0.54,
+                24.5, 0.365, 0.7,
+                262.5, 0.213, 0.62,
+                172.7, 0.392, 0.57,
+                346.4, 0.267, 0.68,
+            ),
         ),
         ShowConfig(
             id = "meditation",
@@ -201,6 +305,14 @@ object ShowCatalog {
             stepMs = 2_400.0,
             minBrightness = 0.12,
             maxBrightness = 0.4,
+            bridge = onTheBridge(
+                speed = 0.08,
+                250.5, 0.688, 0.25,
+                256.0, 0.625, 0.3,
+                261.9, 0.552, 0.34,
+                229.3, 0.697, 0.26,
+                265.9, 0.523, 0.39,
+            ),
         ),
         ShowConfig(
             id = "rock",
@@ -213,6 +325,13 @@ object ShowCatalog {
             minBrightness = 0.35,
             maxBrightness = 1.0,
             intense = true,
+            bridge = onTheBridge(
+                speed = 0.9,
+                0.0, 0.898, 1.0,
+                0.0, 0.0, 1.0,
+                224.0, 0.839, 1.0,
+                33.6, 1.0, 1.0,
+            ),
         ),
         ShowConfig(
             id = "gratitude",
@@ -228,6 +347,13 @@ object ShowCatalog {
             stepMs = 2_400.0,
             attackMs = 1_200.0,
             decayMs = 3_200.0,
+            bridge = onTheBridge(
+                speed = 0.15,
+                36.0, 0.373, 0.75,
+                14.2, 0.498, 0.75,
+                339.7, 0.498, 0.75,
+                45.1, 0.49, 0.75,
+            ),
         ),
         ShowConfig(
             id = "sound",
@@ -248,4 +374,15 @@ object ShowCatalog {
     fun byId(id: String): ShowConfig? = all.firstOrNull { it.id == id }
 
     private fun colors(vararg hex: String): List<Rgb> = hex.map { Rgb.hex(it) }
+
+    /**
+     * What the bridge is given for a show when it carries the show on by itself (spec/on-the-bridge.md,
+     * section 3): a pace from 0.05 to 1 and the show's colours, three numbers each: hue 0…360, saturation and
+     * brightness 0…1. They are the values of `spec/bridge-shows.json`, which a test holds them to. Live Sound
+     * has none: it needs the microphone.
+     */
+    private fun onTheBridge(speed: Double, vararg values: Double): BridgeShow {
+        require(values.size % 3 == 0) { "A colour is a hue, a saturation and a brightness" }
+        return BridgeShow(values.toList().chunked(3).map { (h, s, b) -> BridgeColour(h, s, b) }, speed)
+    }
 }

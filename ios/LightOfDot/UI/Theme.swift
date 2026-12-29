@@ -154,7 +154,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .font(.headline)
             .foregroundStyle(foreground)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .background(tint.opacity(configuration.isPressed ? 0.75 : 1), in: Capsule())
+            .tintedControl(tint.opacity(configuration.isPressed ? 0.75 : 1), in: Capsule())
             .contentShape(Capsule())
             .lookHighlight(in: Capsule())
     }
@@ -189,14 +189,22 @@ extension View {
     /// What is behind something that lies over the page while the page moves under it: the bar that says
     /// what is playing. On a Vision Pro the cards are veils on glass and would show through such a panel,
     /// so there it is a pane of glass of its own, and what is written on it is white in either look, as
-    /// the system writes on glass.
+    /// the system writes on glass. From iOS 26, macOS 26 and tvOS 26 it is Liquid Glass, and the page shows
+    /// through it as it moves.
+    @ViewBuilder
     func floatingPanel(cornerRadius: CGFloat) -> some View {
         #if os(visionOS)
         environment(\.colorScheme, .dark)
             .glassBackgroundEffect(in: RoundedRectangle(cornerRadius: cornerRadius))
         #else
-        background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: cornerRadius))
-            .overlay(RoundedRectangle(cornerRadius: cornerRadius).stroke(Theme.hairline, lineWidth: 1))
+        if #available(iOS 26.0, macOS 26.0, tvOS 26.0, *) {
+            // A breath of the panel's own colour in the glass: what is written on it is in the app's
+            // colours, and has to be readable over whichever picture passes under it.
+            glassEffect(.regular.tint(Theme.surfaceRaised.opacity(0.55)), in: RoundedRectangle(cornerRadius: cornerRadius))
+        } else {
+            background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: cornerRadius))
+                .overlay(RoundedRectangle(cornerRadius: cornerRadius).stroke(Theme.hairline, lineWidth: 1))
+        }
         #endif
     }
 
@@ -213,13 +221,117 @@ extension View {
 
     /// For a button whose label is the whole button, drawn by the app. A Vision Pro would put it on a
     /// platter of glass of its own; this leaves it as it is drawn, with the light it gets when it is
-    /// looked at in its own shape. On iOS and macOS the button is as it was.
+    /// looked at in its own shape. A Mac would draw a push button of its own behind the label, and is
+    /// kept from it. On iOS the button is as it was.
     func drawnByTheApp(in shape: ButtonBorderShape) -> some View {
         #if os(visionOS)
         buttonStyle(.plain)
             .buttonBorderShape(shape)
+        #elseif os(macOS)
+        // With the keyboard's focus, as the other buttons of the Mac app have it (UI/Keyboard.swift).
+        pressStyle(.plain)
         #else
         self
+        #endif
+    }
+}
+
+/// Liquid Glass is what iOS 26, macOS 26 and tvOS 26 make their bars and controls of. The app has it where
+/// the system has it: the bars and their buttons, which the system draws, and what the app draws to lie
+/// over the page or to be pressed: the bar that says what plays, the play button, the way to another
+/// place, the buttons of a show's sound, a sheet that leaves part of the screen free, and the tiles of
+/// the home screen (UI/Tiles.swift). The cards of the other screens and the stage are what their page is
+/// about, and stay as they were. Earlier systems draw everything as before, and a Vision Pro has a glass
+/// of its own. With Reduce Transparency the system makes its glass solid.
+enum LiquidGlass {
+    static var isAvailable: Bool {
+        #if os(visionOS)
+        false
+        #else
+        if #available(iOS 26.0, macOS 26.0, tvOS 26.0, *) { true } else { false }
+        #endif
+    }
+}
+
+extension View {
+    /// What a main button is filled with: the colour itself, and from iOS 26 glass of that colour that
+    /// answers a touch.
+    @ViewBuilder
+    func tintedControl(_ tint: Color, in shape: some Shape) -> some View {
+        #if os(visionOS)
+        background(tint, in: shape)
+        #else
+        if #available(iOS 26.0, macOS 26.0, tvOS 26.0, *) {
+            glassEffect(.regular.tint(tint).interactive(), in: shape)
+        } else {
+            background(tint, in: shape)
+        }
+        #endif
+    }
+
+    /// What is behind a small control the app draws itself, such as the button for the place: a fill, with
+    /// a thin outline where it had one, and from iOS 26 glass that answers a touch.
+    @ViewBuilder
+    func floatingControl(in shape: some Shape, fill: Color = Theme.surface, outlined: Bool = false) -> some View {
+        #if os(visionOS)
+        flatControl(in: shape, fill: fill, outlined: outlined)
+        #else
+        if #available(iOS 26.0, macOS 26.0, tvOS 26.0, *) {
+            glassEffect(.regular.interactive(), in: shape)
+        } else {
+            flatControl(in: shape, fill: fill, outlined: outlined)
+        }
+        #endif
+    }
+
+    private func flatControl(in shape: some Shape, fill: Color, outlined: Bool) -> some View {
+        background(fill, in: shape)
+            .overlay {
+                if outlined {
+                    shape.stroke(Theme.hairline, lineWidth: 1)
+                }
+            }
+    }
+
+    /// What stays at the bottom of a screen while the page moves under it: the play button on a phone.
+    func bottomBar(@ViewBuilder _ bar: () -> some View) -> some View {
+        modifier(BottomBar(bar: bar()))
+    }
+
+    /// Behind a sheet. From iOS 26 a sheet that leaves part of the screen free is a pane of glass, and the
+    /// app leaves it one; before that, and on a Mac, it is the page's colour.
+    @ViewBuilder
+    func sheetBackground() -> some View {
+        #if os(iOS)
+        if #available(iOS 26.0, *) {
+            self
+        } else {
+            background(Theme.background)
+        }
+        #else
+        background(Theme.background)
+        #endif
+    }
+}
+
+/// Before iOS 26 the bar stands on a strip in the page's colour. From iOS 26 its buttons are glass and
+/// float: the system blurs the page where it passes under them, and the buttons are drawn together so
+/// that they lie on the same glass. With Reduce Transparency the strip is there as before.
+private struct BottomBar<Bar: View>: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    let bar: Bar
+
+    func body(content: Content) -> some View {
+        #if os(visionOS)
+        content.safeAreaInset(edge: .bottom) { bar.background(Theme.bar) }
+        #else
+        if #available(iOS 26.0, macOS 26.0, tvOS 26.0, *), !reduceTransparency {
+            content.safeAreaBar(edge: .bottom) {
+                GlassEffectContainer(spacing: 12) { bar }
+            }
+        } else {
+            content.safeAreaInset(edge: .bottom) { bar.background(Theme.bar) }
+        }
         #endif
     }
 }

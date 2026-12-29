@@ -114,7 +114,7 @@ final class WatchLinkTests: XCTestCase {
             TimelineStep(durationMs: 3_000, fadeMs: 1_000, colors: [StepColor(hue: 0.3, saturation: 0.9, brightness: 0.9)]),
         ])
         let text = try XCTUnwrap(ShowLink.webLink(for: sent))
-        guard case .offer(let offered) = model.read(link: text) else { return XCTFail("The link was not read") }
+        guard case .offer(let offered, _) = model.read(link: text) else { return XCTFail("The link was not read") }
         XCTAssertEqual(session.last?.shows.count, ShowCatalog.all.count, "Reading a link adds nothing")
 
         let added = model.add(shared: offered)
@@ -138,6 +138,87 @@ final class WatchLinkTests: XCTestCase {
         XCTAssertNil(model.activeShowID)
     }
 
+    // MARK: - While the iPhone app is off screen (spec/on-the-bridge.md, section 4)
+
+    /// A model on a bridge that is not there, off screen as the app is when the watch wakes it.
+    private func offScreenModel(on bridge: CarryOnTests.Bridge) async -> AppModel {
+        let model = AppModel(
+            storage: Storage(defaults: UserDefaults(suiteName: "watch-\(UUID().uuidString)")!), transport: { _ in bridge }
+        )
+        model.groupInterval = 0.03
+        model.beginsOffScreen()
+        await model.adopt(PairedBridge(id: "test-bridge", host: "bridge.invalid", name: "Test", fingerprint: ""))
+        model.select(groupID: "kitchen")
+        return model
+    }
+
+    func testOffScreenTheWatchStartsAShowThatTheBridgeCarriesFromTheStart() async {
+        let bridge = CarryOnTests.Bridge()
+        let model = await offScreenModel(on: bridge)
+        let link = WatchLink(model: model, session: nil) { false }
+        XCTAssertFalse(link.state.isOnScreen)
+        XCTAssertTrue(link.state.startsOffScreen)
+        XCTAssertTrue(link.state.canPlay)
+
+        let reply = await link.handle(.play("campfire"))
+        guard case .done(let state) = reply else { return XCTFail("\(reply)") }
+        XCTAssertEqual(state.sessions.map(\.showID), ["campfire"])
+        XCTAssertEqual(state.sessions.map(\.isOnBridge), [true], "the answer says that the bridge has it")
+        XCTAssertEqual(state.sessions.map(\.isPaused), [false])
+        XCTAssertTrue(state.isOnBridge)
+        XCTAssertEqual(bridge.recalls.count, 1, "handed over before the answer went out")
+        XCTAssertEqual(bridge.lightCommands, 0)
+
+        // The show that listens needs the app on screen.
+        let listening = await link.handle(.play("sound"))
+        guard case .refused(.notOnScreen, _) = listening else { return XCTFail("\(listening)") }
+
+        // Stop from the watch ends it and puts the lights back before the answer goes out.
+        let stopped = await link.handle(.stop(place: "kitchen"))
+        guard case .done(let after) = stopped else { return XCTFail("\(stopped)") }
+        XCTAssertEqual(after.sessions.count, 0)
+        XCTAssertEqual(bridge.now.lamps.values.filter(\.drifts).count, 0)
+        XCTAssertGreaterThanOrEqual(bridge.lightCommands, 3)
+    }
+
+    func testOffScreenAShowTheBridgeDoesNotTakeIsStoppedAgain() async {
+        let bridge = CarryOnTests.Bridge()
+        let model = await offScreenModel(on: bridge)
+        bridge.change { $0.refusesScenes = true }
+        let link = WatchLink(model: model, session: nil) { false }
+        let reply = await link.handle(.play("campfire"))
+        guard case .refused(.unreachable, let state) = reply else { return XCTFail("\(reply)") }
+        XCTAssertEqual(state.sessions.count, 0, "nothing is left waiting, unseen, for the app to be opened")
+        XCTAssertEqual(bridge.recalls.count, 0)
+        XCTAssertEqual(bridge.now.lamps.values.filter(\.drifts).count, 0)
+        let back = bridge.commands(to: "l4").last
+        XCTAssertEqual((back?["dimming"] as? [String: Double])?["brightness"], 40, "the lights are as they were")
+    }
+
+    func testOffScreenWithTheSwitchOffTheWatchIsToldToOpenTheApp() async {
+        let bridge = CarryOnTests.Bridge()
+        let model = await offScreenModel(on: bridge)
+        model.setCarriesOn(false)
+        let link = WatchLink(model: model, session: nil) { false }
+        XCTAssertFalse(link.state.startsOffScreen)
+        XCTAssertFalse(link.state.canPlay)
+        let reply = await link.handle(.play("campfire"))
+        guard case .refused(.notOnScreen, _) = reply else { return XCTFail("\(reply)") }
+        XCTAssertEqual(model.sessions.count, 0, "nothing is left waiting for the app")
+        XCTAssertEqual(bridge.sceneRequests.count, 0)
+    }
+
+    func testTheWatchIsToldWhichPlaceTheBridgeCarries() async {
+        let model = model()
+        await model.start(ShowCatalog.show(id: "aurora")!, announce: false)
+        model.showAsCarried(showID: "campfire", in: DemoPlace.kitchen.groupID)
+        let state = link(model).state
+        XCTAssertEqual(state.sessions.map(\.isOnBridge), [false, true])
+        XCTAssertFalse(state.startsOffScreen, "demo mode has no bridge that could carry a show")
+        XCTAssertEqual(WatchState(dictionary: state.dictionary), state)
+        model.stopAll()
+    }
+
     func testWithoutABridgeTheStateSaysSo() {
         let state = link(model(demo: false)).state
         XCTAssertEqual(state.link, .noBridge)
@@ -154,7 +235,7 @@ final class WatchLinkTests: XCTestCase {
         guard case .done(let state) = reply else { return XCTFail("\(reply)") }
         XCTAssertEqual(state.playingID, "ocean")
         XCTAssertEqual(state.playing?.name, "Ocean Tide")
-        model.stopShow()
+        model.stopAll()
     }
 
     func testPlayIsRefusedWhileTheAppIsInTheBackground() async {
@@ -215,7 +296,7 @@ final class WatchLinkTests: XCTestCase {
         XCTAssertEqual(model.activeShowID, "ocean")
         link.setOnScreen(false)
         screen.isActive = false
-        let reply = await link.handle(.stop)
+        let reply = await link.handle(.stop())
         XCTAssertNil(model.activeShowID)
         guard case .done(let state) = reply else { return XCTFail("\(reply)") }
         XCTAssertNil(state.playingID)
@@ -240,7 +321,7 @@ final class WatchLinkTests: XCTestCase {
         reply = await link.handle(.speed(0))
         XCTAssertEqual(reply.state.speed, 25)
         XCTAssertEqual(model.activeShowID, "ocean")
-        model.stopShow()
+        model.stopAll()
     }
 
     func testBrightnessAndSpeedBelongToTheShowThatPlays() async {
@@ -253,6 +334,84 @@ final class WatchLinkTests: XCTestCase {
         XCTAssertEqual(model.tunings, [:])
     }
 
+    // MARK: - Several places (spec/rooms.md, section 4)
+
+    func testTheWatchIsToldEveryPlaceThatPlaysInTheOrderTheyWereStarted() async {
+        let model = model()
+        let session = FakeSession()
+        let link = link(model, session: session)
+        await model.start(ShowCatalog.show(id: "campfire")!, in: DemoPlace.kitchen.groupID)
+        model.setTuning(ShowTuning(speed: 1.5, brightness: 0.6), for: "campfire")
+        _ = await link.handle(.play("ocean"))
+        link.publish()
+
+        let state = session.last
+        XCTAssertEqual(state?.sessions.map(\.placeID), [DemoPlace.kitchen.groupID, DemoPlace.room.groupID])
+        XCTAssertEqual(state?.sessions.map(\.place), ["Demo kitchen", "Demo room"])
+        XCTAssertEqual(state?.sessions.map(\.showID), ["campfire", "ocean"])
+        XCTAssertEqual(state?.sessions.first?.brightness, 60)
+        XCTAssertEqual(state?.sessions.first?.speed, 150)
+        XCTAssertEqual(state?.playingID, "ocean", "where there is room for one: the show of the current place")
+        XCTAssertEqual(state?.brightness, 100)
+        model.stopAll()
+    }
+
+    func testWithNothingInTheCurrentPlaceTheOneShowIsTheOneStartedLast() async {
+        let model = model()
+        let link = link(model)
+        await model.start(ShowCatalog.show(id: "campfire")!, in: DemoPlace.kitchen.groupID)
+        await model.start(ShowCatalog.show(id: "zen")!, in: DemoPlace.bedroom.groupID)
+        XCTAssertEqual(link.state.playingID, "zen")
+        model.stopAll()
+    }
+
+    func testAShowAskedForFromTheWatchPlaysInTheCurrentPlaceBesideTheOthers() async {
+        let model = model()
+        let link = link(model)
+        await model.start(ShowCatalog.show(id: "campfire")!, in: DemoPlace.kitchen.groupID)
+        let reply = await link.handle(.play("ocean"))
+        XCTAssertEqual(reply.state.sessions.map(\.showID), ["campfire", "ocean"])
+        XCTAssertEqual(model.session(in: DemoPlace.room.groupID)?.show.id, "ocean")
+        model.stopAll()
+    }
+
+    func testStopWithAPlaceStopsThatPlaceAndWithoutOneStopsAll() async {
+        let model = model()
+        let link = link(model)
+        await model.start(ShowCatalog.show(id: "campfire")!, in: DemoPlace.kitchen.groupID)
+        await model.start(ShowCatalog.show(id: "zen")!, in: DemoPlace.bedroom.groupID)
+        _ = await link.handle(.play("ocean"))
+
+        var reply = await link.handle(.stop(place: DemoPlace.kitchen.groupID))
+        XCTAssertEqual(reply.state.sessions.map(\.showID), ["zen", "ocean"])
+        reply = await link.handle(.stop(place: "no-such-place"))
+        guard case .done(let state) = reply else { return XCTFail("\(reply)") }
+        XCTAssertEqual(state.sessions.count, 2, "a place where nothing plays stops nothing")
+        reply = await link.handle(.stop())
+        XCTAssertEqual(reply.state.sessions, [])
+        XCTAssertFalse(model.isPlaying)
+    }
+
+    func testBrightnessAndSpeedGoToTheNamedShowIfItPlays() async {
+        let model = model()
+        let link = link(model)
+        await model.start(ShowCatalog.show(id: "campfire")!, in: DemoPlace.kitchen.groupID)
+        _ = await link.handle(.play("ocean"))
+
+        var reply = await link.handle(.brightness(40, show: "campfire"))
+        XCTAssertEqual(reply.state.sessions.map(\.brightness), [40, 100])
+        XCTAssertEqual(model.tuning(for: "campfire").brightness, 0.4, accuracy: 0.001)
+        reply = await link.handle(.speed(175, show: "campfire"))
+        XCTAssertEqual(reply.state.sessions.map(\.speed), [175, 100])
+        reply = await link.handle(.brightness(70))
+        XCTAssertEqual(reply.state.sessions.map(\.brightness), [40, 70], "without a name: the show of the current place")
+
+        reply = await link.handle(.brightness(40, show: "zen"))
+        guard case .refused(.notPlaying, _) = reply else { return XCTFail("\(reply)") }
+        XCTAssertEqual(model.tunings["zen"], nil, "a show that does not play is not changed from the watch")
+        model.stopAll()
+    }
+
     // MARK: - Messages as they arrive
 
     func testAMessageIsAnsweredInTheWatchesForm() async {
@@ -263,7 +422,7 @@ final class WatchLinkTests: XCTestCase {
         guard case .done(let state) = WatchReply(dictionary: answer) else { return XCTFail("\(answer)") }
         XCTAssertEqual(state.playingID, "aurora")
         XCTAssertEqual(session.last?.playingID, "aurora", "The application context follows")
-        model.stopShow()
+        model.stopAll()
     }
 
     func testNonsenseIsRefusedAndChangesNothing() async {
@@ -297,7 +456,7 @@ final class WatchLinkTests: XCTestCase {
         XCTAssertEqual(session.last?.playingID, "ocean")
         _ = await link.answer(WatchCommand.state.dictionary)
         XCTAssertEqual(session.contexts.count, 2)
-        _ = await link.answer(WatchCommand.stop.dictionary)
+        _ = await link.answer(WatchCommand.stop().dictionary)
         XCTAssertEqual(session.contexts.count, 3)
         XCTAssertNil(session.last?.playingID)
     }

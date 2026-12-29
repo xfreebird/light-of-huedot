@@ -3,8 +3,9 @@
 import ActivityKit
 import UIKit
 
-/// Keeps the Live Activity in step with the show: one activity from the moment a show starts until it is
-/// stopped, updated when the show changes, pauses or carries on.
+/// Keeps the Live Activity in step with the shows: one activity from the moment the first show starts
+/// until the last one is stopped, updated when a show starts, changes, pauses, carries on or stops in any
+/// place, and when the Hue Bridge takes a show because the app leaves the screen.
 @MainActor
 final class ShowActivityController {
     private var activity: Activity<ShowActivityAttributes>?
@@ -17,27 +18,35 @@ final class ShowActivityController {
         model.onPlaybackChanged = { [weak controller] status in
             controller?.show(status)
         }
-        StopShowActivityIntent.stop = { [weak model] in
-            _ = await model?.stopAndSettle()
+        StopShowActivityIntent.stop = { [weak model] placeID in
+            _ = await model?.stopAndSettle(placeID: placeID)
         }
-        controller.endLeftovers()
+        controller.adoptLeftover()
+        // What the bridge carried on while the app was not running is on the model as soon as it has
+        // looked at what it remembered; an activity that is left with nothing playing is taken down.
+        Task { @MainActor [weak model, weak controller] in
+            guard let model else { return }
+            model.beginBootstrap()
+            controller?.show(model.playback)
+        }
         return controller
     }
 
-    /// Shows `status`, or ends the activity when it is nil.
-    func show(_ status: PlaybackStatus?) {
-        guard let status else {
+    /// Shows everything that plays, or ends the activity when nothing does.
+    func show(_ playback: [PlaybackStatus]) {
+        guard !playback.isEmpty else {
             end()
             return
         }
-        let content = ActivityContent(state: Self.state(for: status), staleDate: nil)
+        let state = Self.state(for: playback)
+        let content = ActivityContent(state: state, staleDate: nil)
         if let activity {
             enqueue { await activity.update(content) }
             return
         }
         // The system refuses a new activity unless the app is in front, and the person can switch Live
         // Activities off; the show plays the same either way.
-        guard ActivityAuthorizationInfo().areActivitiesEnabled, !status.isPaused else { return }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled, !state.isPaused else { return }
         activity = try? Activity.request(attributes: ShowActivityAttributes(), content: content, pushType: nil)
     }
 
@@ -47,13 +56,16 @@ final class ShowActivityController {
         enqueue { await activity.end(nil, dismissalPolicy: .immediate) }
     }
 
-    /// An activity outlives the app when the system closes the app while a show is paused. Nothing is
-    /// playing after a fresh start, so whatever is left is taken down.
-    private func endLeftovers() {
+    /// An activity outlives the app when the system closes the app in the background. The Hue Bridge
+    /// may well be carrying the show on that it tells of, so it is kept and brought up to date; were
+    /// there several, the others are taken down.
+    private func adoptLeftover() {
         let leftovers = Activity<ShowActivityAttributes>.activities
-        guard !leftovers.isEmpty else { return }
+        activity = leftovers.first
+        let others = Array(leftovers.dropFirst())
+        guard !others.isEmpty else { return }
         enqueue {
-            for activity in leftovers {
+            for activity in others {
                 await activity.end(nil, dismissalPolicy: .immediate)
             }
         }
@@ -78,15 +90,25 @@ final class ShowActivityController {
         }
     }
 
-    nonisolated static func state(for status: PlaybackStatus) -> ShowActivityAttributes.ContentState {
+    /// What the activity is told: the places in the order they were started, cut to the ones started
+    /// last when there are more than it has rows for, and how many play in all.
+    nonisolated static func state(for playback: [PlaybackStatus]) -> ShowActivityAttributes.ContentState {
         ShowActivityAttributes.ContentState(
-            showID: status.showID,
-            showName: status.showName,
-            colors: status.colors.map(hex),
-            place: status.place,
-            lightCount: status.lightCount,
-            isPaused: status.isPaused,
-            startedAt: status.startedAt
+            places: playback.suffix(ShowActivityAttributes.ContentState.maxPlaces).map { status in
+                ShowActivityAttributes.ContentState.Place(
+                    id: status.placeID,
+                    showID: status.showID,
+                    showName: status.showName,
+                    colors: status.colors.map(hex),
+                    place: status.place,
+                    isOnScreenOnly: status.isOnScreenOnly,
+                    lightCount: status.lightCount,
+                    isPaused: status.isPaused,
+                    isOnBridge: status.isOnBridge,
+                    startedAt: status.startedAt
+                )
+            },
+            placeCount: playback.count
         )
     }
 

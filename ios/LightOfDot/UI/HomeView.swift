@@ -1,12 +1,109 @@
 import SwiftUI
 
-/// The built-in shows, the user's own shows, the room they play in, and what is playing now.
+/// The built-in shows, the user's own shows, the place they play in, and what is playing now, in one
+/// place or in several.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
-    @State private var showingGroups = false
     @State private var space = ScreenSpace()
+    /// The tile the keyboard's focus is on, by the id of its show; "new" and "link" for the two tiles
+    /// that lead to a show.
+    @FocusState private var focusedTile: String?
 
     private var width: CGFloat { space.size.width }
+    private var sidePadding: CGFloat { Layout.isWide(width) ? Layout.paneSpacing : 20 }
+
+    /// The tile that had the focus when another screen was opened over the home screen.
+    @State private var tileLeft: String?
+    private static let newTile = "new"
+    private static let linkTile = "link"
+
+    #if os(iOS)
+    /// An iPhone has no focus for a keyboard to move, as an iPad and a Mac have: without Full Keyboard
+    /// Access, Tab and the arrow keys go nowhere there. So on an iPhone the home screen keeps a mark of
+    /// its own on one tile, which the same keys move and Return or Space opens. It is there from the
+    /// first of those keys on, and where it was when one comes back to the home screen.
+    @State private var markedTile: String?
+    private var keepsItsOwnMark: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+
+    /// The keys act on the home screen only while it is what is seen.
+    private var isInFront: Bool {
+        model.path.isEmpty && !model.showsPlaces && model.linkEntry == nil
+    }
+
+    private func moveMark(_ direction: GridKeys.Direction) {
+        guard let from = markedTile else { return markedTile = builtInTiles.first ?? ownTiles.first }
+        markedTile = tile(from: from, direction) ?? from
+    }
+
+    /// Tab and Shift-Tab: the tile after or before in reading order, as far as there is one.
+    private func stepMark(by offset: Int) {
+        let all = builtInTiles + ownTiles
+        guard let from = markedTile, let index = all.firstIndex(of: from) else { return markedTile = all.first }
+        markedTile = all[min(max(index + offset, 0), all.count - 1)]
+    }
+
+    private func pressMark() {
+        guard let id = markedTile else { return }
+        switch id {
+        case Self.newTile: model.path.append(.editor(nil))
+        case Self.linkTile: model.linkEntry = .paste
+        default: model.path.append(.show(id))
+        }
+    }
+
+    /// The keys of the mark, as shortcuts without a modifier: the home screen has no field to type in.
+    private var markKeys: some View {
+        Group {
+            Button("") { moveMark(.left) }.keyboardShortcut(.leftArrow, modifiers: [])
+            Button("") { moveMark(.right) }.keyboardShortcut(.rightArrow, modifiers: [])
+            Button("") { moveMark(.up) }.keyboardShortcut(.upArrow, modifiers: [])
+            Button("") { moveMark(.down) }.keyboardShortcut(.downArrow, modifiers: [])
+            Button("") { stepMark(by: 1) }.keyboardShortcut(.tab, modifiers: [])
+            Button("") { stepMark(by: -1) }.keyboardShortcut(.tab, modifiers: .shift)
+            Button("") { pressMark() }.keyboardShortcut(.return, modifiers: [])
+            Button("") { pressMark() }.keyboardShortcut(.space, modifiers: [])
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .accessibilityHidden(true)
+        .disabled(!isInFront)
+    }
+    #endif
+
+    private func isMarked(_ id: String) -> Bool {
+        #if os(iOS)
+        markedTile == id
+        #else
+        false
+        #endif
+    }
+
+    /// The tiles of the two grids in the order they are read.
+    private var builtInTiles: [String] { ShowCatalog.all.map(\.id) }
+    private var ownTiles: [String] { model.customShows.map(\.config.id) + [Self.newTile, Self.linkTile] }
+
+    /// The tile an arrow key leads to from `id`. Below the last row of the built-in shows are the
+    /// person's own, and above the first row of those the built-in ones.
+    private func tile(from id: String, _ direction: GridKeys.Direction) -> String? {
+        let columns = GridKeys.columns(in: width - 2 * sidePadding, minimum: Layout.cardMinimum(for: width), spacing: 14)
+        let builtIn = builtInTiles
+        let own = ownTiles
+        if let index = builtIn.firstIndex(of: id) {
+            if let next = GridKeys.index(from: index, direction, count: builtIn.count, columns: columns) {
+                return builtIn[next]
+            }
+            return direction == .down ? own[min(index % columns, own.count - 1)] : nil
+        }
+        guard let index = own.firstIndex(of: id) else { return nil }
+        if let next = GridKeys.index(from: index, direction, count: own.count, columns: columns) {
+            return own[next]
+        }
+        guard direction == .up, !builtIn.isEmpty else { return nil }
+        // Straight up: the tile of the same column in the last row that has one.
+        let lastRow = (builtIn.count - 1) / columns
+        let above = lastRow * columns + index % columns
+        return builtIn[above < builtIn.count ? above : above - columns >= 0 ? above - columns : builtIn.count - 1]
+    }
 
     /// As many columns as fit: two on a phone, up to six on a large iPad.
     private var columns: [GridItem] {
@@ -14,7 +111,9 @@ struct HomeView: View {
     }
 
     var body: some View {
+        @Bindable var model = model
         ScrollView {
+            ScrollViewReader { reader in
             VStack(alignment: .leading, spacing: 20) {
                 #if os(iOS)
                 header
@@ -29,16 +128,34 @@ struct HomeView: View {
                         card(for: config)
                     }
                 }
+                .tileGrid()
                 ownShows
             }
-            .padding(.horizontal, Layout.isWide(width) ? Layout.paneSpacing : 20)
+            .padding(.horizontal, sidePadding)
             #if os(macOS)
             // Room under the window's bar, where iOS has the heading.
             .padding(.top, 16)
             #endif
             .padding(.bottom, 24)
+            #if os(iOS)
+            .background {
+                if keepsItsOwnMark {
+                    markKeys
+                }
+            }
+            // The tile that is marked is brought onto the screen.
+            .onChange(of: markedTile) { _, marked in
+                if let marked {
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        reader.scrollTo(marked, anchor: .center)
+                    }
+                }
+            }
+            #endif
+            }
         }
-        .pageBackground()
+        // Where the tiles are glass, the colours of the show that plays lie softly behind them.
+        .tilePage(palette: model.leadingSession?.show.palette ?? [])
         .measuringScreenSpace($space)
         .withoutNavigationBar()
         #if os(macOS) || os(visionOS)
@@ -61,8 +178,8 @@ struct HomeView: View {
         }
         #endif
         .safeAreaInset(edge: .bottom) {
-            if let show = model.activeShow {
-                NowPlayingBar(config: show)
+            if model.isPlaying {
+                NowPlayingBar(showPlaces: { model.showsPlaces = true })
                     .frame(maxWidth: Layout.columnWidth)
                     .frame(maxWidth: .infinity)
             }
@@ -70,18 +187,36 @@ struct HomeView: View {
         .refreshable {
             await model.refresh()
         }
-        .sheet(isPresented: $showingGroups) {
-            GroupPicker()
+        // The list of places belongs to the screen that is seen: a show's screen opens it over itself.
+        .sheet(isPresented: Binding(get: { model.showsPlaces && model.path.isEmpty }, set: { model.showsPlaces = $0 })) {
+            PlacePicker()
                 .presentationDetents([.medium, .large])
+        }
+        // The focus is back on its tile when one comes back to the home screen.
+        .onChange(of: model.path.isEmpty) { _, isHome in
+            if isHome {
+                if let tile = tileLeft {
+                    focusedTile = tile
+                }
+            } else {
+                tileLeft = focusedTile
+            }
         }
     }
 
     private func card(for config: ShowConfig) -> some View {
         NavigationLink(value: Route.show(config.id)) {
-            ShowCard(config: config, isPlaying: model.activeShowID == config.id)
+            // A show is marked wherever it plays; the bar at the bottom says in which place.
+            ShowCard(config: config, state: model.playingWord(showID: config.id))
         }
-        .buttonStyle(.plain)
-        .cardHover()
+        .tileButton()
+        #if DEBUG
+        .environment(\.tileIsPictured, Tile.picturedUnderPointer == config.id)
+        #endif
+        .tileKeys(config.id, focus: $focusedTile, isMarked: isMarked(config.id), to: { tile(from: config.id, $0) }) {
+            model.path.append(.show(config.id))
+        }
+        .accessibilityIdentifier("show-\(config.id)")
     }
 
     private var ownShows: some View {
@@ -102,17 +237,25 @@ struct HomeView: View {
                 NavigationLink(value: Route.editor(nil)) {
                     ActionCard(systemImage: "plus", title: L10n.homeNewShow, hint: L10n.homeNewShowHint)
                 }
-                .buttonStyle(.plain)
-                .cardHover()
+                .tileButton()
+                .tileKeys(Self.newTile, focus: $focusedTile, isMarked: isMarked(Self.newTile), to: { tile(from: Self.newTile, $0) }) {
+                    model.path.append(.editor(nil))
+                }
+                .id(Self.newTile)
+                .accessibilityIdentifier("new-show")
                 // A show someone shared comes in here.
                 Button {
                     model.linkEntry = .paste
                 } label: {
                     ActionCard(systemImage: "link", title: L10n.importAction, hint: L10n.importPrompt)
                 }
-                .buttonStyle(.plain)
-                .cardHover()
+                .tileButton()
+                .tileKeys(Self.linkTile, focus: $focusedTile, isMarked: isMarked(Self.linkTile), to: { tile(from: Self.linkTile, $0) }) {
+                    model.linkEntry = .paste
+                }
+                .id(Self.linkTile)
             }
+            .tileGrid()
         }
         .padding(.top, 8)
     }
@@ -132,7 +275,7 @@ struct HomeView: View {
                         .font(.title3)
                         .foregroundStyle(Theme.accent)
                         .frame(width: 44, height: 44)
-                        .background(Theme.surface, in: Circle())
+                        .floatingControl(in: Circle())
                 }
                 .accessibilityLabel(L10n.assistantTitle)
             }
@@ -141,7 +284,7 @@ struct HomeView: View {
                     .font(.title3)
                     .foregroundStyle(Theme.text)
                     .frame(width: 44, height: 44)
-                    .background(Theme.surface, in: Circle())
+                    .floatingControl(in: Circle())
             }
             .accessibilityLabel(L10n.settingsTitle)
         }
@@ -151,7 +294,7 @@ struct HomeView: View {
 
     private var targetChip: some View {
         Button {
-            showingGroups = true
+            model.showsPlaces = true
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: "lightbulb.fill")
@@ -165,9 +308,9 @@ struct HomeView: View {
             }
             .padding(.horizontal, 16)
             .frame(minHeight: 44)
-            .background(Theme.surface, in: Capsule())
+            .floatingControl(in: Capsule())
         }
-        .buttonStyle(.plain)
+        .pressStyle(.plain)
         .accessibilityHint(L10n.homeChoosePlaceHint)
     }
 
@@ -185,14 +328,16 @@ func lightCount(_ count: Int, demo: Bool) -> String {
 
 private struct ShowCard: View {
     let config: ShowConfig
-    let isPlaying: Bool
+    /// "Playing", or "On the bridge" while the Hue Bridge carries the show on; nil when it plays nowhere.
+    let state: String?
+    private var isPlaying: Bool { state != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ShowIllustration(config: config)
                 .overlay(alignment: .topTrailing) {
-                    if isPlaying {
-                        Text(L10n.commonPlaying)
+                    if let state {
+                        Text(state)
                             .font(.caption.weight(.bold))
                             .foregroundStyle(Theme.onAccent)
                             .padding(.horizontal, 10)
@@ -201,6 +346,7 @@ private struct ShowCard: View {
                             .padding(8)
                     }
                 }
+                .tilePicture()
             VStack(alignment: .leading, spacing: 4) {
                 Text(config.name)
                     .font(.headline)
@@ -214,13 +360,7 @@ private struct ShowCard: View {
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Theme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.cornerRadius)
-                .stroke(isPlaying ? Theme.accent : Theme.hairline, lineWidth: isPlaying ? 2 : 1)
-        )
-        .contentShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
+        .tileSurface(isPlaying: isPlaying)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(isPlaying ? L10n.homeCardLabelPlaying(name: config.name, tagline: config.tagline) : L10n.homeCardLabel(name: config.name, tagline: config.tagline))
         .accessibilityAddTraits(.isButton)
@@ -257,57 +397,129 @@ private struct ActionCard: View {
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        // A way to a show is a tile like a show's, of glass where they are, and keeps its dashed edge.
+        .tileSurface(outlined: false)
         .overlay(
             RoundedRectangle(cornerRadius: Theme.cornerRadius)
-                .stroke(Theme.accent.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [7, 6]))
+                .strokeBorder(Theme.accent.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [7, 6]))
         )
-        .contentShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L10n.homeCardLabel(name: title, tagline: hint))
         .accessibilityAddTraits(.isButton)
     }
 }
 
+/// What plays, over the bottom of the home screen. With one place it is one row, as it always was. With
+/// several it lists them in the order they were started, each with its own Stop, under a line that says
+/// how many there are and stops them all. More than three are cut to the three started last, and the
+/// list of places has the rest.
 private struct NowPlayingBar: View {
     @Environment(AppModel.self) private var model
-    let config: ShowConfig
+    /// Opens the list of places, where every playing place is.
+    let showPlaces: () -> Void
+
+    private static let maxRows = 3
 
     var body: some View {
-        HStack(spacing: 12) {
-            NavigationLink(value: Route.show(config.id)) {
+        let sessions = model.sessions
+        let several = sessions.count > 1
+        VStack(spacing: several ? 8 : 0) {
+            if several {
                 HStack(spacing: 12) {
-                    PaletteDots(config: config, size: 10)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(config.name)
-                            .font(.headline)
-                            .foregroundStyle(Theme.text)
-                        Text(L10n.homePlayingIn(model.selectedGroup?.name ?? L10n.homeYourLights))
-                            .font(.caption)
-                            .foregroundStyle(Theme.secondaryText)
-                    }
+                    Text(L10n.playingInPlaces(sessions.count))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.text)
                     Spacer(minLength: 0)
+                    Button {
+                        model.stopAll()
+                    } label: {
+                        Text(L10n.playingStopAll)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.accent)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 36)
+                            .background(Theme.accent.opacity(0.14), in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .drawnByTheApp(in: .capsule)
+                    .accessibilityIdentifier("stop-all")
                 }
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-
-            Button {
-                model.stopShow()
-            } label: {
-                Image(systemName: "stop.fill")
-                    .font(.headline)
-                    .foregroundStyle(Theme.onAccent)
-                    .frame(width: 48, height: 48)
-                    .background(Theme.accent, in: Circle())
+            ForEach(sessions.suffix(Self.maxRows)) { session in
+                NowPlayingRow(session: session, compact: several)
             }
-            .drawnByTheApp(in: .circle)
-            .accessibilityLabel(L10n.homeStopNamed(config.name))
+            if sessions.count > Self.maxRows {
+                Button(action: showPlaces) {
+                    Text(L10n.playingMore(sessions.count - Self.maxRows))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .frame(maxWidth: .infinity, minHeight: 28)
+                        .contentShape(Rectangle())
+                }
+                .wordsOnly()
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .floatingPanel(cornerRadius: 28)
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
+        .animation(.default, value: sessions.map(\.id))
+    }
+}
+
+/// One playing place in the bar: its show and where it plays. A tap makes the place the current one and
+/// opens the show's screen, which then shows what plays there; the button stops this place only.
+private struct NowPlayingRow: View {
+    @Environment(AppModel.self) private var model
+    let session: PlaySession
+    /// With several rows the stop buttons are smaller.
+    let compact: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button {
+                model.select(groupID: session.place.id)
+                model.path.append(.show(session.show.id))
+            } label: {
+                HStack(spacing: 12) {
+                    PaletteDots(config: session.show, size: 10)
+                        // Shows have three to five colours; the names beside them start in one line.
+                        .frame(width: compact ? 68 : nil, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(session.show.name)
+                            .font(.headline)
+                            .foregroundStyle(Theme.text)
+                            .lineLimit(1)
+                        Text(
+                            session.isPaused || session.isOnBridge
+                                ? L10n.commonTwoParts(first: session.place.name, second: session.stateWord)
+                                : L10n.homePlayingIn(session.place.name)
+                        )
+                            .font(.caption)
+                            .foregroundStyle(Theme.secondaryText)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .pressStyle(.plain)
+            .accessibilityIdentifier("now-playing-\(session.place.id)")
+
+            Button {
+                model.stop(placeID: session.place.id)
+            } label: {
+                Image(systemName: "stop.fill")
+                    .font(compact ? .subheadline : .headline)
+                    .foregroundStyle(Theme.onAccent)
+                    .frame(width: compact ? 40 : 48, height: compact ? 40 : 48)
+                    .background(Theme.accent, in: Circle())
+            }
+            .drawnByTheApp(in: .circle)
+            .accessibilityLabel(compact ? L10n.playingStopIn(name: session.show.name, place: session.place.name) : L10n.homeStopNamed(session.show.name))
+            .accessibilityIdentifier("stop-\(session.place.id)")
+        }
     }
 }
 
@@ -339,68 +551,5 @@ private struct ConnectionBanner: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.warning.opacity(0.16), in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
         .overlay(RoundedRectangle(cornerRadius: Theme.cornerRadius).stroke(Theme.warning.opacity(0.5), lineWidth: 1))
-    }
-}
-
-/// The sheet that chooses which room, zone or whole home a show plays in.
-private struct GroupPicker: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            List {
-                if model.groups.isEmpty {
-                    Text(L10n.homeNoDimmableLights)
-                        .foregroundStyle(Theme.secondaryText)
-                        .listRowBackground(Theme.surface)
-                }
-                ForEach(model.groups) { group in
-                    Button {
-                        model.select(groupID: group.id)
-                        dismiss()
-                    } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(group.name)
-                                    .font(.headline)
-                                    .foregroundStyle(Theme.text)
-                                Text(L10n.commonTwoParts(first: kindName(group.kind), second: lightCount(group.lightIDs.count, demo: model.isDemo)))
-                                    .font(.subheadline)
-                                    .foregroundStyle(Theme.secondaryText)
-                            }
-                            Spacer()
-                            if group.id == model.selectedGroup?.id {
-                                Image(systemName: "checkmark")
-                                    .foregroundStyle(Theme.accent)
-                                    .accessibilityLabel(L10n.commonSelected)
-                            }
-                        }
-                    }
-                    .listRowBackground(Theme.surface)
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .background(Theme.background)
-            .tint(Theme.accent)
-            .navigationTitle(L10n.homePlacePickerTitle)
-            .inlineTitle()
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(L10n.commonDone, systemImage: "checkmark") {
-                        dismiss()
-                    }
-                }
-                .worksInSideBar()
-            }
-        }
-    }
-
-    private func kindName(_ kind: HueGroup.Kind) -> String {
-        switch kind {
-        case .home: return L10n.placeWholeHome
-        case .room: return L10n.placeRoom
-        case .zone: return L10n.placeZone
-        }
     }
 }

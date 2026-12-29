@@ -11,12 +11,23 @@ struct LightOfDotApp: App {
     #endif
 
     init() {
-        let cloud = ICloudShowStore()
-        let model = AppModel(cloud: cloud)
-        cloud.start { [weak model] in model?.syncShows() }
+        let store = ICloudShowStore()
+        let cloud = AppCloud.forApp(beside: store)
+        let model = AppModel(
+            // What the Hue Bridge carries on is remembered in a file no backup takes along.
+            storage: Storage(handOvers: HandOverFile.standard),
+            cloud: cloud.store, cloudAccount: cloud.hasAccount, sounds: cloud.library, soundCloud: cloud.sounds
+        )
+        model.soundOutput = ShowSoundPlayer.shared
+        model.soundFetcher = WebSoundFetcher()
+        store.start { [weak model] in model?.syncShows() }
         _model = State(initialValue: model)
         SiriSupport.connect(model)
         #if os(iOS)
+        // iOS may start the app without showing it, for Siri, a widget's button or the watch, and
+        // suspends it soon after it leaves the screen.
+        model.beginsOffScreen()
+        model.finishing = { BackgroundTime.run($0) }
         liveActivity = ShowActivityController.connect(model)
         // The Apple Watch app is a remote for this one (Watch/WatchLink.swift).
         WatchLink.connect(model)
@@ -31,6 +42,10 @@ struct LightOfDotApp: App {
             RootView()
                 .environment(model)
         }
+        // With a keyboard on an iPad or an iPhone: the same shortcuts as on a Mac.
+        .commands {
+            AppCommands(model: model)
+        }
         #else
         WindowGroup(id: MainWindow.id) {
             RootView()
@@ -39,16 +54,16 @@ struct LightOfDotApp: App {
         }
         .defaultSize(width: 1080, height: 780)
         .commands {
-            MacCommands(model: model)
+            AppCommands(model: model)
         }
 
         // There for as long as a show plays, as the Live Activity is on an iPhone.
-        MenuBarExtra(isInserted: Binding(get: { model.activeShowID != nil }, set: { _ in })) {
+        MenuBarExtra(isInserted: Binding(get: { model.isPlaying }, set: { _ in })) {
             NowPlayingMenu()
                 .environment(model)
         } label: {
             Image(systemName: "lightbulb.led.fill")
-                .accessibilityLabel(L10n.macMenuPlaying(model.activeShow?.name ?? L10n.appName))
+                .accessibilityLabel(NowPlayingMenu.label(for: model.playback))
         }
         #endif
     }

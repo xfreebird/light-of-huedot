@@ -60,6 +60,8 @@ object HueJson {
             val xy = color?.optJSONObject("xy")
             val temperature = item.optJSONObject("color_temperature")
             val schema = temperature?.optJSONObject("mirek_schema")
+            val dynamics = item.optJSONObject("dynamics")
+            val canDo = dynamics?.optJSONArray("status_values")
             lights += HueLight(
                 id = id,
                 name = item.optJSONObject("metadata")?.let { string(it, "name") } ?: L10n.hueLight,
@@ -74,10 +76,42 @@ object HueJson {
                 x = number(xy, "x"),
                 y = number(xy, "y"),
                 mirek = if (temperature == null || temperature.isNull("mirek")) null else temperature.optInt("mirek"),
+                drifts = dynamics?.let { string(it, "status") } == DRIFTING,
+                // A bridge that does not list what a lamp can do is taken to mean what it does for colours.
+                canDrift = if (canDo != null) (0 until canDo.length()).any { canDo.optString(it) == DRIFTING } else color != null,
             )
         }
         lights
     }
+
+    /** `GET /clip/v2/resource/scene` */
+    fun parseScenes(text: String): List<HueScene> = parsing {
+        val data = JSONObject(text).optJSONArray("data") ?: return@parsing emptyList()
+        val scenes = ArrayList<HueScene>(data.length())
+        for (i in 0 until data.length()) {
+            val item = data.optJSONObject(i) ?: continue
+            val id = string(item, "id") ?: continue
+            val metadata = item.optJSONObject("metadata")
+            val lightIds = ArrayList<String>()
+            val actions = item.optJSONArray("actions")
+            for (a in 0 until (actions?.length() ?: 0)) {
+                val target = actions?.optJSONObject(a)?.optJSONObject("target") ?: continue
+                if (string(target, "rtype") == HueCommand.LIGHT) string(target, "rid")?.let { lightIds += it }
+            }
+            scenes += HueScene(
+                id = id,
+                groupId = item.optJSONObject("group")?.let { string(it, "rid") } ?: "",
+                name = metadata?.let { string(it, "name") } ?: "",
+                appdata = metadata?.let { string(it, "appdata") },
+                active = item.optJSONObject("status")?.let { string(it, "active") } ?: "inactive",
+                lightIds = lightIds,
+            )
+        }
+        scenes
+    }
+
+    /** What a lamp and a scene report while the lamps drift through the scene's colours by themselves. */
+    const val DRIFTING = "dynamic_palette"
 
     /** The lights a show may drive: dimmable ones, A–Z. On/off-only plugs are never touched. */
     fun showLights(lights: List<HueLight>): List<HueLight> =

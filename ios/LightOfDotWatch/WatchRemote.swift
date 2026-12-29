@@ -13,8 +13,10 @@ final class WatchRemote {
     private(set) var startingID: String?
     /// Why the last request did not work, when the screen does not already say it.
     var notice: String?
-    /// Whether the screen of the show that plays is open.
+    /// Whether the screen of a show that plays is open.
     var showsPlayer = false
+    /// The place whose show that screen is for. Nil means the one that was started last.
+    private(set) var playerPlaceID: String?
 
     @ObservationIgnored private let link: WatchPhoneLink
     @ObservationIgnored private var started = false
@@ -45,6 +47,13 @@ final class WatchRemote {
         ask()
     }
 
+    /// The place whose show the open screen is for: the one that was chosen, or else the one whose show
+    /// was started last. Nil when nothing plays.
+    var shown: WatchState.Playing? {
+        guard let sessions = state?.sessions else { return nil }
+        return sessions.first { $0.placeID == playerPlaceID } ?? sessions.last
+    }
+
     func play(_ show: WatchState.Show) {
         guard startingID == nil else { return }
         startingID = show.id
@@ -52,30 +61,49 @@ final class WatchRemote {
             let reply = await link.send(.play(show.id))
             startingID = nil
             settle(reply)
-            if case .done(let state) = reply, state.playingID != nil {
-                showsPlayer = true
+            // The iPhone app plays it in its current place: that is the place to show.
+            if case .done(let state) = reply, let started = state.sessions.last(where: { $0.showID == show.id }) {
+                open(started)
             }
         }
     }
 
+    /// Opens the screen of the show that plays in one place.
+    func open(_ session: WatchState.Playing) {
+        playerPlaceID = session.placeID
+        showsPlayer = true
+    }
+
+    /// Stops the show of the place on the open screen.
     func stop() {
+        guard let shown else { return }
+        // An iPhone app from before several places could play has no places to name: it stops its one show.
+        let place = shown.placeID.isEmpty ? nil : shown.placeID
         Task {
-            settle(await link.send(.stop))
+            settle(await link.send(.stop(place: place)))
+        }
+    }
+
+    /// Stops the shows of every place.
+    func stopAll() {
+        Task {
+            settle(await link.send(.stop()))
         }
     }
 
     /// Called as the crown turns. What is shown follows at once; the iPhone is told a few times a second.
     func setBrightness(_ percent: Int) {
         let percent = WatchWire.clamp(percent, to: WatchWire.brightnessRange)
-        guard state?.playingID != nil, percent != state?.brightness else { return }
-        state?.brightness = percent
+        guard let shown, percent != shown.brightness else { return }
+        let show = shown.showID
+        keep(brightness: percent, ofShow: show)
         brightnessTurnedAt = Date()
         unsentBrightness = percent
         guard brightnessTask == nil else { return }
         brightnessTask = Task {
             while let next = unsentBrightness {
                 unsentBrightness = nil
-                settle(await link.send(.brightness(next)), keepBrightness: true)
+                settle(await link.send(.brightness(next, show: show)), keepBrightness: true)
                 try? await Task.sleep(for: .milliseconds(200))
             }
             brightnessTask = nil
@@ -84,12 +112,23 @@ final class WatchRemote {
 
     /// One step slower or faster.
     func changeSpeed(up: Bool) {
-        guard let speed = state?.speed, state?.playingID != nil else { return }
-        let next = WatchWire.clamp(speed + (up ? WatchWire.speedStep : -WatchWire.speedStep), to: WatchWire.speedRange)
-        guard next != speed else { return }
-        state?.speed = next
+        guard let shown else { return }
+        let next = WatchWire.clamp(shown.speed + (up ? WatchWire.speedStep : -WatchWire.speedStep), to: WatchWire.speedRange)
+        guard next != shown.speed else { return }
+        let show = shown.showID
+        // Speed belongs to the show, so it changes wherever that show plays.
+        for index in (state?.sessions ?? []).indices where state?.sessions[index].showID == show {
+            state?.sessions[index].speed = next
+        }
         Task {
-            settle(await link.send(.speed(next)))
+            settle(await link.send(.speed(next, show: show)))
+        }
+    }
+
+    /// Brightness belongs to the show, so it changes wherever that show plays.
+    private func keep(brightness: Int, ofShow show: String) {
+        for index in (state?.sessions ?? []).indices where state?.sessions[index].showID == show {
+            state?.sessions[index].brightness = brightness
         }
     }
 
@@ -112,19 +151,32 @@ final class WatchRemote {
     private func take(_ next: WatchState, keepBrightness: Bool = false) {
         var next = next
         if let state, keepBrightness || Date().timeIntervalSince(brightnessTurnedAt) < 1.5 {
-            next.brightness = state.brightness
+            // While the crown turns, what it shows is ahead of what the iPhone says.
+            for index in next.sessions.indices {
+                if let own = state.sessions.first(where: { $0.showID == next.sessions[index].showID }) {
+                    next.sessions[index].brightness = own.brightness
+                }
+            }
         }
         let isFirst = state == nil
         // Every write redraws what reads the value, so only real changes are written.
         if state != next {
             state = next
         }
-        if next.playingID == nil {
+        if let playerPlaceID, !next.sessions.contains(where: { $0.placeID == playerPlaceID }) {
+            // The show of the place on the open screen ended: back to the list, where the others are.
+            self.playerPlaceID = nil
             if showsPlayer {
                 showsPlayer = false
             }
-        } else if isFirst {
-            // The app was opened while a show plays: that show is what the person came for.
+        }
+        if next.sessions.isEmpty {
+            if showsPlayer {
+                showsPlayer = false
+            }
+        } else if isFirst, next.sessions.count == 1 {
+            // The app was opened while a show plays: that show is what the person came for. With shows
+            // in several places the list comes first, which says what plays where.
             showsPlayer = true
         }
     }
@@ -141,7 +193,7 @@ final class WatchRemote {
         take(reply.state, keepBrightness: keepBrightness)
         guard case .refused(let why, let state) = reply else { return }
         switch why {
-        case .notOnScreen where !state.isOnScreen, .notConnected where state.link == .noBridge:
+        case .notOnScreen where !state.isOnScreen && !state.startsOffScreen, .notConnected where state.link == .noBridge:
             // The list's first row says this already.
             break
         case .notOnScreen: notice = L10n.watchOpenOnIphone

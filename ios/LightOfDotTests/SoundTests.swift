@@ -375,7 +375,7 @@ final class SoundTests: XCTestCase {
         model.setForeground(true)
         XCTAssertTrue(microphone.isListening, "taken again when it is back")
 
-        model.stopShow()
+        model.stopAll()
         XCTAssertFalse(microphone.isListening)
         model.setForeground(true)
         XCTAssertFalse(microphone.isListening, "coming to the front with nothing playing takes nothing")
@@ -393,7 +393,7 @@ final class SoundTests: XCTestCase {
         model.setForeground(false)
         model.setForeground(true)
         XCTAssertFalse(microphone.isListening)
-        model.stopShow()
+        model.stopAll()
     }
 
     @MainActor
@@ -405,7 +405,7 @@ final class SoundTests: XCTestCase {
         engine.advance()
         engine.advance()
         XCTAssertEqual(engine.heard, microphone.heard)
-        model.stopShow()
+        model.stopAll()
     }
 
     @MainActor
@@ -425,7 +425,7 @@ final class SoundTests: XCTestCase {
         XCTAssertEqual(allowed, .started(show: "Live Sound", place: nil, lights: AppModel.demoDotCount))
         XCTAssertFalse(model.microphoneDenied)
         XCTAssertTrue(microphone.isListening)
-        model.stopShow()
+        model.stopAll()
     }
 
     @MainActor
@@ -436,7 +436,7 @@ final class SoundTests: XCTestCase {
         await model.start(liveSound)
         XCTAssertEqual(model.activeShowID, ShowCatalog.all[0].id)
         XCTAssertTrue(model.microphoneDenied)
-        model.stopShow()
+        model.stopAll()
     }
 
     // MARK: - Helpers

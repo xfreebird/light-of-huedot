@@ -39,6 +39,12 @@ final class ShowEngine {
     let groupAvailable: Bool
     var speed: Double
     var brightness: Double
+    /// How many lights the bridge drives in all: this show's own and those of the shows that play in
+    /// other places. The bridge passes on a fixed number of commands a second whatever the number of
+    /// lights, so with twice the lights each one is reached half as often, and the show waits twice as
+    /// long between its frames and fades twice as long (spec/rooms.md, section 2). Never taken as less
+    /// than the show's own lights.
+    @ObservationIgnored var drivenLights: Int
     private(set) var dots: [DotVisual]
     /// The number of the frame now showing, counted from 0. For a custom show this is its step, before wrapping.
     private(set) var frameIndex = 0
@@ -51,6 +57,9 @@ final class ShowEngine {
     /// Where a show that follows sound gets what the microphone hears. Without one, as in a preview, the
     /// show follows a made-up tune, so only the show that really plays ever listens.
     @ObservationIgnored var soundSource: (() -> SoundReading)?
+    /// Called once, when the show's first frame has gone to its output. What may only follow a show's
+    /// first changes waits for this (spec/on-the-bridge.md, section 2).
+    @ObservationIgnored var onFirstFrame: (() -> Void)?
     @ObservationIgnored private var pattern: any ShowPattern
     @ObservationIgnored private var context: PatternContext
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -71,6 +80,7 @@ final class ShowEngine {
         self.groupAvailable = groupAvailable
         speed = tuned.speed
         brightness = tuned.brightness
+        drivenLights = dotCount
         dots = (0..<dotCount).map {
             DotVisual(id: $0, state: DotState(color: config.base, brightness: 0), transitionMs: 0)
         }
@@ -123,11 +133,13 @@ final class ShowEngine {
         }
         let frame = pattern.next(&context)
 
+        // This show's part of the bridge's budget: all of it alone, half of it beside a place as large.
+        let share = Double(max(drivenLights, count)) / Double(count)
         let floorMs: Double
         if frame.all != nil {
-            floorMs = groupAvailable && count > 1 ? Self.groupIntervalMs : Double(count) * Self.lightIntervalMs
+            floorMs = (groupAvailable && count > 1 ? Self.groupIntervalMs : Double(count) * Self.lightIntervalMs) * share
         } else {
-            floorMs = Double(frame.dots.count) * Self.lightIntervalMs
+            floorMs = Double(frame.dots.count) * Self.lightIntervalMs * share
         }
         let holdMs = max(frame.holdMs, 1)
         // A show that follows sound has no pace of its own: it answers as fast as the lights allow.
@@ -153,6 +165,10 @@ final class ShowEngine {
             show(renderedCommand, at: index)
         }
         output?.apply(rendered)
+        if let onFirstFrame {
+            self.onFirstFrame = nil
+            onFirstFrame()
+        }
 
         frameIndex = context.step
         context.step += 1

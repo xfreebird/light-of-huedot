@@ -37,18 +37,40 @@ class HueShowOutput(
 
     private val sent: Map<String, Sent> = lights.associate { it.id to Sent() }
 
+    /** The next frame for every dot goes to each light by itself, whether or not the room has a group. */
+    private var eachLightNext = false
+
+    /**
+     * The lights may be drifting through the colours of a scene, because a bridge carried a show on
+     * (spec/on-the-bridge.md). A command to a light ends its drift; a command to the room was seen to leave
+     * it alone. So the next frame for every dot reaches each light by itself.
+     */
+    fun reachEachLightNext() {
+        eachLightNext = true
+    }
+
+    /**
+     * The lights are no longer known to be what the show last told them: the place was about to be handed
+     * over to the bridge, and its lights may have begun to drift. Every light is told everything again.
+     */
+    fun startOver() {
+        sent.values.forEach { it.forget() }
+        eachLightNext = true
+    }
+
     /** Sends what [frame] asks for and returns how many commands that took. */
     fun apply(frame: RenderedFrame): Int {
         var commands = 0
         val all = frame.all
         if (all != null) {
             val groupId = groupedLightId
-            if (groupId != null && lights.size > 1) {
+            if (groupId != null && lights.size > 1 && !eachLightNext) {
                 submit(groupCommand(groupId, all))
                 commands += 1
             } else {
                 for (light in lights) if (send(light, all)) commands += 1
             }
+            eachLightNext = false
         }
         for ((index, command) in frame.dots) {
             val light = lights.getOrNull(index) ?: continue
@@ -152,14 +174,29 @@ class HueShowOutput(
 
         private fun duration(transitionMs: Double): Int = transitionMs.roundToInt().coerceAtLeast(0)
 
-        /** Puts a light back the way [light] describes it, as it was before the show began. */
-        fun restoreCommand(light: HueLight): HueCommand {
+        /**
+         * Puts a light back the way [light] describes it, as it was before the show began: its colour and its
+         * brightness, always, also for a light that was off. Writing its state is what ends the drift in a
+         * light that a bridge carried a show on with (spec/on-the-bridge.md, section 6). A light that was on
+         * is switched on with it. One that was off is switched off afterwards, with [offCommand], and not in
+         * this command.
+         */
+        fun restoreCommand(light: HueLight): HueCommand = stateCommand(light, switchOn = light.isOn)
+
+        /**
+         * Gives a light the colour and the brightness [light] describes without switching it on or off. That
+         * ends its drift, also in a light that someone switched off and that would drift again when switched
+         * on.
+         */
+        fun stillCommand(light: HueLight): HueCommand = stateCommand(light, switchOn = false)
+
+        /** Switches a light off: the second half of putting back a light that was off before the show. */
+        fun offCommand(lightId: String): HueCommand =
+            HueCommand(HueCommand.LIGHT, lightId, mapOf("on" to mapOf("on" to false)))
+
+        private fun stateCommand(light: HueLight, switchOn: Boolean): HueCommand {
             val body = LinkedHashMap<String, Any>()
-            if (!light.isOn) {
-                body["on"] = mapOf("on" to false)
-                return HueCommand(HueCommand.LIGHT, light.id, body)
-            }
-            body["on"] = mapOf("on" to true)
+            if (switchOn) body["on"] = mapOf("on" to true)
             if (light.supportsDimming) {
                 body["dimming"] = mapOf("brightness" to light.brightness.coerceIn(1.0, 100.0))
             }

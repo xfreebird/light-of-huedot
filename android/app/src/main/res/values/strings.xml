@@ -17,6 +17,10 @@
     <string name="common_playing">Playing</string>
     <!-- Also the small status chip of an Android Live Update, so keep it to one short word. -->
     <string name="common_paused">Paused</string>
+    <!-- The short state of a place whose show the Hue Bridge carries on by itself because the app cannot keep playing. It stands wherever a place's state is shown, where Playing or Paused would. -->
+    <string name="common_on_the_bridge">On the bridge</string>
+    <!-- On the screen of a show whose place the Hue Bridge carries on, and under it on a watch. -->
+    <string name="carried_note">The Hue Bridge is carrying this show on.</string>
     <string name="common_try_again">Try again</string>
     <string name="common_percent">%1$d %%</string>
     <!-- Two short facts side by side, such as a room and how many lights it has. -->
@@ -46,6 +50,16 @@
     <string name="place_whole_home">Whole home</string>
     <string name="place_room">Room</string>
     <string name="place_zone">Zone</string>
+    <!-- A room or zone named by itself, when another paired Hue Bridge has a place of the same name. {bridge} is the name of the bridge it is on. -->
+    <string name="place_on_bridge">%1$s (%2$s)</string>
+    <!-- With several Hue Bridges paired: a message about one of them, with that bridge's name before it. -->
+    <string name="bridge_named_message">%1$s: %2$s</string>
+    <!-- With several Hue Bridges paired, in Settings: this bridge answers. -->
+    <string name="bridge_state_reachable">Connected</string>
+    <!-- With several Hue Bridges paired, in Settings and in the list of places: this bridge does not answer. Its places are not listed for as long as that lasts. -->
+    <string name="bridge_state_unreachable">Cannot be reached</string>
+    <!-- With several Hue Bridges paired, in Settings and in the list of places: this bridge no longer accepts the app's key. -->
+    <string name="bridge_state_needs_pairing">Needs to be paired again</string>
     <string name="hue_error_button_not_pressed">The button on the Hue Bridge has not been pressed yet.</string>
     <string name="hue_error_not_accepted">The Hue Bridge no longer accepts this app. Pair with it again.</string>
     <string name="hue_error_busy">The Hue Bridge is busy. Try again in a moment.</string>
@@ -58,6 +72,14 @@
     <string name="error_bridge_lost">The Hue Bridge stopped answering, so the show was stopped.</string>
     <string name="error_no_playable_lights">There are no lights here that can play a show.</string>
     <string name="demo_room">Demo room</string>
+    <!-- Demo mode's second place, with four dots. Demo mode has three places, so that shows in several rooms at once can be tried without a bridge. -->
+    <string name="demo_kitchen">Demo kitchen</string>
+    <!-- Demo mode's third place, with three dots. -->
+    <string name="demo_bedroom">Demo bedroom</string>
+    <!-- Demo mode started with two Hue Bridges, for checks and pictures (spec/bridges.md): the name of the first, which has the demo room and the demo kitchen. People see demo mode with one bridge, which nothing names. -->
+    <string name="demo_bridge_first">Demo bridge 1</string>
+    <!-- The name of the second demo bridge, which has the demo bedroom. -->
+    <string name="demo_bridge_second">Demo bridge 2</string>
     <string name="connect_intro">Light shows for your Philips Hue lights. Start by connecting to your Hue Bridge.</string>
     <string name="connect_searching">Looking for your Hue Bridge…</string>
     <string name="connect_found_title">Choose your Hue Bridge</string>
@@ -70,6 +92,8 @@
     <string name="connect_address_hint">You can find the IP address in the Hue app under Settings, then your bridge.</string>
     <string name="connect_address_invalid">Enter the bridge\'s IP address, for example 192.168.1.20.</string>
     <string name="connect_connect">Connect</string>
+    <!-- In the list of bridges that were found, on a bridge this device is already paired with. It cannot be chosen. -->
+    <string name="connect_paired">Paired</string>
     <string name="connect_checking">Checking…</string>
     <string name="connect_no_bridge_at_address">No Hue Bridge answered at that address.</string>
     <string name="connect_old_bridge">This first-generation (round) bridge is not supported.</string>
@@ -95,6 +119,17 @@
     <string name="home_pair_again">Pair again</string>
     <string name="home_trying">Trying…</string>
     <string name="home_place_picker_title">Where should shows play?</string>
+    <!-- Above the list of what plays where, when shows play in several rooms at once. -->
+    <plurals name="playing_in_places">
+        <item quantity="one">Playing in %1$d place</item>
+        <item quantity="other">Playing in %1$d places</item>
+    </plurals>
+    <!-- Stops the shows of every place at once. -->
+    <string name="playing_stop_all">Stop all</string>
+    <!-- Read aloud by the screen reader for the Stop button of one place. {name} is a show. -->
+    <string name="playing_stop_in">Stop %1$s in %2$s</string>
+    <!-- Where there is room for one place only: the place whose show was started last, and how many more places play. -->
+    <string name="playing_place_and_others">%1$s +%2$d</string>
     <string name="show_play">Play</string>
     <string name="show_starting">Starting…</string>
     <string name="show_no_lights">No lights to play on</string>
@@ -102,6 +137,49 @@
     <string name="show_is_playing_on">%1$s is playing on %2$s</string>
     <!-- Read aloud by the screen reader. {what} is a show's name or a count of lights. -->
     <string name="show_preview_of">Preview of %1$s</string>
+    <!-- Heading on a show's screen, over the audio file that plays with the show. -->
+    <string name="show_sound_title">Sound</string>
+    <!-- Button: pick an audio file that plays with the show. On Android it opens the system's file picker. -->
+    <string name="show_sound_add">Add a sound</string>
+    <string name="show_sound_hint">An audio file that plays in a loop for as long as the show plays. It stays on this device.</string>
+    <string name="show_sound_replace">Choose another file</string>
+    <string name="show_sound_remove">Remove the sound</string>
+    <string name="show_sound_volume">Volume</string>
+    <string name="show_sound_missing">The sound is missing, so the show plays without it. Choose the file again, or remove the sound.</string>
+    <string name="show_sound_too_large">That file is larger than 100 MB. Choose a smaller one.</string>
+    <string name="show_sound_unplayable">This device cannot play that file. Choose an MP3, AAC or WAV file.</string>
+    <!-- Read aloud for the AirPlay button beside a show's sound. On Android, the button that opens the system's list of speakers and headphones. -->
+    <string name="show_sound_speakers">Choose speakers</string>
+    <!-- Android, under a show's sound: another app took the device's sound, or the headphones were unplugged. -->
+    <string name="show_sound_taken_over">Something else started to play, so the sound stopped. The show carries on without it.</string>
+    <!-- Android: the button under the text before this one. -->
+    <string name="show_sound_play_again">Play the sound again</string>
+    <!-- On the screen of a show from the community gallery, while the sound it came with is downloaded from the website. -->
+    <string name="show_sound_fetching">Fetching the sound…</string>
+    <!-- On the screen of a show from the community gallery: the download of its sound failed, or what arrived was not the file the link named. Two buttons follow: show.sound.fetch_again and show.sound.fetch_leave. -->
+    <string name="show_sound_fetch_failed">The sound of this show could not be fetched.</string>
+    <!-- Button: download the sound of the show once more. -->
+    <string name="show_sound_fetch_again">Try again</string>
+    <!-- Button beside "Try again": the person does not want the sound after all. The show stays, without a sound. -->
+    <string name="show_sound_fetch_leave">Leave it</string>
+    <!-- On a built-in show's screen, where a picked file's name would stand: the show has the sound it came with. -->
+    <string name="show_sound_came_with_app">The sound that came with the app</string>
+    <!-- The switch on a built-in show's screen that turns its sound off and on. -->
+    <string name="show_sound_on">Play this show\'s sound</string>
+    <!-- Button on a built-in show's screen: pick an audio file in place of the sound that came with the app. -->
+    <string name="show_sound_use_own">Choose a file of your own</string>
+    <!-- Button on a built-in show's screen that has a file of the person's own: their copy is deleted and the show has the sound it came with again. -->
+    <string name="show_sound_back_to_own">Go back to the sound that came with the app</string>
+    <!-- On a built-in show's screen: the file the person picked for it is gone, as after a restore. For a show of the person's own, show.sound.missing stands there. -->
+    <string name="show_sound_missing_own">Your file for this show is missing, so the show plays without a sound. Choose the file again, or go back to the sound that came with the app.</string>
+    <!-- Under a show's sound while Play sounds with shows is off in Settings. -->
+    <string name="show_sound_all_off">Sounds are switched off in Settings, so the show plays without its sound.</string>
+    <!-- In the system's list of the app's keyboard shortcuts, beside Control and Return. -->
+    <string name="keys_play_or_stop">Play or stop the show on screen</string>
+    <!-- Button on the screen of a show that was paused from the system's controls. On Android also the button for it on the notification of the sound. -->
+    <string name="show_carry_on">Carry on</string>
+    <!-- Android: pauses a show and its sound, on the notification of the sound. -->
+    <string name="show_pause">Pause</string>
     <string name="show_flashes_title">Contains flashes</string>
     <string name="show_flashes_detail">This show has sudden changes in light. Skip it if flashing lights affect you or anyone in the room.</string>
     <string name="editor_edit_show">Edit show</string>
@@ -178,6 +256,12 @@
     <string name="settings_disconnect_title">Disconnect this bridge?</string>
     <string name="settings_disconnect_message">Any running show stops. To use the bridge again you will need to press its button once more.</string>
     <string name="settings_disconnect">Disconnect</string>
+    <!-- The question before a bridge is disconnected, when several are paired: it names the bridge. -->
+    <string name="settings_disconnect_named_title">Disconnect %1$s?</string>
+    <!-- Under the question before one of several bridges is disconnected. Only the shows of that bridge's rooms and zones stop. -->
+    <string name="settings_disconnect_named_message">The shows playing on its lights stop, and the others play on. To use this bridge again you will need to press its button once more.</string>
+    <!-- Settings: the button that pairs one more Hue Bridge, and the title of the screen that searches for it. -->
+    <string name="settings_add_bridge">Add a bridge</string>
     <!-- Settings: the heading over the choice between a light and a dark look. -->
     <string name="settings_appearance">Appearance</string>
     <!-- Appearance: look the way the device does. -->
@@ -189,15 +273,39 @@
     <string name="settings_shows_section">Shows</string>
     <string name="settings_restore_lights">Restore lights when a show stops</string>
     <string name="settings_restore_lights_detail">Puts every light back the way it was before the show.</string>
+    <!-- Settings: the switch that lets the Hue Bridge carry a show on when the app cannot keep playing. On by default. -->
+    <string name="settings_carry_on">Shows go on without the app</string>
+    <!-- Under the switch settings.carry_on. "Light of Huedot" is the scene's name on the bridge and is not translated. -->
+    <string name="settings_carry_on_detail">When the app can\'t keep playing, the Hue Bridge carries the show on: its colours drift across the lights at the show\'s pace. Steps, flashes and beats come back when the app plays again. For this the app keeps a scene named Light of Huedot in each room it has played in. An assistant linked to your Hue account, such as Alexa, may announce that scene once.</string>
+    <!-- Under the switch settings.carry_on, when a bridge refused the show or did not answer as the app left. {bridge} is the bridge's name. -->
+    <string name="settings_carry_on_refused">%1$s couldn\'t carry the show on. Shows there pause when the app can\'t keep playing.</string>
+    <!-- Settings: the switch that silences every show. On by default; it belongs to this device. -->
+    <string name="settings_play_sounds">Play sounds with shows</string>
+    <!-- Settings, under that switch. -->
+    <string name="settings_play_sounds_detail">When this is off, no show makes a sound. Each show keeps its sound for when you switch it on again.</string>
+    <!-- Settings, Good to know, while Shows go on without the app is switched on. With the switch off, settings.background_note stands there. -->
+    <string name="settings_background_note_carried">A show keeps playing when you leave the app or the device locks. A notification says what is playing and has a Stop button. When you close the app from the recent apps, the Hue Bridge carries the show on, and the notification stays so that you can stop it.</string>
+    <!-- Settings, Good to know, while notifications are off and Shows go on without the app is switched on. With the switch off, settings.notifications_off_note stands there. -->
+    <string name="settings_notifications_off_note_carried">Notifications are off for Light of Huedot, so the app stops playing when you leave it. The Hue Bridge carries the show on until you come back.</string>
+    <!-- Settings, Good to know, in demo mode while Shows go on without the app is switched on. Demo mode has no bridge to carry a show on. -->
+    <string name="settings_background_note_demo">A show keeps playing when you leave the app or the device locks. A notification says what is playing and has a Stop button. A show that was playing when you closed the app from the recent apps plays again when you open the app.</string>
     <string name="settings_keep_awake">Keep screen awake during shows</string>
     <string name="settings_good_to_know">Good to know</string>
     <string name="settings_flashing_note">Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes, and Live Sound jumps with sudden sounds. Abrupt changes are kept below three per second, but skip those shows if flashing lights affect you or anyone in the room.</string>
+    <!-- Siri says this. On Android it is the short message after the launcher's Stop shortcut stopped shows in several places. -->
+    <plurals name="intent_stop_stopped_several">
+        <item quantity="one">Stopped %1$d show.</item>
+        <item quantity="other">Stopped %1$d shows.</item>
+    </plurals>
+    <!-- Siri says this. On Android it is shown when a request to play names a place the bridge does not have. -->
+    <string name="intent_error_unknown_place">Your Hue Bridge has no such room or zone.</string>
+    <!-- Shown when a request from outside the app names a place that several paired bridges have, and the bridge of the current place is not one of them. -->
+    <string name="intent_error_ambiguous_place">More than one Hue Bridge has a place of that name.</string>
     <!-- The notification that stays up while a show plays. Its title is the name of the show. -->
     <string name="notification_channel_name">Show playing</string>
     <string name="notification_channel_description">Says which light show is playing and lets you stop it.</string>
     <!-- {lights} is a count, such as “3 lights”. -->
     <string name="notification_playing_in_room">Playing in %1$s · %2$s</string>
-    <string name="notification_playing_in_demo">Playing in demo</string>
     <string name="notification_paused_listening">Paused. It listens only while the app is on screen.</string>
     <string name="shortcut_stop_short_label">Stop the show</string>
     <string name="shortcut_stop_long_label">Stop the show that is playing</string>
@@ -296,7 +404,13 @@
     <string name="import_add">Add to my shows</string>
     <string name="import_invalid">This link does not hold a show that Light of Huedot can read.</string>
     <string name="import_already">You already have this show.</string>
-    <string name="backup_note">Your shows and settings are part of this device\'s backup when backup is on. The bridge key is not: pair again after restoring.</string>
+    <!-- The sheet that offers a show from the community gallery which comes with a sound. {size} is the file's size as the platform writes sizes, such as 403 KB. -->
+    <string name="import_sound_note">This show comes with a sound (%1$s). It is downloaded from the Light of Huedot website if you add the show with its sound.</string>
+    <!-- The main button of that sheet when the show comes with a sound: adds the show and downloads the sound. -->
+    <string name="import_add_with_sound">Add with its sound</string>
+    <!-- The second button of that sheet: adds the show and downloads nothing. -->
+    <string name="import_add_without_sound">Add without the sound</string>
+    <string name="backup_note">Your shows and settings are part of this device\'s backup when backup is on. The bridge key and the sounds you added to shows are not: after restoring, pair again and choose the sounds again.</string>
     <!-- The one button under a short message. -->
     <string name="common_ok">OK</string>
 </resources>

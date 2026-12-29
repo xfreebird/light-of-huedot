@@ -82,7 +82,7 @@ struct PairView: View {
                 Button(L10n.commonTryAgain) {
                     attempt += 1
                 }
-                .buttonStyle(PrimaryButtonStyle())
+                .pressStyle(PrimaryButtonStyle())
             }
         }
     }

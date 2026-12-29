@@ -12,18 +12,18 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Keeps small secrets (the bridge's application key) encrypted at rest.
+ * Keeps small secrets (the application key of each bridge, see [BridgeKeys]) encrypted at rest.
  *
  * Values are sealed with an AES-256-GCM key that lives in the Android Keystore and never leaves the device;
  * only the ciphertext is written to preferences. If the key is ever lost (for example after a restore onto
  * another phone) a value simply reads as missing and the app asks to pair again.
  */
-class SecretStore(context: Context) {
+class SecretStore(context: Context) : Secrets {
 
     private val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     /** Returns false when the device could not encrypt or store the value. */
-    fun put(name: String, value: String): Boolean = try {
+    override fun put(name: String, value: String): Boolean = try {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val sealed = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
@@ -36,7 +36,7 @@ class SecretStore(context: Context) {
         false
     }
 
-    fun get(name: String): String? {
+    override fun get(name: String): String? {
         val stored = prefs.getString(name, null) ?: return null
         val parts = stored.split(SEPARATOR)
         if (parts.size != 2) return null
@@ -51,7 +51,7 @@ class SecretStore(context: Context) {
         }
     }
 
-    fun remove(name: String) {
+    override fun remove(name: String) {
         prefs.edit().remove(name).apply()
     }
 

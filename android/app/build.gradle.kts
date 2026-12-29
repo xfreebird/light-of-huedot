@@ -57,6 +57,15 @@ android {
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
+
+    // The sounds the built-in shows come with (spec/show-sound.md, section 5) are in the repository once, in
+    // sounds/builtin, for every app. That folder's parent is an assets folder here, so the build puts them
+    // into the app as builtin/<show id>.mp3 and nothing is copied into android/.
+    sourceSets {
+        getByName("main") {
+            assets.srcDir(rootProject.file("../sounds"))
+        }
+    }
 }
 
 // The Kotlin compiler built into the Android plugin inherits JVM 17 from android.compileOptions.
@@ -72,6 +81,9 @@ dependencies {
     // their calls and the description of each function that the system indexes.
     implementation(libs.androidx.appfunctions)
     ksp(libs.androidx.appfunctions.compiler)
+
+    // The player for a show's sound. The media session and the notification around it are the platform's own.
+    implementation(libs.androidx.media3.exoplayer)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

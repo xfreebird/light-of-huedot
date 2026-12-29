@@ -13,6 +13,7 @@ struct PairView: View {
 
     let bridge: DiscoveredBridge
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     @State private var step: Step = .finishing
     @State private var problem: String?
     @State private var attempt = 0
@@ -30,6 +31,8 @@ struct PairView: View {
         .pageBackground()
         .navigationTitle(bridge.name)
         .inlineTitle()
+        // Nothing on this screen takes the focus while it waits, so Escape leads back.
+        .escapeCloses { dismiss() }
         .task(id: attempt) {
             await pair()
         }
@@ -91,6 +94,14 @@ struct PairView: View {
         let deadline = Date().addingTimeInterval(Self.window)
         step = .waiting(until: deadline)
         problem = nil
+        guard !model.isDemo else {
+            // There is no bridge whose button could be pressed, and nothing on the network is asked.
+            try? await Task.sleep(for: .seconds(Self.window))
+            if !Task.isCancelled {
+                step = .timedOut
+            }
+            return
+        }
         let transport = HueTransport(host: bridge.host, pinnedFingerprint: nil)
         let api = HueAPI(http: transport, appKey: nil)
 
@@ -102,9 +113,11 @@ struct PairView: View {
                     throw HueError.unreachable(L10n.pairNoIdentity)
                 }
                 step = .finishing
-                // Ask the bridge itself for its id, so a wrong id from discovery cannot be stored.
-                let confirmed = (try? await api.config())?.id ?? bridge.id
-                let found = DiscoveredBridge(id: confirmed, host: bridge.host, name: bridge.name, modelID: bridge.modelID)
+                // Ask the bridge itself for its id and its name, so a wrong id from discovery cannot be stored.
+                let config = try? await api.config()
+                let found = DiscoveredBridge(
+                    id: config?.id ?? bridge.id, host: bridge.host, name: config?.name ?? bridge.name, modelID: bridge.modelID
+                )
                 await model.completePairing(with: found, appKey: key, fingerprint: fingerprint)
                 return
             } catch HueError.linkButtonNotPressed {

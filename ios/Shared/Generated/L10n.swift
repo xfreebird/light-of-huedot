@@ -74,6 +74,16 @@ enum L10n {
     static var placeRoom: String { text("place.room", "Room") }
     /// Zone
     static var placeZone: String { text("place.zone", "Zone") }
+    /// {place} ({bridge})
+    static func placeOnBridge(place: String, bridge: String) -> String { text("place.on_bridge", "%1$@ (%2$@)", place, bridge) }
+    /// {bridge}: {message}
+    static func bridgeNamedMessage(bridge: String, message: String) -> String { text("bridge.named_message", "%1$@: %2$@", bridge, message) }
+    /// Connected
+    static var bridgeStateReachable: String { text("bridge.state.reachable", "Connected") }
+    /// Cannot be reached
+    static var bridgeStateUnreachable: String { text("bridge.state.unreachable", "Cannot be reached") }
+    /// Needs to be paired again
+    static var bridgeStateNeedsPairing: String { text("bridge.state.needs_pairing", "Needs to be paired again") }
     /// The button on the Hue Bridge has not been pressed yet.
     static var hueErrorButtonNotPressed: String { text("hue.error.button_not_pressed", "The button on the Hue Bridge has not been pressed yet.") }
     /// The Hue Bridge no longer accepts this app. Pair with it again.
@@ -102,6 +112,10 @@ enum L10n {
     static var demoKitchen: String { text("demo.kitchen", "Demo kitchen") }
     /// Demo bedroom
     static var demoBedroom: String { text("demo.bedroom", "Demo bedroom") }
+    /// Demo bridge 1
+    static var demoBridgeFirst: String { text("demo.bridge_first", "Demo bridge 1") }
+    /// Demo bridge 2
+    static var demoBridgeSecond: String { text("demo.bridge_second", "Demo bridge 2") }
     /// Dot {number:d}
     static func demoDotName(_ number: Int) -> String { text("demo.dot_name", "Dot %lld", number) }
     /// Light shows for your Philips Hue lights. Start by connecting to your Hue Bridge.
@@ -132,6 +146,8 @@ enum L10n {
     static var connectAddressInvalid: String { text("connect.address_invalid", "Enter the bridge's IP address, for example 192.168.1.20.") }
     /// Connect
     static var connectConnect: String { text("connect.connect", "Connect") }
+    /// Paired
+    static var connectPaired: String { text("connect.paired", "Paired") }
     /// No Hue Bridge answered at that address. {reason}
     static func connectNoBridgeAtAddressReason(_ reason: String) -> String { text("connect.no_bridge_at_address_reason", "No Hue Bridge answered at that address. %@", reason) }
     /// Press the round button on your Hue Bridge
@@ -448,6 +464,12 @@ enum L10n {
     static var settingsDisconnectMessage: String { text("settings.disconnect_message", "Any running show stops. To use the bridge again you will need to press its button once more.") }
     /// Disconnect
     static var settingsDisconnect: String { text("settings.disconnect", "Disconnect") }
+    /// Disconnect {bridge}?
+    static func settingsDisconnectNamedTitle(_ bridge: String) -> String { text("settings.disconnect_named_title", "Disconnect %@?", bridge) }
+    /// The shows playing on its lights stop, and the others play on. To use this bridge again you will need to pre…
+    static var settingsDisconnectNamedMessage: String { text("settings.disconnect_named_message", "The shows playing on its lights stop, and the others play on. To use this bridge again you will need to press its button once more.") }
+    /// Add a bridge
+    static var settingsAddBridge: String { text("settings.add_bridge", "Add a bridge") }
     /// Appearance
     static var settingsAppearance: String { text("settings.appearance", "Appearance") }
     /// System

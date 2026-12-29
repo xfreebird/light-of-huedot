@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// The app's state: which bridge it talks to, what it found there, and which show is playing.
+/// The app's state: which bridges it talks to, what it found there, and which shows are playing.
 @MainActor
 @Observable
 final class AppModel {
@@ -17,7 +17,7 @@ final class AppModel {
         case unreachable
         case noLights
         case unknownShow
-        /// The request named a place the bridge does not have. Nothing is started anywhere else.
+        /// The request named a place no bridge has. Nothing is started anywhere else.
         case unknownPlace
         /// The show follows sound and the person has not allowed the microphone.
         case microphoneDenied
@@ -39,14 +39,13 @@ final class AppModel {
 
     private(set) var phase: Phase = .launching
     private(set) var isDemo = false
-    private(set) var bridge: PairedBridge?
-    private(set) var lights: [HueLight] = []
-    private(set) var groups: [HueGroup] = []
+    /// The paired bridges, in the order they were paired, each with its own connection and state
+    /// (spec/bridges.md).
+    private(set) var links: [BridgeLink] = []
+    /// The dots and places of demo mode, by the bridge of demo mode they are on.
+    private var demoDots: [HueLight] = []
+    private var demoPlaces: [BridgePlaces] = []
     private(set) var selectedGroupID: String?
-    private(set) var isRefreshing = false
-    private(set) var connectionError: String?
-    /// The bridge refused the stored key or showed a different certificate; only pairing again helps.
-    private(set) var needsPairing = false
     /// Which places play which shows, and how their lights looked before (spec/rooms.md).
     private(set) var board = PlaceBoard()
     /// The running part of each playing place, by the place's id.
@@ -105,9 +104,6 @@ final class AppModel {
     var linkNotice: String?
 
     @ObservationIgnored private let storage: Storage
-    @ObservationIgnored private var api: HueAPI?
-    @ObservationIgnored private var queue: CommandQueue?
-    @ObservationIgnored private var consecutiveFailures = 0
     @ObservationIgnored private var startToken = 0
     @ObservationIgnored private var bootstrapTask: Task<Void, Never>?
     /// What the show that follows sound listens with. Tests put a stand-in here.
@@ -126,16 +122,12 @@ final class AppModel {
     /// The computer is going to sleep, or the app is being quit: whatever is on screen, the app cannot
     /// go on. Only a Mac ever says so.
     @ObservationIgnored private var isLeaving = false
-    /// The app's scenes on the bridge, through which the bridge carries a show on. Nil without a bridge.
-    @ObservationIgnored private var sceneKeeper: SceneKeeper?
-    /// What is under way with the bridge about carrying shows on. One thing after the other: a place
-    /// is never handed over and taken over at the same time.
-    @ObservationIgnored private var bridgeWork: Task<Void, Never>?
-    /// True from the moment the bridge is to be asked about the places it carries until it has answered.
-    @ObservationIgnored private var isTakingOver = false
-    /// The bridge did not answer when it was asked about the places it carries: it is asked again then.
-    @ObservationIgnored private var askAgain: Task<Void, Never>?
-    @ObservationIgnored private var unanswered = 0
+    /// What demo mode does in the place of a bridge when the app is back (each bridge has its own line of
+    /// work, see `BridgeLink`).
+    @ObservationIgnored private let demoWork = WorkLine()
+    @ObservationIgnored private var isBringingDemoBack = false
+    /// Looks for a paired bridge by its id, whose address may have changed. Tests put a stand-in here.
+    @ObservationIgnored var findBridge: (String) async -> String? = { await HueDiscovery().locate(bridgeID: $0) }
     /// What is remembered between two runs of the app of the places that were handed over.
     @ObservationIgnored private var savedHandOvers: [HandOver]
     /// Runs a piece of work that has to finish although the app is on its way out. Where the system
@@ -232,11 +224,13 @@ final class AppModel {
         restoreOnStop = storage.restoreOnStop
         keepAwake = storage.keepAwake
         appearance = storage.appearance
+        storage.takeInFormerBridge()
         selectedGroupID = storage.selectedGroupID
         keepsShowsInCloud = storage.showsInCloud
         carriesOn = storage.carriesOn
         refusedBridges = storage.refusedBridges
-        savedHandOvers = storage.handOvers
+        // A hand-over that was kept while the app knew one bridge names its place without the bridge.
+        savedHandOvers = storage.handOvers.map(\.marked)
         if let cloud {
             let sync = ShowSync(cloud: cloud, ledger: storage.showLedger, isOn: storage.showsInCloud, writes: cloudWrites, now: now)
             sync.onLedgerChanged = { [storage] ledger in storage.showLedger = ledger }
@@ -249,9 +243,33 @@ final class AppModel {
 
     // MARK: - Derived state
 
-    var selectedGroup: HueGroup? {
-        groups.first { $0.id == selectedGroupID } ?? groups.first { $0.kind == .room } ?? groups.first
+    /// The places of every bridge as one list, and what each of them is called. In demo mode, the places of
+    /// the bridges that are not there.
+    var placeList: PlaceList {
+        guard !isDemo else { return PlaceList(demoPlaces) }
+        // A bridge that cannot be reached has no places for as long as that lasts. With one bridge the
+        // list stays as it was last read, as it always did.
+        let isAlone = links.count == 1
+        return PlaceList(links.map { link in
+            BridgePlaces(id: link.id, name: link.bridge.name, places: isAlone || link.state == .reachable ? link.groups : [])
+        })
     }
+
+    /// Every place of every bridge.
+    var groups: [HueGroup] { placeList.all }
+
+    /// Every light of every bridge; in demo mode, every dot.
+    var lights: [HueLight] { isDemo ? demoDots : links.flatMap(\.lights) }
+
+    /// The current place, among the places of all bridges: the one the screens act on.
+    var selectedGroup: HueGroup? { placeList.current(selectedGroupID) }
+
+    /// The current place as it is called where it stands by itself.
+    var selectedPlaceName: String? { selectedGroup.map(name(of:)) }
+
+    /// What a place is called where it stands by itself: with its bridge's name when another bridge has a
+    /// place of the same name.
+    func name(of place: HueGroup) -> String { placeList.nameAlone(place) }
 
     /// The lights the next show will drive, in dot order: those of the current place.
     var targetLights: [HueLight] {
@@ -260,8 +278,86 @@ final class AppModel {
 
     /// The lights of a place that a show can drive, in dot order.
     func lights(in group: HueGroup) -> [HueLight] {
-        let byID = Dictionary(lights.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let known = isDemo ? demoDots : link(of: group)?.lights ?? []
+        let byID = Dictionary(known.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return group.lightIDs.compactMap { byID[$0] }
+    }
+
+    // MARK: - The bridges
+
+    private func link(_ bridgeID: String?) -> BridgeLink? {
+        bridgeID.flatMap { id in links.first { $0.id == id } }
+    }
+
+    /// The bridge a place is on; nil in demo mode.
+    private func link(of place: HueGroup) -> BridgeLink? {
+        isDemo ? nil : link(place.bridgeID)
+    }
+
+    /// An identifier of a place as it is now. One that was kept while the app knew one bridge names no
+    /// bridge, and means that place on the bridge the app was paired with then.
+    private func current(_ placeID: String) -> String {
+        guard PlaceID.bridge(placeID) == nil, !isDemo, let former = storage.formerBridgeID else { return placeID }
+        return PlaceID.of(placeID, on: former)
+    }
+
+    /// The bridges as Settings and the list of places show them. Demo mode names its own only when it was
+    /// started with several.
+    var bridges: [BridgeStatus] {
+        let list = placeList
+        guard !isDemo else {
+            return list.sections.map { section in
+                BridgeStatus(
+                    id: section.id, name: section.name, host: nil, state: .reachable,
+                    lightCount: section.places.reduce(0) { $0 + $1.lightIDs.count }, isRefreshing: false
+                )
+            }
+        }
+        return zip(links, list.sections).map { link, section in
+            BridgeStatus(
+                id: link.id, name: section.name, host: link.bridge.host, state: link.state,
+                lightCount: link.lights.filter(\.supportsDimming).count, isRefreshing: link.isRefreshing
+            )
+        }
+    }
+
+    /// What is wrong with the bridges, for the home screen; empty in demo mode and when nothing is.
+    var troubles: [BridgeTrouble] {
+        guard !isDemo else { return [] }
+        return links.compactMap { link in
+            guard let problem = link.problem else { return nil }
+            return BridgeTrouble(
+                id: link.id, message: about(link, problem), needsPairing: link.state == .needsPairing, isRefreshing: link.isRefreshing
+            )
+        }
+    }
+
+    /// A message about a bridge: with several, the bridge's name comes first.
+    private func about(_ link: BridgeLink, _ message: String) -> String {
+        placeList.bridgeName(link.id).map { L10n.bridgeNamedMessage(bridge: $0, message: message) } ?? message
+    }
+
+    var connectionError: String? { troubles.first?.message }
+
+    var isRefreshing: Bool { !isDemo && links.contains(where: \.isRefreshing) }
+
+    /// No bridge accepts the app any more; only pairing again helps. With several, the ones that do are
+    /// used as usual.
+    var needsPairing: Bool {
+        !isDemo && !links.isEmpty && links.allSatisfy { $0.state == .needsPairing }
+    }
+
+    /// Whether this device is paired with a bridge, so that it cannot be chosen for pairing.
+    func isPaired(_ bridgeID: String) -> Bool {
+        if isDemo { return demoPlaces.contains { $0.id == bridgeID } }
+        return links.contains { $0.id == bridgeID && $0.state != .needsPairing }
+    }
+
+    /// Whether Settings lists the bridges and offers to add one: always with a bridge, and in demo mode
+    /// when it was started with several. What a person sees of demo mode is one bridge, which nothing
+    /// names.
+    var listsBridges: Bool {
+        isDemo ? storage.demoBridgeCount > 1 : !links.isEmpty
     }
 
     /// True when two places could play at the same time, because they share no light. With one room,
@@ -276,10 +372,13 @@ final class AppModel {
 
     /// The places that play, each with its show, in the order they were started.
     var sessions: [PlaySession] {
-        board.playing.compactMap { entry in
+        let list = placeList
+        return board.playing.compactMap { entry in
             guard let run = runs[entry.place.id] else { return nil }
+            var place = entry.place
+            place.name = list.nameAlone(place)
             return PlaySession(
-                place: entry.place, show: run.config, engine: run.engine, startedAt: entry.startedAt,
+                place: place, show: run.config, engine: run.engine, startedAt: entry.startedAt,
                 isOnBridge: run.isCarried, isLeaving: run.isHandingOver
             )
         }
@@ -289,7 +388,7 @@ final class AppModel {
 
     /// What plays in one place; nil when nothing does.
     func session(in placeID: String?) -> PlaySession? {
-        guard let placeID else { return nil }
+        guard let placeID = placeID.map(current) else { return nil }
         return sessions.first { $0.place.id == placeID }
     }
 
@@ -306,10 +405,16 @@ final class AppModel {
     /// The engine of the show that plays in the current place.
     var engine: ShowEngine? { currentSession?.engine }
 
-    /// Whether the bridge has a place with this id. A place that is gone from the bridge still counts for
-    /// as long as its show plays, so that it can be stopped.
+    /// Whether a bridge has a place with this id. A place that is gone from its bridge still counts for as
+    /// long as its show plays, so that it can be stopped.
     func knows(placeID: String) -> Bool {
-        groups.contains { $0.id == placeID } || board.playing(in: placeID) != nil
+        let id = current(placeID)
+        return groups.contains { $0.id == id } || board.playing(in: id) != nil
+    }
+
+    /// The place an identifier stands for, as it was given now or in an earlier version.
+    func place(withID placeID: String) -> HueGroup? {
+        placeList.place(current(placeID))
     }
 
     /// What a show's card says of it: nothing when it plays nowhere, "On the bridge" when the Hue
@@ -373,71 +478,118 @@ final class AppModel {
 
     // MARK: - Launch and connection
 
-    /// Loads what the app remembered and connects to the bridge. The screens and Siri may both ask for it;
+    /// Loads what the app remembered and connects to the bridges. The screens and Siri may both ask for it;
     /// they wait for the same piece of work.
     func bootstrap() async {
         beginBootstrap()
         await bootstrapTask?.value
     }
 
-    /// The part of `bootstrap` that does not wait for the bridge: what the app remembered is there
-    /// when this returns, the places the bridge carries among it. Stop needs no more than that, and
+    /// The part of `bootstrap` that does not wait for a bridge: what the app remembered is there
+    /// when this returns, the places the bridges carry among it. Stop needs no more than that, and
     /// must not wait for a bridge that is slow.
     func beginBootstrap() {
         guard bootstrapTask == nil else { return }
-        let connected = loadRemembered()
+        loadRemembered()
+        let questions = isDemo ? [] : links.map(ask)
         bootstrapTask = Task {
-            if connected {
-                await self.refresh()
+            for question in questions {
+                await question.value
             }
         }
     }
 
-    /// Returns whether there is a bridge to ask for its lights.
-    private func loadRemembered() -> Bool {
-        guard phase == .launching else { return false }
-        if let saved = storage.bridge, let key = KeychainStore.get(account: saved.id) {
-            connect(to: saved, key: key)
+    /// Waits until a request can be carried out in a place, or with nil in the current one: until its
+    /// bridge has answered or failed to. A bridge that is slow does not keep a request for another waiting.
+    private func bootstrap(for placeID: String?) async {
+        beginBootstrap()
+        let wanted = (placeID.map(current) ?? selectedGroupID).flatMap(PlaceID.bridge)
+        if let link = link(wanted), !isDemo {
+            await link.refreshing?.value
+        } else {
+            await bootstrapTask?.value
+        }
+    }
+
+    private func loadRemembered() {
+        guard phase == .launching else { return }
+        let saved = storage.bridges.map { (bridge: $0, key: KeychainStore.get(account: $0.id)) }
+        // Without a single key (a backup that was restored on another device, for one) there is nothing to
+        // talk to, and the app begins at the start. One bridge of several without its key is listed as one
+        // that wants to be paired again.
+        if saved.contains(where: { $0.key != nil }) {
+            for (bridge, key) in saved {
+                let link = BridgeLink(bridge: bridge)
+                links.append(link)
+                if let key {
+                    connect(link, key: key)
+                } else {
+                    link.state = .needsPairing
+                    link.problem = HueError.unauthorized.localizedDescription
+                }
+            }
             enter(.ready)
             resumeHandOvers()
-            return true
-        }
-        if storage.isDemo {
+        } else if storage.isDemo {
             enterDemo()
             resumeHandOvers()
         } else {
             enter(.onboarding)
         }
-        return false
     }
 
-    /// Called once the bridge has handed out a key.
+    /// Called once a bridge has handed out a key. A bridge that is new to this device goes to the end of
+    /// the list; one that was paired before keeps its place in it. The other bridges, and the shows that
+    /// play there, are left alone.
     func completePairing(with found: DiscoveredBridge, appKey: String, fingerprint: String) async {
-        stopAll()
-        let paired = PairedBridge(id: found.id, host: found.host, name: found.name, fingerprint: fingerprint)
-        if let previous = bridge, previous.id != paired.id {
-            KeychainStore.delete(account: previous.id)
+        let isAdding = phase == .ready && !isDemo
+        if isDemo {
+            stopAll()
+            isDemo = false
+            storage.isDemo = false
         }
-        KeychainStore.set(appKey, account: paired.id)
-        storage.bridge = paired
-        storage.isDemo = false
-        isDemo = false
-        lights = []
-        groups = []
-        connect(to: paired, key: appKey)
-        enter(.ready)
-        await refresh()
+        KeychainStore.set(appKey, account: found.id)
+        let link = pair(PairedBridge(id: found.id, host: found.host, name: found.name, fingerprint: fingerprint), key: appKey)
+        if isAdding {
+            // Added from Settings, or paired again: back to where that was asked for.
+            path.removeAll { $0.isAboutPairing }
+        } else {
+            enter(.ready)
+        }
+        await ask(link).value
+    }
+
+    private func pair(_ paired: PairedBridge, key: String) -> BridgeLink {
+        let link: BridgeLink
+        if let known = self.link(paired.id) {
+            stop(bridgeID: known.id)
+            known.bridge = paired
+            link = known
+        } else {
+            link = BridgeLink(bridge: paired)
+            links.append(link)
+        }
+        link.state = .asking
+        link.problem = nil
+        storage.bridges = links.map(\.bridge)
+        connect(link, key: key)
+        return link
     }
 
     func enterDemo() {
         stopAll()
         isDemo = true
         storage.isDemo = true
-        connectionError = nil
-        needsPairing = false
         // Three places that share no dot, so that several shows at once can be tried without a bridge.
+        setUpDemo(bridges: Array(DemoBridge.allCases.prefix(storage.demoBridgeCount)))
+        enter(.ready)
+    }
+
+    /// The bridges of demo mode, in this order: with one, which is what a person sees, it has all the
+    /// places and nothing names it.
+    private func setUpDemo(bridges: [DemoBridge]) {
         var dots: [HueLight] = []
-        var places: [HueGroup] = []
+        var places: [DemoPlace: HueGroup] = [:]
         for place in DemoPlace.allCases {
             let own = (dots.count + 1...dots.count + place.dotCount).map {
                 HueLight(
@@ -450,31 +602,53 @@ final class AppModel {
                 )
             }
             dots += own
-            places.append(HueGroup(id: place.groupID, name: place.name, kind: .room, lightIDs: own.map(\.id), groupedLightID: nil))
+            places[place] = HueGroup(id: place.groupID, name: place.name, kind: .room, lightIDs: own.map(\.id), groupedLightID: nil)
         }
-        lights = dots
-        groups = places
-        enter(.ready)
+        demoDots = dots
+        if storage.demoBridgeCount == 1 {
+            demoPlaces = [BridgePlaces(id: "", name: L10n.hueBridge, places: DemoPlace.allCases.compactMap { places[$0] })]
+        } else {
+            demoPlaces = bridges.map { bridge in
+                BridgePlaces(id: bridge.rawValue, name: bridge.name, places: bridge.places.compactMap { place in
+                    var own = places[place]
+                    own?.bridgeID = bridge.rawValue
+                    return own
+                })
+            }
+        }
     }
 
     func leaveDemo() {
         stopAll()
         isDemo = false
         storage.isDemo = false
-        lights = []
-        groups = []
+        demoDots = []
+        demoPlaces = []
         enter(.onboarding)
     }
 
-    /// Goes back to the connect screen to pair again, keeping the remembered bridge until that succeeds.
-    func beginPairingAgain() {
+    /// A bridge of demo mode that was disconnected is simply back: there is nothing to pair with.
+    func addDemoBridge(_ bridgeID: String) {
+        guard isDemo, let bridge = DemoBridge(rawValue: bridgeID), !isPaired(bridgeID) else { return }
+        setUpDemo(bridges: demoPlaces.compactMap { DemoBridge(rawValue: $0.id) } + [bridge])
+        path.removeAll { $0.isAboutPairing }
+    }
+
+    /// Pairs again with a bridge that no longer accepts the app. With one bridge that is done at the start,
+    /// where the remembered bridge is kept until it succeeds; with several, where the person is, and the
+    /// others are left alone.
+    func beginPairingAgain(with bridgeID: String? = nil) {
+        if links.count > 1, let link = link(bridgeID) ?? links.first(where: { $0.state == .needsPairing }) {
+            path.append(.pair(DiscoveredBridge(id: link.id, host: link.bridge.host, name: link.bridge.name, modelID: nil)))
+            return
+        }
         stopAll()
         enter(.onboarding)
     }
 
     /// Returns to the home screen without pairing, when a remembered bridge is still there.
     func cancelPairingAgain() {
-        guard bridge != nil, !isDemo else { return }
+        guard !links.isEmpty, !isDemo else { return }
         enter(.ready)
     }
 
@@ -484,96 +658,156 @@ final class AppModel {
         path = []
     }
 
-    func disconnectBridge() {
-        stopAll()
-        if let bridge {
-            KeychainStore.delete(account: bridge.id)
-            refusedBridges.remove(bridge.id)
-            storage.refusedBridges = refusedBridges
+    /// Disconnects one bridge: its key is removed from this device and the shows of its places stop, and
+    /// only those. If the current place was one of its places, the first place of the first bridge that is
+    /// left becomes the current one. Disconnecting the last bridge leads back to the start.
+    func disconnectBridge(_ bridgeID: String) {
+        if isDemo {
+            disconnectDemoBridge(bridgeID)
+            return
         }
-        // The app's scenes on this bridge go with it; nothing else ever deletes them. The requests
-        // keep what they need of the connection until they are through.
-        if let keeper = sceneKeeper {
-            let work = onBridge { await keeper.deleteOwn() }
+        guard let link = link(bridgeID) else { return }
+        let hadCurrentPlace = selectedGroupID.flatMap(PlaceID.bridge) == bridgeID || selectedGroup?.bridgeID == bridgeID
+        stop(bridgeID: bridgeID)
+        KeychainStore.delete(account: bridgeID)
+        refusedBridges.remove(bridgeID)
+        storage.refusedBridges = refusedBridges
+        // The app's scenes on this bridge go with it; nothing else ever deletes them. The connection is
+        // kept until that is done and the lights are back as they were.
+        if let keeper = link.scenes {
+            let work = link.work.add {
+                await keeper.deleteOwn()
+                await link.queue?.settle(within: 10)
+            }
             finishing { await work.value }
         }
-        sceneKeeper = nil
-        storage.bridge = nil
-        bridge = nil
-        api = nil
-        queue = nil
-        lights = []
-        groups = []
-        connectionError = nil
-        needsPairing = false
-        enter(.onboarding)
+        link.askAgain?.cancel()
+        links.removeAll { $0 === link }
+        storage.bridges = links.map(\.bridge)
+        if hadCurrentPlace {
+            chooseFirstPlace()
+        }
+        if links.isEmpty {
+            enter(.onboarding)
+        }
+        playbackChanged()
     }
 
-    func refresh() async {
-        guard !isDemo, api != nil, !isRefreshing else { return }
-        isRefreshing = true
-        defer { isRefreshing = false }
-        do {
-            try await load()
-        } catch HueError.unauthorized {
-            fail(HueError.unauthorized.localizedDescription, needsPairing: true)
-        } catch HueError.identityChanged {
-            fail(HueError.identityChanged.localizedDescription, needsPairing: true)
-        } catch {
-            // The router may have given the bridge a new address. Look for it by id and try once more.
-            if await relocateBridge(), (try? await load()) != nil {
-                return
-            }
-            fail(L10n.hueErrorUnreachable, needsPairing: false)
+    private func disconnectDemoBridge(_ bridgeID: String) {
+        guard demoPlaces.contains(where: { $0.id == bridgeID }) else { return }
+        let hadCurrentPlace = selectedGroup?.bridgeID == bridgeID
+        stop(bridgeID: bridgeID)
+        demoPlaces.removeAll { $0.id == bridgeID }
+        if demoPlaces.isEmpty {
+            leaveDemo()
+        } else if hadCurrentPlace {
+            chooseFirstPlace()
         }
     }
 
-    private func load() async throws {
-        guard let api else { return }
-        let loadedLights = try await api.lights()
-        let loadedGroups = try await api.groups(for: loadedLights)
-        lights = loadedLights
-        groups = loadedGroups
-        connectionError = nil
-        needsPairing = false
-        consecutiveFailures = 0
+    private func chooseFirstPlace() {
+        selectedGroupID = placeList.first?.id
+        storage.selectedGroupID = selectedGroupID
+    }
+
+    /// Asks every bridge for its lights and places again.
+    func refresh() async {
+        guard !isDemo else { return }
+        for question in links.map(ask) {
+            await question.value
+        }
+    }
+
+    /// Asks one bridge.
+    func refresh(bridgeID: String) async {
+        guard !isDemo, let link = link(bridgeID) else { return }
+        await ask(link).value
+    }
+
+    /// Asks a bridge for its lights and places. The question is a piece of work of its own: whoever asked
+    /// may be gone before the answer is there (the pairing screen closes the moment a bridge is paired,
+    /// and what it had begun is cancelled with it), and whoever asks meanwhile waits for the same answer.
+    private func ask(_ link: BridgeLink) -> Task<Void, Never> {
+        if let refreshing = link.refreshing { return refreshing }
+        let question = Task { @MainActor in
+            await self.look(at: link)
+            link.isRefreshing = false
+            link.refreshing = nil
+        }
+        // A bridge without its key has nothing to be asked with.
+        link.isRefreshing = link.api != nil
+        link.refreshing = question
+        return question
+    }
+
+    private func look(at link: BridgeLink) async {
+        guard link.api != nil else { return }
+        do {
+            try await load(link)
+        } catch HueError.unauthorized {
+            fail(link, HueError.unauthorized.localizedDescription, needsPairing: true)
+        } catch HueError.identityChanged {
+            fail(link, HueError.identityChanged.localizedDescription, needsPairing: true)
+        } catch {
+            // The router may have given the bridge a new address. Look for it by id and try once more.
+            if await relocate(link), (try? await load(link)) != nil {
+                return
+            }
+            fail(link, L10n.hueErrorUnreachable, needsPairing: false)
+        }
+    }
+
+    private func load(_ link: BridgeLink) async throws {
+        guard let api = link.api else { return }
+        let lights = try await api.lights()
+        let groups = try await api.groups(for: lights)
+        link.lights = lights
+        link.groups = groups.map { $0.on(bridge: link.id) }
+        link.state = .reachable
+        link.problem = nil
+        link.consecutiveFailures = 0
         // The bridge answers: the places it carries can be asked about now.
-        if askAgain != nil {
-            askAgain?.cancel()
-            askAgain = nil
+        if link.askAgain != nil {
+            link.askAgain?.cancel()
+            link.askAgain = nil
+        }
+        playbackChanged()
+        // Its name is the one it gives itself, which the person may have changed in the Hue app.
+        if let config = try? await api.config(), config.id == link.id, !config.name.isEmpty, config.name != link.bridge.name {
+            link.bridge.name = config.name
+            keep(link)
             playbackChanged()
         }
     }
 
-    private func fail(_ message: String, needsPairing: Bool) {
-        connectionError = message
-        self.needsPairing = needsPairing
+    private func fail(_ link: BridgeLink, _ message: String, needsPairing: Bool) {
+        link.problem = message
+        link.state = needsPairing ? .needsPairing : .unreachable
     }
 
-    private func connect(to paired: PairedBridge, key: String) {
-        bridge = paired
-        let api = HueAPI(http: transport(paired), appKey: key)
-        self.api = api
-        let queue = CommandQueue(groupInterval: groupInterval) { command in
-            try await api.send(command)
+    private func connect(_ link: BridgeLink, key: String) {
+        link.open(transport(link.bridge), key: key, groupInterval: groupInterval)
+        link.queue?.onSuccess = { [weak link] in
+            link?.consecutiveFailures = 0
         }
-        queue.onSuccess = { [weak self] in
-            self?.consecutiveFailures = 0
+        link.queue?.onFailure = { [weak self, weak link] command, error in
+            guard let self, let link else { return }
+            self.commandFailed(command, error, on: link)
         }
-        queue.onFailure = { [weak self] command, error in
-            self?.commandFailed(command, error)
-        }
-        self.queue = queue
-        sceneKeeper = SceneKeeper(api: api, queue: queue)
     }
 
-    private func relocateBridge() async -> Bool {
-        guard let bridge, let key = KeychainStore.get(account: bridge.id) else { return false }
-        guard let host = await HueDiscovery().locate(bridgeID: bridge.id), host != bridge.host else { return false }
-        var moved = bridge
-        moved.host = host
-        storage.bridge = moved
-        connect(to: moved, key: key)
+    /// Writes down what changed about a bridge that is still paired.
+    private func keep(_ link: BridgeLink) {
+        guard links.contains(where: { $0 === link }) else { return }
+        storage.bridges = links.map(\.bridge)
+    }
+
+    private func relocate(_ link: BridgeLink) async -> Bool {
+        guard let key = link.api?.appKey else { return false }
+        guard let host = await findBridge(link.id), host != link.bridge.host else { return false }
+        link.bridge.host = host
+        keep(link)
+        connect(link, key: key)
         return true
     }
 
@@ -581,9 +815,11 @@ final class AppModel {
 
     /// Makes a place the current one: the place the screens act on. Nothing stops because of it.
     func select(groupID: String) {
-        guard groupID != selectedGroup?.id else { return }
-        selectedGroupID = groupID
-        storage.selectedGroupID = groupID
+        let id = current(groupID)
+        // The place that stands in for a chosen one whose bridge is out of reach is chosen like any other.
+        guard id != selectedGroupID else { return }
+        selectedGroupID = id
+        storage.selectedGroupID = id
     }
 
     /// Speed and brightness belong to the show, so a show that plays in two places changes in both.
@@ -614,12 +850,14 @@ final class AppModel {
         playbackChanged()
     }
 
-    /// The name of the bridge that could not carry a show on when the app last left; nil when none
-    /// refused, or when nothing is handed over anyway.
-    var carryOnRefusal: String? {
-        guard carriesOn else { return nil }
-        if let bridge, refusedBridges.contains(bridge.id) { return bridge.name }
-        return isDemo && refusedBridges.contains(HandOver.demo) ? L10n.hueBridge : nil
+    /// The names of the bridges that could not carry a show on when the app last left; none when all did,
+    /// or when nothing is handed over anyway.
+    var carryOnRefusals: [String] {
+        guard carriesOn else { return [] }
+        if isDemo {
+            return refusedBridges.contains(HandOver.demo) ? [bridges.first { !$0.id.isEmpty }?.name ?? L10n.hueBridge] : []
+        }
+        return bridges.filter { refusedBridges.contains($0.id) }.map(\.name)
     }
 
     func setKeepAwake(_ value: Bool) {
@@ -848,20 +1086,20 @@ final class AppModel {
 
     /// Starts a show in a place: the one named, or the current one. A show that plays there is replaced
     /// without putting the lights back in between; the shows of the other places that share a light with
-    /// it stop first (spec/rooms.md, section 1). A place the bridge does not have starts nothing.
+    /// it stop first (spec/rooms.md, section 1). A place no bridge has starts nothing.
     ///
     /// `announce` is false when Siri or a shortcut asked for the show; the system already knows about those.
     func start(_ config: ShowConfig, in placeID: String? = nil, announce: Bool = true) async {
-        let wanted = placeID ?? selectedGroup?.id
-        guard let place = groups.first(where: { $0.id == wanted }) else { return }
+        guard let place = placeID.map({ placeList.place(current($0)) }) ?? selectedGroup else { return }
+        let link = link(of: place)
         let targets = lights(in: place)
         guard !targets.isEmpty else { return }
         // The microphone is asked for here, when Play is pressed. A no leaves whatever plays as it was.
         if config.pattern == .sound, !(await microphoneAllowed()) { return }
         // A place that is on its way to the bridge gets there first, so that what is put back or
         // started here comes after it and not before.
-        if runs.values.contains(where: \.isHandingOver) {
-            await bridgeSettled()
+        if runs.contains(where: { $0.value.isHandingOver && board.playing(in: $0.key)?.place.bridgeID == place.bridgeID }) {
+            await work(on: link).settled()
         }
         startToken += 1
         let token = startToken
@@ -878,25 +1116,25 @@ final class AppModel {
                 takesDriftingLights = true
                 if !restoreOnStop {
                     // Nothing is put back, so the lights the new show leaves alone are told to stand.
-                    hold(gone.place.lightIDs.filter { !driven.lightIDs.contains($0) }, of: run.config)
+                    hold(gone.place.lightIDs.filter { !driven.lightIDs.contains($0) }, of: run.config, on: link)
                 }
             }
             runs[gone.place.id]?.engine?.stop()
             runs[gone.place.id]?.sceneTask?.cancel()
             runs[gone.place.id] = nil
-            queue?.drop(gone.place.commandKeys)
+            link?.queue?.drop(gone.place.commandKeys)
         }
         // Only what waits for this place's lights is dropped; the other places keep their turn.
-        queue?.drop(driven.commandKeys)
+        link?.queue?.drop(driven.commandKeys)
         runs[place.id] = Run(config: config, token: token, mark: BridgeMark.new())
-        putBack(plan.putBack)
-        consecutiveFailures = 0
+        putBack(plan.putBack, on: link)
+        link?.consecutiveFailures = 0
         playbackChanged()
         // A sound that is gone from this device is asked for again; the show does not wait for it.
         askForSound(of: config.id)
 
         var showOutput: HueShowOutput?
-        if !isDemo, let api, let queue {
+        if let api = link?.api, let queue = link?.queue {
             if !plan.unrecorded.isEmpty {
                 // Replacing a show keeps the record, so the lights are not flashed back in between; so
                 // does taking lights over from another place. Only what no show drove yet is read.
@@ -904,7 +1142,7 @@ final class AppModel {
                 guard runs[place.id]?.token == token else { return }
                 let unrecorded = Set(plan.unrecorded)
                 let found = (fresh ?? targets).filter { unrecorded.contains($0.id) }
-                board.record(found)
+                board.record(found, on: place.bridgeID)
                 // The show of another device, or a scene of the Hue app, moves these lights.
                 takesDriftingLights = takesDriftingLights || found.contains(where: \.drifts)
             }
@@ -939,7 +1177,7 @@ final class AppModel {
         // screen and no sound that keeps it running): the bridge has the show at once, and whoever
         // asked hears how that went.
         if !canPlay {
-            await bridgeSettled()
+            await work(on: link).settled()
         }
     }
 
@@ -950,18 +1188,27 @@ final class AppModel {
     /// then becomes the current place; a place the bridge does not have is refused and never replaced by
     /// another (spec/rooms.md, section 4).
     func play(showID: String, placeID: String? = nil) async -> PlayOutcome {
-        await bootstrap()
+        await bootstrap(for: placeID)
         guard phase == .ready, !needsPairing else { return .notConnected }
         guard let config = show(id: showID) else { return .unknownShow }
-        // The bridge may have a room since the app last looked.
-        if targetLights.isEmpty || (placeID != nil && !groups.contains { $0.id == placeID }) {
-            await refresh()
+        // The bridge may have a room since the app last looked. Only the bridge of the place is asked:
+        // another that does not answer keeps nobody waiting.
+        if placeID == nil ? targetLights.isEmpty : place(withID: placeID ?? "") == nil {
+            if let bridgeID = (placeID.map(current) ?? selectedGroupID).flatMap(PlaceID.bridge), link(bridgeID) != nil {
+                await refresh(bridgeID: bridgeID)
+            } else {
+                await refresh()
+            }
         }
         if let placeID {
-            guard groups.contains(where: { $0.id == placeID }) else {
-                return connectionError == nil ? .unknownPlace : .unreachable
+            guard let named = place(withID: placeID) else {
+                // Of a bridge that does not answer nobody can say which places it has.
+                let asked = PlaceID.bridge(current(placeID))
+                if link(asked)?.state == .needsPairing { return .notConnected }
+                let isOutOfReach = asked == nil ? connectionError != nil : link(asked)?.problem != nil
+                return isOutOfReach ? .unreachable : .unknownPlace
             }
-            select(groupID: placeID)
+            select(groupID: named.id)
         }
         guard let place = selectedGroup, !targetLights.isEmpty else {
             return connectionError == nil ? .noLights : .unreachable
@@ -969,16 +1216,16 @@ final class AppModel {
         path = [.show(config.id)]
         await start(config, in: place.id, announce: false)
         if config.pattern == .sound, microphoneDenied { return .microphoneDenied }
-        return .started(show: config.name, place: isDemo ? nil : place.name, lights: targetLights.count)
+        return .started(show: config.name, place: isDemo ? nil : name(of: place), lights: targetLights.count)
     }
 
     /// Opens a show's screen without starting it. False when there is no such show or the app is not set up.
     /// A place that is named and that the bridge has becomes the current one; nothing stops or starts.
     func reveal(showID: String, placeID: String? = nil) async -> Bool {
-        await bootstrap()
+        await bootstrap(for: placeID)
         guard phase == .ready, show(id: showID) != nil else { return false }
-        if let placeID, groups.contains(where: { $0.id == placeID }) {
-            select(groupID: placeID)
+        if let placeID, let place = place(withID: placeID) {
+            select(groupID: place.id)
         }
         path = [.show(showID)]
         return true
@@ -992,6 +1239,8 @@ final class AppModel {
         // The request may be what launched the app, and what the bridge carries is remembered from
         // the run before. That is there without waiting for the bridge.
         beginBootstrap()
+        let placeID = placeID.map(current)
+        let concerned = links.filter { link in placeID == nil || placeID.flatMap(PlaceID.bridge) == link.id }
         let stopped = sessions.filter { placeID == nil || $0.place.id == placeID }.map(\.show.name)
         guard !stopped.isEmpty else { return [] }
         if let placeID {
@@ -1000,8 +1249,16 @@ final class AppModel {
             stopAll()
         }
         await bridgeSettled(within: 8)
-        await queue?.settle(within: 5)
+        await sent(on: concerned, within: 5)
         return stopped
+    }
+
+    /// Waits until the commands of these bridges are through, but no longer than `seconds` for all.
+    private func sent(on links: [BridgeLink], within seconds: TimeInterval) async {
+        let deadline = ProcessInfo.processInfo.systemUptime + seconds
+        for link in links {
+            await link.queue?.settle(within: max(deadline - ProcessInfo.processInfo.systemUptime, 0))
+        }
     }
 
     /// Sets how bright a show plays, in percent: the named show, or the one that is playing.
@@ -1026,9 +1283,16 @@ final class AppModel {
 
     /// Stops the show of one place and puts that place's lights back. The other places play on.
     func stop(placeID: String) {
-        guard let stopped = board.stop(placeID: placeID) else { return }
+        guard let stopped = board.stop(placeID: current(placeID)) else { return }
         finish(stopped)
         playbackChanged()
+    }
+
+    /// Stops the shows of one bridge's places and puts those lights back; the other bridges play on.
+    private func stop(bridgeID: String) {
+        for entry in board.playing where entry.place.bridgeID == bridgeID {
+            stop(placeID: entry.place.id)
+        }
     }
 
     /// Stops every show and puts the lights back.
@@ -1048,13 +1312,14 @@ final class AppModel {
 
     private func finish(_ stopped: PlaceBoard.Stop) {
         let place = stopped.playing.place
+        let link = link(of: place)
         let run = runs[place.id]
         run?.engine?.stop()
         run?.sceneTask?.cancel()
         runs[place.id] = nil
-        queue?.drop(place.commandKeys)
-        guard let run, run.isCarried || run.isHandingOver, !isDemo else {
-            putBack(stopped.putBack)
+        link?.queue?.drop(place.commandKeys)
+        guard let run, run.isCarried || run.isHandingOver, let link else {
+            putBack(stopped.putBack, on: link)
             return
         }
         // The bridge has this place, or is being given it at this moment. What ends the show there
@@ -1062,22 +1327,23 @@ final class AppModel {
         // and handed over afterwards would drift on with nobody to stop it.
         let records = stopped.putBack
         let scenes = run.written?.scenes ?? [:]
-        let work = onBridge { [weak self] in
+        let work = link.work.add { [weak self] in
             guard let self else { return }
             if self.restoreOnStop {
                 // Writing a light's state is what ends the drift in it (section 6).
-                self.putBack(records)
+                self.putBack(records, on: link)
             } else {
                 // The drift ends and the lights keep the show's colours.
-                await self.stand(place, scenes: scenes)
+                await self.stand(place, scenes: scenes, on: link)
             }
         }
         finishing { await work.value }
     }
 
-    /// Queues the commands that put lights back the way they were recorded, unless that is switched off.
-    private func putBack(_ recorded: [HueLight]) {
-        guard restoreOnStop, let queue else { return }
+    /// Queues the commands that put lights of a bridge back the way they were recorded, unless that is
+    /// switched off.
+    private func putBack(_ recorded: [HueLight], on link: BridgeLink?) {
+        guard restoreOnStop, let queue = link?.queue else { return }
         for command in Self.restoreCommands(for: recorded) {
             queue.submit(command)
         }
@@ -1099,7 +1365,7 @@ final class AppModel {
         }
         isInFront = isForeground
         if isForeground {
-            askNow()
+            links.forEach(askNow)
         }
         playbackChanged()
     }
@@ -1116,7 +1382,7 @@ final class AppModel {
     func setAsleep(_ asleep: Bool) {
         isLeaving = asleep
         if !asleep {
-            askNow()
+            links.forEach(askNow)
         }
         playbackChanged()
     }
@@ -1139,7 +1405,7 @@ final class AppModel {
         }
         playbackChanged()
         await bridgeSettled(within: 2)
-        await queue?.settle(within: 5)
+        await sent(on: links, within: 5)
     }
 
     /// How long quitting waits for the bridge to take the shows: a recall a second for each place, and
@@ -1161,7 +1427,7 @@ final class AppModel {
     /// Whether a show can be started although the app cannot play it: the bridge carries it on from
     /// the first moment. Not in demo mode, which has no bridge, and not with the switch off.
     var startsWithoutTheApp: Bool {
-        carriesOn && !isDemo && phase == .ready && !needsPairing && sceneKeeper != nil
+        carriesOn && !isDemo && phase == .ready && !needsPairing && links.contains { $0.scenes != nil }
     }
 
     /// The same for one show. The show that listens is never started without the app: nothing but the
@@ -1183,13 +1449,14 @@ final class AppModel {
     /// True for a place whose show was to go on without the app and did not: the bridge would not take
     /// it or did not answer, so the show waits, paused, until the app is on screen.
     func waitsForTheApp(placeID: String) -> Bool {
-        guard !canPlay, !isDemo, carriesOn, let run = runs[placeID] else { return false }
+        guard !canPlay, !isDemo, carriesOn, let run = runs[current(placeID)] else { return false }
         return run.staysBehind && run.config.pattern != .sound
     }
 
     /// Holds the show of one place, and its sound if it is the one that plays, until `carryOn`. The other
     /// places play on. This is what Pause in the system's controls does.
     func pause(placeID: String) {
+        let placeID = current(placeID)
         guard runs[placeID] != nil, runs[placeID]?.isPausedByPerson == false else { return }
         runs[placeID]?.isPausedByPerson = true
         playbackChanged()
@@ -1197,6 +1464,7 @@ final class AppModel {
 
     /// Lets a show that was paused with `pause` carry on from where it was.
     func carryOn(placeID: String) {
+        let placeID = current(placeID)
         guard runs[placeID]?.isPausedByPerson == true else { return }
         runs[placeID]?.isPausedByPerson = false
         playbackChanged()
@@ -1219,12 +1487,12 @@ final class AppModel {
     private func playbackChanged() {
         updateSound()
         followWhatTheAppCanDo()
-        // The bridge's budget is shared: each show paces itself by all the lights that are driven.
-        let driven = board.lightCount
         let soundCarries = soundCarries
-        for run in runs.values {
-            guard let engine = run.engine else { continue }
-            engine.drivenLights = driven
+        for (id, run) in runs {
+            guard let engine = run.engine, let place = board.playing(in: id)?.place else { continue }
+            // A bridge's budget is shared: each show paces itself by all the lights that are driven on
+            // its own bridge.
+            engine.drivenLights = board.lightCount(on: place.bridgeID)
             if isHeld(run, soundCarries: soundCarries) {
                 engine.pause()
             } else {
@@ -1270,38 +1538,41 @@ final class AppModel {
         return update
     }
 
-    private func commandFailed(_ command: HueCommand, _ error: Error) {
-        for run in runs.values {
+    private func commandFailed(_ command: HueCommand, _ error: Error, on link: BridgeLink) {
+        for (id, run) in runs where board.playing(in: id)?.place.bridgeID == link.id {
             run.output?.forget(command)
         }
+        // A bridge that was disconnected is told to put its lights back; how that goes concerns nobody.
+        guard links.contains(where: { $0 === link }) else { return }
         let hueError = error as? HueError
         if hueError == .unauthorized || hueError == .identityChanged {
-            abandonShows()
-            fail((hueError ?? .unauthorized).localizedDescription, needsPairing: true)
+            abandonShows(on: link)
+            fail(link, (hueError ?? .unauthorized).localizedDescription, needsPairing: true)
             return
         }
-        consecutiveFailures += 1
-        // The bridge cannot be reached: every show stops, whichever place the commands were for.
-        if consecutiveFailures >= Self.failureLimit, isPlaying {
-            abandonShows()
-            fail(L10n.errorBridgeLost, needsPairing: false)
+        link.consecutiveFailures += 1
+        // The bridge cannot be reached: every show of its places stops. The other bridges play on.
+        if link.consecutiveFailures >= Self.failureLimit, board.playing.contains(where: { $0.place.bridgeID == link.id }) {
+            abandonShows(on: link)
+            fail(link, L10n.errorBridgeLost, needsPairing: false)
         }
     }
 
-    /// Ends every show without trying to restore the lights, because the bridge is not listening.
-    private func abandonShows() {
+    /// Ends every show on a bridge without trying to restore the lights, because the bridge is not
+    /// listening.
+    private func abandonShows(on link: BridgeLink) {
         startToken += 1
         // What the bridge carries on does not depend on the app reaching it: those places stay, and
-        // are asked about again when the bridge answers.
-        let carried = Set(runs.filter { $0.value.isCarried }.keys)
-        for (id, run) in runs where !carried.contains(id) {
+        // are asked about again when the bridge answers. So do the places of the other bridges.
+        let kept = Set(board.playing.map(\.place).filter { $0.bridgeID != link.id || runs[$0.id]?.isCarried == true }.map(\.id))
+        for (id, run) in runs where !kept.contains(id) {
             run.engine?.stop()
             run.sceneTask?.cancel()
         }
-        runs = runs.filter { carried.contains($0.key) }
-        board.abandon(keeping: carried)
-        queue?.clear()
-        consecutiveFailures = 0
+        runs = runs.filter { kept.contains($0.key) }
+        board.abandon(keeping: kept)
+        link.queue?.clear()
+        link.consecutiveFailures = 0
         playbackChanged()
     }
 
@@ -1327,7 +1598,7 @@ final class AppModel {
     private func sceneParts(of place: HueGroup) -> [HueGroup] {
         guard place.kind == .home else { return [place] }
         let driven = Set(place.lightIDs)
-        return groups.filter { $0.kind == .room }.compactMap { room in
+        return (link(of: place)?.groups ?? []).filter { $0.kind == .room }.compactMap { room in
             var part = room
             part.lightIDs = room.lightIDs.filter(driven.contains)
             return part.lightIDs.isEmpty ? nil : part
@@ -1338,10 +1609,10 @@ final class AppModel {
     /// show's first changes have been sent; the show does not wait for it. With the switch off no scene
     /// is made or written.
     private func putIntoScene(placeID: String, token: Int) {
-        guard carriesOn, !isDemo, let keeper = sceneKeeper, let run = runs[placeID], run.token == token,
-              let entry = board.playing(in: placeID), let show = bridgeShow(for: run.config) else { return }
+        guard carriesOn, let run = runs[placeID], run.token == token, let entry = board.playing(in: placeID),
+              let link = link(of: entry.place), let keeper = link.scenes, let show = bridgeShow(for: run.config) else { return }
         let tuning = tuning(for: run.config.id)
-        let byID = Dictionary(lights.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let byID = Dictionary(link.lights.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let parts = sceneParts(of: entry.place).filter { part in part.lightIDs.contains { byID[$0] != nil } }
         // Nothing is known of the lights yet (the app has just started): the show goes in later.
         guard !parts.isEmpty else { return }
@@ -1395,10 +1666,16 @@ final class AppModel {
             for id in runs.keys where runs[id]?.staysBehind == true {
                 runs[id]?.staysBehind = false
             }
-            guard !isTakingOver, askAgain == nil else { return }
-            guard runs.values.contains(where: { $0.wasLeft || ($0.isCarried && !isDemo) }) else { return }
-            isTakingOver = true
-            onBridge { [weak self] in await self?.takeOver() }
+            if isDemo {
+                guard !isBringingDemoBack, runs.values.contains(where: \.wasLeft) else { return }
+                isBringingDemoBack = true
+                demoWork.add { [weak self] in self?.bringDemoBack() }
+                return
+            }
+            for link in links where !link.isTakingOver && link.askAgain == nil && !carried(on: link).isEmpty {
+                link.isTakingOver = true
+                link.work.add { [weak self] in await self?.takeOver(link) }
+            }
             return
         }
         // A show the person has paused is not handed over, and the show that listens cannot be.
@@ -1411,20 +1688,31 @@ final class AppModel {
         if isDemo, carriesOn {
             // No bridge carries anything there: the show waits, and plays again when the app is back.
             leaving.forEach { runs[$0]?.wasLeft = true }
-        } else if !isDemo, carriesOn, sceneKeeper != nil {
-            leaving.forEach { runs[$0]?.isHandingOver = true }
-            let work = onBridge { [weak self] in await self?.handOver(leaving) }
-            finishing { await work.value }
         } else {
-            leaving.forEach { runs[$0]?.staysBehind = true }
+            // Every place goes to its own bridge, and the bridges take theirs at the same time.
+            for link in links {
+                let own = leaving.filter { board.playing(in: $0)?.place.bridgeID == link.id }
+                guard !own.isEmpty, carriesOn, link.scenes != nil else {
+                    own.forEach { runs[$0]?.staysBehind = true }
+                    continue
+                }
+                own.forEach { runs[$0]?.isHandingOver = true }
+                let work = link.work.add { [weak self] in await self?.handOver(own, to: link) }
+                finishing { await work.value }
+            }
         }
     }
 
-    /// Hands places over to the bridge: for each, the show is in its scene, and the scene is recalled
+    /// The places a bridge carries on, in the order they were started.
+    private func carried(on link: BridgeLink) -> [PlaceBoard.Playing] {
+        board.playing.filter { $0.place.bridgeID == link.id && runs[$0.place.id]?.isCarried == true }
+    }
+
+    /// Hands places over to their bridge: for each, the show is in its scene, and the scene is recalled
     /// so that the lights drift through the show's colours by themselves. One recall a place, one a
     /// second for the bridge. A place the bridge does not take stays with the app and pauses.
-    private func handOver(_ placeIDs: [String]) async {
-        guard let bridge, let queue, let keeper = sceneKeeper else {
+    private func handOver(_ placeIDs: [String], to link: BridgeLink) async {
+        guard let queue = link.queue, let keeper = link.scenes else {
             for id in placeIDs where runs[id]?.isHandingOver == true {
                 runs[id]?.isHandingOver = false
                 runs[id]?.staysBehind = true
@@ -1481,7 +1769,7 @@ final class AppModel {
             // after this (see `finish`), and ends the drift as well.
             guard runs[placeID]?.token == token else { continue }
             if entry.place.kind == .home, !taken.isEmpty {
-                becomeRooms(placeID: placeID, rooms: parts, taken: taken)
+                becomeRooms(placeID: placeID, rooms: parts, taken: taken, on: link)
                 took = true
             } else if let placed = taken[placeID] {
                 runs[placeID]?.isHandingOver = false
@@ -1494,9 +1782,9 @@ final class AppModel {
             }
         }
         if refused {
-            refusedBridges.insert(bridge.id)
+            refusedBridges.insert(link.id)
         } else if took {
-            refusedBridges.remove(bridge.id)
+            refusedBridges.remove(link.id)
         }
         if storage.refusedBridges != refusedBridges {
             storage.refusedBridges = refusedBridges
@@ -1508,11 +1796,11 @@ final class AppModel {
     /// its rooms: each is a place of its own that plays that show, with the records of its own lights
     /// (section 4). A light that is in no room is put back, since nothing would carry it; so is a room
     /// the bridge did not take.
-    private func becomeRooms(placeID: String, rooms: [HueGroup], taken: [String: SceneKeeper.Placed]) {
+    private func becomeRooms(placeID: String, rooms: [HueGroup], taken: [String: SceneKeeper.Placed], on link: BridgeLink) {
         guard let whole = runs[placeID], let orphans = board.split(placeID: placeID, into: rooms) else { return }
         whole.engine?.stop()
         runs[placeID] = nil
-        putBack(orphans)
+        putBack(orphans, on: link)
         for room in rooms {
             startToken += 1
             var run = Run(config: whole.config, token: startToken, mark: taken[room.id]?.mark ?? whole.mark)
@@ -1529,21 +1817,23 @@ final class AppModel {
         }
     }
 
-    /// The app can play again: it asks the bridge about the places it handed over and decides for each
-    /// (section 5). Two requests for the bridge, whatever the number of places.
-    private func takeOver() async {
-        defer { isTakingOver = false }
-        guard canPlay else { return }
-        if isDemo {
-            // A show that was playing when the app was left plays again, from its beginning.
-            for id in board.playing.map(\.place.id) where runs[id]?.wasLeft == true {
-                replay(placeID: id, lights: nil, stillingDrift: false)
-            }
-            playbackChanged()
-            return
+    /// A show of demo mode that was playing when the app was left plays again, from its beginning.
+    private func bringDemoBack() {
+        defer { isBringingDemoBack = false }
+        guard canPlay, isDemo else { return }
+        for id in board.playing.map(\.place.id) where runs[id]?.wasLeft == true {
+            replay(placeID: id, lights: nil, stillingDrift: false)
         }
-        let carried = board.playing.filter { runs[$0.place.id]?.isCarried == true }
-        guard !carried.isEmpty, let api, let queue, let keeper = sceneKeeper else { return }
+        playbackChanged()
+    }
+
+    /// The app can play again: it asks a bridge about the places it handed over there and decides for each
+    /// (section 5). Two requests for the bridge, whatever the number of places.
+    private func takeOver(_ link: BridgeLink) async {
+        defer { link.isTakingOver = false }
+        guard canPlay else { return }
+        let carried = carried(on: link)
+        guard !carried.isEmpty, let api = link.api, let queue = link.queue, let keeper = link.scenes else { return }
         let scenes: [HueScene]
         let fresh: [HueLight]
         do {
@@ -1552,16 +1842,16 @@ final class AppModel {
         } catch {
             // The bridge cannot be reached: the places stay as they are shown, playing on the bridge,
             // and are asked about again later.
-            askAgainLater()
+            askAgainLater(link)
             return
         }
-        unanswered = 0
+        link.unanswered = 0
         let byID = Dictionary(fresh.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for entry in carried {
             let placeID = entry.place.id
             // Stopped or replaced while the bridge was asked.
             guard canPlay, let run = runs[placeID], run.isCarried, board.playing(in: placeID) != nil else { continue }
-            let own = SceneKeeper.own(of: placeID, among: scenes)
+            let own = SceneKeeper.own(of: entry.place.localID, among: scenes)
             let lightIDs = Set(entry.place.lightIDs)
             let otherDrifts = scenes.contains { scene in
                 scene.id != own?.id && scene.drifts && !lightIDs.isDisjoint(with: scene.lightIDs)
@@ -1609,7 +1899,8 @@ final class AppModel {
         var run = Run(config: old.config, token: token, mark: old.mark)
         run.written = old.written
         var output: HueShowOutput?
-        if !isDemo, let queue {
+        let link = link(of: entry.place)
+        if let queue = link?.queue {
             queue.drop(entry.place.commandKeys)
             output = HueShowOutput(lights: targets, groupedLightID: entry.place.groupedLightID, stillingDrift: stillingDrift, queue: queue)
         }
@@ -1628,46 +1919,47 @@ final class AppModel {
         run.engine = engine
         run.output = output
         runs[placeID] = run
-        consecutiveFailures = 0
+        link?.consecutiveFailures = 0
         engine.start()
     }
 
-    /// The bridge did not answer when it was asked about the places it carries. It is asked again:
+    /// A bridge did not answer when it was asked about the places it carries. It is asked again:
     /// soon at first, then every minute, for as long as the app can play.
-    private func askAgainLater() {
-        unanswered += 1
-        let seconds = unanswered == 1 ? 3 : unanswered == 2 ? 10 : unanswered == 3 ? 30 : 60
-        askAgain?.cancel()
-        askAgain = Task { @MainActor [weak self] in
+    private func askAgainLater(_ link: BridgeLink) {
+        link.unanswered += 1
+        let seconds = link.unanswered == 1 ? 3 : link.unanswered == 2 ? 10 : link.unanswered == 3 ? 30 : 60
+        link.askAgain?.cancel()
+        link.askAgain = Task { @MainActor [weak self, weak link] in
             try? await Task.sleep(for: .seconds(seconds))
-            guard !Task.isCancelled, let self else { return }
-            self.askAgain = nil
+            guard !Task.isCancelled, let self, let link else { return }
+            link.askAgain = nil
             self.playbackChanged()
         }
     }
 
     /// Something happened that makes it worth asking at once: the app came back to the screen, or the
     /// Mac woke.
-    private func askNow() {
-        askAgain?.cancel()
-        askAgain = nil
-        unanswered = 0
+    private func askNow(_ link: BridgeLink) {
+        link.askAgain?.cancel()
+        link.askAgain = nil
+        link.unanswered = 0
     }
 
-    /// Puts back on the board what the app handed over in an earlier run: the bridge has carried those
-    /// shows on since. They are shown as playing on the bridge until the bridge was asked about them.
+    /// Puts back on the board what the app handed over in an earlier run: the bridges have carried those
+    /// shows on since. They are shown as playing on the bridge until their bridge was asked about them.
     private func resumeHandOvers() {
-        let bridgeID = isDemo ? HandOver.demo : bridge?.id
-        for record in savedHandOvers.sorted(by: { $0.startedAt < $1.startedAt }) where record.bridgeID == bridgeID {
+        for record in savedHandOvers.sorted(by: { $0.startedAt < $1.startedAt }) {
+            let link = isDemo ? nil : link(record.bridgeID)
+            guard isDemo ? record.bridgeID == HandOver.demo : link != nil else { continue }
             guard let config = show(id: record.showID), config.pattern != .sound else {
                 // The show is gone from this device, so nothing can play it again: it ends here.
-                if !isDemo {
-                    let work = onBridge { [weak self] in
+                if let link {
+                    let work = link.work.add { [weak self] in
                         guard let self else { return }
                         if self.restoreOnStop {
-                            self.putBack(record.lights)
+                            self.putBack(record.lights, on: link)
                         } else {
-                            await self.stand(record.place, scenes: [:])
+                            await self.stand(record.place, scenes: [:], on: link)
                         }
                     }
                     finishing { await work.value }
@@ -1689,21 +1981,19 @@ final class AppModel {
         playbackChanged()
     }
 
-    /// Writes down which places the bridge carries, so that a later run of the app finds them. In demo
+    /// Writes down which places the bridges carry, so that a later run of the app finds them. In demo
     /// mode, where no bridge carries anything: the places whose shows were playing when the app was
     /// left. On the device only: not synced, and not in a backup.
     private func rememberHandOvers() {
         // Before the app has looked at what it remembered there is nothing to write over it.
         guard phase != .launching else { return }
         var records: [HandOver] = []
-        if let bridgeID = isDemo ? HandOver.demo : bridge?.id {
-            for entry in board.playing {
-                guard let run = runs[entry.place.id], isDemo ? run.wasLeft : run.isCarried else { continue }
-                records.append(HandOver(
-                    bridgeID: bridgeID, place: entry.place, showID: entry.showID, mark: run.mark,
-                    startedAt: entry.startedAt, lights: board.records(of: entry.place)
-                ))
-            }
+        for entry in board.playing {
+            guard let run = runs[entry.place.id], isDemo ? run.wasLeft : run.isCarried else { continue }
+            records.append(HandOver(
+                bridgeID: isDemo ? HandOver.demo : entry.place.bridgeID, place: entry.place, showID: entry.showID, mark: run.mark,
+                startedAt: entry.startedAt, lights: board.records(of: entry.place)
+            ))
         }
         guard records != savedHandOvers else { return }
         savedHandOvers = records
@@ -1712,8 +2002,8 @@ final class AppModel {
 
     /// Ends the drift in a place without putting its lights back: its scene is recalled as it stands,
     /// and the lights keep the show's colours (section 6).
-    private func stand(_ place: HueGroup, scenes: [String: SceneKeeper.Placed]) async {
-        guard let keeper = sceneKeeper else { return }
+    private func stand(_ place: HueGroup, scenes: [String: SceneKeeper.Placed], on link: BridgeLink) async {
+        guard let keeper = link.scenes else { return }
         for part in sceneParts(of: place) {
             var sceneID = scenes[part.id]?.sceneID
             if sceneID == nil {
@@ -1727,34 +2017,24 @@ final class AppModel {
 
     /// Tells lights that may drift to stay as they are: a command to a light ends the drift in it, and
     /// this one says nothing but the brightness the show has on the bridge.
-    private func hold(_ lightIDs: [String], of config: ShowConfig) {
-        guard let queue, let show = bridgeShow(for: config) else { return }
+    private func hold(_ lightIDs: [String], of config: ShowConfig, on link: BridgeLink?) {
+        guard let queue = link?.queue, let show = bridgeShow(for: config) else { return }
         let level = SceneContent.percent(show.meanBrightness)
         for id in lightIDs {
             queue.submit(HueCommand(resource: .light, id: id, update: LightUpdate(brightness: level)))
         }
     }
 
-    /// Lines a piece of work with the bridge up behind what is under way.
-    @discardableResult
-    private func onBridge(_ work: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
-        let before = bridgeWork
-        let task = Task { @MainActor in
-            await before?.value
-            await work()
-        }
-        bridgeWork = task
-        return task
-    }
+    /// What is under way with a bridge about carrying shows on; with nil, in demo mode.
+    private func work(on link: BridgeLink?) -> WorkLine { link?.work ?? demoWork }
 
-    /// Waits until everything that is under way with the bridge about carrying shows on is done: a
+    /// Waits until everything that is under way with the bridges about carrying shows on is done: a
     /// place handed over, taken over, or its drift ended. With `seconds`, no longer than that.
     func bridgeSettled(within seconds: TimeInterval? = nil) async {
         guard let seconds else {
-            // Work may line up behind what is waited for.
-            while let work = bridgeWork {
-                await work.value
-                if work == bridgeWork { break }
+            // The bridges work side by side; whichever is waited for first, all are done at the end.
+            for line in links.map(\.work) + [demoWork] {
+                await line.settled()
             }
             return
         }
@@ -1773,7 +2053,7 @@ final class AppModel {
     #if DEBUG
     /// For tests: waits until the show of a place is in its scene, or the bridge would not have it.
     func sceneSettled(placeID: String) async {
-        _ = await runs[placeID]?.sceneTask?.value
+        _ = await runs[current(placeID)]?.sceneTask?.value
     }
 
     /// Shows a place as one the bridge carries on, for the app's pictures in demo mode, where no bridge
@@ -2433,19 +2713,37 @@ final class AppModel {
     }
 
     #if DEBUG
-    /// Connects to a bridge that answers through the model's `transport`, as the app is after pairing but
-    /// without the keychain. For tests, which hand the model a stand-in for the network.
-    func adopt(_ paired: PairedBridge, key: String = "test-key") async {
+    /// The first screen as it is before a bridge is paired, for its pictures and to try it with a keyboard.
+    /// The app stays in demo mode, in which that screen asks nothing on the network.
+    func showConnectForPictures() {
+        guard isDemo else { return }
         stopAll()
-        isDemo = false
-        connect(to: paired, key: key)
-        enter(.ready)
-        resumeHandOvers()
-        await refresh()
+        enter(.onboarding)
     }
 
-    /// The targets of the commands that wait to be sent, in line. For tests.
-    var waitingCommandKeys: [String] { queue?.pendingKeys ?? [] }
+    /// Connects to a bridge that answers through the model's `transport`, as the app is after pairing but
+    /// without the keychain. For tests, which hand the model a stand-in for the network. The first bridge
+    /// also stands for the one of a version that knew no other, so that its places answer to their ids
+    /// alone.
+    func adopt(_ paired: PairedBridge, key: String = "test-key") async {
+        if isDemo || phase != .ready {
+            stopAll()
+            isDemo = false
+        }
+        findBridge = { _ in nil }
+        if links.isEmpty, storage.formerBridgeID == nil {
+            storage.formerBridgeID = paired.id
+        }
+        let link = pair(paired, key: key)
+        if phase != .ready {
+            enter(.ready)
+        }
+        resumeHandOvers()
+        await ask(link).value
+    }
+
+    /// The targets of the commands that wait to be sent, in line, bridge by bridge. For tests.
+    var waitingCommandKeys: [String] { links.flatMap { $0.queue?.pendingKeys ?? [] } }
     #endif
 }
 

@@ -83,20 +83,14 @@ private struct WatchShowsView: View {
                     .accessibilityIdentifier("problem")
             }
             // What plays on the iPhone, a row for each place, the one started last on top.
-            ForEach(Array(state.sessions.reversed().enumerated()), id: \.element.id) { index, session in
-                if let show = state.show(id: session.showID) {
-                    Button {
-                        remote.open(session)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(heading(session, among: state.sessions.count))
-                                .font(.caption2)
-                                .foregroundStyle(WatchColors.accent)
-                                .lineLimit(1)
-                            WatchShowLabel(show: show)
-                        }
+            // With several Hue Bridges they stand bridge by bridge, each under its name.
+            ForEach(Array(state.groups.enumerated()), id: \.offset) { _, group in
+                if let bridge = group.bridge {
+                    Section(bridge) {
+                        playing(group.sessions, state: state)
                     }
-                    .accessibilityIdentifier(index == 0 ? "now-playing" : "now-playing-\(index)")
+                } else {
+                    playing(group.sessions, state: state)
                 }
             }
             if state.sessions.count > 1 {
@@ -122,6 +116,27 @@ private struct WatchShowsView: View {
         }
         // A list that cannot be used looks like one.
         .foregroundStyle(canPlay ? .primary : .secondary)
+    }
+
+    private func playing(_ sessions: [WatchState.Playing], state: WatchState) -> some View {
+        ForEach(sessions) { session in
+            if let show = state.show(id: session.showID) {
+                // The place that was started last is the first one there is.
+                let index = Array(state.sessions.reversed()).firstIndex(of: session) ?? 0
+                Button {
+                    remote.open(session)
+                } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(heading(session, among: state.sessions.count))
+                            .font(.caption2)
+                            .foregroundStyle(WatchColors.accent)
+                            .lineLimit(1)
+                        WatchShowLabel(show: show)
+                    }
+                }
+                .accessibilityIdentifier(index == 0 ? "now-playing" : "now-playing-\(index)")
+            }
+        }
     }
 
     /// What stands over a playing show's name: that it plays, is held, or is carried on by the Hue

@@ -1,5 +1,5 @@
 {
-  "about": "Every text of Light of Huedot, for the iOS, the Android, the Windows and the Linux app. Change it here, then run: python3 tools/strings.py (its first lines explain the format).",
+  "about": "Every text of Light of Huedot, for the iOS, the Android and the Windows app. Change it here, then run: python3 tools/strings.py (its first lines explain the format).",
   "source_language": "en",
   "languages": ["en"],
   "strings": {
@@ -44,11 +44,11 @@
     "place.whole_home": {"en": "Whole home"},
     "place.room": {"en": "Room"},
     "place.zone": {"en": "Zone"},
-    "place.on_bridge": {"en": "{place} ({bridge})", "note": "A room or zone named by itself, when another paired Hue Bridge has a place of the same name. {bridge} is the name of the bridge it is on.", "only": ["android", "windows"]},
-    "bridge.named_message": {"en": "{bridge}: {message}", "note": "With several Hue Bridges paired: a message about one of them, with that bridge's name before it.", "only": ["android", "windows"]},
-    "bridge.state.reachable": {"en": "Connected", "note": "With several Hue Bridges paired, in Settings: this bridge answers.", "only": ["android", "windows"]},
-    "bridge.state.unreachable": {"en": "Cannot be reached", "note": "With several Hue Bridges paired, in Settings and in the list of places: this bridge does not answer. Its places are not listed for as long as that lasts.", "only": ["android", "windows"]},
-    "bridge.state.needs_pairing": {"en": "Needs to be paired again", "note": "With several Hue Bridges paired, in Settings and in the list of places: this bridge no longer accepts the app's key.", "only": ["android", "windows"]},
+    "place.on_bridge": {"en": "{place} ({bridge})", "note": "A room or zone named by itself, when another paired Hue Bridge has a place of the same name. {bridge} is the name of the bridge it is on.", "only": ["ios", "android", "windows"]},
+    "bridge.named_message": {"en": "{bridge}: {message}", "note": "With several Hue Bridges paired: a message about one of them, with that bridge's name before it.", "only": ["ios", "android", "windows"]},
+    "bridge.state.reachable": {"en": "Connected", "note": "With several Hue Bridges paired, in Settings: this bridge answers.", "only": ["ios", "android", "windows"]},
+    "bridge.state.unreachable": {"en": "Cannot be reached", "note": "With several Hue Bridges paired, in Settings and in the list of places: this bridge does not answer. Its places are not listed for as long as that lasts.", "only": ["ios", "android", "windows"]},
+    "bridge.state.needs_pairing": {"en": "Needs to be paired again", "note": "With several Hue Bridges paired, in Settings and in the list of places: this bridge no longer accepts the app's key.", "only": ["ios", "android", "windows"]},
 
     "hue.error.button_not_pressed": {"en": "The button on the Hue Bridge has not been pressed yet."},
     "hue.error.not_accepted": {"en": "The Hue Bridge no longer accepts this app. Pair with it again."},
@@ -70,8 +70,8 @@
     "demo.room": {"en": "Demo room"},
     "demo.kitchen": {"en": "Demo kitchen", "note": "Demo mode's second place, with four dots. Demo mode has three places, so that shows in several rooms at once can be tried without a bridge.", "only": ["ios", "android", "windows"]},
     "demo.bedroom": {"en": "Demo bedroom", "note": "Demo mode's third place, with three dots.", "only": ["ios", "android", "windows"]},
-    "demo.bridge_first": {"en": "Demo bridge 1", "note": "Demo mode started with two Hue Bridges, for checks and pictures (spec/bridges.md): the name of the first, which has the demo room and the demo kitchen. People see demo mode with one bridge, which nothing names.", "only": ["android", "windows"]},
-    "demo.bridge_second": {"en": "Demo bridge 2", "note": "The name of the second demo bridge, which has the demo bedroom.", "only": ["android", "windows"]},
+    "demo.bridge_first": {"en": "Demo bridge 1", "note": "Demo mode started with two Hue Bridges, for checks and pictures (spec/bridges.md): the name of the first, which has the demo room and the demo kitchen. People see demo mode with one bridge, which nothing names.", "only": ["ios", "android", "windows"]},
+    "demo.bridge_second": {"en": "Demo bridge 2", "note": "The name of the second demo bridge, which has the demo bedroom.", "only": ["ios", "android", "windows"]},
     "demo.dot_name": {"en": "Dot {number:d}", "only": "ios"},
 
     "connect.intro": {"en": "Light shows for your Philips Hue lights. Start by connecting to your Hue Bridge."},
@@ -90,7 +90,7 @@
     "connect.address_hint": {"en": "You can find the IP address in the Hue app under Settings, then your bridge."},
     "connect.address_invalid": {"en": "Enter the bridge's IP address, for example 192.168.1.20."},
     "connect.connect": {"en": "Connect"},
-    "connect.paired": {"en": "Paired", "note": "In the list of bridges that were found, on a bridge this device is already paired with. It cannot be chosen.", "only": ["android", "windows"]},
+    "connect.paired": {"en": "Paired", "note": "In the list of bridges that were found, on a bridge this device is already paired with. It cannot be chosen.", "only": ["ios", "android", "windows"]},
     "connect.checking": {"en": "Checking…", "only": ["android", "windows", "linux"]},
     "connect.no_bridge_at_address": {"en": "No Hue Bridge answered at that address.", "only": ["android", "windows"]},
     "connect.no_bridge_at_address_reason": {"en": "No Hue Bridge answered at that address. {reason}", "note": "{reason} is the system's own description of what went wrong.", "only": "ios"},
@@ -124,6 +124,7 @@
     "home.trying": {"en": "Trying…"},
     "home.no_dimmable_lights": {"en": "No dimmable lights were found on this bridge.", "only": "ios"},
     "home.place_picker_title": {"en": "Where should shows play?"},
+
     "playing.in_places": {"en": {"one": "Playing in {count:d} place", "other": "Playing in {count:d} places"}, "note": "Above the list of what plays where, when shows play in several rooms at once.", "only": ["ios", "android", "windows", "linux"]},
     "playing.stop_all": {"en": "Stop all", "note": "Stops the shows of every place at once.", "only": ["ios", "android", "windows", "linux"]},
     "playing.stop_in": {"en": "Stop {name} in {place}", "note": "Read aloud by the screen reader for the Stop button of one place. {name} is a show.", "only": ["ios", "android", "windows", "linux"]},
@@ -284,9 +285,9 @@
     "settings.disconnect_title": {"en": "Disconnect this bridge?"},
     "settings.disconnect_message": {"en": "Any running show stops. To use the bridge again you will need to press its button once more."},
     "settings.disconnect": {"en": "Disconnect"},
-    "settings.disconnect_named_title": {"en": "Disconnect {bridge}?", "note": "The question before a bridge is disconnected, when several are paired: it names the bridge.", "only": ["android", "windows"]},
-    "settings.disconnect_named_message": {"en": "The shows playing on its lights stop, and the others play on. To use this bridge again you will need to press its button once more.", "note": "Under the question before one of several bridges is disconnected. Only the shows of that bridge's rooms and zones stop.", "only": ["android", "windows"]},
-    "settings.add_bridge": {"en": "Add a bridge", "note": "Settings: the button that pairs one more Hue Bridge, and the title of the screen that searches for it.", "only": ["android", "windows"]},
+    "settings.disconnect_named_title": {"en": "Disconnect {bridge}?", "note": "The question before a bridge is disconnected, when several are paired: it names the bridge.", "only": ["ios", "android", "windows"]},
+    "settings.disconnect_named_message": {"en": "The shows playing on its lights stop, and the others play on. To use this bridge again you will need to press its button once more.", "note": "Under the question before one of several bridges is disconnected. Only the shows of that bridge's rooms and zones stop.", "only": ["ios", "android", "windows"]},
+    "settings.add_bridge": {"en": "Add a bridge", "note": "Settings: the button that pairs one more Hue Bridge, and the title of the screen that searches for it.", "only": ["ios", "android", "windows"]},
     "settings.appearance": {"en": "Appearance", "note": "Settings: the heading over the choice between a light and a dark look."},
     "settings.appearance_system": {"en": "System", "note": "Appearance: look the way the device does."},
     "settings.appearance_light": {"en": "Light", "note": "Appearance: a light look."},
@@ -460,7 +461,6 @@
     "settings.background_note_windows": {"en": "A show keeps playing while this window is open, also behind other windows. Closing the window quits the app. With “Shows go on without the app” switched on, the Hue Bridge then carries the show on, as it does while the computer sleeps. With it switched off, and for Live Sound, closing the window stops the show.", "note": "Settings, under Good to know. It has to be true with the switch “Shows go on without the app” on and off.", "only": ["windows", "linux"]},
     "import.continue": {"en": "Continue", "note": "The button that reads the pasted link and moves on to the question whether to add the show.", "only": ["windows", "linux"]},
     "share.copied": {"en": "The link is on the clipboard.", "note": "Said when the show's link was copied: on Windows because the share sheet could not be opened, on Linux always.", "only": ["windows", "linux"]},
-
     "connect.none_found_help_linux": {"en": "Check that this computer is on the same network as the bridge and that the bridge is switched on, then search again. You can also type the bridge's IP address.", "only": "linux"},
     "show.microphone_needed_text_linux": {"en": "This show turns what the microphone hears into colour, so it cannot play without it. Check that a microphone is connected and chosen as the input in the sound settings of your desktop, then press Play again. Sound is analysed on this computer; nothing is recorded or sent anywhere.", "only": "linux"},
 

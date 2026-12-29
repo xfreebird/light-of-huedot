@@ -223,7 +223,7 @@ this is how the Apple apps look with them.
 - **The current place.** The chip at the top of the home screen names the place the screens act on. Play
   starts a show there. Choosing another place stops nothing.
 - **With one room nothing is new.** The bar at the bottom of the home screen shows the one show that plays
-  and stops it, as before. Only when the bridge has two places that share no light does a show's screen get
+  and stops it, as before. Only when there are two places that share no light does a show's screen get
   a small button beside Play that leads to the list of places.
 - **With shows in several places** the bar lists them in the order they were started, each with its own
   Stop, under a line that says "Playing in 2 places" and has "Stop all". Tapping a row makes its place the
@@ -234,8 +234,8 @@ this is how the Apple apps look with them.
   lights. Starting a show in a place stops the shows of the places that share a light with it; the lights
   the new place did not take are put back, and the ones it took go back to what they were before any show
   when the new place stops.
-- **One bridge, one budget.** There is still one queue of commands for the bridge. Every show paces its
-  fades by all the lights of all playing places, so with twice the lights each fade is twice as long, and
+- **One bridge, one budget.** A bridge has one queue of commands. Every show paces its fades by all the
+  lights of all places that play on its bridge, so with twice the lights each fade is twice as long, and
   starting or stopping one place drops only what waited for that place's lights.
 - **Speed and brightness** belong to the show, so a show that plays in two places changes in both.
 - **Demo mode** has three places that share no dot: "Demo room" with six dots, "Demo kitchen" with four
@@ -243,6 +243,38 @@ this is how the Apple apps look with them.
 
 The bookkeeping (which place plays what, and whose record of a light it is) is `PlaceBoard` in
 `ios/LightOfDot/Shows/PlaceBoard.swift`; `AppModel` keeps one engine for each playing place.
+
+## Several bridges (Apple apps)
+
+The iPhone, iPad, Mac, Apple TV and Vision Pro apps can be paired with more than one Hue Bridge and treat
+their rooms and zones as one list of places. The rules are in `spec/bridges.md`. With one bridge every
+screen and every answer is what it was; only "Add a bridge" in Settings is new.
+
+- **Settings** lists the bridges in the order they were paired, each with how it is doing, its address, id
+  and number of lights, and Disconnect. A bridge that cannot be reached has "Try again"; one that no
+  longer accepts the app has "Pair again", which leaves the others alone. "Add a bridge" opens the same
+  search as the start. A bridge that is paired already is shown there as "Paired" and cannot be chosen.
+- **The list of places** is grouped by bridge. All the lights of a bridge are a place named after that
+  bridge. A bridge that cannot be reached or wants to be paired again has no places for as long as that
+  lasts; what is wrong and the way out stand in their stead, and on the home screen.
+- **Names.** Two bridges of the same name are written with the end of their ids: `Hue Bridge · 1A2B3C`.
+  Where a place is named by itself (the chip on the home screen, the Lock Screen, an answer from Siri) its
+  bridge comes with it only when another bridge has a place of that name: "Kitchen (Upstairs)".
+- **Each bridge by itself.** Each has its own connection, its own queue with the whole budget, and its own
+  count of failed commands. Eight in a row that fail stop the shows of that bridge's places; the others
+  play on. Carrying shows on and taking them over goes on with each bridge at the same time.
+- **Disconnecting** a bridge removes its key and the app's scenes there and stops the shows of its places
+  only. If the current place was one of them, the first room of the first bridge that is left becomes the
+  current one. Disconnecting the last bridge leads back to the first screen.
+- **An update** from a version that knew one bridge keeps that bridge, its key and the current place.
+  Shortcuts that name a place go on meaning the same one.
+- **Demo mode** is one bridge that is not there. Started with `-demoBridges 2` (Debug builds) it has two:
+  the first with the demo room and the demo kitchen, the second with the demo bedroom.
+
+A place is identified by its bridge's id and its own id there (`PlaceID` in
+`ios/LightOfDot/Hue/HueModels.swift`). One bridge with its connection, queue and state is a `BridgeLink`
+(`ios/LightOfDot/Hue/BridgeLink.swift`), and what places are called is `PlaceList`
+(`ios/LightOfDot/Shows/PlaceList.swift`). The list of bridges stays on the device: it is not in iCloud.
 
 ## A sound for a show (Apple apps)
 
@@ -417,10 +449,12 @@ is a value there, with a name, a tagline and whether it was made in the editor, 
 shows, filter and sort them, pass one from action to action, and start one from an automation.
 
 **Places.** Play Light Show, Stop Light Show and Get Playing Light Show take an optional Place: a room or
-zone of the bridge, found by its name. Without one, Play starts in the current place, Stop stops every
+zone of a bridge, found by its name. Without one, Play starts in the current place, Stop stops every
 show, and Get Playing answers for the current place, or else for the show that was started last. With
-one, Play starts there and makes it the current place, and Stop stops that place only. A place the bridge
-does not have is refused; a request never falls back to another place. Brightness and speed belong to a
+one, Play starts there and makes it the current place, and Stop stops that place only. A place no bridge
+has is refused; a request never falls back to another place. With several bridges each place is offered
+with its bridge's name. A name that several bridges have means the place on the bridge of the current
+place; when that bridge has none of that name, the system asks which one is meant. Brightness and speed belong to a
 show, so those two actions name a show and no place.
 
 **The assistant.** "Ask for a show" (the sparkle button on the home screen, the Shortcuts action, or "Ask
@@ -570,6 +604,9 @@ splash follows the device, because those versions draw it before the app has run
 | Command-Return | Play the show on screen, or stop it if it plays in the current place | Show |
 | Command-. | Stop every show | Show |
 | Command-[ | Back one screen | View |
+| Command-S | Save the show in the editor | On its Save button |
+| Command-E | Edit the show on screen, if it is one of your own | On its Edit button |
+| Command-Delete | In a question that deletes, disconnects or throws changes away: do it | On that button |
 
 Command-F is left out: no screen has a search field. On a Mac the commands are in the menus; on an iPad
 with a keyboard they are in the list that holding Command shows and in its menu bar; on an iPhone with a
@@ -582,14 +619,21 @@ with tests of when each can be used).
   the tile. At the edge of the grid an arrow key is left to the system, which scrolls with it. The tile
   that has the focus shows the lighter edge a Mac's tile has under a pointer, on an iPad and iPhone
   too.
-- **On a Mac** Tab stops at buttons, switches and sliders only with "Keyboard navigation" on in System
-  Settings, which is off until someone turns it on. Within this app it counts as on unless you chose
-  otherwise: the app registers it as a default, and a choice made in System Settings comes before that.
-- **On an iPad or iPhone** the system gives the keyboard's focus to what an app marks for it and to text
-  fields; the tiles are marked. Every other button, switch and slider is reached with the system's Full
-  Keyboard Access (Settings, Accessibility, Keyboards), which is what iOS has for using everything with a
-  keyboard, or with the shortcuts above.
-- **Escape** closes a sheet or a dialog, and in a dialog that asks before deleting it is Cancel.
+- **On a Mac every other button, switch and slider** takes the focus as well: Tab and Shift-Tab go through
+  them, Space or Return presses, the arrow keys move a slider, a choice between words, a row of colours or
+  steps, and the list of places. That does not depend on "Keyboard navigation" in System Settings.
+- **On an iPad and an iPhone** the system gives the focus to text fields only. So the home screen and the
+  list of places keep a mark of their own on one entry, which the arrow keys and Tab move and Return or
+  Space presses. The other controls are reached with Full Keyboard Access (Settings, Accessibility,
+  Keyboards) or with the shortcuts above.
+- **The list of places** begins with the current place. Up and Down move along it and Return or Space
+  chooses. On a Mac Tab leads to the Stop of a place that plays.
+- **A key without a modifier** does something only for what has the focus. In a text field it types, and
+  while a sheet is open nothing behind it hears a key.
+- **A question on a Mac** gives Tab no way to a button that deletes, so Command-Delete presses it. Return
+  does nothing there, and Escape is Cancel.
+- **Escape** closes a sheet or a dialog, leads back from the screen that waits for a bridge's button, and
+  in a dialog that asks before deleting it is Cancel.
 - **Moving a step** of a show of your own earlier or later is done with the two buttons of the step, not
   by dragging, so it works with keys as it is.
 
@@ -622,7 +666,7 @@ would be left out of it. The rules are in `ios/LightOfDot/UI/Layout.swift`, with
 - **Finding it**: Bonjour (`_hue._tcp`) first. Only if that finds nothing after three seconds, the Hue cloud
   lookup at `discovery.meethue.com`. An IP address can also be typed in.
 - **Pairing**: `POST /api` while someone presses the bridge button. The key it returns is stored in the
-  iOS keychain, or on Android encrypted with an Android Keystore key.
+  iOS keychain under the bridge's id, or on Android encrypted with an Android Keystore key.
 - **Trust**: a bridge's certificate is issued by Signify's private authority and the apps connect by IP
   address, so normal certificate checks cannot pass. The apps record the SHA-256 of the certificate shown
   during pairing and afterwards only talk to a device that presents exactly that certificate.
@@ -714,7 +758,8 @@ taken without a hand on the device. They work the same way in the Mac app and th
 
 | Argument | What it does |
 | --- | --- |
-| `-screen home\|show\|editor\|settings\|import\|places\|sound` | The screen the app opens on. `import` is the sheet that offers a show which came in a link; `places` is the home screen with the list of places up; `sound` is a show's screen moved up to its sound. |
+| `-screen home\|show\|editor\|settings\|import\|places\|sound\|connect\|bridge\|pair` | The screen the app opens on. `import` is the sheet that offers a show which came in a link; `places` is the home screen with the list of places up; `sound` is a show's screen moved up to its sound; `connect` is the first screen, `bridge` the search for one more bridge and `pair` the screen that waits for a bridge's button. Those three find two bridges that are not there and ask nothing on the network. |
+| `-demoBridges 2` | Demo mode with two bridges that are not there (see "Several bridges"). |
 | `-show <id>` | The show for that screen: a built-in one by its id (`aurora`, `ocean`, …), or `custom` for a sample show of the kind people make. The sample is on the screens for that run only; it is not stored and does not go to iCloud. |
 | `-autoplay YES` | The show is playing when the app is up, in the current place. Live Sound is left out, because it would ask for the microphone. |
 | `-place room\|kitchen\|bedroom` | Which of demo mode's three places is the current one. Without it, the demo room. |
@@ -796,8 +841,8 @@ has its own screens in `ios/LightOfDotTV/`, made for the remote:
 - a show's screen with the stage, Play, and speed and brightness as steps to either side of the value (a
   quarter and a tenth), since a remote cannot drag a slider. With more than one room or zone, the place is
   a menu there and at the top of the grid; a place that plays says what it plays there;
-- Settings: the bridge, whether the lights are put back when a show stops, whether shows play with their
-  sounds, the appearance, and the way out of demo mode.
+- Settings: the bridges (it pairs with its own, see "Several bridges"), whether the lights are put back
+  when a show stops, whether shows play with their sounds, the appearance, and the way out of demo mode.
 
 Play/Pause on the remote starts and stops a show in the current place, on the grid and on a show's
 screen. Several places can play at once, as on iPhone (see "Several places at once"): choose another place
@@ -845,7 +890,7 @@ The first runs the tests of the shared code that make sense on an Apple TV and t
 (`ios/LightOfDotTVUITests/`): through the grid, into a show, Play/Pause, the speed steps, Settings.
 
 Debug builds read launch arguments, for pictures and tests: `-demo YES`, `-appearance light|dark|system`,
-`-screen home|show|settings`, `-show <id>`, `-autoplay YES`, `-place room|kitchen|bedroom` and
+`-screen home|show|settings|connect|bridge`, `-demoBridges 2`, `-show <id>`, `-autoplay YES`, `-place room|kitchen|bedroom` and
 `-playing kitchen=campfire,bedroom=ocean` (as on iOS), `-sampleshow YES` (one show as if it had arrived
 through iCloud), `-sound tone|<path>|none` (gives the show of `-show` a sound as if iCloud had brought it,
 or takes it away), `-playsSounds NO` (every show silent, as with the switch in Settings), `-carried kitchen=campfire` and `-refused YES` (a place shown as carried on by the Hue
@@ -867,7 +912,8 @@ iPhone app, over WatchConnectivity:
 - the watch lists them. Tap one to start it in the iPhone app's current place. The screen of the show
   that plays has Stop, brightness on the Digital Crown, and slower and faster;
 - with shows in several places the list starts with a row for each place, the one started last on top,
-  and "Stop all". A row opens that place's show, where Stop ends that place only;
+  and "Stop all". A row opens that place's show, where Stop ends that place only. When the iPhone has
+  several bridges the rows stand under the bridges' names;
 - a place whose show the Hue Bridge carries on says "On the bridge" where it would say Playing or Paused,
   and its screen says that the bridge is carrying the show;
 - when a show cannot be started, the first row of the list says why: the iPhone is not reachable, the

@@ -41,6 +41,18 @@ enum Route: Hashable {
     case settings
     case editor(String?)
     case assistant
+    /// The search for one more bridge, from Settings.
+    case addBridge
+    /// Pairing with a bridge while the app has others.
+    case pair(DiscoveredBridge)
+
+    /// Whether this is one of the screens a bridge is paired on.
+    var isAboutPairing: Bool {
+        switch self {
+        case .addBridge, .pair: true
+        default: false
+        }
+    }
 }
 
 /// What is said about lights and dots: demo mode has dots on the screen, a bridge has lights.

@@ -11,8 +11,9 @@ struct TVHomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 48) {
                 header
-                if let message = model.connectionError {
-                    TVConnectionBanner(message: message)
+                // One for each bridge something is wrong with; the others are used as usual.
+                ForEach(model.troubles) { trouble in
+                    TVConnectionBanner(trouble: trouble)
                 }
                 LazyVGrid(columns: columns, spacing: 56) {
                     ForEach(TVShows.builtIn) { config in
@@ -68,12 +69,12 @@ struct TVHomeView: View {
         } else if sessions.count > 1 {
             Menu {
                 ForEach(sessions) { session in
-                    Button(L10n.commonTwoParts(first: session.show.name, second: TVLaunch.name(of: session.place))) {
+                    Button(L10n.commonTwoParts(first: session.show.name, second: TVLaunch.name(of: session.place, in: model))) {
                         open(session)
                     }
                 }
                 ForEach(sessions) { session in
-                    Button(L10n.playingStopIn(name: session.show.name, place: TVLaunch.name(of: session.place)), systemImage: "stop.fill") {
+                    Button(L10n.playingStopIn(name: session.show.name, place: TVLaunch.name(of: session.place, in: model)), systemImage: "stop.fill") {
                         model.stop(placeID: session.place.id)
                     }
                 }
@@ -143,16 +144,15 @@ struct TVPlaceControl: View {
     var body: some View {
         if model.groups.count > 1 {
             Menu {
-                ForEach(model.groups) { group in
-                    Button {
-                        model.select(groupID: group.id)
-                    } label: {
-                        if group.id == model.selectedGroup?.id {
-                            Label(title(group), systemImage: "checkmark")
-                        } else {
-                            Text(title(group))
+                if model.placeList.several {
+                    // Bridge by bridge, each under its name.
+                    ForEach(model.placeList.sections) { section in
+                        Section(section.name) {
+                            choices(section.places)
                         }
                     }
+                } else {
+                    choices(model.groups)
                 }
             } label: {
                 Label(current, systemImage: "lightbulb.fill")
@@ -167,6 +167,20 @@ struct TVPlaceControl: View {
         }
     }
 
+    private func choices(_ places: [HueGroup]) -> some View {
+        ForEach(places) { group in
+            Button {
+                model.select(groupID: group.id)
+            } label: {
+                if group.id == model.selectedGroup?.id {
+                    Label(title(group), systemImage: "checkmark")
+                } else {
+                    Text(title(group))
+                }
+            }
+        }
+    }
+
     private var current: String {
         guard let group = model.selectedGroup else {
             return model.isRefreshing ? L10n.homeLoadingLights : L10n.homeNoLightsFound
@@ -176,10 +190,10 @@ struct TVPlaceControl: View {
 
     private func title(_ group: HueGroup) -> String {
         if let session = model.session(in: group.id), model.sessions.count > 1 || group.id != model.selectedGroup?.id {
-            return L10n.commonTwoParts(first: TVLaunch.name(of: group), second: session.show.name)
+            return L10n.commonTwoParts(first: TVLaunch.name(of: group, in: model), second: session.show.name)
         }
         return L10n.commonTwoParts(
-            first: TVLaunch.name(of: group),
+            first: TVLaunch.name(of: group, in: model),
             second: lightCount(group.lightIDs.count, demo: model.isDemo && !TVLaunch.isForStorePictures)
         )
     }
@@ -229,23 +243,23 @@ private struct TVShowCard: View {
 /// Shown when the bridge cannot be reached or no longer accepts the app.
 private struct TVConnectionBanner: View {
     @Environment(AppModel.self) private var model
-    let message: String
+    let trouble: BridgeTrouble
 
     var body: some View {
         HStack(spacing: 28) {
-            Label(message, systemImage: "wifi.exclamationmark")
+            Label(trouble.message, systemImage: "wifi.exclamationmark")
                 .font(.callout)
                 .foregroundStyle(Theme.text)
             Spacer()
-            if model.needsPairing {
+            if trouble.needsPairing {
                 Button(L10n.homePairAgain) {
-                    model.beginPairingAgain()
+                    model.beginPairingAgain(with: trouble.id)
                 }
             } else {
-                Button(model.isRefreshing ? L10n.homeTrying : L10n.commonTryAgain) {
-                    Task { await model.refresh() }
+                Button(trouble.isRefreshing ? L10n.homeTrying : L10n.commonTryAgain) {
+                    Task { await model.refresh(bridgeID: trouble.id) }
                 }
-                .disabled(model.isRefreshing)
+                .disabled(trouble.isRefreshing)
             }
         }
         .padding(28)

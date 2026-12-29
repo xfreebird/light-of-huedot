@@ -54,13 +54,65 @@ struct HueGroup: Codable, Identifiable, Equatable, Sendable {
         case home, room, zone
     }
 
-    let id: String
+    /// What identifies the place in the app: the bridge's id together with the id the place has on that
+    /// bridge, `<bridge>/<place>` (spec/bridges.md, section 2). The places of demo mode have their own
+    /// ids alone.
+    var id: String
     var name: String
     var kind: Kind
     /// Lights a show can drive, in display order.
     var lightIDs: [String]
     /// The bridge's `grouped_light` service for this group, when it has one.
     var groupedLightID: String?
+    /// The bridge the place is on. Empty for a place as a bridge lists it, before it is marked as that
+    /// bridge's, and in demo mode with its one bridge.
+    var bridgeID = ""
+}
+
+extension HueGroup {
+    private enum CodingKeys: String, CodingKey {
+        case id, name, kind, lightIDs, groupedLightID, bridgeID
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try values.decode(String.self, forKey: .id),
+            name: try values.decode(String.self, forKey: .name),
+            kind: try values.decode(Kind.self, forKey: .kind),
+            lightIDs: try values.decode([String].self, forKey: .lightIDs),
+            groupedLightID: try values.decodeIfPresent(String.self, forKey: .groupedLightID),
+            // A place that was kept by a version that knew one bridge does not say which it is on.
+            bridgeID: try values.decodeIfPresent(String.self, forKey: .bridgeID) ?? ""
+        )
+    }
+
+    /// The id the place has on its bridge.
+    var localID: String { PlaceID.local(id) }
+
+    /// The place, marked as one of this bridge's.
+    func on(bridge bridgeID: String) -> HueGroup {
+        var marked = self
+        marked.id = PlaceID.of(localID, on: bridgeID)
+        marked.bridgeID = bridgeID
+        return marked
+    }
+}
+
+/// How a place is named to the app and to what is outside it: the bridge's id and the id the place has
+/// there (spec/bridges.md, section 2).
+enum PlaceID {
+    static func of(_ local: String, on bridgeID: String) -> String { bridgeID + "/" + local }
+
+    /// The bridge an identifier names; nil for one of demo mode, and for one that was kept before there
+    /// could be several bridges.
+    static func bridge(_ id: String) -> String? {
+        id.firstIndex(of: "/").map { String(id[..<$0]) }
+    }
+
+    static func local(_ id: String) -> String {
+        id.firstIndex(of: "/").map { String(id[id.index(after: $0)...]) } ?? id
+    }
 }
 
 enum HueError: Error, Equatable, LocalizedError {

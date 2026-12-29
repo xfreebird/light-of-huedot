@@ -3,7 +3,8 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
-    @State private var confirmingDisconnect = false
+    /// The bridge the question is about, by its id.
+    @State private var disconnecting: String?
     @State private var space = ScreenSpace()
 
     /// A Mac has no screen to keep from locking; there the setting keeps the Mac itself awake.
@@ -28,17 +29,81 @@ struct SettingsView: View {
             .navigationTitle(L10n.settingsTitle)
             .inlineTitle()
             .confirmationDialog(
-                L10n.settingsDisconnectTitle,
-                isPresented: $confirmingDisconnect,
-                titleVisibility: .visible
-            ) {
+                disconnectTitle,
+                isPresented: Binding(get: { disconnecting != nil }, set: { if !$0 { disconnecting = nil } }),
+                titleVisibility: .visible,
+                presenting: disconnecting
+            ) { bridgeID in
                 Button(L10n.settingsDisconnect, role: .destructive) {
-                    model.disconnectBridge()
+                    model.disconnectBridge(bridgeID)
                 }
+                .pressedByCommandDelete()
                 Button(L10n.commonCancel, role: .cancel) {}
-            } message: {
-                Text(L10n.settingsDisconnectMessage)
+            } message: { _ in
+                Text(model.bridges.count > 1 ? L10n.settingsDisconnectNamedMessage : L10n.settingsDisconnectMessage)
             }
+    }
+
+    /// With several bridges the question names the one it is about.
+    private var disconnectTitle: String {
+        guard model.bridges.count > 1, let bridge = model.bridges.first(where: { $0.id == disconnecting }) else {
+            return L10n.settingsDisconnectTitle
+        }
+        return L10n.settingsDisconnectNamedTitle(bridge.name)
+    }
+
+    /// The bridges, and the button that adds one. A bridge by itself is shown as it always was; of several,
+    /// each has its name over it and says how it is (spec/bridges.md, section 3).
+    @ViewBuilder
+    private var bridgeSections: some View {
+        let bridges = model.bridges
+        let several = bridges.count > 1
+        ForEach(bridges) { bridge in
+            Section {
+                if several {
+                    LabeledContent {
+                        Text(bridge.state.title)
+                            .foregroundStyle(bridge.state == .unreachable || bridge.state == .needsPairing ? Theme.warning : Theme.secondaryText)
+                    } label: {
+                        Text(L10n.hueBridge)
+                    }
+                    .accessibilityIdentifier("bridge-state-\(bridge.id)")
+                } else {
+                    LabeledContent(L10n.commonName, value: bridge.name)
+                }
+                if let host = bridge.host {
+                    LabeledContent(L10n.commonIpAddress, value: host)
+                    LabeledContent(L10n.settingsBridgeId, value: bridge.id.uppercased())
+                }
+                LabeledContent(L10n.settingsLights, value: "\(bridge.lightCount)")
+                if bridge.state == .needsPairing || (several && bridge.state == .unreachable) {
+                    BridgeWayOut(bridgeID: bridge.id, needsPairing: bridge.state == .needsPairing, isRefreshing: bridge.isRefreshing)
+                } else if !model.isDemo {
+                    Button(bridge.isRefreshing ? L10n.settingsRefreshing : L10n.settingsRefresh) {
+                        Task { await model.refresh(bridgeID: bridge.id) }
+                    }
+                    .disabled(bridge.isRefreshing)
+                }
+                Button(L10n.settingsDisconnectBridge, role: .destructive) {
+                    disconnecting = bridge.id
+                }
+                .accessibilityIdentifier("disconnect-\(bridge.id)")
+            } header: {
+                Text(several ? bridge.name : L10n.hueBridge)
+            } footer: {
+                if bridge.id == bridges.last?.id {
+                    Text(L10n.settingsDisconnectNote)
+                }
+            }
+            .listRowBackground(Theme.surface)
+        }
+        Section {
+            Button(L10n.settingsAddBridge) {
+                model.path.append(.addBridge)
+            }
+            .accessibilityIdentifier("add-bridge")
+        }
+        .listRowBackground(Theme.surface)
     }
 
     /// The same sections on both platforms, in the kind of list each one uses for settings.
@@ -72,25 +137,9 @@ struct SettingsView: View {
                     Text(L10n.settingsDemoMode)
                 }
                 .listRowBackground(Theme.surface)
-            } else if let bridge = model.bridge {
-                Section {
-                    LabeledContent(L10n.commonName, value: bridge.name)
-                    LabeledContent(L10n.commonIpAddress, value: bridge.host)
-                    LabeledContent(L10n.settingsBridgeId, value: bridge.id.uppercased())
-                    LabeledContent(L10n.settingsLights, value: "\(model.lights.filter(\.supportsDimming).count)")
-                    Button(model.isRefreshing ? L10n.settingsRefreshing : L10n.settingsRefresh) {
-                        Task { await model.refresh() }
-                    }
-                    .disabled(model.isRefreshing)
-                    Button(L10n.settingsDisconnectBridge, role: .destructive) {
-                        confirmingDisconnect = true
-                    }
-                } header: {
-                    Text(L10n.hueBridge)
-                } footer: {
-                    Text(L10n.settingsDisconnectNote)
-                }
-                .listRowBackground(Theme.surface)
+            }
+            if model.listsBridges {
+                bridgeSections
             }
 
             Section {
@@ -147,7 +196,7 @@ struct SettingsView: View {
                     set: { model.setCarriesOn($0) }
                 ))
                 .accessibilityIdentifier("carry-on-toggle")
-                if let bridge = model.carryOnRefusal {
+                ForEach(model.carryOnRefusals, id: \.self) { bridge in
                     Label(L10n.settingsCarryOnRefused(bridge), systemImage: "exclamationmark.triangle.fill")
                         .font(.subheadline)
                         .foregroundStyle(Theme.warning)

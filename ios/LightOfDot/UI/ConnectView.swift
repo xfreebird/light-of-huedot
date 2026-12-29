@@ -1,7 +1,10 @@
 import SwiftUI
 
-/// First screen: find a Hue Bridge, type its address, or look around in demo mode.
+/// First screen: find a Hue Bridge, type its address, or look around in demo mode. The same search opens
+/// from Settings, to add a bridge to the ones that are paired (spec/bridges.md, section 1).
 struct ConnectView: View {
+    /// Opened from Settings: a paired bridge stays, and one is added.
+    var isAdding = false
     @Environment(AppModel.self) private var model
     @State private var discovery = HueDiscovery()
     @State private var pairingTarget: DiscoveredBridge?
@@ -13,7 +16,9 @@ struct ConnectView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 28) {
-                hero
+                if !isAdding {
+                    hero
+                }
                 bridgeList
                 actions
             }
@@ -22,7 +27,7 @@ struct ConnectView: View {
             .frame(maxWidth: .infinity)
         }
         .pageBackground()
-        .withoutNavigationBar()
+        .modifier(ConnectBar(isAdding: isAdding))
         .navigationDestination(item: $pairingTarget) { bridge in
             PairView(bridge: bridge)
         }
@@ -37,7 +42,7 @@ struct ConnectView: View {
             Text(L10n.connectAddressHint)
         }
         .onAppear {
-            discovery.start()
+            discovery.start(demo: model.isDemo)
         }
         .onDisappear {
             discovery.stop()
@@ -70,7 +75,7 @@ struct ConnectView: View {
                     ProgressView()
                 } else {
                     Button(L10n.connectSearchAgain) {
-                        discovery.start()
+                        discovery.start(demo: model.isDemo)
                     }
                     .wordsOnly()
                     .font(.subheadline.weight(.semibold))
@@ -78,12 +83,15 @@ struct ConnectView: View {
             }
 
             ForEach(discovery.bridges) { bridge in
+                let isPaired = model.isPaired(bridge.id)
                 Button {
-                    pairingTarget = bridge
+                    choose(bridge)
                 } label: {
-                    BridgeRow(bridge: bridge)
+                    BridgeRow(bridge: bridge, isPaired: isPaired)
                 }
                 .pressStyle(.plain)
+                .disabled(isPaired)
+                .accessibilityIdentifier("bridge-\(bridge.id)")
             }
 
             if discovery.bridges.isEmpty && !discovery.isSearching {
@@ -118,17 +126,19 @@ struct ConnectView: View {
             .pressStyle(SecondaryButtonStyle())
             .disabled(isProbing)
 
-            Button(L10n.connectTryDemo) {
-                model.enterDemo()
+            if !isAdding {
+                Button(L10n.connectTryDemo) {
+                    model.enterDemo()
+                }
+                .pressStyle(SecondaryButtonStyle())
+
+                Text(L10n.connectDemoHint)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.secondaryText)
+                    .multilineTextAlignment(.center)
             }
-            .pressStyle(SecondaryButtonStyle())
 
-            Text(L10n.connectDemoHint)
-                .font(.footnote)
-                .foregroundStyle(Theme.secondaryText)
-                .multilineTextAlignment(.center)
-
-            if let bridge = model.bridge, !model.isDemo {
+            if !isAdding, !model.isDemo, let bridge = model.bridges.first {
                 Button(L10n.connectBackTo(bridge.name)) {
                     model.cancelPairingAgain()
                 }
@@ -139,19 +149,55 @@ struct ConnectView: View {
         }
     }
 
+    /// Goes on to pairing with a bridge.
+    private func choose(_ bridge: DiscoveredBridge) {
+        if !isAdding {
+            pairingTarget = bridge
+        } else if model.isDemo {
+            model.addDemoBridge(bridge.id)
+        } else {
+            model.path.append(.pair(bridge))
+        }
+    }
+
     private func probeManualHost() async {
         isProbing = true
         defer { isProbing = false }
         do {
-            pairingTarget = try await HueDiscovery.probe(manualHost)
+            // In demo mode nothing on the network is asked.
+            guard !model.isDemo else { throw HueError.unreachable("") }
+            let found = try await HueDiscovery.probe(manualHost)
+            if model.isPaired(found.id) {
+                manualError = L10n.commonTwoParts(first: found.name, second: L10n.connectPaired)
+            } else {
+                choose(found)
+            }
         } catch {
             manualError = L10n.connectNoBridgeAtAddressReason(error.localizedDescription)
         }
     }
 }
 
+/// The first screen fills the window; the one that is opened from Settings has a title and a way back.
+private struct ConnectBar: ViewModifier {
+    let isAdding: Bool
+
+    func body(content: Content) -> some View {
+        if isAdding {
+            content
+                .navigationTitle(L10n.settingsAddBridge)
+                .inlineTitle()
+        } else {
+            content
+                .withoutNavigationBar()
+        }
+    }
+}
+
 private struct BridgeRow: View {
     let bridge: DiscoveredBridge
+    /// This device is paired with it already, so it cannot be chosen.
+    let isPaired: Bool
 
     var body: some View {
         HStack(spacing: 14) {
@@ -166,13 +212,19 @@ private struct BridgeRow: View {
                     .foregroundStyle(Theme.secondaryText)
             }
             Spacer()
-            Image(systemName: "chevron.right")
-                .foregroundStyle(Theme.secondaryText)
+            if isPaired {
+                Label(L10n.connectPaired, systemImage: "checkmark")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.secondaryText)
+            } else {
+                Image(systemName: "chevron.right")
+                    .foregroundStyle(Theme.secondaryText)
+            }
         }
         .padding(16)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
         .contentShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
         .accessibilityElement(children: .combine)
-        .accessibilityHint(L10n.connectBridgeHint)
+        .accessibilityHint(isPaired ? "" : L10n.connectBridgeHint)
     }
 }

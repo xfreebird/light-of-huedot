@@ -73,7 +73,7 @@ final class PictureArgumentsTests: XCTestCase {
         XCTAssertEqual(model.sessions.map(\.place.id), [DemoPlace.room.groupID, DemoPlace.kitchen.groupID])
         XCTAssertEqual(model.sessions.map(\.show.id), ["aurora", "campfire"], "the carried place is shown so, whatever was started there")
         XCTAssertEqual(model.sessions.map(\.isOnBridge), [false, true])
-        XCTAssertNil(model.carryOnRefusal)
+        XCTAssertEqual(model.carryOnRefusals, [])
         model.stopAll()
     }
 
@@ -82,7 +82,7 @@ final class PictureArgumentsTests: XCTestCase {
         let model = demoModel()
         await PictureArguments(screen: .settings, refused: true).apply(to: model)
         XCTAssertEqual(model.path, [.settings])
-        XCTAssertEqual(model.carryOnRefusal, L10n.hueBridge)
+        XCTAssertEqual(model.carryOnRefusals, [L10n.hueBridge])
     }
 
     @MainActor
@@ -90,7 +90,7 @@ final class PictureArgumentsTests: XCTestCase {
         let model = AppModel(storage: Storage(defaults: defaults()))
         await PictureArguments(carried: "kitchen=campfire", refused: true).apply(to: model)
         XCTAssertEqual(model.sessions.count, 0)
-        XCTAssertNil(model.carryOnRefusal)
+        XCTAssertEqual(model.carryOnRefusals, [])
     }
 
     // MARK: - Demo places

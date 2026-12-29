@@ -1,8 +1,8 @@
 import XCTest
 
 /// Goes through the iOS app with a hardware keyboard alone, in demo mode (spec/keyboard.md): nothing here
-/// needs a bridge or touches a light, and nothing is tapped. For an iPhone and an iPad simulator; it is
-/// run when asked for, with the scheme of its own.
+/// needs a bridge or touches a light, and nothing is tapped but a field to type in. For an iPhone and an
+/// iPad simulator; it is run when asked for, with the scheme of its own.
 final class KeyboardUITests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -11,6 +11,8 @@ final class KeyboardUITests: XCTestCase {
         continueAfterFailure = true
         app = XCUIApplication()
         app.launchArguments = ["-demo", "YES", "-playsSounds", "NO", "-appearance", "dark", "-intro", "NO"]
+        // The place a run before this one has chosen is kept by the app.
+        app.launchArguments += ["-selectedGroup", "demo"]
     }
 
     private func element(_ id: String) -> XCUIElement {
@@ -38,27 +40,27 @@ final class KeyboardUITests: XCTestCase {
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: file)
     }
 
-    private func expectFocus(on id: String, _ why: String) {
-        let focused = NSPredicate(format: "hasFocus == true")
-        let waiting = expectation(for: focused, evaluatedWith: element(id))
+    private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+
+    /// iOS has no focus that a keyboard moves from tile to tile; the screens that have a list to choose
+    /// from mark one entry themselves, and say so as it being the selected one.
+    private func expectMark(on id: String, _ why: String) {
+        let selected = NSPredicate(format: "isSelected == true")
+        let waiting = expectation(for: selected, evaluatedWith: element(id))
         if XCTWaiter().wait(for: [waiting], timeout: 5) != .completed {
-            XCTFail("\(id) has not the focus: \(why)")
+            XCTFail("\(id) is not marked: \(why)")
         }
     }
 
-    private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
-
-    /// On an iPad the system's focus is on the tile. An iPhone has no such focus; there the home screen
-    /// marks a tile itself, and says so as the tile being the selected one.
-    private func expectTile(_ id: String, _ why: String) {
-        if isPhone {
-            let selected = NSPredicate(format: "isSelected == true")
-            let waiting = expectation(for: selected, evaluatedWith: element(id))
-            if XCTWaiter().wait(for: [waiting], timeout: 5) != .completed {
-                XCTFail("\(id) is not the marked tile: \(why)")
-            }
-        } else {
-            expectFocus(on: id, why)
+    /// Escape has a shortcut on every sheet (`escapeCloses`), but the Escape a test types has not been seen
+    /// to reach the app on a simulator. Whether it does with a real keyboard is to be tried by hand, so a
+    /// failure is noted here and does not fail the run.
+    private func expectEscape(_ what: String, _ sheet: XCUIElement) {
+        key(.escape)
+        let options = XCTExpectedFailure.Options()
+        options.isStrict = false
+        XCTExpectFailure("Escape typed by a test does not reach the app on a simulator", options: options) {
+            XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), "Escape \(what)")
         }
     }
 
@@ -66,17 +68,17 @@ final class KeyboardUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(element("show-aurora").waitForExistence(timeout: 60))
         key(.tab)
-        expectTile("show-aurora", "Tab goes to the first tile")
+        expectMark(on: "show-aurora", "Tab goes to the first tile")
         key(.rightArrow)
-        expectTile("show-sunset", "the right arrow goes to the tile beside")
+        expectMark(on: "show-sunset", "the right arrow goes to the tile beside")
         picture("tile-with-the-focus")
         key(.leftArrow)
-        expectTile("show-aurora", "and the left arrow back")
+        expectMark(on: "show-aurora", "and the left arrow back")
         key(.downArrow)
         key(.upArrow)
-        expectTile("show-aurora", "down and up again")
+        expectMark(on: "show-aurora", "down and up again")
         key(.rightArrow)
-        expectTile("show-sunset", "right once more")
+        expectMark(on: "show-sunset", "right once more")
         key(Self.returnKey)
         picture("tile-opened")
         XCTAssertTrue(element("play-button").waitForExistence(timeout: 10), "Return opens the tile that has the focus")
@@ -119,5 +121,53 @@ final class KeyboardUITests: XCTestCase {
 
         key("n", .command)
         XCTAssertTrue(element("editor-name").waitForExistence(timeout: 10), "Command-N opens the editor for a new show")
+    }
+
+    func testTheListOfPlacesIsChosenFromAndClosedWithKeys() {
+        app.launchArguments += ["-screen", "places", "-playing", "kitchen=campfire"]
+        app.launch()
+        XCTAssertTrue(element("place-demo").waitForExistence(timeout: 60))
+        picture("places")
+        key(.downArrow)
+        expectMark(on: "place-demo", "the first key is on the current place")
+        key(.downArrow)
+        expectMark(on: "place-demo-kitchen", "and the next goes down")
+        picture("places-second-row")
+        key(.space)
+        XCTAssertTrue(element("place-demo").waitForNonExistence(timeout: 10), "Space chooses the place that is marked")
+        XCTAssertTrue(app.staticTexts["Demo kitchen · 4 dots"].waitForExistence(timeout: 5), "which is the second one")
+        XCTAssertFalse(element("play-button").exists, "and nothing behind the list heard the key")
+
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(element("place-demo").waitForExistence(timeout: 60))
+        expectEscape("closes the list", element("place-demo"))
+    }
+
+    /// Return, Space and the arrows do nothing on the screen behind a sheet that is open.
+    func testKeysWithoutAModifierDoNothingBehindASheet() {
+        app.launchArguments += ["-screen", "import"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Evening glow"].waitForExistence(timeout: 60))
+        // The home screen is behind the sheet, and does not hear these.
+        key(.rightArrow)
+        key(.space)
+        XCTAssertFalse(element("play-button").waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Evening glow"].exists)
+        expectEscape("closes the sheet", app.staticTexts["Evening glow"])
+    }
+
+    /// The home screen's keys are letters to a field: Space types a space, and opens nothing.
+    func testAFieldKeepsTheKeysThatAreTypedInIt() {
+        app.launch()
+        XCTAssertTrue(element("show-aurora").waitForExistence(timeout: 60))
+        key("n", .command)
+        let name = element("editor-name")
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
+        name.typeText("a b")
+        let value = name.value as? String ?? ""
+        XCTAssertTrue(value.contains("a b"), "a space is typed: \(value)")
+        XCTAssertTrue(name.exists, "and the editor is still there")
     }
 }

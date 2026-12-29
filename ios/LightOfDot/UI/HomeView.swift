@@ -14,16 +14,17 @@ struct HomeView: View {
 
     /// The tile that had the focus when another screen was opened over the home screen.
     @State private var tileLeft: String?
+    /// The tile an arrow key leads to, and how many there have been: the same one can be wanted twice.
+    @State private var wantedTile: (id: String, count: Int) = ("", 0)
     private static let newTile = "new"
     private static let linkTile = "link"
 
     #if os(iOS)
-    /// An iPhone has no focus for a keyboard to move, as an iPad and a Mac have: without Full Keyboard
-    /// Access, Tab and the arrow keys go nowhere there. So on an iPhone the home screen keeps a mark of
-    /// its own on one tile, which the same keys move and Return or Space opens. It is there from the
+    /// An iPad and an iPhone have no focus for a keyboard to move, as a Mac has: without Full Keyboard
+    /// Access, Tab and the arrow keys go nowhere but to text fields. So there the home screen keeps a mark
+    /// of its own on one tile, which the same keys move and Return or Space opens. It is there from the
     /// first of those keys on, and where it was when one comes back to the home screen.
     @State private var markedTile: String?
-    private var keepsItsOwnMark: Bool { UIDevice.current.userInterfaceIdiom == .phone }
 
     /// The keys act on the home screen only while it is what is seen.
     private var isInFront: Bool {
@@ -51,23 +52,6 @@ struct HomeView: View {
         }
     }
 
-    /// The keys of the mark, as shortcuts without a modifier: the home screen has no field to type in.
-    private var markKeys: some View {
-        Group {
-            Button("") { moveMark(.left) }.keyboardShortcut(.leftArrow, modifiers: [])
-            Button("") { moveMark(.right) }.keyboardShortcut(.rightArrow, modifiers: [])
-            Button("") { moveMark(.up) }.keyboardShortcut(.upArrow, modifiers: [])
-            Button("") { moveMark(.down) }.keyboardShortcut(.downArrow, modifiers: [])
-            Button("") { stepMark(by: 1) }.keyboardShortcut(.tab, modifiers: [])
-            Button("") { stepMark(by: -1) }.keyboardShortcut(.tab, modifiers: .shift)
-            Button("") { pressMark() }.keyboardShortcut(.return, modifiers: [])
-            Button("") { pressMark() }.keyboardShortcut(.space, modifiers: [])
-        }
-        .frame(width: 0, height: 0)
-        .opacity(0)
-        .accessibilityHidden(true)
-        .disabled(!isInFront)
-    }
     #endif
 
     private func isMarked(_ id: String) -> Bool {
@@ -105,6 +89,14 @@ struct HomeView: View {
         return builtIn[above < builtIn.count ? above : above - columns >= 0 ? above - columns : builtIn.count - 1]
     }
 
+    /// The same for the tile that has the focus. The grid makes its tiles only when they come into view,
+    /// and one that is not there yet cannot take the focus: it is brought into view as well.
+    private func focus(from id: String, _ direction: GridKeys.Direction) -> String? {
+        guard let next = tile(from: id, direction) else { return nil }
+        wantedTile = (next, wantedTile.count + 1)
+        return next
+    }
+
     /// As many columns as fit: two on a phone, up to six on a large iPad.
     private var columns: [GridItem] {
         [GridItem(.adaptive(minimum: Layout.cardMinimum(for: width)), spacing: 14)]
@@ -119,8 +111,9 @@ struct HomeView: View {
                 header
                 #endif
                 targetChip
-                if let message = model.connectionError {
-                    ConnectionBanner(message: message)
+                // One for each bridge something is wrong with; the others are used as usual.
+                ForEach(model.troubles) { trouble in
+                    ConnectionBanner(trouble: trouble)
                         .frame(maxWidth: Layout.columnWidth, alignment: .leading)
                 }
                 LazyVGrid(columns: columns, spacing: 14) {
@@ -137,12 +130,18 @@ struct HomeView: View {
             .padding(.top, 16)
             #endif
             .padding(.bottom, 24)
-            #if os(iOS)
-            .background {
-                if keepsItsOwnMark {
-                    markKeys
+            .onChange(of: wantedTile.count) {
+                let wanted = wantedTile
+                reader.scrollTo(wanted.id)
+                Task {
+                    // The tile is there a moment after the page has moved.
+                    try? await Task.sleep(for: .milliseconds(60))
+                    if wantedTile.count == wanted.count, focusedTile != wanted.id {
+                        focusedTile = wanted.id
+                    }
                 }
             }
+            #if os(iOS)
             // The tile that is marked is brought onto the screen.
             .onChange(of: markedTile) { _, marked in
                 if let marked {
@@ -154,6 +153,11 @@ struct HomeView: View {
             #endif
             }
         }
+        #if os(iOS)
+        .background {
+            MarkKeys(isActive: isInFront, move: moveMark, step: { stepMark(by: $0) }, press: pressMark)
+        }
+        #endif
         // Where the tiles are glass, the colours of the show that plays lie softly behind them.
         .tilePage(palette: model.leadingSession?.show.palette ?? [])
         .measuringScreenSpace($space)
@@ -213,7 +217,7 @@ struct HomeView: View {
         #if DEBUG
         .environment(\.tileIsPictured, Tile.picturedUnderPointer == config.id)
         #endif
-        .tileKeys(config.id, focus: $focusedTile, isMarked: isMarked(config.id), to: { tile(from: config.id, $0) }) {
+        .tileKeys(config.id, focus: $focusedTile, isMarked: isMarked(config.id), to: { focus(from: config.id, $0) }) {
             model.path.append(.show(config.id))
         }
         .accessibilityIdentifier("show-\(config.id)")
@@ -238,7 +242,7 @@ struct HomeView: View {
                     ActionCard(systemImage: "plus", title: L10n.homeNewShow, hint: L10n.homeNewShowHint)
                 }
                 .tileButton()
-                .tileKeys(Self.newTile, focus: $focusedTile, isMarked: isMarked(Self.newTile), to: { tile(from: Self.newTile, $0) }) {
+                .tileKeys(Self.newTile, focus: $focusedTile, isMarked: isMarked(Self.newTile), to: { focus(from: Self.newTile, $0) }) {
                     model.path.append(.editor(nil))
                 }
                 .id(Self.newTile)
@@ -250,7 +254,7 @@ struct HomeView: View {
                     ActionCard(systemImage: "link", title: L10n.importAction, hint: L10n.importPrompt)
                 }
                 .tileButton()
-                .tileKeys(Self.linkTile, focus: $focusedTile, isMarked: isMarked(Self.linkTile), to: { tile(from: Self.linkTile, $0) }) {
+                .tileKeys(Self.linkTile, focus: $focusedTile, isMarked: isMarked(Self.linkTile), to: { focus(from: Self.linkTile, $0) }) {
                     model.linkEntry = .paste
                 }
                 .id(Self.linkTile)
@@ -318,7 +322,7 @@ struct HomeView: View {
         guard let group = model.selectedGroup else {
             return model.isRefreshing ? L10n.homeLoadingLights : L10n.homeNoLightsFound
         }
-        return L10n.commonTwoParts(first: group.name, second: lightCount(group.lightIDs.count, demo: model.isDemo))
+        return L10n.commonTwoParts(first: model.name(of: group), second: lightCount(group.lightIDs.count, demo: model.isDemo))
     }
 }
 
@@ -525,31 +529,57 @@ private struct NowPlayingRow: View {
 
 private struct ConnectionBanner: View {
     @Environment(AppModel.self) private var model
-    let message: String
+    let trouble: BridgeTrouble
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(message, systemImage: "wifi.exclamationmark")
+            Label(trouble.message, systemImage: "wifi.exclamationmark")
                 .font(.subheadline)
                 .foregroundStyle(Theme.text)
-            if model.needsPairing {
-                Button(L10n.homePairAgain) {
-                    model.beginPairingAgain()
-                }
+            BridgeWayOut(bridgeID: trouble.id, needsPairing: trouble.needsPairing, isRefreshing: trouble.isRefreshing)
                 .wordsOnly()
                 .font(.subheadline.weight(.semibold))
-            } else {
-                Button(model.isRefreshing ? L10n.homeTrying : L10n.commonTryAgain) {
-                    Task { await model.refresh() }
-                }
-                .wordsOnly()
-                .font(.subheadline.weight(.semibold))
-                .disabled(model.isRefreshing)
-            }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.warning.opacity(0.16), in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
         .overlay(RoundedRectangle(cornerRadius: Theme.cornerRadius).stroke(Theme.warning.opacity(0.5), lineWidth: 1))
+    }
+}
+
+/// What helps with a bridge that is out of reach (trying again) or that no longer accepts the app (pairing
+/// again). On the home screen, in Settings and in the list of places.
+struct BridgeWayOut: View {
+    @Environment(AppModel.self) private var model
+    let bridgeID: String
+    let needsPairing: Bool
+    let isRefreshing: Bool
+    /// Called when pairing begins, for a sheet that has to go out of the way.
+    var onPairing: () -> Void = {}
+
+    var body: some View {
+        if needsPairing {
+            Button(L10n.homePairAgain) {
+                onPairing()
+                model.beginPairingAgain(with: bridgeID)
+            }
+        } else {
+            Button(isRefreshing ? L10n.homeTrying : L10n.commonTryAgain) {
+                Task { await model.refresh(bridgeID: bridgeID) }
+            }
+            .disabled(isRefreshing)
+        }
+    }
+}
+
+extension BridgeLink.State {
+    /// The state in words, where several bridges are listed.
+    var title: String {
+        switch self {
+        case .asking: L10n.homeLoadingLights
+        case .reachable: L10n.bridgeStateReachable
+        case .unreachable: L10n.bridgeStateUnreachable
+        case .needsPairing: L10n.bridgeStateNeedsPairing
+        }
     }
 }

@@ -188,7 +188,8 @@ struct StopShowIntent: AppIntent {
             return .result(dialog: "\(L10n.intentStopStopped(name))")
         }
         if let place {
-            return .result(dialog: "\(L10n.intentStopNothingIn(place.name))")
+            let name = model.place(withID: place.id).map(model.name(of:)) ?? place.name
+            return .result(dialog: "\(L10n.intentStopNothingIn(name))")
         }
         return .result(dialog: "No show is playing.")
     }

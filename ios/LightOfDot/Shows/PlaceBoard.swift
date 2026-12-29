@@ -38,15 +38,21 @@ struct PlaceBoard: Equatable, Sendable {
 
     /// The places that play, in the order their shows were started.
     private(set) var playing: [Playing] = []
-    /// How a light looked before the first show drove it, by the light's id. A light is driven by one
-    /// show at most, so its record belongs to the place that drives it now.
+    /// How a light looked before the first show drove it, by the light's id and its bridge's (`key`). A
+    /// light is driven by one show at most, so its record belongs to the place that drives it now.
     private(set) var records: [String: HueLight] = [:]
 
     var isEmpty: Bool { playing.isEmpty }
 
-    /// All the lights of all playing places. The bridge's budget of commands is shared between them.
-    var lightCount: Int {
-        playing.reduce(0) { $0 + $1.place.lightIDs.count }
+    /// All the lights of all playing places of one bridge. That bridge's budget of commands is shared
+    /// between them, and the bridges share none (spec/bridges.md, section 3).
+    func lightCount(on bridgeID: String) -> Int {
+        playing.reduce(0) { $0 + ($1.place.bridgeID == bridgeID ? $1.place.lightIDs.count : 0) }
+    }
+
+    /// What a light's record is kept under: two bridges may name a light alike.
+    private static func key(_ lightID: String, in place: HueGroup) -> String {
+        place.bridgeID.isEmpty ? lightID : place.bridgeID + "/" + lightID
     }
 
     func playing(in placeID: String) -> Playing? {
@@ -62,7 +68,7 @@ struct PlaceBoard: Equatable, Sendable {
         var kept: [Playing] = []
         for entry in playing {
             let replaces = entry.place.id == place.id
-            guard replaces || !taken.isDisjoint(with: entry.place.lightIDs) else {
+            guard replaces || place.sharesLights(with: entry.place) else {
                 kept.append(entry)
                 continue
             }
@@ -72,23 +78,27 @@ struct PlaceBoard: Equatable, Sendable {
                 result.stopped.append(entry)
             }
             for id in entry.place.lightIDs where !taken.contains(id) {
-                if let record = records.removeValue(forKey: id) {
+                if let record = records.removeValue(forKey: Self.key(id, in: place)) {
                     result.putBack.append(record)
                 }
             }
         }
         kept.append(Playing(place: place, showID: showID, startedAt: time))
         playing = kept
-        result.unrecorded = place.lightIDs.filter { records[$0] == nil }
+        result.unrecorded = place.lightIDs.filter { records[Self.key($0, in: place)] == nil }
         return result
     }
 
     /// Keeps how lights looked before the show. Only lights that a playing place drives and that have no
-    /// record yet are taken: a record is made once, before the first show.
-    mutating func record(_ lights: [HueLight]) {
-        let driven = Set(playing.flatMap(\.place.lightIDs))
-        for light in lights where driven.contains(light.id) && records[light.id] == nil {
-            records[light.id] = light
+    /// record yet are taken: a record is made once, before the first show. `bridgeID` says whose lights
+    /// they are.
+    mutating func record(_ lights: [HueLight], on bridgeID: String = "") {
+        for light in lights {
+            guard let entry = playing.first(where: { $0.place.bridgeID == bridgeID && $0.place.lightIDs.contains(light.id) }) else { continue }
+            let key = Self.key(light.id, in: entry.place)
+            if records[key] == nil {
+                records[key] = light
+            }
         }
     }
 
@@ -96,7 +106,7 @@ struct PlaceBoard: Equatable, Sendable {
     mutating func stop(placeID: String) -> Stop? {
         guard let index = playing.firstIndex(where: { $0.place.id == placeID }) else { return nil }
         let entry = playing.remove(at: index)
-        return Stop(playing: entry, putBack: entry.place.lightIDs.compactMap { records.removeValue(forKey: $0) })
+        return Stop(playing: entry, putBack: entry.place.lightIDs.compactMap { records.removeValue(forKey: Self.key($0, in: entry.place)) })
     }
 
     /// Notes that every show stops, in the order they were started.
@@ -109,14 +119,14 @@ struct PlaceBoard: Equatable, Sendable {
     /// by itself, and they are asked about again later (spec/on-the-bridge.md, section 5).
     mutating func abandon(keeping kept: Set<String> = []) {
         playing = playing.filter { kept.contains($0.place.id) }
-        let lights = Set(playing.flatMap(\.place.lightIDs))
+        let lights = Set(playing.flatMap { entry in entry.place.lightIDs.map { Self.key($0, in: entry.place) } })
         records = records.filter { lights.contains($0.key) }
     }
 
     /// How the lights of a place looked before any show, in the place's own order, as far as there is
     /// a record. Nothing changes.
     func records(of place: HueGroup) -> [HueLight] {
-        place.lightIDs.compactMap { records[$0] }
+        place.lightIDs.compactMap { records[Self.key($0, in: place)] }
     }
 
     /// Puts a place back on the board that the bridge carried on while the app was away, with its show,
@@ -129,8 +139,11 @@ struct PlaceBoard: Equatable, Sendable {
         let index = playing.firstIndex { $0.startedAt > entry.startedAt } ?? playing.endIndex
         playing.insert(entry, at: index)
         let own = Set(entry.place.lightIDs)
-        for light in remembered where own.contains(light.id) && records[light.id] == nil {
-            records[light.id] = light
+        for light in remembered where own.contains(light.id) {
+            let key = Self.key(light.id, in: entry.place)
+            if records[key] == nil {
+                records[key] = light
+            }
         }
         return true
     }
@@ -152,7 +165,7 @@ struct PlaceBoard: Equatable, Sendable {
         let parts = rooms.map { Playing(place: $0, showID: whole.showID, startedAt: whole.startedAt) }
         playing.insert(contentsOf: parts, at: index)
         let covered = Set(rooms.flatMap(\.lightIDs))
-        return whole.place.lightIDs.filter { !covered.contains($0) }.compactMap { records.removeValue(forKey: $0) }
+        return whole.place.lightIDs.filter { !covered.contains($0) }.compactMap { records.removeValue(forKey: Self.key($0, in: whole.place)) }
     }
 }
 
@@ -167,8 +180,9 @@ extension HueGroup {
         return keys
     }
 
-    /// Whether a show here and a show in `other` would drive a light both.
+    /// Whether a show here and a show in `other` would drive a light both. Places of different bridges
+    /// share none.
     func sharesLights(with other: HueGroup) -> Bool {
-        !Set(lightIDs).isDisjoint(with: other.lightIDs)
+        bridgeID == other.bridgeID && !Set(lightIDs).isDisjoint(with: other.lightIDs)
     }
 }

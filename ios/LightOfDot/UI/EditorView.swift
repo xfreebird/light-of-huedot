@@ -94,6 +94,7 @@ struct EditorView: View {
         }
         .confirmationDialog(L10n.editorDiscardTitle, isPresented: $confirmingDiscard, titleVisibility: .visible) {
             Button(L10n.editorDiscard, role: .destructive, action: close)
+                .pressedByCommandDelete()
             Button(L10n.editorKeepEditing, role: .cancel) {}
         }
         .onAppear(perform: load)
@@ -160,6 +161,7 @@ struct EditorView: View {
             // The question belongs to this button: where iOS shows it as a bubble, it points here.
             .confirmationDialog(L10n.editorDeleteTitle, isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button(L10n.commonDelete, role: .destructive, action: delete)
+                    .pressedByCommandDelete()
                 Button(L10n.commonCancel, role: .cancel) {}
             }
             .frame(maxWidth: .infinity, minHeight: 52)

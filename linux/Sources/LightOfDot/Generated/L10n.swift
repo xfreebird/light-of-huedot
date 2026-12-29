@@ -72,6 +72,16 @@ enum L10n {
     static var placeRoom: String { text("place.room") }
     /// Zone
     static var placeZone: String { text("place.zone") }
+    /// {place} ({bridge})
+    static func placeOnBridge(place: String, bridge: String) -> String { text("place.on_bridge", ["place": place, "bridge": bridge]) }
+    /// {bridge}: {message}
+    static func bridgeNamedMessage(bridge: String, message: String) -> String { text("bridge.named_message", ["bridge": bridge, "message": message]) }
+    /// Connected
+    static var bridgeStateReachable: String { text("bridge.state.reachable") }
+    /// Cannot be reached
+    static var bridgeStateUnreachable: String { text("bridge.state.unreachable") }
+    /// Needs to be paired again
+    static var bridgeStateNeedsPairing: String { text("bridge.state.needs_pairing") }
     /// The button on the Hue Bridge has not been pressed yet.
     static var hueErrorButtonNotPressed: String { text("hue.error.button_not_pressed") }
     /// The Hue Bridge no longer accepts this app. Pair with it again.
@@ -102,6 +112,10 @@ enum L10n {
     static var demoKitchen: String { text("demo.kitchen") }
     /// Demo bedroom
     static var demoBedroom: String { text("demo.bedroom") }
+    /// Demo bridge 1
+    static var demoBridgeFirst: String { text("demo.bridge_first") }
+    /// Demo bridge 2
+    static var demoBridgeSecond: String { text("demo.bridge_second") }
     /// Dot {number:d}
     static func demoDotName(_ number: Int) -> String { text("demo.dot_name", ["number": String(number)]) }
     /// Light shows for your Philips Hue lights. Start by connecting to your Hue Bridge.
@@ -134,6 +148,8 @@ enum L10n {
     static var connectAddressInvalid: String { text("connect.address_invalid") }
     /// Connect
     static var connectConnect: String { text("connect.connect") }
+    /// Paired
+    static var connectPaired: String { text("connect.paired") }
     /// Checking…
     static var connectChecking: String { text("connect.checking") }
     /// No Hue Bridge answered at that address. {reason}
@@ -468,6 +484,12 @@ enum L10n {
     static var settingsDisconnectMessage: String { text("settings.disconnect_message") }
     /// Disconnect
     static var settingsDisconnect: String { text("settings.disconnect") }
+    /// Disconnect {bridge}?
+    static func settingsDisconnectNamedTitle(_ bridge: String) -> String { text("settings.disconnect_named_title", ["bridge": bridge]) }
+    /// The shows playing on its lights stop, and the others play on. To use this bridge again you will need to pre…
+    static var settingsDisconnectNamedMessage: String { text("settings.disconnect_named_message") }
+    /// Add a bridge
+    static var settingsAddBridge: String { text("settings.add_bridge") }
     /// Appearance
     static var settingsAppearance: String { text("settings.appearance") }
     /// System
@@ -808,6 +830,11 @@ enum L10n {
             "place.whole_home": "Whole home",
             "place.room": "Room",
             "place.zone": "Zone",
+            "place.on_bridge": "{place} ({bridge})",
+            "bridge.named_message": "{bridge}: {message}",
+            "bridge.state.reachable": "Connected",
+            "bridge.state.unreachable": "Cannot be reached",
+            "bridge.state.needs_pairing": "Needs to be paired again",
             "hue.error.button_not_pressed": "The button on the Hue Bridge has not been pressed yet.",
             "hue.error.not_accepted": "The Hue Bridge no longer accepts this app. Pair with it again.",
             "hue.error.busy": "The Hue Bridge is busy. Try again in a moment.",
@@ -823,6 +850,8 @@ enum L10n {
             "demo.room": "Demo room",
             "demo.kitchen": "Demo kitchen",
             "demo.bedroom": "Demo bedroom",
+            "demo.bridge_first": "Demo bridge 1",
+            "demo.bridge_second": "Demo bridge 2",
             "demo.dot_name": "Dot {number}",
             "connect.intro": "Light shows for your Philips Hue lights. Start by connecting to your Hue Bridge.",
             "connect.searching": "Looking for your Hue Bridge…",
@@ -839,6 +868,7 @@ enum L10n {
             "connect.address_hint": "You can find the IP address in the Hue app under Settings, then your bridge.",
             "connect.address_invalid": "Enter the bridge's IP address, for example 192.168.1.20.",
             "connect.connect": "Connect",
+            "connect.paired": "Paired",
             "connect.checking": "Checking…",
             "connect.no_bridge_at_address_reason": "No Hue Bridge answered at that address. {reason}",
             "pair.press_button": "Press the round button on your Hue Bridge",
@@ -1009,6 +1039,9 @@ enum L10n {
             "settings.disconnect_title": "Disconnect this bridge?",
             "settings.disconnect_message": "Any running show stops. To use the bridge again you will need to press its button once more.",
             "settings.disconnect": "Disconnect",
+            "settings.disconnect_named_title": "Disconnect {bridge}?",
+            "settings.disconnect_named_message": "The shows playing on its lights stop, and the others play on. To use this bridge again you will need to press its button once more.",
+            "settings.add_bridge": "Add a bridge",
             "settings.appearance": "Appearance",
             "settings.appearance_system": "System",
             "settings.appearance_light": "Light",

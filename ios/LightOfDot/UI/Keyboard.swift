@@ -100,7 +100,7 @@ struct AppCommands: Commands {
     let model: AppModel
 
     var body: some Commands {
-        // One bridge, and one place the screens act on: there is nothing a second window could add. What
+        // There is one current place the screens act on: there is nothing a second window could add. What
         // the File menu does have is a new show, and the way in for a show someone shared.
         CommandGroup(replacing: .newItem) {
             Button(L10n.keysNewShow) {
@@ -184,39 +184,22 @@ enum GridKeys {
 // MARK: - Controls that take the focus in their own right
 
 /// A Mac lets Tab stop at buttons, switches and sliders only with "Keyboard navigation" on in System
-/// Settings, which is off until someone turns it on, and an iPad only with Full Keyboard Access. The app
-/// is to be usable with a keyboard as it comes, so its controls take the focus themselves: Tab stops at
-/// them, Return or Space presses, and the system draws its focus ring around them.
+/// Settings, which is off until someone turns it on. The app is to be usable with a keyboard as it comes,
+/// so on a Mac its controls take the focus themselves: Tab stops at them, Return or Space presses, and the
+/// system draws its focus ring around them.
 ///
-/// An iPhone has no focus that a keyboard moves, so there nothing of this is laid around a control: the
-/// home screen has a mark of its own for its tiles, the shortcuts work, and everything else is reached
-/// with the system's Full Keyboard Access.
-enum KeyReach {
-    /// Whether a keyboard can move a focus on this device without anything being turned on.
-    static var movesFocus: Bool {
-        #if os(macOS)
-        true
-        #elseif os(iOS)
-        UIDevice.current.userInterfaceIdiom != .phone
-        #else
-        false
-        #endif
-    }
-}
-
+/// iOS gives the focus of a keyboard to text fields and, without Full Keyboard Access, to nothing else,
+/// on an iPad as on an iPhone. There the lists that matter keep a mark of their own (see `MarkKeys`), the
+/// shortcuts work, and everything else is reached with the system's Full Keyboard Access.
+#if os(macOS)
 /// The focus for a button, laid around it as a style of its own; the look the button has comes from the
 /// style named after it: `.pressStyle(.plain)` in place of `.buttonStyle(.plain)`. A button that names
 /// no style has the focus from `keyReach()` on its screen.
 struct KeyReachButtonStyle: PrimitiveButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        #if os(iOS) || os(macOS)
         Reach(configuration: configuration)
-        #else
-        Button(configuration)
-        #endif
     }
 
-    #if os(iOS) || os(macOS)
     private struct Reach: View {
         let configuration: PrimitiveButtonStyleConfiguration
         @Environment(\.isEnabled) private var isEnabled
@@ -233,10 +216,8 @@ struct KeyReachButtonStyle: PrimitiveButtonStyle {
                 }
         }
     }
-    #endif
 }
 
-#if os(iOS) || os(macOS)
 private struct KeyReachToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         Toggle(configuration)
@@ -246,47 +227,6 @@ private struct KeyReachToggleStyle: ToggleStyle {
                 configuration.isOn.toggle()
                 return .handled
             }
-    }
-}
-
-/// Buttons and switches of a screen take the focus, where a keyboard can move one.
-private struct KeyReachScreen: ViewModifier {
-    func body(content: Content) -> some View {
-        if KeyReach.movesFocus {
-            content
-                .buttonStyle(KeyReachButtonStyle())
-                .toggleStyle(KeyReachToggleStyle())
-        } else {
-            content
-        }
-    }
-}
-
-private struct PressStyle<Style: PrimitiveButtonStyle>: ViewModifier {
-    let style: Style
-
-    func body(content: Content) -> some View {
-        if KeyReach.movesFocus {
-            content
-                .buttonStyle(KeyReachButtonStyle())
-                .buttonStyle(style)
-        } else {
-            content.buttonStyle(style)
-        }
-    }
-}
-
-private struct PressLookStyle<Style: ButtonStyle>: ViewModifier {
-    let style: Style
-
-    func body(content: Content) -> some View {
-        if KeyReach.movesFocus {
-            content
-                .buttonStyle(KeyReachButtonStyle())
-                .buttonStyle(style)
-        } else {
-            content.buttonStyle(style)
-        }
     }
 }
 
@@ -311,6 +251,92 @@ private struct ArrowKeys<ID: Hashable>: ViewModifier {
 }
 #endif
 
+#if os(iOS)
+/// The keys of a mark a screen keeps itself, on an iPad and an iPhone: the arrow keys and Tab move it, and
+/// Return or Space presses what it is on. They are heard only while the screen is the one that is seen, and
+/// are for screens that have no field to type in.
+///
+/// They are UIKit's key commands because an iPad looks for something of its own to focus with Tab and the
+/// arrow keys first, and a SwiftUI shortcut then hears nothing of them. A key command can ask to go before.
+struct MarkKeys: UIViewRepresentable {
+    let isActive: Bool
+    let move: (GridKeys.Direction) -> Void
+    /// One further (1) or back (-1) in reading order.
+    let step: (Int) -> Void
+    let press: () -> Void
+    /// What Escape does, on a screen that closes with it.
+    var escape: (() -> Void)?
+
+    func makeUIView(context: Context) -> KeysView {
+        let view = KeysView()
+        view.isUserInteractionEnabled = false
+        view.isAccessibilityElement = false
+        return view
+    }
+
+    func updateUIView(_ view: KeysView, context: Context) {
+        view.keys = self
+        view.listen()
+    }
+
+    final class KeysView: UIView {
+        fileprivate var keys: MarkKeys?
+
+        override var canBecomeFirstResponder: Bool { keys?.isActive ?? false }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            listen()
+        }
+
+        /// The keys go to the first responder, which this view is while its screen is the one that is seen.
+        fileprivate func listen() {
+            guard keys?.isActive == true else {
+                if isFirstResponder { resignFirstResponder() }
+                return
+            }
+            // A moment later: SwiftUI is in the middle of an update, and a sheet may still be on its way.
+            Task { [weak self] in
+                for _ in 0..<10 {
+                    guard let self, self.window != nil, self.keys?.isActive == true, !self.isFirstResponder else { return }
+                    if self.becomeFirstResponder() { return }
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+            }
+        }
+
+        private static let inputs: [(input: String, flags: UIKeyModifierFlags)] = [
+            (UIKeyCommand.inputLeftArrow, []), (UIKeyCommand.inputRightArrow, []),
+            (UIKeyCommand.inputUpArrow, []), (UIKeyCommand.inputDownArrow, []),
+            ("\t", []), ("\t", .shift), ("\r", []), (" ", []), (UIKeyCommand.inputEscape, []),
+        ]
+
+        private let commands = KeysView.inputs.map { key in
+            let command = UIKeyCommand(input: key.input, modifierFlags: key.flags, action: #selector(pressed))
+            command.wantsPriorityOverSystemBehavior = true
+            return command
+        }
+
+        override var keyCommands: [UIKeyCommand]? {
+            keys?.escape == nil ? commands.filter { $0.input != UIKeyCommand.inputEscape } : commands
+        }
+
+        @objc private func pressed(_ command: UIKeyCommand) {
+            guard let keys, keys.isActive else { return }
+            switch command.input {
+            case UIKeyCommand.inputLeftArrow: keys.move(.left)
+            case UIKeyCommand.inputRightArrow: keys.move(.right)
+            case UIKeyCommand.inputUpArrow: keys.move(.up)
+            case UIKeyCommand.inputDownArrow: keys.move(.down)
+            case "\t": keys.step(command.modifierFlags.contains(.shift) ? -1 : 1)
+            case UIKeyCommand.inputEscape: keys.escape?()
+            default: keys.press()
+            }
+        }
+    }
+}
+#endif
+
 enum ArrowKeyOrder {
     /// The one before or after `id` in a row or a list, or nil at its end: the focus then stays.
     static func neighbour<ID: Hashable>(of id: ID, in ids: [ID], back: Bool) -> ID? {
@@ -323,8 +349,9 @@ enum ArrowKeyOrder {
 extension View {
     /// For a screen or a sheet: its buttons and switches take the keyboard's focus (see `KeyReach`).
     func keyReach() -> some View {
-        #if os(iOS) || os(macOS)
-        modifier(KeyReachScreen())
+        #if os(macOS)
+        buttonStyle(KeyReachButtonStyle())
+            .toggleStyle(KeyReachToggleStyle())
         #else
         self
         #endif
@@ -338,7 +365,11 @@ extension View {
             // does not stop at it.
             Button("", action: close)
                 .buttonStyle(.plain)
+                #if os(iOS)
+                .keyboardShortcut(.escape, modifiers: [])
+                #else
                 .keyboardShortcut(.cancelAction)
+                #endif
                 .frame(width: 0, height: 0)
                 .opacity(0)
                 .accessibilityHidden(true)
@@ -348,18 +379,31 @@ extension View {
         #endif
     }
 
+    /// For the button of a question that deletes or throws something away. Escape is Cancel and Return
+    /// does nothing there, and a Mac's own dialogs do not let Tab at their buttons: Command-Delete
+    /// presses it, as in the questions of the system's own apps.
+    func pressedByCommandDelete() -> some View {
+        #if os(iOS) || os(macOS)
+        keyboardShortcut(.delete, modifiers: .command)
+        #else
+        self
+        #endif
+    }
+
     /// The look of a button, and the keyboard's focus with it (see `KeyReachButtonStyle`).
     func pressStyle<S: ButtonStyle>(_ style: S) -> some View {
-        #if os(iOS) || os(macOS)
-        modifier(PressLookStyle(style: style))
+        #if os(macOS)
+        buttonStyle(KeyReachButtonStyle())
+            .buttonStyle(style)
         #else
         buttonStyle(style)
         #endif
     }
 
     func pressStyle<S: PrimitiveButtonStyle>(_ style: S) -> some View {
-        #if os(iOS) || os(macOS)
-        modifier(PressStyle(style: style))
+        #if os(macOS)
+        buttonStyle(KeyReachButtonStyle())
+            .buttonStyle(style)
         #else
         buttonStyle(style)
         #endif
@@ -368,9 +412,9 @@ extension View {
     /// For a slider or a picker, which the system gives the focus only with its setting on: it takes the
     /// focus, and the left and right arrow keys call `move` with -1 and 1.
     func arrowsMove(_ move: @escaping (Int) -> Void) -> some View {
-        #if os(iOS) || os(macOS)
+        #if os(macOS)
         focusable(false)
-            .focusable(KeyReach.movesFocus)
+            .focusable()
             .onKeyPress(keys: [.leftArrow, .rightArrow], phases: [.down, .repeat]) { press in
                 move(press.key == .leftArrow ? -1 : 1)
                 return .handled
@@ -383,7 +427,7 @@ extension View {
     /// One of a row (`.horizontal`) or a list (`.vertical`) of things that take the focus: the arrow
     /// keys along it move the focus to the one before and the one after.
     func arrowKeys<ID: Hashable>(_ id: ID, among ids: [ID], focus: FocusState<ID?>.Binding, along axis: Axis) -> some View {
-        #if os(iOS) || os(macOS)
+        #if os(macOS)
         modifier(ArrowKeys(id: id, ids: ids, focus: focus, axis: axis))
         #else
         self
@@ -410,14 +454,10 @@ enum SliderKeys {
 /// box to tick. It takes the focus as the switches of Settings do.
 struct CardSwitchStyle: ViewModifier {
     func body(content: Content) -> some View {
-        #if os(iOS) || os(macOS)
-        if KeyReach.movesFocus {
-            content
-                .toggleStyle(KeyReachToggleStyle())
-                .toggleStyle(.switch)
-        } else {
-            content.toggleStyle(.switch)
-        }
+        #if os(macOS)
+        content
+            .toggleStyle(KeyReachToggleStyle())
+            .toggleStyle(.switch)
         #else
         content.toggleStyle(.switch)
         #endif

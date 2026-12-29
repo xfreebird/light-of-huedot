@@ -181,7 +181,7 @@ struct TVShowView: View {
     /// Names the place, in demo mode as well: there are several, and their names say that they are demo places.
     private var playTitle: String {
         if targetCount == 0 { return L10n.showNoLights }
-        return L10n.showPlayIn(model.selectedGroup.map(TVLaunch.name(of:)) ?? L10n.homeYourLights)
+        return L10n.showPlayIn(model.selectedGroup.map { TVLaunch.name(of: $0, in: model) } ?? L10n.homeYourLights)
     }
 
     private var stageCaption: String {

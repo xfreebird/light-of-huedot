@@ -124,13 +124,13 @@ final class PlacesTests: XCTestCase {
 
     func testDemoModeHasThreePlacesThatShareNoDot() {
         let model = demoModel()
-        XCTAssertEqual(model.groups.map(\.id), ["demo", "demo-kitchen", "demo-bedroom"])
+        XCTAssertEqual(model.groups.map(\.localID), ["demo", "demo-kitchen", "demo-bedroom"])
         XCTAssertEqual(model.groups.map(\.name), ["Demo room", "Demo kitchen", "Demo bedroom"])
         XCTAssertEqual(model.groups.map(\.lightIDs.count), [6, 4, 3])
         let dots = model.groups.flatMap(\.lightIDs)
         XCTAssertEqual(Set(dots).count, 13, "they share no dots")
         XCTAssertEqual(model.lights.count, 13)
-        XCTAssertEqual(model.selectedGroup?.id, "demo", "the demo room, as before")
+        XCTAssertEqual(model.selectedGroup?.localID, "demo", "the demo room, as before")
         XCTAssertEqual(model.targetLights.count, AppModel.demoDotCount)
         XCTAssertTrue(model.hasSeveralPlaces)
     }
@@ -149,7 +149,7 @@ final class PlacesTests: XCTestCase {
         await model.start(show("ocean"), in: DemoPlace.kitchen.groupID)
         await model.start(show("campfire"), in: DemoPlace.bedroom.groupID)
 
-        XCTAssertEqual(model.sessions.map(\.place.id), ["demo", "demo-kitchen", "demo-bedroom"])
+        XCTAssertEqual(model.sessions.map(\.place.localID), ["demo", "demo-kitchen", "demo-bedroom"])
         XCTAssertEqual(model.sessions.map(\.show.id), ["aurora", "ocean", "campfire"])
         XCTAssertEqual(model.sessions.map { $0.engine?.dots.count }, [6, 4, 3])
         XCTAssertTrue(model.isPlaying(showID: "ocean"))
@@ -185,7 +185,7 @@ final class PlacesTests: XCTestCase {
         let kitchen = model.session(in: DemoPlace.kitchen.groupID)?.engine
 
         model.stop(placeID: "demo")
-        XCTAssertEqual(model.sessions.map(\.place.id), ["demo-kitchen"])
+        XCTAssertEqual(model.sessions.map(\.place.localID), ["demo-kitchen"])
         XCTAssertEqual(kitchen?.isRunning, true)
         XCTAssertNil(model.activeShowID)
         model.stop(placeID: "demo")
@@ -266,7 +266,7 @@ final class PlacesTests: XCTestCase {
     func testWithOneRoomThereIsNothingToTellApart() async {
         let model = AppModel(storage: storage(), transport: { _ in OneRoom() })
         await model.adopt(PairedBridge(id: "test-bridge", host: "bridge.invalid", name: "Test", fingerprint: ""))
-        XCTAssertEqual(model.groups.map(\.id), ["home", "den"], "the whole home repeats the one room")
+        XCTAssertEqual(model.groups.map(\.localID), ["home", "den"], "the whole home repeats the one room")
         XCTAssertFalse(model.hasSeveralPlaces)
     }
 
@@ -290,9 +290,9 @@ final class PlacesTests: XCTestCase {
     func testTheBridgesPlacesAreToldApart() async {
         let bridge = FakeBridge()
         let model = await model(on: bridge)
-        XCTAssertEqual(model.groups.map(\.id), ["home", "kitchen", "living", "corner"])
+        XCTAssertEqual(model.groups.map(\.localID), ["home", "kitchen", "living", "corner"])
         XCTAssertTrue(model.hasSeveralPlaces)
-        XCTAssertEqual(model.selectedGroup?.id, "kitchen", "the first room")
+        XCTAssertEqual(model.selectedGroup?.localID, "kitchen", "the first room")
     }
 
     func testTwoRoomsPlayAtOnceAndEachIsPutBackAsItWas() async {
@@ -302,9 +302,9 @@ final class PlacesTests: XCTestCase {
 
         await model.start(show("aurora"), in: "living")
         await model.start(show("ocean"), in: "kitchen")
-        XCTAssertEqual(model.sessions.map(\.place.id), ["living", "kitchen"])
+        XCTAssertEqual(model.sessions.map(\.place.localID), ["living", "kitchen"])
         XCTAssertEqual(bridge.lightReads, readsBefore + 2, "each place's lights are recorded when its first show starts")
-        XCTAssertEqual(Set(model.board.records.keys), ["l1", "l2", "l3", "l4", "l5", "l6"])
+        XCTAssertEqual(Set(model.board.records.keys.map(PlaceID.local)), ["l1", "l2", "l3", "l4", "l5", "l6"])
 
         // Replacing the show keeps the record: the lights are not read again.
         await model.start(show("zen"), in: "living")
@@ -312,7 +312,7 @@ final class PlacesTests: XCTestCase {
 
         let living = FakeBridge.brightness(atRead: readsBefore + 1), kitchen = FakeBridge.brightness(atRead: readsBefore + 2)
         _ = await model.stopAndSettle(placeID: "living")
-        XCTAssertEqual(model.sessions.map(\.place.id), ["kitchen"], "the kitchen plays on")
+        XCTAssertEqual(model.sessions.map(\.place.localID), ["kitchen"], "the kitchen plays on")
         for id in ["l1", "l2", "l3"] {
             XCTAssertEqual(bridge.lastBrightness[id], living, "\(id) is back as it was before its show")
         }
@@ -333,10 +333,10 @@ final class PlacesTests: XCTestCase {
 
         // The corner has l3 of the living room and l4 of the kitchen: both rooms stop.
         await model.start(show("campfire"), in: "corner")
-        XCTAssertEqual(model.sessions.map(\.place.id), ["corner"])
+        XCTAssertEqual(model.sessions.map(\.place.localID), ["corner"])
         XCTAssertEqual(model.sessions.first?.place.lightIDs, ["l3", "l4"])
         XCTAssertEqual(bridge.lightReads, readsBefore + 2, "the lights it took have their record already")
-        XCTAssertEqual(Set(model.board.records.keys), ["l3", "l4"], "the record moved to the new place")
+        XCTAssertEqual(Set(model.board.records.keys.map(PlaceID.local)), ["l3", "l4"], "the record moved to the new place")
 
         // The lights the corner did not take are put back, while the corner plays.
         await wait("the other lights were not put back") {
@@ -429,7 +429,7 @@ final class PlacesTests: XCTestCase {
         let model = await model(on: bridge)
         let started = await model.play(showID: "aurora", placeID: "living")
         XCTAssertEqual(started, .started(show: "Aurora", place: "Living room", lights: 3))
-        XCTAssertEqual(model.selectedGroup?.id, "living")
+        XCTAssertEqual(model.selectedGroup?.localID, "living")
         let refused = await model.play(showID: "ocean", placeID: "attic")
         XCTAssertEqual(refused, .unknownPlace)
         XCTAssertEqual(model.sessions.map(\.show.id), ["aurora"], "nothing started anywhere else, nothing stopped")

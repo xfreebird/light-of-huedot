@@ -65,7 +65,7 @@ enum SceneContent {
     /// Making the scene for the first time is the same content, with the room or zone.
     static func new(_ show: BridgeShow, lights: [HueLight], mark: String, in place: HueGroup) -> [String: Any] {
         var content = self.show(show, lights: lights, mark: mark)
-        content["group"] = ["rid": place.id, "rtype": place.kind == .zone ? "zone" : "room"]
+        content["group"] = ["rid": place.localID, "rtype": place.kind == .zone ? "zone" : "room"]
         content["auto_dynamic"] = false
         return content
     }
@@ -101,7 +101,7 @@ final class SceneKeeper {
 
     private let api: HueAPI
     private let queue: CommandQueue
-    /// The app's scene of each room or zone, by the place's id, as this run of the app last saw them.
+    /// The app's scene of each room or zone, by the id it has on the bridge, as this run of the app last saw them.
     /// Nil until the bridge was asked.
     private var known: [String: HueScene]?
 
@@ -122,7 +122,8 @@ final class SceneKeeper {
         return scenes
     }
 
-    /// The app's scene of a place among `scenes`: of several, the one whose id comes first.
+    /// The app's scene of a place among `scenes`: of several, the one whose id comes first. `placeID` is
+    /// the id the place has on this bridge (`HueGroup.localID`).
     nonisolated static func own(of placeID: String, among scenes: [HueScene]) -> HueScene? {
         scenes.filter { $0.isOwn && $0.groupID == placeID }.min { $0.id < $1.id }
     }
@@ -132,10 +133,10 @@ final class SceneKeeper {
     /// deleted.
     func scene(of place: HueGroup) async throws -> HueScene? {
         if let known {
-            return known[place.id]
+            return known[place.localID]
         }
         let scenes = try await all()
-        let mine = scenes.filter { $0.isOwn && $0.groupID == place.id }.sorted { $0.id < $1.id }
+        let mine = scenes.filter { $0.isOwn && $0.groupID == place.localID }.sorted { $0.id < $1.id }
         for extra in mine.dropFirst() {
             try? await delete(extra.id)
         }
@@ -152,7 +153,7 @@ final class SceneKeeper {
                 return Placed(sceneID: scene.id, mark: mark)
             } catch HueError.badResponse(404) {
                 // Someone deleted it: it is made anew below.
-                known?[place.id] = nil
+                known?[place.localID] = nil
             } catch let refusal as HueError where refusal.isAboutContent {
                 // Writing the name and the mark into a scene that exists was not tried on a real
                 // bridge. Should a bridge not take them, the show goes in without, and keeps the mark
@@ -200,8 +201,8 @@ final class SceneKeeper {
     }
 
     private func note(_ sceneID: String, mark: String, in place: HueGroup, lights: [HueLight]) {
-        known?[place.id] = HueScene(
-            id: sceneID, groupID: place.id, appdata: SceneContent.prefix + mark, active: "inactive", lightIDs: lights.map(\.id)
+        known?[place.localID] = HueScene(
+            id: sceneID, groupID: place.localID, appdata: SceneContent.prefix + mark, active: "inactive", lightIDs: lights.map(\.id)
         )
     }
 }

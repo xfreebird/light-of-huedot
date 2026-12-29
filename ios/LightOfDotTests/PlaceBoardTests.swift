@@ -88,13 +88,13 @@ final class PlaceBoardTests: XCTestCase {
 
     func testTheLightsOfAllPlayingPlacesAreCounted() {
         var board = PlaceBoard()
-        XCTAssertEqual(board.lightCount, 0)
+        XCTAssertEqual(board.lightCount(on: ""), 0)
         _ = board.start(showID: "aurora", in: place("living", ["a", "b", "c"]), at: time(1))
-        XCTAssertEqual(board.lightCount, 3)
+        XCTAssertEqual(board.lightCount(on: ""), 3)
         _ = board.start(showID: "ocean", in: place("kitchen", ["d", "e"]), at: time(2))
-        XCTAssertEqual(board.lightCount, 5)
+        XCTAssertEqual(board.lightCount(on: ""), 5)
         _ = board.stop(placeID: "living")
-        XCTAssertEqual(board.lightCount, 2)
+        XCTAssertEqual(board.lightCount(on: ""), 2)
     }
 
     // MARK: - Putting the lights back

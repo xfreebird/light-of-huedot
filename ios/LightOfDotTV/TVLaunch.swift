@@ -3,7 +3,7 @@ import Foundation
 /// What the Apple TV app was asked to show at launch, on the command line. Only in debug builds, and only
 /// in demo mode: this is for taking the store's pictures and for tests, where nobody holds a remote.
 ///
-///     -demo YES -screen home|show|settings -show aurora -autoplay YES -storeshots YES -sampleshow YES
+///     -demo YES -screen home|show|settings|bridge|connect -demoBridges 2 -show aurora -autoplay YES -storeshots YES -sampleshow YES
 ///     -place room|kitchen|bedroom -playing kitchen=campfire,bedroom=ocean -sound tone|<path>|none
 ///     -carried kitchen=campfire -refused YES
 ///
@@ -11,6 +11,8 @@ import Foundation
 /// before anything else, in the order given. `-sound` gives the show of `-show` a sound as iCloud would
 /// have brought it (`tone` is a short tone the app makes itself), or takes it away with `none`: an Apple
 /// TV has no other way to come by one without an iCloud account.
+/// `-demoBridges 2` starts demo mode with two bridges (spec/bridges.md, section 6); `-screen bridge` is the
+/// search for one more, and `-screen connect` the first screen, neither of which asks the network then.
 /// `-carried` shows places as the Hue Bridge carrying their show on, and `-refused YES` shows Settings as
 /// it is after a bridge could not: demo mode has no bridge, so these stand in for one, for this run only.
 enum TVLaunch {
@@ -25,7 +27,8 @@ enum TVLaunch {
 
     /// A room's name as the screens show it. In the store's pictures demo mode's places have names a
     /// person could have given theirs.
-    static func name(of group: HueGroup) -> String {
+    @MainActor
+    static func name(of group: HueGroup, in model: AppModel) -> String {
         #if DEBUG
         if isForStorePictures {
             switch group.id {
@@ -36,7 +39,7 @@ enum TVLaunch {
             }
         }
         #endif
-        return group.name
+        return model.name(of: group)
     }
 
     #if DEBUG
@@ -71,6 +74,10 @@ enum TVLaunch {
         switch defaults.string(forKey: "screen") {
         case "settings":
             model.path = [.settings]
+        case "bridge":
+            model.path = [.settings, .addBridge]
+        case "connect":
+            model.showConnectForPictures()
         case "show":
             if let show {
                 model.path = [.show(show.id)]

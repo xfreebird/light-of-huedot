@@ -27,6 +27,10 @@ struct TVRootView: View {
                                 TVShowRoute(id: id)
                             case .settings:
                                 TVSettingsView()
+                            case .addBridge:
+                                TVConnectView(isAdding: true)
+                            case .pair(let bridge):
+                                TVPairView(bridge: bridge)
                             case .editor, .assistant:
                                 // Neither exists on an Apple TV, and nothing here leads to them.
                                 Theme.background.ignoresSafeArea()

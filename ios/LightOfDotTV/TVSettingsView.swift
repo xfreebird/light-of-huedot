@@ -4,7 +4,8 @@ import SwiftUI
 /// What there is to read stands on the left; everything the remote can change is in the list on the right.
 struct TVSettingsView: View {
     @Environment(AppModel.self) private var model
-    @State private var confirmingDisconnect = false
+    /// The bridge the question is about, by its id.
+    @State private var disconnecting: String?
 
     var body: some View {
         HStack(alignment: .top, spacing: 80) {
@@ -30,7 +31,7 @@ struct TVSettingsView: View {
                         set: { model.setCarriesOn($0) }
                     ))
                     .accessibilityIdentifier("carry-on-toggle")
-                    if let bridge = model.carryOnRefusal {
+                    ForEach(model.carryOnRefusals, id: \.self) { bridge in
                         Label(L10n.settingsCarryOnRefused(bridge), systemImage: "exclamationmark.triangle.fill")
                             .font(.caption)
                             .foregroundStyle(Theme.warning)
@@ -53,17 +54,26 @@ struct TVSettingsView: View {
         .background(Theme.background.ignoresSafeArea())
         .navigationTitle(L10n.settingsTitle)
         .confirmationDialog(
-            L10n.settingsDisconnectTitle,
-            isPresented: $confirmingDisconnect,
-            titleVisibility: .visible
-        ) {
+            disconnectTitle,
+            isPresented: Binding(get: { disconnecting != nil }, set: { if !$0 { disconnecting = nil } }),
+            titleVisibility: .visible,
+            presenting: disconnecting
+        ) { bridgeID in
             Button(L10n.settingsDisconnect, role: .destructive) {
-                model.disconnectBridge()
+                model.disconnectBridge(bridgeID)
             }
             Button(L10n.commonCancel, role: .cancel) {}
-        } message: {
-            Text(L10n.settingsDisconnectMessage)
+        } message: { _ in
+            Text(model.bridges.count > 1 ? L10n.settingsDisconnectNamedMessage : L10n.settingsDisconnectMessage)
         }
+    }
+
+    /// With several bridges the question names the one it is about.
+    private var disconnectTitle: String {
+        guard model.bridges.count > 1, let bridge = model.bridges.first(where: { $0.id == disconnecting }) else {
+            return L10n.settingsDisconnectTitle
+        }
+        return L10n.settingsDisconnectNamedTitle(bridge.name)
     }
 
     private var notes: some View {
@@ -120,23 +130,65 @@ struct TVSettingsView: View {
             } footer: {
                 Text(L10n.settingsDemoNote)
             }
-        } else if let bridge = model.bridge {
+        }
+        if model.listsBridges, !TVLaunch.isForStorePictures {
+            pairedBridges
+        }
+    }
+
+    /// The paired bridges, and the button that adds one. Of several, each has its name over it and says how
+    /// it is (spec/bridges.md, section 3).
+    @ViewBuilder
+    private var pairedBridges: some View {
+        let bridges = model.bridges
+        let several = bridges.count > 1
+        ForEach(bridges) { bridge in
             Section {
-                LabeledContent(L10n.commonName, value: bridge.name)
-                LabeledContent(L10n.commonIpAddress, value: bridge.host)
-                LabeledContent(L10n.settingsLights, value: "\(model.lights.filter(\.supportsDimming).count)")
-                Button(model.isRefreshing ? L10n.settingsRefreshing : L10n.settingsRefresh) {
-                    Task { await model.refresh() }
+                if several {
+                    LabeledContent(L10n.hueBridge, value: Self.word(for: bridge.state))
+                } else {
+                    LabeledContent(L10n.commonName, value: bridge.name)
                 }
-                .disabled(model.isRefreshing)
+                if let host = bridge.host {
+                    LabeledContent(L10n.commonIpAddress, value: host)
+                }
+                LabeledContent(L10n.settingsLights, value: "\(bridge.lightCount)")
+                if bridge.state == .needsPairing {
+                    Button(L10n.homePairAgain) {
+                        model.beginPairingAgain(with: bridge.id)
+                    }
+                } else if !model.isDemo {
+                    Button(bridge.isRefreshing ? L10n.settingsRefreshing : L10n.settingsRefresh) {
+                        Task { await model.refresh(bridgeID: bridge.id) }
+                    }
+                    .disabled(bridge.isRefreshing)
+                }
                 Button(L10n.settingsDisconnectBridge, role: .destructive) {
-                    confirmingDisconnect = true
+                    disconnecting = bridge.id
                 }
+                .accessibilityIdentifier("disconnect-\(bridge.id)")
             } header: {
-                Text(L10n.hueBridge)
+                Text(several ? bridge.name : L10n.hueBridge)
             } footer: {
-                Text(L10n.tvSettingsDisconnectNote)
+                if bridge.id == bridges.last?.id {
+                    Text(L10n.tvSettingsDisconnectNote)
+                }
             }
+        }
+        Section {
+            Button(L10n.settingsAddBridge) {
+                model.path.append(.addBridge)
+            }
+            .accessibilityIdentifier("add-bridge")
+        }
+    }
+
+    private static func word(for state: BridgeLink.State) -> String {
+        switch state {
+        case .asking: L10n.homeLoadingLights
+        case .reachable: L10n.bridgeStateReachable
+        case .unreachable: L10n.bridgeStateUnreachable
+        case .needsPairing: L10n.bridgeStateNeedsPairing
         }
     }
 

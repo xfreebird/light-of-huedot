@@ -1,7 +1,10 @@
 import SwiftUI
 
-/// First screen: find a Hue Bridge, type its address, or look around in demo mode.
+/// First screen: find a Hue Bridge, type its address, or look around in demo mode. The same search opens
+/// from Settings, to add a bridge to the ones that are paired (spec/bridges.md, section 1).
 struct TVConnectView: View {
+    /// Opened from Settings: a paired bridge stays, and one is added.
+    var isAdding = false
     @Environment(AppModel.self) private var model
     @State private var discovery = HueDiscovery()
     @State private var pairingTarget: DiscoveredBridge?
@@ -37,7 +40,7 @@ struct TVConnectView: View {
             Text(L10n.connectAddressHint)
         }
         .onAppear {
-            discovery.start()
+            discovery.start(demo: model.isDemo)
         }
         .onDisappear {
             discovery.stop()
@@ -48,7 +51,7 @@ struct TVConnectView: View {
         VStack(spacing: 24) {
             BrandDot(size: 64, pulsing: true)
                 .padding(.bottom, 24)
-            Text(L10n.appName)
+            Text(isAdding ? L10n.settingsAddBridge : L10n.appName)
                 .font(.title.bold())
                 .foregroundStyle(Theme.text)
             Text(L10n.connectIntro)
@@ -71,8 +74,9 @@ struct TVConnectView: View {
             }
 
             ForEach(discovery.bridges) { bridge in
+                let isPaired = model.isPaired(bridge.id)
                 Button {
-                    pairingTarget = bridge
+                    choose(bridge)
                 } label: {
                     HStack(spacing: 20) {
                         BrandDot(size: 18)
@@ -83,10 +87,15 @@ struct TVConnectView: View {
                                 .font(.caption)
                         }
                         Spacer()
+                        if isPaired {
+                            Label(L10n.connectPaired, systemImage: "checkmark")
+                                .font(.caption)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .accessibilityHint(L10n.connectBridgeHint)
+                .disabled(isPaired)
+                .accessibilityHint(isPaired ? "" : L10n.connectBridgeHint)
             }
 
             if discovery.bridges.isEmpty && !discovery.isSearching {
@@ -107,7 +116,7 @@ struct TVConnectView: View {
         VStack(alignment: .leading, spacing: 20) {
             if !discovery.isSearching {
                 Button(L10n.connectSearchAgain) {
-                    discovery.start()
+                    discovery.start(demo: model.isDemo)
                 }
             }
             Button(L10n.connectEnterAddress) {
@@ -116,16 +125,18 @@ struct TVConnectView: View {
             }
             .disabled(isProbing)
 
-            Button(L10n.connectTryDemo) {
-                model.enterDemo()
+            if !isAdding {
+                Button(L10n.connectTryDemo) {
+                    model.enterDemo()
+                }
+                .accessibilityIdentifier("try-demo")
+
+                Text(L10n.connectDemoHint)
+                    .font(.caption)
+                    .foregroundStyle(Theme.secondaryText)
             }
-            .accessibilityIdentifier("try-demo")
 
-            Text(L10n.connectDemoHint)
-                .font(.caption)
-                .foregroundStyle(Theme.secondaryText)
-
-            if let bridge = model.bridge, !model.isDemo {
+            if !isAdding, !model.isDemo, let bridge = model.bridges.first {
                 Button(L10n.connectBackTo(bridge.name)) {
                     model.cancelPairingAgain()
                 }
@@ -133,11 +144,29 @@ struct TVConnectView: View {
         }
     }
 
+    /// Goes on to pairing with a bridge.
+    private func choose(_ bridge: DiscoveredBridge) {
+        if !isAdding {
+            pairingTarget = bridge
+        } else if model.isDemo {
+            model.addDemoBridge(bridge.id)
+        } else {
+            model.path.append(.pair(bridge))
+        }
+    }
+
     private func probeManualHost() async {
         isProbing = true
         defer { isProbing = false }
         do {
-            pairingTarget = try await HueDiscovery.probe(manualHost)
+            // In demo mode nothing on the network is asked.
+            guard !model.isDemo else { throw HueError.unreachable(L10n.hueErrorUnreachable) }
+            let found = try await HueDiscovery.probe(manualHost)
+            if model.isPaired(found.id) {
+                manualError = L10n.commonTwoParts(first: found.name, second: L10n.connectPaired)
+            } else {
+                choose(found)
+            }
         } catch {
             manualError = L10n.connectNoBridgeAtAddressReason(error.localizedDescription)
         }
@@ -221,6 +250,14 @@ struct TVPairView: View {
         let deadline = Date().addingTimeInterval(Self.window)
         step = .waiting(until: deadline)
         problem = nil
+        guard !model.isDemo else {
+            // There is no bridge whose button could be pressed, and nothing on the network is asked.
+            try? await Task.sleep(for: .seconds(Self.window))
+            if !Task.isCancelled {
+                step = .timedOut
+            }
+            return
+        }
         let transport = HueTransport(host: bridge.host, pinnedFingerprint: nil)
         let api = HueAPI(http: transport, appKey: nil)
 
@@ -232,9 +269,11 @@ struct TVPairView: View {
                     throw HueError.unreachable(L10n.pairNoIdentity)
                 }
                 step = .finishing
-                // Ask the bridge itself for its id, so a wrong id from discovery cannot be stored.
-                let confirmed = (try? await api.config())?.id ?? bridge.id
-                let found = DiscoveredBridge(id: confirmed, host: bridge.host, name: bridge.name, modelID: bridge.modelID)
+                // Ask the bridge itself for its id and its name, so a wrong id from discovery cannot be stored.
+                let config = try? await api.config()
+                let found = DiscoveredBridge(
+                    id: config?.id ?? bridge.id, host: bridge.host, name: config?.name ?? bridge.name, modelID: bridge.modelID
+                )
                 await model.completePairing(with: found, appKey: key, fingerprint: fingerprint)
                 return
             } catch HueError.linkButtonNotPressed {

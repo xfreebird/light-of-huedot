@@ -277,7 +277,7 @@ struct HomeView: View {
                 NavigationLink(value: Route.assistant) {
                     Image(systemName: "sparkles")
                         .font(.title3)
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.tintedWords)
                         .frame(width: 44, height: 44)
                         .floatingControl(in: Circle())
                 }
@@ -302,7 +302,7 @@ struct HomeView: View {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: "lightbulb.fill")
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.tintedWords)
                 Text(targetTitle)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.text)
@@ -385,7 +385,7 @@ private struct ActionCard: View {
                 .overlay {
                     Image(systemName: systemImage)
                         .font(.system(size: 34, weight: .semibold))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.tintedWords)
                 }
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
@@ -439,10 +439,10 @@ private struct NowPlayingBar: View {
                     } label: {
                         Text(L10n.playingStopAll)
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(Theme.tintedWords)
                             .padding(.horizontal, 14)
                             .frame(minHeight: 36)
-                            .background(Theme.accent.opacity(0.14), in: Capsule())
+                            .background(Theme.buttonOnPanel, in: Capsule())
                             .contentShape(Capsule())
                     }
                     .drawnByTheApp(in: .capsule)
@@ -456,7 +456,7 @@ private struct NowPlayingBar: View {
                 Button(action: showPlaces) {
                     Text(L10n.playingMore(sessions.count - Self.maxRows))
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.tintedWords)
                         .frame(maxWidth: .infinity, minHeight: 28)
                         .contentShape(Rectangle())
                 }
@@ -542,7 +542,7 @@ private struct ConnectionBanner: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.warning.opacity(0.16), in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
+        .background(Theme.warningPanel(0.16), in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
         .overlay(RoundedRectangle(cornerRadius: Theme.cornerRadius).stroke(Theme.warning.opacity(0.5), lineWidth: 1))
     }
 }

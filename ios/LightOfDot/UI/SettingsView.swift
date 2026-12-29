@@ -52,6 +52,20 @@ struct SettingsView: View {
         return L10n.settingsDisconnectNamedTitle(bridge.name)
     }
 
+    /// A name and what it is. A Vision Pro would write the second in white whatever the look, and white cannot
+    /// be read on the cards of the light one.
+    private func fact(_ title: String, _ value: String) -> some View {
+        #if os(visionOS)
+        LabeledContent {
+            Text(value).foregroundStyle(Theme.secondaryText)
+        } label: {
+            Text(title)
+        }
+        #else
+        LabeledContent(title, value: value)
+        #endif
+    }
+
     /// The bridges, and the button that adds one. A bridge by itself is shown as it always was; of several,
     /// each has its name over it and says how it is (spec/bridges.md, section 3).
     @ViewBuilder
@@ -69,13 +83,13 @@ struct SettingsView: View {
                     }
                     .accessibilityIdentifier("bridge-state-\(bridge.id)")
                 } else {
-                    LabeledContent(L10n.commonName, value: bridge.name)
+                    fact(L10n.commonName, bridge.name)
                 }
                 if let host = bridge.host {
-                    LabeledContent(L10n.commonIpAddress, value: host)
-                    LabeledContent(L10n.settingsBridgeId, value: bridge.id.uppercased())
+                    fact(L10n.commonIpAddress, host)
+                    fact(L10n.settingsBridgeId, bridge.id.uppercased())
                 }
-                LabeledContent(L10n.settingsLights, value: "\(bridge.lightCount)")
+                fact(L10n.settingsLights, "\(bridge.lightCount)")
                 if bridge.state == .needsPairing || (several && bridge.state == .unreachable) {
                     BridgeWayOut(bridgeID: bridge.id, needsPairing: bridge.state == .needsPairing, isRefreshing: bridge.isRefreshing)
                 } else if !model.isDemo {
@@ -87,6 +101,9 @@ struct SettingsView: View {
                 Button(L10n.settingsDisconnectBridge, role: .destructive) {
                     disconnecting = bridge.id
                 }
+                #if os(visionOS)
+                .foregroundStyle(Theme.warning)
+                #endif
                 .accessibilityIdentifier("disconnect-\(bridge.id)")
             } header: {
                 Text(several ? bridge.name : L10n.hueBridge)
@@ -156,7 +173,7 @@ struct SettingsView: View {
                             Spacer()
                             if appearance == model.appearance {
                                 Image(systemName: "checkmark")
-                                    .foregroundStyle(Theme.accent)
+                                    .foregroundStyle(Theme.tintedWords)
                                     .accessibilityLabel(L10n.commonSelected)
                             }
                         }
@@ -297,7 +314,7 @@ struct SettingsView: View {
             .listRowBackground(Theme.surface)
 
             Section {
-                LabeledContent(L10n.settingsVersion, value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
+                fact(L10n.settingsVersion, Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
             } header: {
                 Text(L10n.settingsAboutSection)
             }

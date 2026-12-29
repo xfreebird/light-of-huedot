@@ -1,7 +1,8 @@
 import CAdwaita
 import Foundation
 
-/// The first screen of a fresh install: find a bridge, type its address, or try the app without one.
+/// The first screen of a fresh install: find a bridge, type its address, or try the app without one. The same
+/// search opens from the settings, to add a bridge to the ones that are paired (spec/bridges.md, section 1).
 @MainActor
 final class ConnectPage {
     private(set) var page: Widget!
@@ -17,10 +18,19 @@ final class ConnectPage {
     private let addressRow = adw_entry_row_new()!
     private let addressProblem = label("", "error", wraps: true)
     private var checking = false
-    private var listed: [DiscoveredBridge] = []
+    private var listed: [Found] = []
+    /// Opened from the settings: the paired bridges stay, and one is added.
+    private let isAdding: Bool
 
-    init(host: AppWindow) {
+    /// A bridge as it is listed. One this device is paired with already cannot be chosen.
+    private struct Found: Equatable {
+        var bridge: DiscoveredBridge
+        var isPaired: Bool
+    }
+
+    init(host: AppWindow, isAdding: Bool = false) {
         self.host = host
+        self.isAdding = isAdding
         let content = vbox(spacing: 18)
         setMargins(content, top: 12, bottom: 32, start: 20, end: 20)
 
@@ -35,7 +45,7 @@ final class ConnectPage {
 
         // Bridges found on the network.
         let searchAgain = button(L10n.connectSearchAgain, "flat") { [weak self] in
-            self?.discovery.start()
+            self?.search()
         }
         let found = hbox(spacing: 10)
         gtk_widget_set_hexpand(heading, 1)
@@ -66,10 +76,12 @@ final class ConnectPage {
         setMargins(demoBox, top: 8)
         append(demoBox, demo, demoHint)
 
-        append(content, hero, found, list, noneFound, address, addressProblem, demoBox)
+        if !isAdding { append(content, hero) }
+        append(content, found, list, noneFound, address, addressProblem)
+        if !isAdding { append(content, demoBox) }
 
         // Pairing again was asked for while a bridge is still remembered: there is a way back to it.
-        if !model.isDemo, let bridge = model.bridges.first {
+        if !isAdding, !model.isDemo, let bridge = model.bridges.first {
             let back = button(L10n.connectBackTo(bridge.name), "flat") { [weak self] in
                 self?.model.cancelPairingAgain()
             }
@@ -77,13 +89,13 @@ final class ConnectPage {
             append(content, back)
         }
 
-        let built = navigationPage(title: L10n.appName, content: scrolledPage(content, maximumWidth: 560))
+        let built = navigationPage(title: isAdding ? L10n.settingsAddBridge : L10n.appName, content: scrolledPage(content, maximumWidth: 560))
         page = built.page
-        adw_header_bar_set_show_title(built.bar.cast(), 0)
+        if !isAdding { adw_header_bar_set_show_title(built.bar.cast(), 0) }
 
         // The search runs while this screen is the one on top.
         onSignal(page, "showing") { [weak self] in
-            self?.discovery.start()
+            self?.search()
         }
         onSignal(page, "hidden") { [weak self] in
             self?.discovery.stop()
@@ -92,8 +104,13 @@ final class ConnectPage {
         keepAlive(self, with: page)
     }
 
+    /// In demo mode nothing on the network is asked.
+    private func search() {
+        discovery.start(demo: model.isDemo)
+    }
+
     private func refresh() {
-        let bridges = discovery.bridges
+        let bridges = discovery.bridges.map { Found(bridge: $0, isPaired: model.isPaired($0.id)) }
         let searching = discovery.isSearching
         setText(heading, searching && bridges.isEmpty ? L10n.connectSearching : (bridges.isEmpty ? L10n.connectNoneFoundTitle : L10n.connectFoundTitle))
         gtk_widget_set_visible(spinner, searching ? 1 : 0)
@@ -112,22 +129,39 @@ final class ConnectPage {
         }
     }
 
-    private func addRow(_ bridge: DiscoveredBridge) {
+    private func addRow(_ found: Found) {
+        let bridge = found.bridge
         let row = adw_action_row_new()!
         adw_preferences_row_set_title(row.cast(), bridge.name)
         adw_preferences_row_set_use_markup(row.cast(), 0)
         adw_action_row_set_subtitle(row.cast(), L10n.commonTwoParts(first: bridge.host, second: String(bridge.id.suffix(6)).uppercased()))
-        adw_action_row_add_suffix(row.cast(), gtk_image_new_from_icon_name("go-next-symbolic"))
-        gtk_list_box_row_set_activatable(row.cast(), 1)
-        onSignal(row, "activated") { [weak self] in
-            self?.pair(with: bridge)
+        if found.isPaired {
+            let paired = hbox(spacing: 6)
+            append(paired, gtk_image_new_from_icon_name("object-select-symbolic"), label(L10n.connectPaired))
+            addClasses(paired, "huedot-secondary")
+            adw_action_row_add_suffix(row.cast(), paired)
+            gtk_list_box_row_set_activatable(row.cast(), 0)
+        } else {
+            adw_action_row_add_suffix(row.cast(), gtk_image_new_from_icon_name("go-next-symbolic"))
+            gtk_list_box_row_set_activatable(row.cast(), 1)
+            onSignal(row, "activated") { [weak self] in
+                self?.choose(bridge)
+            }
         }
         setFocusKey(row, bridge.id)
         gtk_list_box_append(list.cast(), row)
     }
 
-    private func pair(with bridge: DiscoveredBridge) {
-        host.push(PairPage(host: host, bridge: bridge).page)
+    /// Goes on to pairing with a bridge. Before the first one is paired that screen is not part of the app's
+    /// state; later it is, so that the app can close it when the bridge is there.
+    private func choose(_ bridge: DiscoveredBridge) {
+        if !isAdding {
+            host.push(PairPage(host: host, bridge: bridge).page)
+        } else if model.isDemo {
+            model.addDemoBridge(bridge.id)
+        } else {
+            model.path.append(.pair(bridge))
+        }
     }
 
     private func checkAddress() {
@@ -139,22 +173,29 @@ final class ConnectPage {
         setText(addressProblem, L10n.connectChecking)
         gtk_widget_remove_css_class(addressProblem, "error")
         gtk_widget_set_visible(addressProblem, 1)
+        let isDemo = model.isDemo
         Task { [weak self] in
             var found: DiscoveredBridge?
             var problem: String?
             do {
+                // In demo mode nothing on the network is asked.
+                guard !isDemo else { throw HueError.unreachable(L10n.hueErrorNoAnswer) }
                 found = try await HueDiscovery.probe(typed)
             } catch {
                 problem = L10n.connectNoBridgeAtAddressReason(error.localizedDescription)
             }
             guard let self else { return }
+            if let paired = found, self.model.isPaired(paired.id) {
+                problem = L10n.commonTwoParts(first: paired.name, second: L10n.connectPaired)
+                found = nil
+            }
             self.checking = false
             gtk_widget_set_sensitive(self.addressRow, 1)
             gtk_widget_add_css_class(self.addressProblem, "error")
             setText(self.addressProblem, problem ?? "")
             gtk_widget_set_visible(self.addressProblem, problem == nil ? 0 : 1)
             if let found {
-                self.pair(with: found)
+                self.choose(found)
             } else {
                 gtk_widget_grab_focus(self.addressRow)
             }
@@ -269,6 +310,14 @@ final class PairPage {
         deadline = Date().addingTimeInterval(Self.window)
         step = .waiting
         say(nil)
+        guard !host.model.isDemo else {
+            // There is no bridge whose button could be pressed, and nothing on the network is asked.
+            try? await Task.sleep(for: .seconds(Self.window))
+            if !Task.isCancelled {
+                step = .timedOut
+            }
+            return
+        }
         let transport = HueTransport(host: bridge.host, pinnedFingerprint: nil)
         let api = HueAPI(http: transport, appKey: nil)
 
@@ -281,11 +330,14 @@ final class PairPage {
                     throw HueError.unreachable(L10n.pairNoIdentity)
                 }
                 step = .finishing
-                let confirmed = (try? await api.config())?.id ?? bridge.id
-                let found = DiscoveredBridge(id: confirmed, host: bridge.host, name: bridge.name, modelID: bridge.modelID)
-                // What follows is the app's work, not this screen's. Taking the bridge in closes this screen,
-                // which stops this task, and the first reading of the lights would stop with it and leave
-                // Home saying that the bridge cannot be reached.
+                // The bridge itself says which one it is and what it is called.
+                let config = try? await api.config()
+                let found = DiscoveredBridge(
+                    id: config?.id ?? bridge.id, host: bridge.host, name: config.flatMap { $0.name.isEmpty ? nil : $0.name } ?? bridge.name,
+                    modelID: bridge.modelID
+                )
+                // What follows is the app's work, not this screen's: taking the bridge in closes this screen,
+                // which stops this task.
                 let model = host.model
                 Task { await model.completePairing(with: found, appKey: key, fingerprint: fingerprint) }
                 return

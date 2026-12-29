@@ -193,7 +193,7 @@ final class ShowPage {
     private func showState() {
         let targets = model.targetLights.count
         let active = isActive
-        let place = model.selectedGroup?.name ?? L10n.homeYourLights
+        let place = model.selectedPlaceName ?? L10n.homeYourLights
         let several = model.hasSeveralPlaces
         gtk_widget_set_visible(picker.button, several ? 1 : 0)
         if active {

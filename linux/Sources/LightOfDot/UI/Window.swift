@@ -91,7 +91,12 @@ final class AppWindow {
         if case .editor = shown.last { return false }
         switch shortcut {
         case .settings:
-            if shown.last != .settings { model.path.append(.settings) }
+            // Over the settings there can be the screens that add a bridge: back to them, not a second time.
+            if let open = model.path.lastIndex(of: .settings) {
+                model.path = Array(model.path.prefix(through: open))
+            } else {
+                model.path.append(.settings)
+            }
         case .newShow:
             model.path.append(.editor(nil))
         case .playOrStop:
@@ -155,7 +160,7 @@ final class AppWindow {
         case .editor(let id):
             return EditorPage(host: self, showID: id).page
         case .addBridge:
-            return ConnectPage(host: self).page
+            return ConnectPage(host: self, isAdding: true).page
         case .pair(let bridge):
             return PairPage(host: self, bridge: bridge).page
         case .assistant:

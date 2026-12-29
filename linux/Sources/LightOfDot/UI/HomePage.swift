@@ -11,9 +11,7 @@ final class HomePage {
     private var watchers: [Watcher] = []
 
     private let picker: PlacePicker
-    private let banner = hbox(spacing: 12)
-    private let bannerText = label("", wraps: true)
-    private var bannerButton: Widget!
+    private let banners = vbox(spacing: 10)
     private let ownHint = label(L10n.homeYourShowsHint, "huedot-secondary", wraps: true)
     private let builtIn = HomePage.grid()
     private let own = HomePage.grid()
@@ -33,22 +31,6 @@ final class HomePage {
         gtk_widget_set_hexpand(brand, 1)
         let header = hbox(spacing: 12)
         append(header, brand, picker.button)
-
-        // What is wrong with the connection, when something is.
-        addClasses(banner, "huedot-banner")
-        gtk_widget_set_hexpand(bannerText, 1)
-        bannerButton = button("", "pill") { [weak self] in
-            guard let self else { return }
-            if self.model.needsPairing {
-                self.model.beginPairingAgain()
-            } else if !self.model.isRefreshing {
-                Task { await self.model.refresh() }
-            }
-        }
-        gtk_widget_set_valign(bannerButton, GTK_ALIGN_CENTER)
-        let warning = gtk_image_new_from_icon_name("dialog-warning-symbolic")!
-        addClasses(warning, "warning")
-        append(banner, warning, bannerText, bannerButton)
 
         // The shows that come with the app.
         for config in ShowCatalog.all {
@@ -72,7 +54,7 @@ final class HomePage {
             }
         }
 
-        append(content, header, banner, builtIn, ownTitle, ownHint, own)
+        append(content, header, banners, builtIn, ownTitle, ownHint, own)
 
         let view = adw_toolbar_view_new()!
         let top = adw_header_bar_new()!
@@ -88,7 +70,7 @@ final class HomePage {
         page = adw_navigation_page_new(view, L10n.appName).widget
 
         watchers = [
-            Watcher { [weak self] in self?.showBanner() },
+            Watcher { [weak self] in self?.showBanners() },
             Watcher { [weak self] in self?.showOwn() },
             Watcher { [weak self] in self?.markPlaying() },
         ]
@@ -111,19 +93,24 @@ final class HomePage {
 
     // MARK: - The connection
 
-    private func showBanner() {
-        guard let problem = model.connectionError else {
-            if holdsFocus(banner) { gtk_widget_grab_focus(picker.button) }
-            gtk_widget_set_visible(banner, 0)
-            return
+    /// What is wrong, with the way out: one line for each bridge something is wrong with. The others are used
+    /// as usual (spec/bridges.md, section 3).
+    private func showBanners() {
+        let troubles = model.troubles
+        gtk_widget_set_visible(banners, troubles.isEmpty ? 0 : 1)
+        keepingFocus(in: banners, otherwise: picker.button) {
+            removeChildren(banners)
+            for trouble in troubles {
+                let words = label(trouble.message, wraps: true)
+                gtk_widget_set_hexpand(words, 1)
+                let warning = gtk_image_new_from_icon_name("dialog-warning-symbolic")!
+                addClasses(warning, "warning")
+                let banner = hbox(spacing: 12)
+                addClasses(banner, "huedot-banner")
+                append(banner, warning, words, wayOutButton(model, bridgeID: trouble.id, needsPairing: trouble.needsPairing, isRefreshing: trouble.isRefreshing))
+                append(banners, banner)
+            }
         }
-        setText(bannerText, problem)
-        if model.needsPairing {
-            gtk_button_set_label(bannerButton.cast(), L10n.homePairAgain)
-        } else {
-            gtk_button_set_label(bannerButton.cast(), model.isRefreshing ? L10n.homeTrying : L10n.commonTryAgain)
-        }
-        gtk_widget_set_visible(banner, 1)
     }
 
     // MARK: - Shows

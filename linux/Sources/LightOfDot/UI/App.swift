@@ -10,14 +10,15 @@ import Foundation
 ///
 /// Builds made for development also take, next to `--demo` and only then, the arguments the pictures of
 /// the app are taken with: `--appearance light|dark|system`,
-/// `--screen home|show|editor|settings|import|places|sound`, `--show <id>|custom`, `--autoplay`,
+/// `--screen home|show|editor|settings|import|places|sound|connect|bridge|pair`, `--show <id>|custom`, `--autoplay`,
+/// `--demo-bridges 2` (demo mode with two bridges, spec/bridges.md),
 /// `--place room|kitchen|bedroom`, `--playing <place>=<id>,…`, `--carried <place>=<id>,…`, `--refused`,
 /// `--sound <file>|tone|none|off|on`, `--linksound <file>|offline|none` (see `PictureArguments`),
 /// `--storeshots` (no words on the stage that say it is demo mode), `--intro-at <seconds>` (the intro held still at one moment) and `--motion on|off` (things move, or do
 /// not, whatever the desktop says: a desktop in a virtual machine turns animations off). The app people
 /// get ignores them, so no argument can reach a light.
 struct LaunchArguments: Equatable {
-    /// Three places on screen, no bridge, nothing remembered from this run.
+    /// Three places on screen, no real bridge, nothing remembered from this run.
     var demo = false
     var noIntro = false
     /// The intro stands still at this many seconds.
@@ -30,7 +31,7 @@ struct LaunchArguments: Equatable {
 
     /// Arguments that open one screen for a picture: the intro would only be in the way.
     var isForPictures: Bool {
-        !storage.keys.filter { $0 != "demo" && $0 != "appearance" }.isEmpty
+        !storage.keys.filter { !["demo", "demoBridges", "appearance"].contains($0) }.isEmpty
     }
 
     /// - Parameter development: whether this is a build made for development.
@@ -53,6 +54,10 @@ struct LaunchArguments: Equatable {
             case "--appearance", "--screen", "--show", "--place", "--playing", "--carried", "--sound", "--linksound":
                 if let given = value() {
                     picture[String(argument.dropFirst(2))] = given
+                }
+            case "--demo-bridges":
+                if let given = value() {
+                    picture["demoBridges"] = given
                 }
             case "--intro-at":
                 if let given = value(), let seconds = Double(given), seconds.isFinite, seconds >= 0 {

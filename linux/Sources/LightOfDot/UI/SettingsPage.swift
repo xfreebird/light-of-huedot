@@ -1,7 +1,7 @@
 import CAdwaita
 import Foundation
 
-/// The settings: the bridge (or demo mode), light or dark, what happens around a show, and the notes.
+/// The settings: the bridges (or demo mode), light or dark, what happens around a show, and the notes.
 @MainActor
 final class SettingsPage {
     private(set) var page: Widget!
@@ -11,12 +11,12 @@ final class SettingsPage {
     private var quiet = false
 
     private let demo = adw_preferences_group_new()!
-    private let bridge = adw_preferences_group_new()!
-    private let bridgeName = SettingsPage.valueRow(L10n.commonName)
-    private let bridgeAddress = SettingsPage.valueRow(L10n.commonIpAddress)
-    private let bridgeID = SettingsPage.valueRow(L10n.settingsBridgeId)
-    private let bridgeLights = SettingsPage.valueRow(L10n.settingsLights)
-    private let refresh = pressableRow(L10n.settingsRefresh)
+    /// The bridges, a section each, and the row that adds one.
+    private let bridges = adw_preferences_group_new()!
+    private let bridgeList = vbox(spacing: 24)
+    private var sections: [BridgeSection] = []
+    private let adding = adw_preferences_group_new()!
+    private let addBridge = pressableRow(L10n.settingsAddBridge)
     private let appearance = adw_combo_row_new()!
     private let carriesOn = adw_switch_row_new()!
     private let refused = label("", "huedot-warning-text", wraps: true)
@@ -37,25 +37,16 @@ final class SettingsPage {
         })
         adw_preferences_page_add(content.cast(), demo.cast())
 
-        // The bridge the app is paired with.
-        adw_preferences_group_set_title(bridge.cast(), L10n.hueBridge)
-        adw_preferences_group_set_description(bridge.cast(), L10n.settingsDisconnectNote)
-        for row in [bridgeName, bridgeAddress, bridgeID, bridgeLights] {
-            adw_preferences_group_add(bridge.cast(), row)
+        // The bridges the app is paired with. A page takes its groups in the order they come and none in
+        // between, so the bridges, of which there may be more or fewer later, are in a group of their own.
+        adw_preferences_group_add(bridges.cast(), bridgeList)
+        adw_preferences_page_add(content.cast(), bridges.cast())
+        onSignal(addBridge, "activated") { [weak self] in
+            self?.model.path.append(.addBridge)
         }
-        onSignal(refresh, "activated") { [weak self] in
-            guard let self, !self.model.isRefreshing else { return }
-            Task { await self.model.refresh() }
-        }
-        adw_preferences_group_add(bridge.cast(), refresh)
-        let disconnect = SettingsPage.actionRow(L10n.settingsDisconnectBridge, destructive: true) { [weak self] in
-            guard let self else { return }
-            self.host.confirm(title: L10n.settingsDisconnectTitle, message: L10n.settingsDisconnectMessage, confirm: L10n.settingsDisconnect) { [weak self] in
-                if let id = self?.model.bridges.first?.id { self?.model.disconnectBridge(id) }
-            }
-        }
-        adw_preferences_group_add(bridge.cast(), disconnect)
-        adw_preferences_page_add(content.cast(), bridge.cast())
+        adw_action_row_add_suffix(addBridge.cast(), gtk_image_new_from_icon_name("go-next-symbolic"))
+        adw_preferences_group_add(adding.cast(), addBridge)
+        adw_preferences_page_add(content.cast(), adding.cast())
 
         // Light, dark, or as the desktop has it.
         let look = adw_preferences_group_new()!
@@ -144,8 +135,46 @@ final class SettingsPage {
         keepAlive(self, with: page)
     }
 
+    // MARK: - The bridges
+
+    private func showBridges() {
+        let listed = model.listsBridges ? model.bridges : []
+        gtk_widget_set_visible(bridges, listed.isEmpty ? 0 : 1)
+        gtk_widget_set_visible(adding, model.listsBridges ? 1 : 0)
+        if listed.map(\.id) != sections.map(\.id) {
+            removeChildren(bridgeList)
+            sections = listed.map { bridge in
+                BridgeSection(model: model, id: bridge.id) { [weak self] in self?.askToDisconnect(bridge.id) }
+            }
+            sections.forEach { append(bridgeList, $0.root) }
+        }
+        for (section, bridge) in zip(sections, listed) {
+            section.show(bridge, several: listed.count > 1, isLast: bridge.id == listed.last?.id, isDemo: model.isDemo)
+        }
+    }
+
+    /// With several bridges the question names the one it is about, and says that the others play on.
+    private func askToDisconnect(_ id: String) {
+        guard let bridge = model.bridges.first(where: { $0.id == id }) else { return }
+        let several = model.bridges.count > 1
+        host.confirm(
+            title: several ? L10n.settingsDisconnectNamedTitle(bridge.name) : L10n.settingsDisconnectTitle,
+            message: several ? L10n.settingsDisconnectNamedMessage : L10n.settingsDisconnectMessage,
+            confirm: L10n.settingsDisconnect
+        ) { [weak self] in
+            self?.model.disconnectBridge(id)
+            // The row that was pressed is gone when the question has closed; the focus goes to the next one.
+            after(milliseconds: 400) { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, gtk_widget_get_mapped(self.addBridge) != 0, focusedWidget(near: self.addBridge) == nil else { return }
+                    gtk_widget_grab_focus(self.addBridge)
+                }
+            }
+        }
+    }
+
     /// A row that says one thing: its name small above, the value under it.
-    private static func valueRow(_ title: String) -> Widget {
+    fileprivate static func valueRow(_ title: String) -> Widget {
         let row = adw_action_row_new()!
         adw_preferences_row_set_title(row.cast(), title)
         adw_preferences_row_set_use_markup(row.cast(), 0)
@@ -155,7 +184,7 @@ final class SettingsPage {
     }
 
     /// A row that is pressed like a button.
-    private static func actionRow(_ title: String, destructive: Bool = false, action: @escaping () -> Void) -> Widget {
+    fileprivate static func actionRow(_ title: String, destructive: Bool = false, action: @escaping () -> Void) -> Widget {
         let row = pressableRow(title)
         if destructive {
             addClasses(row, "error")
@@ -168,15 +197,7 @@ final class SettingsPage {
         quiet = true
         defer { quiet = false }
         gtk_widget_set_visible(demo, model.isDemo ? 1 : 0)
-        let paired = model.isDemo ? nil : model.bridges.first
-        gtk_widget_set_visible(bridge, paired == nil ? 0 : 1)
-        if let paired {
-            adw_action_row_set_subtitle(bridgeName.cast(), paired.name)
-            adw_action_row_set_subtitle(bridgeAddress.cast(), paired.host ?? "")
-            adw_action_row_set_subtitle(bridgeID.cast(), paired.id.uppercased())
-            adw_action_row_set_subtitle(bridgeLights.cast(), String(model.lights.filter(\.supportsDimming).count))
-            adw_preferences_row_set_title(refresh.cast(), model.isRefreshing ? L10n.settingsRefreshing : L10n.settingsRefresh)
-        }
+        showBridges()
         if let index = Appearance.allCases.firstIndex(of: model.appearance) {
             adw_combo_row_set_selected(appearance.cast(), guint(index))
         }
@@ -188,6 +209,61 @@ final class SettingsPage {
         adw_switch_row_set_active(playsSounds.cast(), model.playsSounds ? 1 : 0)
         adw_switch_row_set_active(restore.cast(), model.restoreOnStop ? 1 : 0)
         adw_switch_row_set_active(awake.cast(), model.keepAwake ? 1 : 0)
+    }
+}
+
+/// One bridge in the settings. A bridge by itself is shown as it always was; of several, each has its name
+/// over it and says how it is (spec/bridges.md, section 3).
+@MainActor
+private final class BridgeSection {
+    let id: String
+    let root: Widget = adw_preferences_group_new()!.widget
+    private let name = SettingsPage.valueRow(L10n.commonName)
+    private let state = SettingsPage.valueRow(L10n.hueBridge)
+    private let address = SettingsPage.valueRow(L10n.commonIpAddress)
+    private let identifier = SettingsPage.valueRow(L10n.settingsBridgeId)
+    private let lights = SettingsPage.valueRow(L10n.settingsLights)
+    /// Asks the bridge again, or pairs with it again when nothing else helps.
+    private let way = pressableRow(L10n.settingsRefresh)
+    private let note = label(L10n.settingsDisconnectNote, "huedot-secondary", wraps: true)
+    private var needsPairing = false
+
+    init(model: AppModel, id: String, disconnect: @escaping () -> Void) {
+        self.id = id
+        for row in [name, state, address, identifier, lights, way] {
+            adw_preferences_group_add(root.cast(), row)
+        }
+        onSignal(way, "activated") { [weak self] in
+            takeWayOut(model, bridgeID: id, needsPairing: self?.needsPairing ?? false)
+        }
+        adw_preferences_group_add(root.cast(), SettingsPage.actionRow(L10n.settingsDisconnectBridge, destructive: true, action: disconnect))
+        setMargins(note, top: 10)
+        adw_preferences_group_add(root.cast(), note)
+    }
+
+    func show(_ bridge: BridgeStatus, several: Bool, isLast: Bool, isDemo: Bool) {
+        adw_preferences_group_set_title(root.cast(), several ? escaped(bridge.name) : L10n.hueBridge)
+        adw_action_row_set_subtitle(name.cast(), bridge.name)
+        gtk_widget_set_visible(name, several ? 0 : 1)
+        adw_action_row_set_subtitle(state.cast(), bridge.state.title)
+        setClass(state, "huedot-trouble", bridge.state.isTrouble)
+        gtk_widget_set_visible(state, several ? 1 : 0)
+        // A bridge of demo mode is nowhere.
+        adw_action_row_set_subtitle(address.cast(), bridge.host ?? "")
+        gtk_widget_set_visible(address, bridge.host == nil ? 0 : 1)
+        adw_action_row_set_subtitle(identifier.cast(), bridge.id.uppercased())
+        gtk_widget_set_visible(identifier, bridge.host == nil ? 0 : 1)
+        adw_action_row_set_subtitle(lights.cast(), String(bridge.lightCount))
+
+        needsPairing = bridge.state == .needsPairing
+        let title = needsPairing || (several && bridge.state == .unreachable)
+            ? wayOutTitle(needsPairing: needsPairing, isRefreshing: bridge.isRefreshing)
+            : bridge.isRefreshing ? L10n.settingsRefreshing : L10n.settingsRefresh
+        adw_preferences_row_set_title(way.cast(), title)
+        gtk_widget_set_visible(way, isDemo ? 0 : 1)
+        // About every bridge, so it is said once: over the one there is, or under the last of several.
+        adw_preferences_group_set_description(root.cast(), several ? nil : L10n.settingsDisconnectNote)
+        gtk_widget_set_visible(note, several && isLast ? 1 : 0)
     }
 }
 

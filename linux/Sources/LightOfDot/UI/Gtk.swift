@@ -267,6 +267,13 @@ func label(_ text: String, _ classes: String..., wraps: Bool = false, centred: B
     return label
 }
 
+/// Text for the few places where libadwaita reads what it is given as markup, such as a group's title.
+func escaped(_ text: String) -> String {
+    guard let safe = g_markup_escape_text(text, -1) else { return "" }
+    defer { g_free(safe) }
+    return String(cString: safe)
+}
+
 func setText(_ label: Widget, _ text: String) {
     gtk_label_set_text(label.cast(), text)
 }

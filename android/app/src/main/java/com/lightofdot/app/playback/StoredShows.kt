@@ -11,13 +11,16 @@ import com.lightofdot.app.hue.HueApi
 import com.lightofdot.app.shows.ShowCatalog
 import com.lightofdot.app.shows.ShowConfig
 import com.lightofdot.app.shows.ShowTuning
+import com.lightofdot.app.widget.WidgetFacts
+import com.lightofdot.app.widget.WidgetMemory
+import com.lightofdot.app.widget.Widgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
- * Answers for the app while none of its screens exists, which is when an assistant reaches it without the app
+ * Answers for the app while there is no view model, which is when an assistant reaches it without the app
  * having been opened, or when Stop is pressed on the notification of a show a bridge carries on. It knows
  * the shows and their settings from what the app has stored. The app itself plays nothing then, and nothing
  * can be started: a show is sent by the app while it runs.
@@ -44,6 +47,21 @@ class StoredShows(context: Context) : ShowPlayer {
             return carriedHere().map { it.describe(names[it.showId]) }
         }
 
+    /**
+     * What the widgets say while the app does not run. The places are the ones the app knew when it last ran.
+     * Nothing is taken from then about what plays: without the app only a bridge can be playing.
+     */
+    fun forWidgets(): WidgetFacts {
+        val memory = WidgetMemory(context)
+        return WidgetFacts(
+            ready = storage.demo || storage.loadBridges().isNotEmpty(),
+            shows = shows,
+            places = memory.places,
+            currentPlace = if (storage.demo) memory.currentPlace else storage.currentPlace,
+            playing = playing,
+        )
+    }
+
     override fun brightnessOf(showId: String): Double =
         storage.loadTuning(showId)?.brightness ?: ShowTuning.DEFAULT_BRIGHTNESS
 
@@ -59,9 +77,9 @@ class StoredShows(context: Context) : ShowPlayer {
         if (storage.demo || storage.loadBridges().isNotEmpty()) PlayOutcome.NeedsAppOnScreen else PlayOutcome.NotSetUp
 
     /**
-     * The app plays nothing while it has no screen, so what there is to stop is what a bridge carries on: the
-     * place that is named, by its id, or every place when none is. The lights are put back, or left in the
-     * show's colours, as Settings says. A place stays remembered until the bridge has taken the requests, so
+     * The app plays nothing then, so what there is to stop is what a bridge carries on: the place that is
+     * named, by its id, or every place when none is. The lights are put back, or left in the show's colours,
+     * as Settings says. A place stays remembered until the bridge has taken the requests, so
      * one that could not be reached still shows its show as going on.
      */
     override fun stop(place: String?): Int {
@@ -100,6 +118,7 @@ class StoredShows(context: Context) : ShowPlayer {
 
     /** The notification of what the bridges carry on says what is left, or goes when nothing is. */
     private fun showWhatIsLeft() {
+        Widgets.changed(context)
         // Screens that opened in the meantime say it themselves.
         if (ShowRemote.live != null) return
         val left = playing

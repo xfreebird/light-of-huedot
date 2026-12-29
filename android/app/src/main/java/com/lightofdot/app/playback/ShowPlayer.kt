@@ -82,7 +82,7 @@ fun List<PlaceInfo>.named(place: String): PlaceInfo? = (find(place) as? PlaceFou
 
 /**
  * What the notification, the launcher shortcuts and assistants can do with shows. The app's view model is the
- * one that really plays; [StoredShows] answers while none of the app's screens exists.
+ * one that really plays; [StoredShows] answers while there is none.
  *
  * A request acts on the current place unless it names one, by its identifier or by its name (spec/rooms.md,
  * spec/bridges.md). A place that is named and is not there is refused, and so is a name that several bridges
@@ -92,7 +92,7 @@ interface ShowPlayer {
     /** Every show there is: the built-in ones, then the user's own. */
     val shows: List<ShowConfig>
 
-    /** Where a show can play. Empty while the app has no screen: the bridge has not been asked yet. */
+    /** Where a show can play. Empty while the app does not run: the bridge has not been asked yet. */
     val places: List<PlaceInfo>
 
     /** The places that are playing, each with its show, in the order they were started. */

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="widget_corner">16dp</dimen>
+
+    <!-- What the two widgets and their preview are made of (res/layout/widget_*.xml). -->
+    <style name="WidgetBackground">
+        <item name="android:background">@drawable/widget_background</item>
+    </style>
+    <style name="WidgetPicture">
+        <item name="android:background">@drawable/widget_picture_shape</item>
+        <item name="android:contentDescription">@null</item>
+        <item name="android:scaleType">centerCrop</item>
+    </style>
+    <style name="WidgetName">
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/widget_text</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="WidgetName.Tile">
+        <item name="android:gravity">center_horizontal</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+    <style name="WidgetLine">
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/widget_text_dim</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+    <style name="WidgetButton">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">@drawable/widget_button_start</item>
+        <!-- What it is for is said by WidgetViews, with the show's name. -->
+        <item name="android:contentDescription">@null</item>
+        <item name="android:scaleType">center</item>
+        <item name="android:src">@drawable/ic_widget_play</item>
+    </style>
+</resources>

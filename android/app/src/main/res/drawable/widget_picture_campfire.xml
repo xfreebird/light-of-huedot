@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/illustrations.py. Change the drawings there, then run it again. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="120dp"
+    android:height="80dp"
+    android:viewportWidth="120"
+    android:viewportHeight="80">
+    <path android:pathData="M0,0h120v80h-120z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="80" android:startColor="#542910" android:endColor="#251810" />
+        </aapt:attr>
+    </path>
+    <group android:translateX="0.000" android:translateY="0.000" android:rotation="0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="50">
+    <path android:fillColor="#FF6A00" android:fillAlpha="0.140" android:pathData="M 92 50 C 92 67.7 77.7 82 60 82 C 42.3 82 28 67.7 28 50 C 28 32.3 42.3 18 60 18 C 77.7 18 92 32.3 92 50 Z" />
+    </group>
+    <group android:translateX="0.000" android:translateY="0.000" android:rotation="0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="68">
+    <path android:fillColor="#E64A19" android:fillAlpha="1.000" android:pathData="M 60 12 C 66 28 79 38 77 53 C 75 63 68 68 60 68 C 52 68 45 63 43 53 C 41 38 54 28 60 12 Z" />
+    </group>
+    <group android:translateX="0.000" android:translateY="0.000" android:rotation="-3.329" android:scaleX="1.0761" android:scaleY="1.0761" android:pivotX="60" android:pivotY="67">
+    <path android:fillColor="#FF8C1A" android:fillAlpha="1.000" android:pathData="M 61 28 C 65 39 72 45 71 55 C 70 62 66 66 60 66 C 54 66 50 62 49 55 C 48 45 57 39 61 28 Z" />
+    </group>
+    <group android:translateX="-0.000" android:translateY="-0.000" android:rotation="-0.927" android:scaleX="0.9629" android:scaleY="0.9629" android:pivotX="60" android:pivotY="66">
+    <path android:fillColor="#FFB347" android:fillAlpha="1.000" android:pathData="M 60 43 C 62 49 66 52 65.5 58 C 65 62.5 63 65 60 65 C 57 65 55 62.5 54.5 58 C 54 52 58 49 60 43 Z" />
+    </group>
+    <path android:strokeColor="#6B4423" android:strokeAlpha="1.000" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M 40 62 L 80 72" />
+    <path android:strokeColor="#7D5130" android:strokeAlpha="1.000" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M 40 72 L 80 62" />
+    <group android:translateX="0.450" android:translateY="2.400" android:rotation="-0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:fillColor="#FFB347" android:fillAlpha="0.891" android:pathData="M 44.3 30 C 44.3 30.7 43.7 31.3 43 31.3 C 42.3 31.3 41.7 30.7 41.7 30 C 41.7 29.3 42.3 28.7 43 28.7 C 43.7 28.7 44.3 29.3 44.3 30 Z" />
+    </group>
+    <group android:translateX="0.180" android:translateY="-0.960" android:rotation="0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:fillColor="#FFB347" android:fillAlpha="0.982" android:pathData="M 80.1 26 C 80.1 26.6 79.6 27.1 79 27.1 C 78.4 27.1 77.9 26.6 77.9 26 C 77.9 25.4 78.4 24.9 79 24.9 C 79.6 24.9 80.1 25.4 80.1 26 Z" />
+    </group>
+    <group android:translateX="0.540" android:translateY="-4.320" android:rotation="0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:fillColor="#FF8C1A" android:fillAlpha="0.661" android:pathData="M 71.9 13 C 71.9 13.5 71.5 13.9 71 13.9 C 70.5 13.9 70.1 13.5 70.1 13 C 70.1 12.5 70.5 12.1 71 12.1 C 71.5 12.1 71.9 12.5 71.9 13 Z" />
+    </group>
+    <group android:translateX="-0.960" android:translateY="-7.680" android:rotation="0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:fillColor="#FF8C1A" android:fillAlpha="0.063" android:pathData="M 50 17 C 50 17.6 49.6 18 49 18 C 48.4 18 48 17.6 48 17 C 48 16.4 48.4 16 49 16 C 49.6 16 50 16.4 50 17 Z" />
+    </group>
+</vector>

@@ -1,6 +1,7 @@
 package com.lightofdot.app.playback
 
 import android.media.session.MediaSession
+import com.lightofdot.app.widget.WidgetFacts
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -58,7 +59,7 @@ object ShowRemote {
      */
     val keptAlive = MutableStateFlow(false)
 
-    /** The view model while the app has a screen, or null. */
+    /** The view model while there is one: while the app has a screen, or plays a show a widget started. */
     var live: LivePlayer? = null
         private set
 
@@ -107,6 +108,9 @@ data class PlayRequest(val showId: String, val place: String? = null)
 interface LivePlayer : ShowPlayer {
     /** The user swiped the notification away. */
     fun onNotificationDismissed()
+
+    /** What the widgets on the home screen are told. */
+    fun forWidgets(): WidgetFacts
 
     /** Pause, on the controls of the sound that is heard: its show waits, and the sound with it. */
     fun pauseSoundingShow()

@@ -121,6 +121,47 @@
             android:foregroundServiceType="connectedDevice|mediaPlayback" />
 
         <!--
+            The two widgets for the home screen (spec/widgets.md) and the screen that sets one up. Only the
+            system calls these. A widget's Start goes to the service above, its Stop to the receiver, and
+            neither can be reached by other apps.
+        -->
+        <receiver
+            android:name=".widget.ShowWidget"
+            android:exported="false"
+            android:label="@string/widget_show_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_show" />
+        </receiver>
+        <receiver
+            android:name=".widget.ShowsWidget"
+            android:exported="false"
+            android:label="@string/widget_shows_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_shows" />
+        </receiver>
+        <receiver
+            android:name=".widget.WidgetStopReceiver"
+            android:exported="false" />
+        <activity
+            android:name=".widget.WidgetSetupActivity"
+            android:configChanges="uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!--
             The functions assistants can call on Android 16 and later. The class is written by the build from
             assistant/ShowAppFunctions.kt. Only the system can bind to it. The switch comes from the
             AppFunctions library and is on from Android 16, the first version that has what the class needs.

@@ -23,7 +23,15 @@ data class NowPlaying(
      * (spec/on-the-bridge.md). It counts as playing, and Stop ends it like any other.
      */
     val onBridge: Boolean = false,
-)
+) {
+    /** The place, and that its show waits there or that its bridge carries it on. For a place among several. */
+    val where: String
+        get() = when {
+            onBridge -> L10n.commonTwoParts(placeName, L10n.commonOnTheBridge)
+            paused -> L10n.commonTwoParts(placeName, L10n.commonPaused)
+            else -> placeName
+        }
+}
 
 /** The show whose sound is heard (spec/show-sound.md): the notification then is a media one. */
 data class SoundStatus(
@@ -83,8 +91,8 @@ data class NotificationContent(
             val several = others > 0
             return NotificationContent(
                 title = named.showName,
-                text = if (several) L10n.playingPlaceAndOthers(where(named), others) else line(named),
-                lines = if (several) status.places.map { L10n.commonTwoParts(it.showName, where(it)) } else emptyList(),
+                text = if (several) L10n.playingPlaceAndOthers(named.where, others) else line(named),
+                lines = if (several) status.places.map { L10n.commonTwoParts(it.showName, it.where) } else emptyList(),
                 chip = if (named.paused) L10n.commonPaused else named.showName,
                 stopLabel = if (several) L10n.playingStopAll else L10n.commonStop,
                 showId = named.showId,
@@ -101,13 +109,6 @@ data class NotificationContent(
             playing.paused && playing.listens -> L10n.notificationPausedListening
             playing.paused -> L10n.commonTwoParts(L10n.commonPaused, playing.placeName)
             else -> L10n.notificationPlayingInRoom(playing.placeName, count(playing))
-        }
-
-        /** A place among several: its name, and that its show waits, or that its bridge carries it on. */
-        private fun where(playing: NowPlaying): String = when {
-            playing.onBridge -> L10n.commonTwoParts(playing.placeName, L10n.commonOnTheBridge)
-            playing.paused -> L10n.commonTwoParts(playing.placeName, L10n.commonPaused)
-            else -> playing.placeName
         }
 
         private fun count(playing: NowPlaying): String =

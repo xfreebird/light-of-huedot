@@ -15,7 +15,6 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -57,7 +56,8 @@ import com.lightofdot.app.ui.ShowScreen
 
 class MainActivity : ComponentActivity() {
 
-    private val viewModel: AppViewModel by viewModels()
+    /** The app's one view model. It may have been playing a show from a widget before this screen came. */
+    private val viewModel: AppViewModel by lazy(LazyThreadSafetyMode.NONE) { AppHost.forScreen(application) }
 
     /** Whether the intro is over the screens, and whether a key was pressed while it was. */
     private val introShowing = mutableStateOf(false)
@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        val viewModel = viewModel
         // Only for a fresh start: after a rotation the screen it opened is already there.
         if (savedInstanceState == null) {
             // `--ei demoBridges 2` starts demo mode with two bridges that are not there, for checks and
@@ -223,6 +224,11 @@ class MainActivity : ComponentActivity() {
         // The view model decides what this means for a show: it carries on behind its notification, or waits.
         viewModel.onBackground()
         super.onStop()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        AppHost.screenGone(forGood = !isChangingConfigurations)
     }
 
     /**

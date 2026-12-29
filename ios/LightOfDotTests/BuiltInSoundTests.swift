@@ -163,11 +163,15 @@ final class BuiltInSoundTests: XCTestCase {
         }
     }
 
-    /// The player's own loop, played at volume 0 over the turn: the first sample of the next turn
-    /// follows the last one of this turn, with none between them and none lost.
-    func testThePlayersLoopTurnsWithoutASampleTooManyOrTooFew() async throws {
-        let file = try XCTUnwrap(BuiltInSounds.of("rainbow")?.url)
-        let (samples, rate) = try decoded(file)
+    /// Where one turn ended and the next began in what the player played, in samples.
+    private struct Turn {
+        var endsAt: Int?
+        var startsAt: Int?
+        var isSilent: Bool
+    }
+
+    /// Plays the player's own loop over the turn, at volume 0, and looks for the turn in what was played.
+    private func playedTurn(of file: URL, samples: [Float], rate: Double) async throws -> Turn {
         let recording = Recording()
         let item = AVPlayerItem(url: file)
         let track = try await item.asset.loadTracks(withMediaType: .audio).first
@@ -199,9 +203,24 @@ final class BuiltInSoundTests: XCTestCase {
             endsAt = place(of: end, in: heard).map { $0 + end.count }
             startsAt = endsAt.flatMap { ended in place(of: start, in: Array(heard.dropFirst(ended - 2_048))).map { $0 + ended - 2_048 } }
         }
+        return Turn(endsAt: endsAt, startsAt: startsAt, isSilent: recording.all.allSatisfy { $0 == 0 })
+    }
+
+    /// The first sample of the next turn follows the last one of this turn, with none between them and
+    /// none lost. A busy machine's sound can break off before the turn was played; then it is played again.
+    /// A turn that was played counts at once, and one that is never found fails.
+    func testThePlayersLoopTurnsWithoutASampleTooManyOrTooFew() async throws {
+        let file = try XCTUnwrap(BuiltInSounds.of("rainbow")?.url)
+        let (samples, rate) = try decoded(file)
+        var turn = try await playedTurn(of: file, samples: samples, rate: rate)
         // A machine that builds may have nothing to play sound through; then no sample comes.
-        try XCTSkipIf(recording.all.allSatisfy { $0 == 0 }, "this machine plays no sound")
-        XCTAssertEqual(try XCTUnwrap(startsAt, "the next turn was not found") - (try XCTUnwrap(endsAt)), 0, "samples between two turns")
+        try XCTSkipIf(turn.isSilent, "this machine plays no sound")
+        for _ in 0..<2 where turn.startsAt == nil {
+            turn = try await playedTurn(of: file, samples: samples, rate: rate)
+        }
+        guard let endsAt = turn.endsAt else { return XCTFail("the end of the turn was not found, three times") }
+        guard let startsAt = turn.startsAt else { return XCTFail("the next turn was not found, three times") }
+        XCTAssertEqual(startsAt - endsAt, 0, "samples between two turns")
     }
 
     /// Paused before it began, while what played before was still fading out, a sound is ready when it

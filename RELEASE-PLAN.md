@@ -92,28 +92,28 @@ Build 9 adds, before the first review has begun:
 
 ## State
 
-Written on 2026-12-29, after the Android version was sent.
+Written on 2026-12-29 in the evening, after build 9 was sent.
 
 | Piece | State |
 |---|---|
 | Features | complete on `main` on every platform: iPhone, iPad, Watch, Mac, Apple TV, Vision Pro, Android, Windows, Linux |
-| Builds | build 7 for iPhone, iPad, Watch and Mac; build 6 for Apple TV; build 8 for Vision Pro; all on TestFlight. Windows is at build 8 too; Android's internal testing at build 6 |
-| App Store: iPhone, iPad, Watch | **sent for review** with build 7, new pictures and texts |
-| App Store: Mac | **sent for review** with build 7, new pictures and texts |
-| App Store: Apple TV | **sent for review** with build 6, new pictures and texts |
-| App Store: Vision Pro | **sent for review** with build 8, texts and six pictures; "Contains High Motion" is answered "No" |
-| Google Play | **in review** with build 7 as a closed test, with the listing and all declarations; build 6 is live on internal testing |
-| Microsoft Store | first submission in certification; it is published by itself when it passes. The update is ready to send after that: package 1.0.8.0 (built on GitHub from `97f2bb3`), texts and eight new pictures |
+| Builds | build 9 for iPhone, iPad, Watch, Mac, Apple TV and Vision Pro, on TestFlight, and for Android. Windows is at build 8; its build 9 is not made yet |
+| App Store: iPhone, iPad, Watch | **sent for review** again with build 9 and new texts |
+| App Store: Mac | **sent for review** again with build 9 and new texts |
+| App Store: Apple TV | **sent for review** again with build 9 and new texts |
+| App Store: Vision Pro | **sent for review** again with build 9 and new texts; "Contains High Motion" is answered "No" |
+| Google Play | build 7 **passed review** and was published to the closed test; build 9 and the new description are **in review**; build 6 is live on internal testing |
+| Microsoft Store | first submission in certification; it is published by itself when it passes. The update is ready to send after that: a package of build 9, still to be built, texts and eight new pictures |
 | Downloads | GitHub releases `v1.0.0-7` (Mac, Android, Linux) and `v1.0.0-8` (Windows); the downloads page points at them |
 
-Google Play: the closed test with build 7 is in review since 2026-12-29, for 178 countries and a list of
-testers. The declaration for the foreground service permissions names two tasks (continuous data transfer to
+Google Play: the closed test runs in 178 countries for a list of testers. Its first build, 7, passed review on
+2026-12-29. The declaration for the foreground service permissions names two tasks (continuous data transfer to
 an external device; media playback) and links to an unlisted video of a show that goes on in the background.
 Google's automatic check first said that the privacy policy page was not found. The page answers normally,
-so the issue was marked as fixed; if a reviewer still reports it, look there first. Production comes after a
+so the issue was marked as fixed, and the review passed. Production comes after a
 closed test with at least 12 testers for at least 14 days.
 
-The iPhone version was withdrawn once on 2026-12-29 and sent again with the same build 7, to add eight
+The iPhone version was withdrawn a first time on 2026-12-29 and sent again with the same build 7, to add eight
 pictures of the folded iPhone Duo (`iphoneduo-*` in `fastlane/screenshots/ios`). Pictures of the open
 screen can come with a later version: the simulated phone can only be opened by hand.
 

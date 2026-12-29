@@ -49,7 +49,7 @@ internal sealed class EditorScreen : IScreen
     private readonly DotStage _stage = new(padding: 16, radius: 24) { Height = 220 };
     private readonly TextBlock _caption;
     private readonly Button _previewButton;
-    private readonly StackPanel _timeline = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
+    private readonly StackPanel _timeline = Keys.Arrows(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 }, oneStop: true);
     private readonly TextBlock _loop;
     private readonly Button _duplicate;
     private readonly Button _earlier;
@@ -60,7 +60,9 @@ internal sealed class EditorScreen : IScreen
     private readonly Slider _fade;
     private readonly TextBlock _fadeValue;
     private readonly TextBlock _tooFast;
-    private readonly StackPanel _chips = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
+    private readonly StackPanel _chips = Keys.Arrows(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 }, oneStop: true);
+    private string _timelineLooks = "";
+    private string _chipsLooks = "";
     private readonly Button _addColour;
     private readonly Button _removeColour;
     private readonly TextBlock _coloursNote;
@@ -220,7 +222,7 @@ internal sealed class EditorScreen : IScreen
 
         _colourTitle = Look.Text("", 16, bold: true, wrap: false);
         _off = Look.Outlined(L10n.EditorOff, () => EditColour(colour => colour with { Brightness = 0.0 }));
-        var swatches = new CardGrid { MinColumnWidth = 44, Spacing = 6 };
+        var swatches = Keys.Arrows(new CardGrid { MinColumnWidth = 44, Spacing = 6 }, oneStop: true);
         foreach (var swatch in Swatches)
         {
             var dot = new Border
@@ -482,6 +484,11 @@ internal sealed class EditorScreen : IScreen
 
     private void BuildTimeline(CustomShow draft, int selected, int playing)
     {
+        // Built again only when it would look different: a step that has the keyboard's focus stays what it is.
+        var looks = $"{selected}|{playing}|{draft.Steps.Count < CustomShow.MaxSteps}|{L10n.LanguageTag}|{Look.IsDark}|" + string.Join(
+            ";", draft.Steps.Select(step => $"{step.DurationMs:R}:" + string.Join(",", step.Colors.Select(colour => $"{colour.Hue:R}/{colour.Saturation:R}/{colour.Brightness:R}"))));
+        if (looks == _timelineLooks) return;
+        _timelineLooks = looks;
         _timeline.Children.Clear();
         for (var index = 0; index < draft.Steps.Count; index++)
         {
@@ -562,6 +569,9 @@ internal sealed class EditorScreen : IScreen
 
     private void BuildChips(TimelineStep step, int selected)
     {
+        var looks = $"{selected}|{L10n.LanguageTag}|{Look.IsDark}|" + string.Join(",", step.Colors.Select(colour => $"{colour.Hue:R}/{colour.Saturation:R}/{colour.Brightness:R}"));
+        if (looks == _chipsLooks) return;
+        _chipsLooks = looks;
         _chips.Children.Clear();
         for (var index = 0; index < step.Colors.Count; index++)
         {

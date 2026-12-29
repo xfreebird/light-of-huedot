@@ -42,6 +42,11 @@ data class ShowConfig(
     val intense: Boolean = false,
     /** Timeline: the steps of a show made in the editor, played in order and repeated. */
     val timeline: List<TimelineStep> = emptyList(),
+    /**
+     * What a bridge is given to carry the show on by itself (spec/on-the-bridge.md). Null for a show that
+     * cannot be carried on: the one that follows sound.
+     */
+    val bridge: BridgeShow? = null,
 ) {
     /** True for a show the user made, false for a built-in one. */
     val isCustom: Boolean get() = id.startsWith(CustomShow.ID_PREFIX)

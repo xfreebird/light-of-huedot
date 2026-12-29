@@ -176,9 +176,9 @@ public class AppModelTests
         /// <summary>A world in which the app was paired with the bridge on an earlier day.</summary>
         public World Paired(string? group = "r1")
         {
-            Storage.SaveBridge(new PairedBridge(BridgeId, Host, "Upstairs", Fingerprint(Certificate!)));
-            Secrets.Put("bridge.appKey", "the-key");
-            if (group is not null) Storage.SelectedGroupId = group;
+            Storage.SaveBridges([new PairedBridge(BridgeId, Host, "Upstairs", Fingerprint(Certificate!))]);
+            Secrets.Put(AppModel.KeyName(BridgeId), "the-key");
+            if (group is not null) Storage.CurrentPlace = PlaceKey.Of(BridgeId, group);
             return this;
         }
 
@@ -263,15 +263,15 @@ public class AppModelTests
         Assert.Equal(1, polls);
         world.Scheduler.AdvanceBy(1_000);
         Assert.Equal(2, polls);
-        Assert.Null(world.Secrets.Get("bridge.appKey"));
+        Assert.Null(world.Secrets.Get(AppModel.KeyName(BridgeId)));
 
         // The button was pressed: the third question, four seconds in, is answered with a key.
         world.Scheduler.AdvanceBy(2_000);
         Assert.Equal(3, polls);
-        Assert.Equal("the-key", world.Secrets.Get("bridge.appKey"));
-        var saved = world.Storage.LoadBridge()!;
+        Assert.Equal("the-key", world.Secrets.Get(AppModel.KeyName(BridgeId)));
+        var saved = world.Storage.LoadBridges().FirstOrDefault()!;
         Assert.Equal(new PairedBridge(BridgeId, Host, "Upstairs", World.Fingerprint(world.Certificate!)), saved);
-        Assert.Null(world.Settings.Get("bridge.appKey"));
+        Assert.Null(world.Settings.Get(AppModel.KeyName(BridgeId)));
 
         Assert.Equal(Phase.Ready, model.Phase);
         Assert.Empty(model.Stack);
@@ -305,7 +305,7 @@ public class AppModelTests
         Assert.Equal(new PairState.TimedOut(), model.PairState);
         // Asked every two seconds, fifteen times in all.
         Assert.Equal(15, world.Calls.Count(entry => entry.Call.Path == "/api"));
-        Assert.Null(world.Storage.LoadBridge());
+        Assert.Null(world.Storage.LoadBridges().FirstOrDefault());
         Assert.Equal(Phase.Connect, model.Phase);
     }
 
@@ -368,7 +368,7 @@ public class AppModelTests
         world.Scheduler.RunCurrent();
 
         Assert.Equal(new PairState.Failed(L10n.PairKeyNotStored), model.PairState);
-        Assert.Null(world.Storage.LoadBridge());
+        Assert.Null(world.Storage.LoadBridges().FirstOrDefault());
         Assert.Equal(Phase.Connect, model.Phase);
     }
 
@@ -381,7 +381,7 @@ public class AppModelTests
         world.Scheduler.RunCurrent();
 
         Assert.Equal(new PairState.Failed(L10n.PairNoIdentity), model.PairState);
-        Assert.Null(world.Secrets.Get("bridge.appKey"));
+        Assert.Null(world.Secrets.Get(AppModel.KeyName(BridgeId)));
     }
 
     [Fact]
@@ -422,9 +422,9 @@ public class AppModelTests
         Assert.All(world.Calls, entry => Assert.Equal("the-key", entry.Call.Headers["hue-application-key"]));
         Assert.Equal(["home", "r2", "r1"], model.Groups.Select(group => group.Id));
 
-        // With no room chosen yet the first room is taken, and remembered.
-        Assert.Equal("r2", model.SelectedGroupId);
-        Assert.Equal("r2", world.Storage.SelectedGroupId);
+        // With no room chosen yet the first room is taken. Nothing was chosen, so nothing is remembered.
+        Assert.Equal("r2", model.CurrentPlace?.Id);
+        Assert.Null(world.Storage.CurrentPlace);
         Assert.Equal("Hall · 1 light", model.TargetLabel);
         Assert.Equal(1, model.TargetCount);
     }
@@ -435,13 +435,13 @@ public class AppModelTests
         var world = new World().Paired();
         var model = world.Start();
 
-        Assert.Equal("r1", model.SelectedGroupId);
+        Assert.Equal("r1", model.CurrentPlace?.Id);
         Assert.Equal(["l1", "l2"], model.TargetLights.Select(light => light.Id));
         Assert.Equal("Office · 2 lights", model.TargetLabel);
         Assert.True(model.GroupAvailable);
 
-        model.SelectGroup("home");
-        Assert.Equal("home", world.Storage.SelectedGroupId);
+        model.SelectPlace(PlaceKey.Of(BridgeId, "home"));
+        Assert.Equal(PlaceKey.Of(BridgeId, "home"), world.Storage.CurrentPlace);
         Assert.Equal(3, model.TargetCount);
     }
 
@@ -484,11 +484,11 @@ public class AppModelTests
         Assert.False(model.Refreshing);
         Assert.Null(model.ErrorMessage);
         Assert.Equal("192.0.2.44", model.Bridge!.Host);
-        Assert.Equal("192.0.2.44", world.Storage.LoadBridge()!.Host);
+        Assert.Equal("192.0.2.44", world.Storage.LoadBridges().FirstOrDefault()!.Host);
         Assert.Equal(3, model.Lights.Count);
         Assert.Equal(0, world.Finder.Running);
         // The certificate pinned when pairing still has to match at the new address.
-        Assert.Equal(World.Fingerprint(world.Certificate!), world.Storage.LoadBridge()!.Fingerprint);
+        Assert.Equal(World.Fingerprint(world.Certificate!), world.Storage.LoadBridges().FirstOrDefault()!.Fingerprint);
     }
 
     [Fact]
@@ -521,11 +521,11 @@ public class AppModelTests
         var model = world.Start();
         model.Open(new Screen.Settings());
 
-        model.DisconnectBridge();
+        model.DisconnectBridge(BridgeId);
 
-        Assert.Null(world.Secrets.Get("bridge.appKey"));
-        Assert.Null(world.Storage.LoadBridge());
-        Assert.Null(world.Storage.SelectedGroupId);
+        Assert.Null(world.Secrets.Get(AppModel.KeyName(BridgeId)));
+        Assert.Null(world.Storage.LoadBridges().FirstOrDefault());
+        Assert.Null(world.Storage.CurrentPlace);
         Assert.Null(model.Bridge);
         Assert.Empty(model.Lights);
         Assert.Empty(model.Stack);
@@ -661,15 +661,20 @@ public class AppModelTests
         Assert.False(model.Sending);
         Assert.True(sent.IsCompletedSuccessfully);
         var puts = world.Puts.ToList();
-        Assert.Equal(["/clip/v2/resource/light/l1", "/clip/v2/resource/light/l2"], puts.Select(put => put.Path));
+        Assert.Equal(
+            ["/clip/v2/resource/light/l1", "/clip/v2/resource/light/l2", "/clip/v2/resource/light/l2"],
+            puts.Select(put => put.Path));
         Assert.Equal(
             """{"on":{"on":true},"dimming":{"brightness":40.0},"color":{"xy":{"x":0.4,"y":0.3}},"dynamics":{"duration":400}}""",
             puts[0].Body);
-        Assert.Equal("""{"on":{"on":false}}""", puts[1].Body);
+        // A light that was off is given its colour and brightness all the same, and only then switched off:
+        // writing its state is what ends a drift the bridge may have left in it.
+        Assert.Equal("""{"dimming":{"brightness":10.0},"color":{"xy":{"x":0.2,"y":0.2}}}""", puts[1].Body);
+        Assert.Equal("""{"on":{"on":false}}""", puts[2].Body);
 
         // Nothing more goes out afterwards.
         world.Scheduler.AdvanceBy(10_000);
-        Assert.Equal(2, world.Puts.Count());
+        Assert.Equal(3, world.Puts.Count());
         Assert.True(model.WhenSent().IsCompletedSuccessfully);
     }
 
@@ -712,16 +717,20 @@ public class AppModelTests
     }
 
     [Fact]
-    public void ChoosingAnotherRoomEndsTheShowInTheOldOne()
+    public void ChoosingAnotherRoomStopsNothing()
     {
         var world = new World().Paired();
         var model = world.Start();
         model.StartShow(model.ShowFor("aurora")!);
         world.Scheduler.AdvanceBy(1_000);
 
-        model.SelectGroup("r2");
+        model.SelectPlace(PlaceKey.Of(BridgeId, "r2"));
+        Assert.Equal("r2", model.CurrentPlace?.Id);
+        // Nothing plays in the hall, and the show in the office plays on.
         Assert.Null(model.ActiveShowId);
-        Assert.Equal("r2", model.SelectedGroupId);
+        var playing = Assert.Single(model.Playing);
+        Assert.Equal("r1", playing.Place.Id);
+        Assert.Equal("aurora", playing.Config.Id);
     }
 
     [Fact]
@@ -784,10 +793,11 @@ public class AppModelTests
     }
 
     [Fact]
-    public void ClosingTheWindowEndsTheShowAndTheLastCommandsStillGoOut()
+    public void WithCarryingOnSwitchedOffClosingTheWindowEndsTheShowAndTheLastCommandsStillGoOut()
     {
         var world = new World().Paired();
         var model = world.Start();
+        model.UpdateCarryOn(false);
         model.StartShow(model.ShowFor("aurora")!);
         world.Scheduler.AdvanceBy(3_000);
         world.Calls.Clear();
@@ -797,7 +807,9 @@ public class AppModelTests
         Assert.False(sent.IsCompleted);
         world.Scheduler.AdvanceBy(1_000);
         Assert.True(sent.IsCompletedSuccessfully);
-        Assert.Equal(2, world.Puts.Count());
+        Assert.Equal(3, world.Puts.Count());
+        // No scene was ever asked about, made or written.
+        Assert.DoesNotContain(world.Calls, entry => entry.Call.Path.Contains("/scene", StringComparison.Ordinal));
     }
 
     [Fact]

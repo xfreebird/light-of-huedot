@@ -48,6 +48,8 @@ fun PlaceChip(vm: AppViewModel, onChoose: () -> Unit, modifier: Modifier = Modif
         modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(DotColors.Surface)
+            .keepsFocus("place")
+            .focusEdge(RoundedCornerShape(50))
             .clickable(
                 enabled = canChoose,
                 onClickLabel = L10n.homeChoosePlaceHint,
@@ -102,7 +104,8 @@ fun PlaceSheet(vm: AppViewModel, onDismiss: () -> Unit) {
             isAppearanceLightNavigationBars = lightBars,
         ),
     ) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        // The sheet's window closes on Back by itself, and on Escape because of this.
+        Column(Modifier.fillMaxWidth().escapeCloses(onDismiss).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Text(
                 text = L10n.homePlacePickerTitle,
                 style = MaterialTheme.typography.titleMedium,
@@ -150,9 +153,11 @@ private fun BridgeHeading(name: String, status: BridgeStatus?) {
 @Composable
 private fun PlaceRow(vm: AppViewModel, place: HueGroup, several: Boolean, selected: Boolean, onDismiss: () -> Unit) {
     val playing = vm.sessionIn(place.key)
+    val carried = vm.carriedIn(place.key)
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .focusEdge(RoundedCornerShape(14.dp))
             .clickable(
                 role = Role.Button,
                 onClick = {
@@ -183,6 +188,14 @@ private fun PlaceRow(vm: AppViewModel, place: HueGroup, several: Boolean, select
                         if (playing.pausedByUser) L10n.commonPaused else L10n.commonPlaying,
                         playing.config.name,
                     ),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = DotColors.Accent,
+                )
+            } else if (carried != null) {
+                // The bridge carries the show on by itself. It counts as playing.
+                Text(
+                    text = L10n.commonTwoParts(L10n.commonOnTheBridge, vm.showFor(carried.showId)?.name ?: carried.showName),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
                     color = DotColors.Accent,

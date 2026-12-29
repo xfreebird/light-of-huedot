@@ -190,8 +190,20 @@ class HueShowOutputTest {
 
     @Test
     fun restoringPutsALightBackAsItWas() {
-        val wasOff = colourLight.copy(isOn = false, brightness = 40.0, x = 0.4, y = 0.3)
-        assertEquals(mapOf("on" to mapOf("on" to false)), HueShowOutput.restoreCommand(wasOff).body)
+        // A light that was off is given its colour and brightness all the same, and is not switched by that
+        // command: writing its state is what ends the drift in a light a bridge carried a show on with
+        // (spec/on-the-bridge.md, section 6). It is switched off afterwards, by a command of its own.
+        val wasOff = colourLight.copy(isOn = false, brightness = 40.0, x = 0.4, y = 0.3, mirek = null)
+        assertEquals(
+            mapOf(
+                "dimming" to mapOf("brightness" to 40.0),
+                "color" to xy(0.4, 0.3),
+                "dynamics" to mapOf("duration" to 400),
+            ),
+            HueShowOutput.restoreCommand(wasOff).body,
+        )
+        assertEquals(mapOf("on" to mapOf("on" to false)), HueShowOutput.offCommand(wasOff.id).body)
+        assertEquals(wasOff.id, HueShowOutput.offCommand(wasOff.id).id)
 
         val wasColour = colourLight.copy(isOn = true, brightness = 40.0, x = 0.4, y = 0.3, mirek = null)
         assertEquals(
@@ -214,5 +226,52 @@ class HueShowOutputTest {
             ),
             HueShowOutput.restoreCommand(wasWhite).body,
         )
+    }
+
+    @Test
+    fun stillingGivesALightItsOldColourAndBrightnessWithoutSwitchingIt() {
+        // For a light that still drifts when its show is over: on or off, it stays what someone made it.
+        for (on in listOf(true, false)) {
+            val was = colourLight.copy(isOn = on, brightness = 40.0, x = 0.4, y = 0.3, mirek = null)
+            assertEquals(
+                mapOf(
+                    "dimming" to mapOf("brightness" to 40.0),
+                    "color" to xy(0.4, 0.3),
+                    "dynamics" to mapOf("duration" to 400),
+                ),
+                HueShowOutput.stillCommand(was).body,
+            )
+        }
+    }
+
+    @Test
+    fun whenTheLightsMayBeDriftingTheFirstFrameReachesEachLightByItself() {
+        val sent = ArrayList<HueCommand>()
+        val output = HueShowOutput(listOf(colourLight, colourLight.copy(id = "second")), "group-1") { sent += it }
+        val green = Rgb(0.0, 1.0, 0.0)
+
+        // As a rule one command to the room does it.
+        output.apply(everyDot(red, 0.5))
+        assertEquals(listOf(HueCommand.GROUPED_LIGHT), sent.map { it.resource })
+
+        // A command to the room was seen to leave drifting lights drifting; a command to a light ends it.
+        sent.clear()
+        output.reachEachLightNext()
+        output.apply(everyDot(green, 0.5))
+        assertEquals(listOf(HueCommand.LIGHT, HueCommand.LIGHT), sent.map { it.resource })
+        assertEquals(listOf("c", "second"), sent.map { it.id })
+
+        // Only that once.
+        sent.clear()
+        output.apply(everyDot(red, 0.5))
+        assertEquals(listOf(HueCommand.GROUPED_LIGHT), sent.map { it.resource })
+
+        // A place that was on its way to the bridge and stays with the app: every light is told everything
+        // again, whatever it was told last.
+        sent.clear()
+        output.startOver()
+        output.apply(everyDot(red, 0.5))
+        assertEquals(listOf(HueCommand.LIGHT, HueCommand.LIGHT), sent.map { it.resource })
+        assertTrue(sent.all { it.body.keys.containsAll(listOf("on", "dimming", "color")) })
     }
 }

@@ -39,13 +39,26 @@ class HueApi(private val transport: HueTransport, private val appKey: String? = 
         return HueJson.buildGroups(lights, rooms, zones, home)
     }
 
-    suspend fun put(command: HueCommand) {
+    /** The bridge's scenes, of every room and zone and of every app. */
+    suspend fun fetchScenes(): List<HueScene> = HueJson.parseScenes(get("scene"))
+
+    /**
+     * Sends one write: a `PUT` to a light, a room or a scene, or the `POST` that makes a scene and the `DELETE`
+     * that removes one. A scene takes the bridge longer than a light does (making one took 1.3 s on a real
+     * bridge), so a request about a scene is given more time.
+     */
+    suspend fun send(command: HueCommand) {
+        val made = command.method == HueCommand.POST
         val response = transport.request(
-            method = "PUT",
-            path = "/clip/v2/resource/${command.resource}/${command.id}",
-            body = HueJson.encode(command.body),
+            method = command.method,
+            path = "/clip/v2/resource/${command.resource}" + if (made) "" else "/${command.id}",
+            body = if (command.method == HueCommand.DELETE) null else HueJson.encode(command.body),
             headers = keyHeader(),
-            readTimeoutMs = HueTransport.COMMAND_READ_TIMEOUT_MS,
+            readTimeoutMs = if (command.resource == HueCommand.SCENE) {
+                HueTransport.DEFAULT_READ_TIMEOUT_MS
+            } else {
+                HueTransport.COMMAND_READ_TIMEOUT_MS
+            },
         )
         requireSuccess(response)
     }

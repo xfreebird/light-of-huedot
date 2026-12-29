@@ -13,13 +13,21 @@ import com.lightofdot.app.shows.HueShowOutput
  * A light that is on its way back keeps its record until the command that puts it back has gone out. A show
  * that starts on it in that moment takes the record over, where asking the bridge would get the colours of
  * the show that has just stopped.
+ *
+ * Putting a light back always writes its colour and its brightness, and only then switches off a light that
+ * was off before (spec/on-the-bridge.md, section 6): two commands, the second when the first has gone out.
  */
 class LightRecords {
     /** The lights a show is driving, or is about to. */
     private val held = LinkedHashMap<String, HueLight>()
 
-    /** The lights being put back: what they were, and the command that says so and is still waiting. */
-    private val leaving = LinkedHashMap<String, Pair<HueLight, HueCommand>>()
+    /**
+     * A light being put back: what it was, the command on its way that is still waiting, and whether the
+     * light is to be switched off once that one is out.
+     */
+    private class Leaving(val record: HueLight, val command: HueCommand, val thenOff: Boolean)
+
+    private val leaving = LinkedHashMap<String, Leaving>()
 
     /** Those of [lightIds] of which nothing is known yet, so the bridge has to be asked. */
     fun missing(lightIds: Collection<String>): List<String> = lightIds.filter { it !in held && it !in leaving }
@@ -32,21 +40,22 @@ class LightRecords {
         val asked = fresh.associateBy { it.id }
         for (id in lightIds) {
             if (id in held) continue
-            val record = leaving.remove(id)?.first ?: asked[id] ?: continue
+            val record = leaving.remove(id)?.record ?: asked[id] ?: continue
             held[id] = record
         }
     }
 
     /**
-     * The show on [lightIds] is over: returns the commands that put those lights back. Each record is kept
-     * until [settled] hears that its command went out.
+     * The show on [lightIds] is over: returns the commands that put those lights back, which give each its
+     * colour and its brightness. Each record is kept until [settled] hears that its commands went out; for a
+     * light that was off, [settled] hands out the command that switches it off again.
      */
     fun release(lightIds: Collection<String>): List<HueCommand> {
         val commands = ArrayList<HueCommand>()
         for (id in lightIds) {
-            val record = held.remove(id) ?: leaving[id]?.first ?: continue
+            val record = held.remove(id) ?: leaving[id]?.record ?: continue
             val command = HueShowOutput.restoreCommand(record)
-            leaving[id] = record to command
+            leaving[id] = Leaving(record, command, thenOff = !record.isOn)
             commands += command
         }
         return commands
@@ -60,11 +69,22 @@ class LightRecords {
         }
     }
 
-    /** [command] went out, or failed for good. If it was putting a light back, that light is done with. */
-    fun settled(command: HueCommand) {
-        if (command.isGroup) return
+    /**
+     * [command] went out, or failed for good. If it was putting a light back, that light is done with, unless
+     * it was off before the show: then the command that switches it off again is returned, to be sent next.
+     */
+    fun settled(command: HueCommand): HueCommand? {
+        if (command.resource != HueCommand.LIGHT) return null
+        val going = leaving[command.id] ?: return null
         // By what it says, not by which object it is: the queue folds a command into one that waits.
-        if (leaving[command.id]?.second == command) leaving.remove(command.id)
+        if (going.command != command) return null
+        if (!going.thenOff) {
+            leaving.remove(command.id)
+            return null
+        }
+        val off = HueShowOutput.offCommand(command.id)
+        leaving[command.id] = Leaving(going.record, off, thenOff = false)
+        return off
     }
 
     /** The commands that were to put lights back will never go out, for example because the bridge changed. */
@@ -73,7 +93,7 @@ class LightRecords {
     }
 
     /** How the light was before any show, while a show drives it or it is on its way back. */
-    fun of(lightId: String): HueLight? = held[lightId] ?: leaving[lightId]?.first
+    fun of(lightId: String): HueLight? = held[lightId] ?: leaving[lightId]?.record
 
     /** True while a show drives the light, false once it is on its way back or was never touched. */
     fun isHeld(lightId: String): Boolean = lightId in held

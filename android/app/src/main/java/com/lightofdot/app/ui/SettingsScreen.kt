@@ -14,17 +14,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -33,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -119,16 +118,49 @@ fun SettingsScreen(vm: AppViewModel) {
                     checked = vm.keepAwake,
                     onChange = { vm.updateKeepAwake(it) },
                 )
+                SwitchRow(
+                    title = L10n.settingsPlaySounds,
+                    detail = L10n.settingsPlaySoundsDetail,
+                    checked = vm.playSounds,
+                    onChange = { vm.updatePlaySounds(it) },
+                )
+                SwitchRow(
+                    title = L10n.settingsCarryOn,
+                    detail = L10n.settingsCarryOnDetail,
+                    checked = vm.showsGoOn,
+                    onChange = { vm.updateShowsGoOn(it) },
+                )
+                // A bridge that refused the app's scene or its recall, or did not answer when a show was to
+                // go on there.
+                for (bridge in vm.bridgesThatCouldNotCarry) {
+                    Text(
+                        text = L10n.settingsCarryOnRefused(bridge),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DotColors.Warning,
+                        modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
+                    )
+                }
             }
 
             Panel {
                 SectionTitle(L10n.settingsGoodToKnow)
                 Spacer(Modifier.height(6.dp))
+                // With a bridge and "Shows go on without the app", a show the app cannot keep playing goes on
+                // on the bridge. Demo mode has no bridge.
+                val goesOn = vm.showsGoOn && !vm.demo
                 if (vm.canNotify) {
-                    Note(L10n.settingsBackgroundNote)
+                    Note(
+                        when {
+                            goesOn -> L10n.settingsBackgroundNoteCarried
+                            // Nothing carries a show on there. It plays again when the app is back.
+                            vm.showsGoOn -> L10n.settingsBackgroundNoteDemo
+                            else -> L10n.settingsBackgroundNote
+                        },
+                    )
                 } else {
-                    // Without its notification a show has no Stop button outside the app, so it waits instead.
-                    Note(L10n.settingsNotificationsOffNote)
+                    // Without its notification a show has no Stop button outside the app, so the app does not
+                    // play there.
+                    Note(if (goesOn) L10n.settingsNotificationsOffNoteCarried else L10n.settingsNotificationsOffNote)
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
                         onClick = {
@@ -168,7 +200,9 @@ fun SettingsScreen(vm: AppViewModel) {
                     },
                 ) { Text(L10n.settingsDisconnect, color = DotColors.Danger) }
             },
-            dismissButton = { TextButton(onClick = { confirmDisconnect = null }) { Text(L10n.commonCancel) } },
+            dismissButton = {
+                TextButton(onClick = { confirmDisconnect = null }, modifier = Modifier.focusedWhenAsked()) { Text(L10n.commonCancel) }
+            },
         )
     }
 }
@@ -289,10 +323,12 @@ private fun AppearanceChoice(chosen: Appearance, onChoose: (Appearance) -> Unit)
     val options = Appearance.entries
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         options.forEachIndexed { index, option ->
+            val shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size)
             SegmentedButton(
                 selected = option == chosen,
                 onClick = { onChoose(option) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                modifier = Modifier.focusEdge(shape, color = if (option == chosen) DotColors.OnAccent else Color.Unspecified),
+                shape = shape,
                 colors = SegmentedButtonDefaults.colors(
                     activeContainerColor = DotColors.Accent,
                     activeContentColor = DotColors.OnAccent,
@@ -322,6 +358,7 @@ private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange:
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .focusEdge(RoundedCornerShape(14.dp), outset = 8.dp)
             .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

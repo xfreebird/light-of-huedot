@@ -3,3 +3,9 @@ The app controls Philips Hue lights through a Hue Bridge on the local network. N
 There is no account and no sign-in.
 
 Capabilities: internetClient and privateNetworkClientServer are used to find the Hue Bridge and to talk to it on the local network. The microphone is used only by the show "Live Sound", after the user presses Play; sound is analysed in memory and never recorded, stored or sent. runFullTrust is declared because this is a packaged desktop app (WinUI 3 with the Windows App SDK).
+
+A show can play a sound: every built-in show comes with one, and the user can pick an audio file instead. Sounds can be switched off in Settings ("Play sounds with shows").
+
+When the app is closed or the PC sleeps while a show plays, the app asks the Hue Bridge to carry the show on by itself, using a scene named "Light of Huedot" that the app keeps on the bridge. In demo mode nothing is sent anywhere.
+
+The only connection beyond the local network: when the user adds a community show with its sound, that one audio file is downloaded over HTTPS from the project's own website (xfreebird.github.io/light-of-huedot). No personal data is sent.

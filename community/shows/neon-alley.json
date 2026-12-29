@@ -2,6 +2,7 @@
   "name": "Neon alley",
   "by": "Light of Huedot",
   "about": "Hot pink, electric blue and violet chasing each other down the row.",
+  "sound": {"file": "neon-alley.mp3", "by": "Light of Huedot", "licence": "MIT"},
   "steps": [
     {
       "seconds": 1.2,

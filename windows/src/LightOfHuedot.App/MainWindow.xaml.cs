@@ -10,7 +10,10 @@ namespace LightOfHuedot.App;
 
 /// <summary>
 /// The one window. A show plays for as long as it is open, also behind other windows and while minimised
-/// (Live Sound waits while minimised); closing it stops the show and puts the lights back first.
+/// (Live Sound waits while minimised). Closing it quits the app: the playing places are handed over to their
+/// bridges, which carry the shows on (spec/on-the-bridge.md), or, with that switched off, the shows stop and
+/// the lights are put back first. The same hand-over happens when the computer goes to sleep, and the app
+/// takes the places over again when it wakes. The window's title says what plays where (spec/rooms.md).
 /// </summary>
 public sealed partial class MainWindow : Window
 {
@@ -74,10 +77,58 @@ public sealed partial class MainWindow : Window
         AppWindow.Closing += OnClosing;
         Closed += (_, _) =>
         {
+            PowerEvents.Unwatch();
             ReleaseAwake();
             microphone.Dispose();
         };
+        ShowTitle();
+        // Windows says on a thread of its own that the computer is about to sleep, and waits about two
+        // seconds for that call to come back: long enough to tell the bridges, which carry the shows on.
+        PowerEvents.Watch(
+            () =>
+            {
+                var told = new TaskCompletionSource();
+                if (!queue.TryEnqueue(async () =>
+                    {
+                        try
+                        {
+                            _model.OnSuspend();
+                            await _model.WhenSent();
+                        }
+                        catch (Exception error)
+                        {
+                            AppLog.Write(error);
+                        }
+                        told.TrySetResult();
+                    }))
+                {
+                    told.TrySetResult();
+                }
+                return told.Task;
+            },
+            () => queue.TryEnqueue(_model.OnResume));
     }
+
+    /// <summary>
+    /// What Windows shows for the window on the taskbar and when windows are switched: the show that was
+    /// started last and its place, with the number of the other playing places, before the app's name.
+    /// </summary>
+    private void ShowTitle()
+    {
+        var playing = _model.Playing;
+        var title = L10n.AppName;
+        if (playing.Count > 0)
+        {
+            var last = playing[^1];
+            var where = playing.Count > 1 ? L10n.PlayingPlaceAndOthers(last.PlaceName, playing.Count - 1) : last.PlaceName;
+            title = L10n.CommonTwoParts(L10n.CommonTwoParts(last.Config.Name, where), title);
+        }
+        if (title == _title) return;
+        _title = title;
+        AppWindow.Title = title;
+    }
+
+    private string _title = "";
 
     public nint Handle => WinRT.Interop.WindowNative.GetWindowHandle(this);
 
@@ -109,10 +160,13 @@ public sealed partial class MainWindow : Window
             if (_intro is null) return;
             Root.Children.Remove(_intro.View);
             _intro = null;
+            // The keys were the intro's; now the first screen has the focus.
+            _shell.Covered = false;
             PictureClock.Suspended = _minimised;
             ColourTitleBar();
         });
         Root.Children.Add(_intro.View);
+        _shell.Covered = true;
         // The show pictures under the intro stand still for as long as it covers them.
         PictureClock.Suspended = true;
         // A key ends the intro and does nothing else.
@@ -136,6 +190,7 @@ public sealed partial class MainWindow : Window
         if (_intro is not null && (_model.PendingImport is not null || _model.Notice is not null || _model.Stack.Count > 0)) _intro.Skip();
         if (_model.Appearance != _shownAppearance) ApplyAppearance(rebuild: true);
         else _shell.Refresh();
+        ShowTitle();
         KeepAwakeWhilePlaying();
     }
 
@@ -219,7 +274,8 @@ public sealed partial class MainWindow : Window
 
     private void KeepAwakeWhilePlaying()
     {
-        var wanted = _model.ActiveShowId is not null && _model.KeepAwake;
+        // Awake for as long as the app itself plays somewhere. A show its bridge carries needs no screen.
+        var wanted = _model.KeepAwake && _model.Playing.Any(playing => !playing.OnTheBridge);
         if (wanted == _keptAwake) return;
         try
         {
@@ -248,8 +304,8 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// The show ends as Stop would end it, and the window waits for the last commands to reach the bridge.
-    /// Otherwise the lights would stay as they were in that moment.
+    /// The shows are handed over to their bridges, or end as Stop would end them, and the window waits for
+    /// the last requests to reach the bridges. Otherwise the lights would stay as they were in that moment.
     /// </summary>
     private async void OnClosing(AppWindow sender, AppWindowClosingEventArgs closing)
     {

@@ -18,6 +18,11 @@ data class NowPlaying(
     val listens: Boolean,
     /** When the show started, on the wall clock; the notification counts up from it. */
     val startedAtMs: Long,
+    /**
+     * The bridge carries the show on by itself, because the app could not keep playing there
+     * (spec/on-the-bridge.md). It counts as playing, and Stop ends it like any other.
+     */
+    val onBridge: Boolean = false,
 )
 
 /** The show whose sound is heard (spec/show-sound.md): the notification then is a media one. */
@@ -38,7 +43,8 @@ data class PlayingStatus(val places: List<NowPlaying>, val sound: SoundStatus? =
     /** The place whose show's sound is heard, when there is one. */
     val sounding: NowPlaying? get() = sound?.let { heard -> places.firstOrNull { it.placeId == heard.placeId } }
 
-    val allPaused: Boolean get() = places.all { it.paused }
+    /** Nothing here is being sent by the app: every show waits, or its bridge carries it on. */
+    val allPaused: Boolean get() = places.all { it.paused || it.onBridge }
 }
 
 /**
@@ -67,6 +73,8 @@ data class NotificationContent(
     val media: Boolean,
     /** For a media notification: whether its button is Pause (true) or Carry on. */
     val sounding: Boolean,
+    /** One more line for the opened notification, or null: that the bridge is carrying the show on. */
+    val note: String? = null,
 ) {
     companion object {
         fun of(status: PlayingStatus): NotificationContent {
@@ -80,22 +88,27 @@ data class NotificationContent(
                 chip = if (named.paused) L10n.commonPaused else named.showName,
                 stopLabel = if (several) L10n.playingStopAll else L10n.commonStop,
                 showId = named.showId,
-                countingFromMs = named.startedAtMs.takeIf { !named.paused },
+                countingFromMs = named.startedAtMs.takeIf { !named.paused || named.onBridge },
                 media = status.sound != null,
                 sounding = status.sound?.sounding == true,
+                note = if (!several && named.onBridge) L10n.carriedNote else null,
             )
         }
 
         /** The one line under the show's name when a single place plays. */
         private fun line(playing: NowPlaying): String = when {
+            playing.onBridge -> L10n.commonTwoParts(L10n.commonOnTheBridge, playing.placeName)
             playing.paused && playing.listens -> L10n.notificationPausedListening
             playing.paused -> L10n.commonTwoParts(L10n.commonPaused, playing.placeName)
             else -> L10n.notificationPlayingInRoom(playing.placeName, count(playing))
         }
 
-        /** A place among several: its name, and that its show waits when it does. */
-        private fun where(playing: NowPlaying): String =
-            if (playing.paused) L10n.commonTwoParts(playing.placeName, L10n.commonPaused) else playing.placeName
+        /** A place among several: its name, and that its show waits, or that its bridge carries it on. */
+        private fun where(playing: NowPlaying): String = when {
+            playing.onBridge -> L10n.commonTwoParts(playing.placeName, L10n.commonOnTheBridge)
+            playing.paused -> L10n.commonTwoParts(playing.placeName, L10n.commonPaused)
+            else -> playing.placeName
+        }
 
         private fun count(playing: NowPlaying): String =
             if (playing.demo) L10n.countDots(playing.lightCount) else L10n.countLights(playing.lightCount)

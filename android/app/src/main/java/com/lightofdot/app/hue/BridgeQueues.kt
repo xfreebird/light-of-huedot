@@ -57,6 +57,17 @@ class BridgeQueues(
         queues[bridgeId]?.submit(command)
     }
 
+    /**
+     * Hands a command to the queue of a bridge and waits until it has gone out ([CommandQueue.deliver]).
+     * Returns false when it never did: the bridge has no queue, or the command was taken out of it.
+     */
+    suspend fun deliver(bridgeId: String, command: HueCommand): Boolean = queues[bridgeId]?.deliver(command) ?: false
+
+    /** Waits until no command with one of these keys is on its way to a bridge any more ([CommandQueue.landed]). */
+    suspend fun landed(bridgeId: String, keys: Collection<String>) {
+        queues[bridgeId]?.landed(keys)
+    }
+
     /** Takes the waiting commands with these keys out of the queue of one bridge, and of that one only. */
     fun drop(bridgeId: String, keys: Collection<String>) {
         queues[bridgeId]?.drop(keys)
@@ -68,12 +79,16 @@ class BridgeQueues(
     }
 
     /**
-     * The bridge is no longer one of this device's. Its queue takes nothing more, sends what it still
-     * holds, which puts the lights back, and is then forgotten.
+     * The bridge is no longer one of this device's. Its queue takes nothing more from the shows, sends what
+     * it still holds, which puts the lights back, and is then forgotten. It is returned for the one thing
+     * that is still said to a bridge that is disconnected: the app's scenes on it are deleted
+     * (spec/on-the-bridge.md, section 2).
      */
-    fun close(bridgeId: String) {
-        queues.remove(bridgeId)?.let { closing += it }
+    fun close(bridgeId: String): CommandQueue? {
+        val queue = queues.remove(bridgeId)
+        queue?.let { closing += it }
         failures.forget(bridgeId)
+        return queue
     }
 
     /** True when no bridge has anything waiting to be sent or waiting for its answer. */

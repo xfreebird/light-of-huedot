@@ -17,6 +17,10 @@
     <string name="common_playing">Playing</string>
     <!-- Also the small status chip of an Android Live Update, so keep it to one short word. -->
     <string name="common_paused">Paused</string>
+    <!-- The short state of a place whose show the Hue Bridge carries on by itself because the app cannot keep playing. It stands wherever a place's state is shown, where Playing or Paused would. -->
+    <string name="common_on_the_bridge">On the bridge</string>
+    <!-- On the screen of a show whose place the Hue Bridge carries on, and under it on a watch. -->
+    <string name="carried_note">The Hue Bridge is carrying this show on.</string>
     <string name="common_try_again">Try again</string>
     <string name="common_percent">%1$d %%</string>
     <!-- Two short facts side by side, such as a room and how many lights it has. -->
@@ -150,6 +154,28 @@
     <string name="show_sound_taken_over">Something else started to play, so the sound stopped. The show carries on without it.</string>
     <!-- Android: the button under the text before this one. -->
     <string name="show_sound_play_again">Play the sound again</string>
+    <!-- On the screen of a show from the community gallery, while the sound it came with is downloaded from the website. -->
+    <string name="show_sound_fetching">Fetching the sound…</string>
+    <!-- On the screen of a show from the community gallery: the download of its sound failed, or what arrived was not the file the link named. Two buttons follow: show.sound.fetch_again and show.sound.fetch_leave. -->
+    <string name="show_sound_fetch_failed">The sound of this show could not be fetched.</string>
+    <!-- Button: download the sound of the show once more. -->
+    <string name="show_sound_fetch_again">Try again</string>
+    <!-- Button beside "Try again": the person does not want the sound after all. The show stays, without a sound. -->
+    <string name="show_sound_fetch_leave">Leave it</string>
+    <!-- On a built-in show's screen, where a picked file's name would stand: the show has the sound it came with. -->
+    <string name="show_sound_came_with_app">The sound that came with the app</string>
+    <!-- The switch on a built-in show's screen that turns its sound off and on. -->
+    <string name="show_sound_on">Play this show\'s sound</string>
+    <!-- Button on a built-in show's screen: pick an audio file in place of the sound that came with the app. -->
+    <string name="show_sound_use_own">Choose a file of your own</string>
+    <!-- Button on a built-in show's screen that has a file of the person's own: their copy is deleted and the show has the sound it came with again. -->
+    <string name="show_sound_back_to_own">Go back to the sound that came with the app</string>
+    <!-- On a built-in show's screen: the file the person picked for it is gone, as after a restore. For a show of the person's own, show.sound.missing stands there. -->
+    <string name="show_sound_missing_own">Your file for this show is missing, so the show plays without a sound. Choose the file again, or go back to the sound that came with the app.</string>
+    <!-- Under a show's sound while Play sounds with shows is off in Settings. -->
+    <string name="show_sound_all_off">Sounds are switched off in Settings, so the show plays without its sound.</string>
+    <!-- In the system's list of the app's keyboard shortcuts, beside Control and Return. -->
+    <string name="keys_play_or_stop">Play or stop the show on screen</string>
     <!-- Button on the screen of a show that was paused from the system's controls. On Android also the button for it on the notification of the sound. -->
     <string name="show_carry_on">Carry on</string>
     <!-- Android: pauses a show and its sound, on the notification of the sound. -->
@@ -247,6 +273,22 @@
     <string name="settings_shows_section">Shows</string>
     <string name="settings_restore_lights">Restore lights when a show stops</string>
     <string name="settings_restore_lights_detail">Puts every light back the way it was before the show.</string>
+    <!-- Settings: the switch that lets the Hue Bridge carry a show on when the app cannot keep playing. On by default. -->
+    <string name="settings_carry_on">Shows go on without the app</string>
+    <!-- Under the switch settings.carry_on. "Light of Huedot" is the scene's name on the bridge and is not translated. -->
+    <string name="settings_carry_on_detail">When the app can\'t keep playing, the Hue Bridge carries the show on: its colours drift across the lights at the show\'s pace. Steps, flashes and beats come back when the app plays again. For this the app keeps a scene named Light of Huedot in each room it has played in. An assistant linked to your Hue account, such as Alexa, may announce that scene once.</string>
+    <!-- Under the switch settings.carry_on, when a bridge refused the show or did not answer as the app left. {bridge} is the bridge's name. -->
+    <string name="settings_carry_on_refused">%1$s couldn\'t carry the show on. Shows there pause when the app can\'t keep playing.</string>
+    <!-- Settings, Windows: the switch that silences every show. On by default; it belongs to this device. -->
+    <string name="settings_play_sounds">Play sounds with shows</string>
+    <!-- Settings, under that switch. -->
+    <string name="settings_play_sounds_detail">When this is off, no show makes a sound. Each show keeps its sound for when you switch it on again.</string>
+    <!-- Settings, Good to know, while Shows go on without the app is switched on. With the switch off, settings.background_note stands there. -->
+    <string name="settings_background_note_carried">A show keeps playing when you leave the app or the device locks. A notification says what is playing and has a Stop button. When you close the app from the recent apps, the Hue Bridge carries the show on, and the notification stays so that you can stop it.</string>
+    <!-- Settings, Good to know, while notifications are off and Shows go on without the app is switched on. With the switch off, settings.notifications_off_note stands there. -->
+    <string name="settings_notifications_off_note_carried">Notifications are off for Light of Huedot, so the app stops playing when you leave it. The Hue Bridge carries the show on until you come back.</string>
+    <!-- Settings, Good to know, in demo mode while Shows go on without the app is switched on. Demo mode has no bridge to carry a show on. -->
+    <string name="settings_background_note_demo">A show keeps playing when you leave the app or the device locks. A notification says what is playing and has a Stop button. A show that was playing when you closed the app from the recent apps plays again when you open the app.</string>
     <string name="settings_keep_awake">Keep screen awake during shows</string>
     <string name="settings_good_to_know">Good to know</string>
     <string name="settings_flashing_note">Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes, and Live Sound jumps with sudden sounds. Abrupt changes are kept below three per second, but skip those shows if flashing lights affect you or anyone in the room.</string>
@@ -362,6 +404,12 @@
     <string name="import_add">Add to my shows</string>
     <string name="import_invalid">This link does not hold a show that Light of Huedot can read.</string>
     <string name="import_already">You already have this show.</string>
+    <!-- The sheet that offers a show from the community gallery which comes with a sound. {size} is the file's size as the platform writes sizes, such as 403 KB. -->
+    <string name="import_sound_note">This show comes with a sound (%1$s). It is downloaded from the Light of Huedot website if you add the show with its sound.</string>
+    <!-- The main button of that sheet when the show comes with a sound: adds the show and downloads the sound. -->
+    <string name="import_add_with_sound">Add with its sound</string>
+    <!-- The second button of that sheet: adds the show and downloads nothing. -->
+    <string name="import_add_without_sound">Add without the sound</string>
     <string name="backup_note">Your shows and settings are part of this device\'s backup when backup is on. The bridge key and the sounds you added to shows are not: after restoring, pair again and choose the sounds again.</string>
     <!-- The one button under a short message. -->
     <string name="common_ok">OK</string>

@@ -2,6 +2,7 @@
   "name": "Autumn leaves",
   "by": "Light of Huedot",
   "about": "Russet, amber, gold and burgundy drifting along the lights.",
+  "sound": {"file": "autumn-leaves.mp3", "by": "Light of Huedot", "licence": "MIT"},
   "steps": [
     {
       "seconds": 6,

@@ -33,7 +33,8 @@ public static partial class ShowLinkCodec
     public const int MaxTokenCharacters = 16_384;
     public const int MaxJsonBytes = 65_536;
 
-    private static readonly string[] Prefixes = [WebPrefix, AppPrefix, "/show/#", "import/"];
+    /// <summary>Where a token is looked for, and the character that opens a sound's parameters after it there.</summary>
+    private static readonly (string Prefix, char Opener)[] Forms = [(WebPrefix, '&'), (AppPrefix, '?'), ("/show/#", '&'), ("import/", '?')];
 
     [GeneratedRegex("^1[A-Za-z0-9_-]{8,}", RegexOptions.CultureInvariant)]
     private static partial Regex TokenAtStart();
@@ -102,18 +103,75 @@ public static partial class ShowLinkCodec
     // region Reading
 
     /// <summary>The token inside a web link, an app link, or a bare token, with anything around it ignored.</summary>
-    public static string TokenOf(string? text)
+    public static string TokenOf(string? text) => LinkIn(text).Token;
+
+    /// <summary>
+    /// What a text holds: the token, the character that would open a sound's parameters after it (none for a
+    /// bare token, which has no parameters), and the text that follows the token.
+    /// </summary>
+    private static (string Token, char? Opener, string After) LinkIn(string? text)
     {
         var trimmed = (text ?? "").Trim();
-        foreach (var prefix in Prefixes)
+        foreach (var (prefix, opener) in Forms)
         {
             var at = trimmed.IndexOf(prefix, StringComparison.Ordinal);
             if (at < 0) continue;
             var found = TokenAtStart().Match(trimmed, at + prefix.Length, trimmed.Length - at - prefix.Length);
-            if (found.Success) return found.Value;
+            if (found.Success) return (found.Value, opener, trimmed[(found.Index + found.Length)..]);
         }
-        if (WholeToken().IsMatch(trimmed)) return trimmed;
+        if (WholeToken().IsMatch(trimmed)) return (trimmed, null, "");
         throw new ShowLinkRefused("no token");
+    }
+
+    /// <summary>
+    /// The sound a link names beside its show (spec/community-sound.md, section 3), or null. It never
+    /// refuses: a link whose sound is incomplete or badly written is a link without a sound, and its show is
+    /// read as before.
+    ///
+    /// The parameters open straight after the token, with "&amp;" in a web link and "?" in an app link. They
+    /// are the characters from there up to the first that is not a small letter, a digit, ".", "-", "=" or
+    /// "&amp;", without the full stops at their end (a sentence may end after a link). Nothing is decoded and
+    /// nothing is trimmed: "%2D" is three characters and not a hyphen.
+    /// </summary>
+    public static CommunitySound? SoundOf(string? text)
+    {
+        char? opener;
+        string rest;
+        try
+        {
+            (_, opener, rest) = LinkIn(text);
+        }
+        catch (ShowLinkRefused)
+        {
+            return null;
+        }
+        if (opener is null || rest.Length == 0 || rest[0] != opener) return null;
+        var end = 1;
+        while (end < rest.Length && rest[end] is >= 'a' and <= 'z' or >= '0' and <= '9' or '.' or '-' or '=' or '&') end++;
+        string? file = null, size = null, sum = null;
+        foreach (var piece in rest[1..end].TrimEnd('.').Split('&'))
+        {
+            var cut = piece.IndexOf('=');
+            var name = cut < 0 ? piece : piece[..cut];
+            var value = cut < 0 ? "" : piece[(cut + 1)..];
+            // Any other name is passed over; one of the three twice is a link without a sound.
+            switch (name)
+            {
+                case "sound":
+                    if (file is not null) return null;
+                    file = value;
+                    break;
+                case "size":
+                    if (size is not null) return null;
+                    size = value;
+                    break;
+                case "sum":
+                    if (sum is not null) return null;
+                    sum = value;
+                    break;
+            }
+        }
+        return CommunitySound.Checked(file, size, sum);
     }
 
     /// <summary>Whether <paramref name="text"/> holds something that looks like a show link; it may still not decode.</summary>

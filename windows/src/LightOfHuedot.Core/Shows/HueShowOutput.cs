@@ -187,7 +187,33 @@ public sealed class HueShowOutput
 
     private static int Duration(double transitionMs) => Math.Max(0, Numbers.RoundToInt(transitionMs));
 
-    /// <summary>Puts a light back the way <paramref name="light"/> describes it, as it was before the show began.</summary>
+    /// <summary>
+    /// The commands that put a light back the way <paramref name="light"/> describes it, as it was before the
+    /// show began, in the order they go out. Colour and brightness are always written, also for a light that
+    /// was off, and only then is such a light switched off: writing its state is what ends a drift the bridge
+    /// may have left in the light (spec/on-the-bridge.md, section 6).
+    /// </summary>
+    public static IReadOnlyList<HueCommand> RestoreCommands(HueLight light)
+    {
+        if (light.IsOn) return [RestoreCommand(light)];
+        var off = new HueCommand(
+            HueCommand.Light, light.Id, new JsonMap { ["on"] = new JsonMap { ["on"] = false } }, Lane: HueCommand.OffLane);
+        var state = StateOf(light);
+        return state.Count == 0 ? [off] : [new HueCommand(HueCommand.Light, light.Id, state), off];
+    }
+
+    /// <summary>
+    /// Gives a light the colour and the brightness <paramref name="light"/> describes, without switching it on
+    /// or off: this ends a drift and leaves the rest to whoever uses the light now. Null when the light has
+    /// neither.
+    /// </summary>
+    public static HueCommand? StateCommand(HueLight light)
+    {
+        var state = StateOf(light);
+        return state.Count == 0 ? null : new HueCommand(HueCommand.Light, light.Id, state);
+    }
+
+    /// <summary>Puts a light that was on back the way <paramref name="light"/> describes it; one that was off is switched off.</summary>
     public static HueCommand RestoreCommand(HueLight light)
     {
         var body = new JsonMap();
@@ -197,6 +223,14 @@ public sealed class HueShowOutput
             return new HueCommand(HueCommand.Light, light.Id, body);
         }
         body["on"] = new JsonMap { ["on"] = true };
+        foreach (var (name, value) in StateOf(light)) body[name] = value;
+        body["dynamics"] = new JsonMap { ["duration"] = RestoreTransitionMs };
+        return new HueCommand(HueCommand.Light, light.Id, body);
+    }
+
+    private static JsonMap StateOf(HueLight light)
+    {
+        var body = new JsonMap();
         if (light.SupportsDimming)
         {
             body["dimming"] = new JsonMap { ["brightness"] = Math.Clamp(light.Brightness, 1.0, 100.0) };
@@ -209,7 +243,6 @@ public sealed class HueShowOutput
         {
             body["color"] = new JsonMap { ["xy"] = new JsonMap { ["x"] = x, ["y"] = y } };
         }
-        body["dynamics"] = new JsonMap { ["duration"] = RestoreTransitionMs };
-        return new HueCommand(HueCommand.Light, light.Id, body);
+        return body;
     }
 }

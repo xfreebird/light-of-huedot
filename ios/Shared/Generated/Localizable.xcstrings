@@ -3555,7 +3555,7 @@
       }
     },
     "settings.carry_on" : {
-      "comment" : "A switch in Settings, on by default: when the app cannot keep playing, the Hue Bridge carries the show on.",
+      "comment" : "Settings: the switch that lets the Hue Bridge carry a show on when the app cannot keep playing. On by default.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {

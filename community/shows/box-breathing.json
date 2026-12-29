@@ -2,6 +2,7 @@
   "name": "Box breathing",
   "by": "Light of Huedot",
   "about": "In for four seconds, hold for four, out for four, hold for four.",
+  "sound": {"file": "box-breathing.mp3", "by": "Light of Huedot", "licence": "MIT"},
   "steps": [
     {
       "seconds": 4,

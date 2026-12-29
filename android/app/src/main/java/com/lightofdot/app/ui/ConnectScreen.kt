@@ -22,13 +22,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -218,6 +215,7 @@ private fun BridgeRow(found: DiscoveredBridge, paired: Boolean, onClick: () -> U
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .background(DotColors.Surface)
+            .focusEdge(RoundedCornerShape(18.dp))
             .clickable(enabled = !paired, onClick = onClick)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,

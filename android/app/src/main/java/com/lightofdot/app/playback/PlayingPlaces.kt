@@ -68,6 +68,16 @@ class PlayingPlaces(
         val fetch: (suspend () -> List<HueLight>)? = null,
         /** What a show that listens hears. */
         val soundSource: (() -> SoundReading)? = null,
+        /**
+         * How lights of the place were before any show, kept from a show that a bridge carried on in the
+         * meantime (spec/on-the-bridge.md): they are not asked for again, where the bridge would describe
+         * them in the middle of their drift.
+         */
+        val before: List<HueLight> = emptyList(),
+        /** When the show started, for one the app takes over again and that has played all along. */
+        val startedAtMs: Long? = null,
+        /** Lights of the place may be drifting by themselves: the show's first frame reaches each light. */
+        val drifting: Boolean = false,
     )
 
     private class Waiting(val place: HueGroup, val turn: Int)
@@ -112,9 +122,11 @@ class PlayingPlaces(
         }
 
         val lights = request.lights
+        var drifting = request.drifting
         if (lights != null) {
             val records = records(place.bridgeId)
             val ids = lights.map { it.id }
+            records.take(ids, request.before)
             var fresh = emptyList<HueLight>()
             if (records.missing(ids).isNotEmpty()) {
                 try {
@@ -128,10 +140,13 @@ class PlayingPlaces(
                 if (waiting !== mine) return null
             }
             records.take(ids, fresh)
+            // Another device may have handed a show over here: its lights drift until each is told otherwise.
+            if (fresh.any { it.drifts && it.id in ids }) drifting = true
         }
         waiting = null
 
         val output = lights?.let { HueShowOutput(it, place.groupedLightId) { command -> submit(place.bridgeId, command) } }
+        if (drifting) output?.reachEachLightNext()
         val engine = ShowEngine(
             config = request.config,
             count = lights?.size ?: place.lightIds.size,
@@ -141,7 +156,7 @@ class PlayingPlaces(
         engine.speed = request.tuning.speed
         engine.brightness = request.tuning.brightness
         if (request.config.listens) engine.soundSource = request.soundSource
-        val session = PlaceSession(place, request.config, engine, output, clock(), ++starts)
+        val session = PlaceSession(place, request.config, engine, output, request.startedAtMs ?: clock(), ++starts)
         playing += session
         shareTheBudget()
         onChange()
@@ -204,6 +219,33 @@ class PlayingPlaces(
         return stopped
     }
 
+    /**
+     * The bridge carries the show of a place on by itself (spec/on-the-bridge.md, section 4): the show ends
+     * here, and its lights are neither put back nor remembered, because what they were before goes with the
+     * place. [notCarried] are the lights of the place that nothing carries, such as a light of the whole home
+     * that is in no room: those are put back as at any stop. Returns false when no show played there.
+     */
+    fun handedOver(placeKey: String, notCarried: Collection<String>, restore: Boolean): Boolean {
+        val session = sessionIn(placeKey) ?: return false
+        session.engine.stop()
+        playing.remove(session)
+        drop(session.place.bridgeId, session.place.commandKeys)
+        val left = notCarried.toSet()
+        putBack(session.place.bridgeId, session.place.lightIds.filter { it in left }, restore)
+        records(session.place.bridgeId).forget(session.place.lightIds.filter { it !in left })
+        shareTheBudget()
+        onChange()
+        return true
+    }
+
+    /**
+     * A place that was about to be handed over is with the app after all: its lights may have begun to drift,
+     * so the show tells every light everything again.
+     */
+    fun takenBack(placeKey: String) {
+        sessionIn(placeKey)?.output?.startOver()
+    }
+
     /** The person paused the show of a place, or lets it carry on. Whoever listens to [onChange] acts on it. */
     fun pauseByUser(placeKey: String, paused: Boolean): Boolean {
         val index = playing.indexOfFirst { it.place.key == placeKey }
@@ -231,7 +273,15 @@ class PlayingPlaces(
 
     /** A command reached the bridge [bridgeId]. */
     fun commandSent(command: HueCommand, bridgeId: String = "") {
-        records(bridgeId).settled(command)
+        settled(command, bridgeId)
+    }
+
+    /**
+     * A command is done with. When it gave a light that was off before the show its colour and brightness
+     * back, the command that switches the light off again goes out now, and not before.
+     */
+    private fun settled(command: HueCommand, bridgeId: String) {
+        records(bridgeId).settled(command)?.let { submit(bridgeId, it) }
     }
 
     /**
@@ -239,11 +289,15 @@ class PlayingPlaces(
      * state next time.
      */
     fun commandFailed(command: HueCommand, bridgeId: String = "") {
-        records(bridgeId).settled(command)
+        settled(command, bridgeId)
         val owner = playing.firstOrNull { session ->
             val place = session.place
-            place.bridgeId == bridgeId &&
-                if (command.isGroup) place.groupedLightId == command.id else command.id in place.lightIds
+            place.bridgeId == bridgeId && when (command.resource) {
+                HueCommand.GROUPED_LIGHT -> place.groupedLightId == command.id
+                HueCommand.LIGHT -> command.id in place.lightIds
+                // A request about a scene is nobody's frame.
+                else -> false
+            }
         }
         owner?.output?.forget(command)
     }
@@ -283,7 +337,12 @@ class PlayingPlaces(
         putBack(pending.place.bridgeId, pending.place.lightIds, restore)
     }
 
-    private fun putBack(bridgeId: String, lightIds: List<String>, restore: Boolean) {
+    /**
+     * Puts lights of a bridge back as they were before any show, or forgets what they were when [restore] is
+     * off. It is also how the lights of a place a bridge carried on are put back, once what they were has
+     * been taken into the records.
+     */
+    fun putBack(bridgeId: String, lightIds: List<String>, restore: Boolean) {
         val records = records(bridgeId)
         if (restore) {
             for (command in records.release(lightIds)) submit(bridgeId, command)

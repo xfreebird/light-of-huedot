@@ -456,8 +456,10 @@ slow it down; with "Keep this Mac awake during shows" on, the Mac and its displa
 **Android: ongoing notification.** A show keeps playing when you leave the app or the device locks. It runs
 in a foreground service of the type `connectedDevice`, with a notification that says what is playing and
 where and has a Stop button. On Android 16 and later the notification asks to be shown as a Live Update;
-the system decides whether it is. If notifications are not allowed, the show pauses in the background, as
-on iOS. Closing the app from the recent apps stops the show. Live Sound always pauses in the background,
+the system decides whether it is. When the app can no longer play, because it was closed from the recent
+apps, or because notifications are not allowed and it left the screen, the Hue Bridge carries the show on
+by itself (see "A show goes on without the app" under "Android", below); with that switched off in
+Settings the show stops, or pauses, as it did before. Live Sound always pauses in the background,
 because it listens only while the app is on screen. With shows in several places there is still one
 notification: it names the show started last and its place with the number of the others ("Kitchen +1"),
 lists every place with its show when it is opened out, and its one button is "Stop all". While a show's
@@ -599,10 +601,10 @@ would be left out of it. The rules are in `ios/LightOfDot/UI/Layout.swift`, with
 
 ## Things to know
 
-- Shows are sent from the device. On iOS the app plays a show while it is on screen; when it goes to the
-  background the Hue Bridge carries the show's colours on (see "A show goes on without the app"), unless
-  a sound that is heard keeps the app running. On Android it carries on in the background for as long as its notification is
-  showing, and on a Mac for as long as the app runs (see "While a show plays"). The screen is kept awake
+- Shows are sent from the device. On iOS the app plays a show while it is on screen, or in the background
+  while a sound of the show is heard. On Android it plays for as long as its notification is showing, and
+  on a Mac for as long as the app runs (see "While a show plays"). When the app can no longer play, the Hue
+  Bridge carries the show's colours on (see "A show goes on without the app"). The screen is kept awake
   during a show unless you switch that off.
 - With many lights a show moves more slowly, because each light gets its turn within the bridge's rate
   limit. The Hue Entertainment streaming API, which would lift that limit, is not used.
@@ -934,6 +936,36 @@ On an emulator:
   be seen without them (see "Several bridges" below). It lasts for that run of the app, and a device that
   is paired with a bridge ignores it.
 
+**A tile under a pointer.** With a mouse, a trackpad or a pen that hovers (a tablet, a Chromebook, a
+desktop window), a show's tile on the home screen rises a little and lights up, and sinks while it is
+pressed. The rule is `spec/tiles.md`, and `ui/TileLook.kt` is what it comes to. A finger changes nothing,
+keyboard focus shows the same lighter edge, and with "Remove animations" on only the edge changes.
+
+**With a keyboard alone.** On a tablet or a Chromebook with a keyboard, and with a D-pad, every screen
+can be used without touching it (`spec/keyboard.md`). Tab and Shift-Tab go through the controls, the arrow
+keys move between the tiles of the home screen and the rows of a list, Return or Space presses, and the
+arrow keys move a slider. Escape goes back: it closes a dialog or the list of places, leaves a screen, and
+on the home screen does nothing. Android no longer turns Escape into Back for an app, so the app does it
+(`MainActivity`), and the list of places, a sheet, closes on it too.
+
+- What the keyboard is on shows the lighter edge a tile has under a pointer: the app's buttons, switches,
+  sliders, rows and chips draw it (`ui/Buttons.kt`, `Modifier.focusEdge` in `ui/Focus.kt`), because the
+  faint layer of colour Material lays on a focused control cannot be seen on the dark page. A finger never
+  brings it up.
+- A screen that opens has the focus on its first control, and a screen that comes back has it where it
+  was: on the tile that opened a show, on Edit after the editor (`FocusMemory`). A dialog takes the focus
+  and gives it back, which is the system's doing. A question before deleting a show, discarding what was
+  changed or disconnecting a bridge comes up with the keyboard on the answer that changes nothing, so
+  Return never deletes.
+- A step of a show of one's own is moved earlier or later, duplicated and deleted with the buttons under
+  the steps; nothing in the app is done by dragging only.
+- Shortcuts, with Control: comma opens Settings, N starts a new show, Return plays the show on screen or
+  stops it if it plays here, and the full stop stops every show. The app hands them to the system's
+  list of keyboard shortcuts (the Search key with the slash, on a keyboard that has one). No screen has a search
+  field, so Control with F does nothing. While the editor is open, Control with N does nothing: the show
+  being made there would be lost without a question.
+- A key ends the intro, as a tap does, and reaches nothing under it.
+
 **Several places at once.** A show plays in a place: a room, a zone or the whole home. More than one place
 can play at the same time, each with its own show; the rules are in `spec/rooms.md`. This is how the
 Android app looks with them:
@@ -1017,6 +1049,45 @@ to remove the sound; they are kept to one row so that Play stays on the screen u
   settings, so after a restore the show's screen says that the sound is missing and offers to choose the
   file again; until then the show plays without it.
 
+**The sounds that come with the app, and silence.** Every built-in show except Live Sound comes with a
+sound (`spec/show-sound.md`, section 5). The files are in the repository once, in `sounds/builtin`: the
+build takes `sounds/` as a folder of assets (`android/app/build.gradle.kts`), so they are in the app as
+`builtin/<show id>.mp3` and nothing is copied into `android/`. The app's list of them is
+`android/.../playback/BuiltInSounds.kt`, and a test holds it to `sounds/builtin/sounds.json`.
+
+- A built-in show's screen names its sound "The sound that came with the app" and has the switch "Play
+  this show's sound", a volume, and a button to choose a file of your own in its place. With a file of
+  your own the card names the file, and a second button goes back to the sound that came with the app,
+  which deletes your copy. If your copy is gone, as after a restore, the show plays without a sound
+  until you choose the file again or go back.
+- Settings has "Play sounds with shows", on unless it is switched off. Off, no show makes a sound and
+  every show keeps the sound it has. The switch is kept with what belongs to the device, so it is in no
+  backup; what a built-in show's sound is set to (off, its volume) is kept with the show's other settings.
+- Only a sound that is heard counts. A show whose sound is switched off or turned down to nothing, and
+  every show while sounds are off in Settings, is a show without a sound: no media session and no media
+  notification, the service is `connectedDevice` only, the device's sound is not asked for, and it is not
+  the show that the one sound belongs to (`SoundSetting.heard` in `android/.../playback/SoundCue.kt`).
+- The files are MP3s made to loop (`tools/starter_sounds.py`). ExoPlayer plays one as a single item that
+  repeats, reads the encoder's delay and padding from the file's header and leaves those samples out, so
+  the end meets the beginning without the silence an MP3 otherwise has there.
+
+**A community show with its sound.** A link from the community gallery can name a sound beside its show
+(`spec/community-sound.md`). The sheet that offers the show then says so, with the file's size, and has
+"Add with its sound", "Add without the sound" and "Cancel". Nothing is fetched before that choice. With
+the sound, the show is added and the file is fetched from
+`https://xfreebird.github.io/light-of-huedot/community/sounds/`: only the file's name comes from the link,
+the request is one plain GET over HTTPS with no cookies, no cache and nothing about you or the device, a
+redirect is followed only to the same host over HTTPS, and it ends as soon as more bytes arrive than the
+link promised. The file is kept only if it has exactly the promised size and SHA-256 and the device can
+play it; from then on it is the show's sound like one you picked, under the link's file name, at full
+volume. If any of that fails the show stays, and its screen says that the sound could not be fetched, with
+"Try again" and "Leave it"; that offer is kept on the device only, until you choose. It works in demo
+mode, and it is the only time the app asks the website for anything. The app already had the `INTERNET`
+permission, for the bridge, and has no network security configuration of its own: Android's default lets
+no request go out unencrypted. The link's three parameters are read by `ShareLink.soundIn`
+(`android/.../shows/ShareLink.kt`), whose tests read `spec/community-sound-vectors.json`; the website is
+behind the interface `SoundFetcher` (`android/.../playback/CommunitySounds.kt`), so no test asks it.
+
 **Sharing a show.** A show made in the editor has a Share button on its screen and in the editor. It hands
 the system's share sheet two lines of text: the show's name and a link. The link holds the show itself, its
 name and its steps and nothing else, so no server is involved; `spec/show-link.md` describes the format.
@@ -1026,13 +1097,44 @@ asks before adding it. Nothing plays because a link arrived, and a show that is 
 not added twice. A link is a stranger's data: it goes through one decoder with fixed limits
 (`android/.../shows/ShareLink.kt`), and the decoder's tests read `spec/show-link-vectors.json`.
 
+**A show goes on without the app.** The rules are in `spec/on-the-bridge.md`; this is what the Android app
+does with them. Settings has the switch "Shows go on without the app", on unless it is switched off.
+
+- In every room or zone a show has played in, the app keeps one scene of its own on the bridge, named
+  "Light of Huedot" and marked as the app's in the scene's `appdata`. After a show's first changes have
+  gone out, the show's colours and pace are written into it (`playback/OnTheBridge.kt`, with the values of
+  `spec/bridge-shows.json` in `shows/ShowCatalog.kt`). The app never changes or deletes any other scene,
+  and disconnecting a bridge deletes the app's scenes on it.
+- When the app is about to stop playing without Stop having been pressed, it recalls that scene, one
+  request for each room, and the bridge lets the colours drift across the lights at the show's pace
+  (`playback/Handover.kt`). That happens when the app is closed from the recent apps, when its screens are
+  closed in another way, when the device shuts down, and when the app leaves the screen with no
+  notification to keep it playing. A show in all the lights of a bridge is handed over as its rooms, and
+  is its rooms from then on. A paused show and Live Sound are not handed over. Nothing can be handed over
+  when the system ends the app without telling it (Force stop, a crash, the app being updated): the lights
+  then stay as the show's last step left them.
+- A notification with a Stop button stays for what the bridge carries, and Stop there, in the app, from the
+  launcher shortcut and from an assistant ends it without the app's screens having to open: the lights
+  get the colour and brightness they had before the show, and a light that was off is then switched off
+  again. With putting back switched off in Settings, the scene is recalled once more as it stands.
+- When the app runs again it asks the bridge twice, for its scenes and its lights, and decides with the
+  function the spec gives (`OnTheBridge.takeOver`, checked against `spec/on-the-bridge-vectors.json`). A
+  show the bridge still plays is played by the app again, from its beginning. One that is over is
+  forgotten, and lights that still drift get their old colour and brightness without being switched. A
+  bridge that does not answer is asked again later, and its places stay listed as "On the bridge".
+- What was handed over is in `carried_places.json` in the folder Android keeps out of every backup
+  (`noBackupFilesDir`). If a bridge refuses the scene or the recall, the show stays with the app, and
+  Settings says that this bridge could not carry it on.
+- In demo mode there is no bridge: a show that was playing when the app was closed is playing when the app
+  is back.
+
 **The device's backup.** The shows made in the editor, each show's speed and brightness, and the settings
 are in one file of preferences, `light_of_dot_shows_and_settings`. That file is part of the device's backup,
 both Google's cloud backup and the transfer to a new phone: `allowBackup` is on, and
 `res/xml/data_extraction_rules.xml` (Android 12 and later) and `res/xml/backup_rules.xml` (earlier) include
 that one file and nothing else. The key of each bridge, the bridges' ids, addresses and certificates, the
-chosen place, demo mode and the recently played shows are in other files and stay on the device, and so do
-the sounds added to shows. After a restore the app therefore has the shows and the settings and no bridge:
+chosen place, demo mode, the recently played shows and what a bridge is carrying on are in other files and
+stay on the device, and so do the sounds added to shows. After a restore the app therefore has the shows and the settings and no bridge:
 it opens on the Connect screen, and after pairing again everything is as before, except that the sounds
 have to be chosen again. Settings says so under "Good to know". This is a backup that comes back
 when the app is installed on a device. It does not keep two devices in step while both are in use.
@@ -1119,12 +1221,28 @@ identifier is a new app as far as a device is concerned, and it has to be paired
   [`fastlane/SIGNING.md`](fastlane/SIGNING.md). The store texts are in `fastlane/metadata`, the store
   pictures in `fastlane/screenshots` and `fastlane/metadata/android/en-US/images`.
 - **The website** is the `docs/` folder, served by GitHub Pages from `main`.
+- **Community shows** are the files in `community/shows/`, one for each show, and the sounds some of them
+  come with are in `community/sounds/` ([`spec/community-sound.md`](spec/community-sound.md)).
+  `python3 tools/community.py build` writes the list the website reads and copies the sounds to
+  `docs/community/sounds/`, where the apps fetch them; `check` fails when the two do not match.
+  `tools/show_link.py` is the reference for a show's link and for the sound a link names beside the show,
+  and writes the vectors every app tests against (`spec/show-link-vectors.json`,
+  `spec/community-sound-vectors.json`). The sounds of the twelve starter shows are made by
+  `tools/starter_sounds.py community`. [`CONTRIBUTING.md`](CONTRIBUTING.md) says how to add a show or a sound.
+- **The sounds of the built-in shows** are in `sounds/builtin/`, one MP3 for each show but Live Sound, which
+  listens and has none, named after the show's id; `sounds/builtin/sounds.json` lists them with their length,
+  size and SHA-256 and a line about each. They are made by `python3 tools/starter_sounds.py builtin`, which
+  needs LAME; nothing else does, the files are committed. `python3 tools/starter_sounds.py check` fails when
+  the list and the files do not agree or a built-in show has no sound.
 
 ## Licence
 
-The code, the pictures drawn for the app and the shows in `community/` are under the MIT licence: see
-[`LICENSE`](LICENSE). You may use, change and pass on all of it, as long as the copyright line and the
-licence text stay with it. The licence gives no right to the name Philips Hue.
+The code, the pictures drawn for the app, the shows in `community/` and the sounds in `sounds/builtin/` are
+under the MIT licence: see [`LICENSE`](LICENSE). You may use, change and pass on all of it, as long as the
+copyright line and the licence text stay with it. The licence gives no right to the name Philips Hue.
+
+A sound in `community/sounds/` is under the licence its show's file names for it: MIT like the rest, unless
+that file says CC0-1.0 or CC-BY-4.0, and then with the credit given there.
 
 Light of Huedot is an independent app. It is not affiliated with, endorsed by or sponsored by Signify or
 Philips. Philips Hue is a trademark of its owner.

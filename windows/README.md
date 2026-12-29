@@ -19,8 +19,10 @@ windows/
     Sound/      the analyser of Live Sound
     Hue/        the Hue API v2 client and its certificate check, finding a bridge (mDNS, the cloud lookup,
                 a typed address), pairing, and the queue that keeps to the bridge's rate limit
-    Playback/   the clock everything runs on, and when a show may play
-    Data/       what the app remembers (a JSON file; the bridge key is not in it)
+    Playback/   the clock everything runs on, when a show may play, the places that play at once
+                (spec/rooms.md) on however many bridges (spec/bridges.md), a show's sound
+                (spec/show-sound.md), and whether a show the bridge carried still plays (spec/on-the-bridge.md)
+    Data/       what the app remembers (a JSON file; no bridge key is in it)
     App/        AppModel: the state of the whole app, the same as Android's view model; what the app was
                 started with; and where everything in the intro is at a moment (spec/intro.md)
     Text/, Generated/   the texts and the show pictures, written by tools (see below)
@@ -61,7 +63,8 @@ That is the unpackaged app: a plain folder that runs where it lies.
 
 | Argument | What it does |
 | --- | --- |
-| `--demo` | Starts in demo mode: six lights on screen, no bridge, nothing remembered from it |
+| `--demo` | Starts in demo mode: three places with six, four and three lights on screen, and no bridge. The app does not stay in demo mode because of it |
+| `--demo-bridges 2` | With `--demo`: demo mode with two bridges, for checks and pictures. The first has the demo room and the demo kitchen, the second the demo bedroom |
 | `--link <text>` | Opens a show link, as if it had been pressed in a browser |
 | `--no-intro` | Starts on the first screen at once, without the intro |
 | `--intro-at <seconds>` | Builds made for development (Debug) only: holds the intro still at that moment, to compare it with the other apps'. `--intro-at 2.2` is the scene at rest |
@@ -74,6 +77,65 @@ their pictures, speed and brightness for each show, the room, zone or whole home
 shows shared as links and added from a link, the settings, the light and the dark appearance with the same
 indigo tint, and demo mode. Texts come from `strings/strings.json`.
 
+**A show for each place** (`spec/rooms.md`). Several places play at once, each with its own show. The place
+the screens act on is chosen on Home and on a show's screen; choosing never stops anything. Home lists what
+plays where, with a Stop for each place and one for all, and the window's title says it to Windows: the show
+started last and its place, with the number of the others.
+
+**Several Hue Bridges** (`spec/bridges.md`). "Add a bridge" in Settings opens the search again. Each bridge
+has its own connection, queue and budget; the places are listed bridge by bridge; a bridge that does not
+answer, or wants to be paired again, is listed with what is wrong and the way out. An app that knew one
+bridge keeps it, its key and the chosen place.
+
+**A sound for a show** (`spec/show-sound.md`, sections 1 to 3). An audio file picked on the show's screen is
+copied into `sounds` beside the settings and plays in a loop while the show plays, at the show's own volume;
+one sound is heard at a time.
+
+**The sounds that come with the app, and silence** (`spec/show-sound.md`, section 5). Every built-in show
+but Live Sound has the sound of `sounds/builtin` as its own. The app's project links those files in from
+where they are in the repository; they are `Sounds\<show id>.mp3` beside the exe and inside the package,
+and `scripts/package-windows.ps1` stops when a package lacks one. A built-in show's screen has a switch for
+its sound, "Choose a file of your own" and, with such a file, "Go back to the sound that came with the app",
+which deletes the copy. "Play sounds with shows" in Settings silences every show and changes no show's
+sound; it is kept on this computer.
+
+**The sound of a community show** (`spec/community-sound.md`, sections 3 and 4). A link from the gallery can
+name a sound beside its show. The sheet that offers the show then says so and how large the file is, and
+offers the show with its sound or without it. With it, the show is added and the file is fetched from the
+website's folder of sounds and from nowhere else: over HTTPS, without cookies, never onward to another host,
+and not a byte beyond the size the link gave. It is kept only when its size and SHA-256 are the link's and
+Windows can play it. If not, the show's screen offers "Try again" and "Leave it" until one is chosen. This is
+the only time the app asks the website for anything; the tests put a stand-in in its place.
+
+**A show goes on without the app** (`spec/on-the-bridge.md`). The app keeps one scene named Light of Huedot
+in each room it has played in and hands the playing places over to their bridges when it is quit and when
+the computer goes to sleep; it takes them over again when it starts and when the computer wakes. The switch
+is in Settings and is on by default.
+
+**A show's tile under a pointer** (`spec/tiles.md`). On Home a tile under a mouse or a hovering pen grows to
+1.03, its edge gets lighter and it casts a shadow, within 150 ms; pressed there it sinks to 0.98. With
+"Animation effects" switched off in Windows only the edge changes, keyboard focus shows that same edge, and a
+finger changes nothing. This stands in place of the fill WinUI gives a button under a pointer
+(`Ui/TilePointer.cs`; the look itself is `TileLook` in Core, with tests). Hovering starts nothing.
+
+**With a keyboard alone** (`spec/keyboard.md`). Tab and Shift+Tab go through a screen in reading order; a
+grid of tiles, the steps and the colours of the editor are one stop each, and the arrow keys move inside
+them, as they do in the lists (what plays, the places, the bridges). Enter or Space presses, Escape goes
+back or closes what is open on top, and a dialog that deletes has Cancel on both Escape and Enter. The
+screens build parts of themselves again as things change, so `Ui/FocusKeeper.cs` gives the focus to the
+control that stands where the one that went away stood, puts it back where it was on a screen one returns
+to, and on a new screen's first control. A step is moved with "Move earlier" and "Move later".
+
+| Keys | What |
+|---|---|
+| Ctrl+, | Settings |
+| Ctrl+N | A new show of one's own |
+| Ctrl+Enter | Play the show on screen, or stop it if it plays here |
+| Ctrl+. | Stop every show |
+
+The tooltips of the buttons that do the same name the keys. Ctrl+F is left out: no screen of this app has
+a search field. Escape, Alt+Left and the Back key go back, as before.
+
 **The intro** (`spec/intro.md`) plays once when the app starts: the icon's scene comes together on a dark
 field that fills the window, whatever the appearance, and then the first screen fades in. A click or a key
 ends it, a show link ends it at once, and a start with a link has none. With "Animation effects" switched
@@ -83,9 +145,18 @@ off in Windows nothing moves: the scene fades in at rest. It is drawn with XAML 
 
 Different, because Windows is:
 
-- **A show plays for as long as the window is open**, also behind other windows and while it is minimised.
-  Closing the window stops the show and puts the lights back before the app ends. There is no notification
-  for the show that is playing, and nothing runs once the window is closed.
+- **The app plays for as long as the window is open**, also behind other windows and while it is minimised.
+  Closing the window quits the app, and nothing of it runs afterwards: the bridge carries the shows on, or,
+  with "Shows go on without the app" switched off, the shows stop and the lights are put back before the
+  app ends. There is no notification for what plays; the window's title says it.
+- **Sleep.** Windows gives an app about two seconds before the computer sleeps. A bridge takes one request
+  about a scene a second, so with many places playing not every one is handed over in that time. A place
+  whose bridge was not heard to take it plays on when the computer wakes, as it did before.
+- **Where a show's sound is heard.** On the default output of Windows; the volume mixer has it under the
+  app's name, and that is also where another output can be chosen for this app. Windows gives an app no
+  button for choosing speakers, so the show's screen has none. The sound is kept out of the media keys and
+  the media overlay of Windows: they would pause the sound and leave the lights running. On a computer with
+  nothing to play on the show is simply silent.
 - **Live Sound** listens while the window is open and waits while it is minimised. Windows asks for the
   microphone in its own settings (Privacy & security > Microphone), not in a dialog of the app; when it is
   switched off there, the show says so and offers to open that page.
@@ -94,8 +165,8 @@ Different, because Windows is:
   uses such a link.
 - **Sharing** opens the Share window of Windows. Where that is not available the link is copied to the
   clipboard, and the app says so.
-- **The bridge key** is kept in the Windows credential store (Credential Manager > Web Credentials,
-  "LightOfHuedot"), never in a file. The other settings are in `%LOCALAPPDATA%\LightOfHuedot\settings.json`,
+- **The bridge keys** are kept in the Windows credential store (Credential Manager > Web Credentials,
+  "LightOfHuedot"), one for each bridge under the bridge's id, never in a file. The other settings are in `%LOCALAPPDATA%\LightOfHuedot\settings.json`,
   or in the package's own folder when the app was installed from a package.
 
 Not on Windows: launcher shortcuts, the functions Android offers to an assistant, and anything that keeps

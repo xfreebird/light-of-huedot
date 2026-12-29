@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""The community shows of the website: one file per show in community/shows/, and the list the gallery reads.
+"""The community shows of the website: one file per show in community/shows/, the sounds some of them come
+with in community/sounds/, and the list the gallery reads.
 
     python3 tools/community.py add "<link or token>" [--by NAME] [--about TEXT] [--name NAME] [--slug SLUG]
                                        turn a link copied from the app's Share into community/shows/<slug>.json
                                        and write the list again
-    python3 tools/community.py build   write docs/community/shows.json from the files
+    python3 tools/community.py build   write docs/community/shows.json from the files, and copy the sounds to
+                                       docs/community/sounds/
     python3 tools/community.py check   change nothing; fail if a file is not a show the apps take as it stands
-                                       (the limits of spec/show-link.md), if two files hold the same show, or
-                                       if docs/community/shows.json is out of date
+                                       (the limits of spec/show-link.md), if two files hold the same show, if a
+                                       sound is missing, is not the kind of file its name says, is too large or
+                                       belongs to no show, or if what is published under docs/community/ is out
+                                       of date
 
 A file, community/shows/evening-walk.json, is written to be read in a diff:
 
@@ -15,6 +19,8 @@ A file, community/shows/evening-walk.json, is written to be read in a diff:
       "name": "Evening walk",            1 to 30 characters
       "by": "Light of Huedot",           who made it; may be left out
       "about": "Amber into violet.",     one line about it; may be left out
+      "sound": {"file": "evening-walk.mp3", "by": "Light of Huedot", "licence": "MIT"},
+                                         the sound that comes with the show; may be left out (see below)
       "steps": [                         1 to 24 steps, played in order and repeated
         {
           "seconds": 4,                  how long the step lasts: 0.3 to 60
@@ -30,13 +36,22 @@ A file, community/shows/evening-walk.json, is written to be read in a diff:
 "brightness" are in per cent, and brightness 0 is a light switched off. The name of the file, without ".json",
 is the show's name in the gallery's address: small letters, digits and single hyphens.
 
+A sound (spec/community-sound.md) is one audio file in community/sounds/, named after its show: the name of
+the show's file with .mp3 or .m4a in place of .json. It is an MP3, or AAC in an M4A file, of at most 5 MiB.
+In the show's file, "sound" says which file it is ("file") and may say who made it ("by": one line of at most
+40 characters; left out, it is the show's "by"), under which licence it is published ("licence": MIT, CC0-1.0
+or CC-BY-4.0; left out, it is MIT) and where it comes from when it was not made for this show ("source": an
+https:// address).
+
 The list, docs/community/shows.json, holds for each show its token, made with the reference encoder
 (tools/show_link.py), and its steps in the form a link carries them, so the gallery draws a preview without
 unpacking the token. Two encoders may squeeze a show into different tokens, so `check` compares what a token
-holds, not its letters.
+holds, not its letters. For a show with a sound the list also holds the file's name, its size in bytes and
+its SHA-256, which the website writes into the show's links, and the sound's credit and licence.
 """
 
 import argparse
+import hashlib
 import json
 import math
 import re
@@ -49,7 +64,9 @@ import show_link  # noqa: E402  (the reference encoder and decoder, beside this 
 
 ROOT = Path(__file__).resolve().parent.parent
 SHOWS = ROOT / "community/shows"
+SOUNDS = ROOT / "community/sounds"
 LIST = ROOT / "docs/community/shows.json"
+PUBLISHED = ROOT / "docs/community/sounds"
 ABOUT = ("The community shows of Light of Huedot. Written by tools/community.py from community/shows/*.json: "
          "change those files, not this one.")
 
@@ -57,6 +74,8 @@ SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 MAX_SLUG, MAX_BY, MAX_ABOUT = 40, 40, 140
 MIN_S, MAX_S = show_link.MIN_MS / 1000, show_link.MAX_MS / 1000
 ABRUPT_MS = 150      # a fade shorter than this is a jump (CustomShow.swift, isAbrupt)
+LICENCES = ("MIT", "CC0-1.0", "CC-BY-4.0")
+SOURCE = re.compile(r"https://[^\s\"'<>\\]+")
 
 
 class Invalid(Exception):
@@ -97,7 +116,7 @@ def keys(given, known, required, what):
 
 def show_of(data):
     """The show in a community file, in the form the reference encoder takes. Raises Invalid with the reason."""
-    keys(data, ("name", "by", "about", "steps"), ("name", "steps"), "the file")
+    keys(data, ("name", "by", "about", "sound", "steps"), ("name", "steps"), "the file")
     name = one_line(data["name"], show_link.MAX_NAME, "\"name\"")
     if "by" in data:
         one_line(data["by"], MAX_BY, "\"by\"")
@@ -132,6 +151,99 @@ def show_of(data):
     if not same(show_link.decode(show_link.encode(show)), show):
         raise Invalid("the apps would change this show when they read its link")
     return show
+
+
+def sound_of(slug, data):
+    """What a show's file says about its sound, with what it leaves out filled in: {"file", "by", "licence"} and
+    "source" when there is one. None for a show without a sound. Raises Invalid with the reason."""
+    if "sound" not in data:
+        return None
+    sound = data["sound"]
+    keys(sound, ("file", "by", "licence", "source"), ("file",), "\"sound\"")
+    if sound["file"] not in (f"{slug}.mp3", f"{slug}.m4a"):
+        raise Invalid(f"\"sound\": \"file\" is named after the show, {slug}.mp3 or {slug}.m4a")
+    if "by" in sound:
+        by = one_line(sound["by"], MAX_BY, "\"sound\": \"by\"")
+    elif "by" in data:
+        by = data["by"]
+    else:
+        raise Invalid("\"sound\" has no \"by\", and the show has none to stand in for it")
+    licence = sound.get("licence", LICENCES[0])
+    if licence not in LICENCES:
+        raise Invalid(f"\"sound\": \"licence\" is one of {', '.join(LICENCES)}")
+    told = {"file": sound["file"], "by": by, "licence": licence}
+    if "source" in sound:
+        if not isinstance(sound["source"], str) or not SOURCE.fullmatch(sound["source"]):
+            raise Invalid("\"sound\": \"source\" is an https:// address")
+        told["source"] = sound["source"]
+    return told
+
+
+def kind_of(start):
+    """What the first bytes of a file say it is: "mp3", "m4a", or None for anything else.
+
+    An MP3 starts with an ID3 tag or with the header of an MPEG layer III frame; an M4A starts with a box
+    named ftyp."""
+    if start[4:8] == b"ftyp":
+        return "m4a"
+    if start[:3] == b"ID3":
+        return "mp3"
+    if len(start) >= 3 and start[0] == 0xFF and start[1] & 0xE0 == 0xE0:
+        version, layer = start[1] >> 3 & 3, start[1] >> 1 & 3
+        bit_rate, sample_rate = start[2] >> 4, start[2] >> 2 & 3
+        if version != 1 and layer == 1 and bit_rate != 15 and sample_rate != 3:
+            return "mp3"
+    return None
+
+
+def sound_files(found):
+    """The size and the SHA-256 of every show's sound, by the show's file name, and what is wrong in
+    community/sounds/: a file that is missing, is not what its name says, is too large or belongs to no show."""
+    measured, faults, named = {}, [], set()
+    for slug, _, _, sound in found:
+        if sound is None:
+            continue
+        named.add(sound["file"])
+        path = SOUNDS / sound["file"]
+        name = path.relative_to(ROOT)
+        if not path.is_file():
+            faults.append(f"community/shows/{slug}.json names {name}, which is not there")
+            continue
+        content = path.read_bytes()
+        kind = kind_of(content[:16])
+        if kind != path.suffix[1:]:
+            is_what = {"mp3": "an MP3", "m4a": "an M4A file", None: "neither an MP3 nor an M4A file"}[kind]
+            faults.append(f"{name} is {is_what}: a sound is an MP3 named .mp3, or AAC in an M4A file named .m4a")
+        elif not content[16:]:
+            faults.append(f"{name} holds no sound")
+        elif len(content) > show_link.MAX_SOUND_BYTES:
+            faults.append(f"{name} is {len(content)} bytes, and a sound is at most {show_link.MAX_SOUND_BYTES} (5 MiB)")
+        else:
+            size, digest = len(content), hashlib.sha256(content).hexdigest()
+            if show_link.checked_sound(sound["file"], str(size), digest) is None:
+                faults.append(f"{name}: the apps would not take this sound from a link")
+            measured[slug] = {"size": size, "sha256": digest}
+    for path in sorted(SOUNDS.glob("*")):
+        if path.name not in named and not path.name.startswith("."):
+            faults.append(f"{path.relative_to(ROOT)} belongs to no show: a sound is named in the \"sound\" of the "
+                          f"show it comes with, community/shows/{path.stem}.json")
+    return measured, faults
+
+
+def published_faults(found):
+    """What is wrong in docs/community/sounds/: a copy that is missing or differs, or a file no show names."""
+    faults, named = [], set()
+    for _, _, _, sound in found:
+        if sound is None:
+            continue
+        named.add(sound["file"])
+        source, copy = SOUNDS / sound["file"], PUBLISHED / sound["file"]
+        if source.is_file() and not (copy.is_file() and copy.read_bytes() == source.read_bytes()):
+            faults.append(f"{copy.relative_to(ROOT)} is not the copy of {source.relative_to(ROOT)}")
+    for path in sorted(PUBLISHED.glob("*")):
+        if path.name not in named and not path.name.startswith("."):
+            faults.append(f"{path.relative_to(ROOT)} is published and belongs to no show")
+    return faults
 
 
 def same(a, b):
@@ -201,7 +313,8 @@ def file_text(data):
 
 
 def read_all():
-    """Every file as (slug, data, show), in the gallery's order, and what is wrong with the ones that are not shows."""
+    """Every file as (slug, data, show, sound), in the gallery's order, and what is wrong with the ones that are
+    not shows. The sound is what the file says about it (sound_of), or None."""
     found, faults = [], []
     for path in sorted(SHOWS.glob("*")):
         name = path.relative_to(ROOT)
@@ -211,12 +324,12 @@ def read_all():
             continue
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-            found.append((path.stem, data, show_of(data)))
+            found.append((path.stem, data, show_of(data), sound_of(path.stem, data)))
         except (ValueError, Invalid, show_link.Refused) as error:
             faults.append(f"{name}: {error}")
     found.sort(key=lambda item: (item[2]["name"].casefold(), item[0]))
     seen_steps, seen_names = {}, {}
-    for slug, _, show in found:
+    for slug, _, show, _ in found:
         steps, name = json.dumps(steps_of(show)), show["name"].casefold()
         if steps in seen_steps:
             faults.append(f"community/shows/{slug}.json holds the same steps as community/shows/{seen_steps[steps]}.json")
@@ -227,13 +340,16 @@ def read_all():
     return found, faults
 
 
-def entries(found):
+def entries(found, measured):
     listed = []
-    for slug, data, show in found:
+    for slug, data, show, sound in found:
         entry = {"id": slug, "name": show["name"]}
         for key in ("by", "about"):
             if key in data:
                 entry[key] = data[key]
+        if sound is not None:
+            entry["sound"] = {"file": sound["file"], **measured[slug],
+                              **{key: sound[key] for key in ("by", "licence", "source") if key in sound}}
         entry["token"] = show_link.encode(show)
         entry["steps"] = steps_of(show)
         listed.append(entry)
@@ -270,18 +386,36 @@ def up_to_date(listed):
 
 
 def summary(found):
-    abrupt = [show["name"] for _, _, show in found if flashes(show)]
-    count = "1 community show" if len(found) == 1 else f"{len(found)} community shows"
-    if not abrupt:
-        return count
-    return f"{count}, {len(abrupt)} of them marked as changing abruptly ({', '.join(abrupt)})"
+    abrupt = [show["name"] for _, _, show, _ in found if flashes(show)]
+    sounds = sum(1 for _, _, _, sound in found if sound is not None)
+    said = "1 community show" if len(found) == 1 else f"{len(found)} community shows"
+    if sounds:
+        said += f", {sounds} with a sound"
+    if abrupt:
+        said += f", {len(abrupt)} of them marked as changing abruptly ({', '.join(abrupt)})"
+    return said
 
 
 def build():
     found, faults = read_all()
-    if faults:
-        raise SystemExit("\n".join(faults))
-    listed = entries(found)
+    measured, more = sound_files(found)
+    if faults or more:
+        raise SystemExit("\n".join(faults + more))
+    named = set()
+    for _, _, _, sound in found:
+        if sound is None:
+            continue
+        named.add(sound["file"])
+        source, copy = SOUNDS / sound["file"], PUBLISHED / sound["file"]
+        if not (copy.is_file() and copy.read_bytes() == source.read_bytes()):
+            PUBLISHED.mkdir(parents=True, exist_ok=True)
+            copy.write_bytes(source.read_bytes())
+            print(f"wrote {copy.relative_to(ROOT)}")
+    for path in sorted(PUBLISHED.glob("*")):
+        if path.name not in named and not path.name.startswith("."):
+            path.unlink()
+            print(f"removed {path.relative_to(ROOT)}, which belongs to no show")
+    listed = entries(found, measured)
     if up_to_date(listed):
         print(f"{LIST.relative_to(ROOT)} is up to date: {summary(found)}")
         return
@@ -292,11 +426,17 @@ def build():
 
 def check():
     found, faults = read_all()
-    if not faults and not up_to_date(entries(found)):
-        faults.append(f"{LIST.relative_to(ROOT)} is out of date: run python3 tools/community.py build")
+    measured, more = sound_files(found)
+    faults += more
+    if not faults:
+        faults += published_faults(found)
+        if not up_to_date(entries(found, measured)):
+            faults.append(f"{LIST.relative_to(ROOT)} is out of date")
+        faults = [f"{fault}: run python3 tools/community.py build" for fault in faults]
     if faults:
         raise SystemExit("\n".join(faults))
-    print(f"{summary(found)}: every file is a show the apps take as it stands, and {LIST.relative_to(ROOT)} is up to date")
+    print(f"{summary(found)}: every file is a show the apps take as it stands, every sound is the kind of file its "
+          f"name says and is published as it is, and {LIST.relative_to(ROOT)} is up to date")
 
 
 def slug_of(name):
@@ -331,7 +471,7 @@ def add(arguments):
     path = SHOWS / f"{slug}.json"
     if path.exists():
         raise SystemExit(f"{path.relative_to(ROOT)} is already there. Give another file name with --slug.")
-    for other, _, known in read_all()[0]:
+    for other, _, known, _ in read_all()[0]:
         if steps_of(known) == steps_of(listed):
             raise SystemExit(f"Not added: community/shows/{other}.json already holds these steps, as “{known['name']}”.")
         if known["name"].casefold() == listed["name"].casefold():

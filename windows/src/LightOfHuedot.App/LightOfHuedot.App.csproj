@@ -55,6 +55,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!--
+      The sounds the built-in shows come with (spec/show-sound.md, section 5). They stay where they are in the
+      repository, sounds/builtin, and are linked in: beside the exe in a plain folder and inside the MSIX they
+      are Sounds\<show id>.mp3. Core's BuiltInSounds is the list; a test compares it with sounds.json.
+    -->
+    <Content Include="..\..\..\sounds\builtin\*.mp3" Link="Sounds\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.7705" />
   </ItemGroup>

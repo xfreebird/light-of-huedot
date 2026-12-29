@@ -38,6 +38,18 @@ public class LaunchRequestTests
     }
 
     [Fact]
+    public void ADemoCanBeStartedWithTwoBridges()
+    {
+        Assert.Equal(1, LaunchRequest.From(["--demo"]).DemoBridges);
+        Assert.Equal(new LaunchRequest(Demo: true, DemoBridges: 2), LaunchRequest.From(["--demo", "--demo-bridges", "2"]));
+        Assert.Equal(2, LaunchRequest.FromCommandLine("LightOfHuedot.exe --demo --demo-bridges 2 --no-intro").DemoBridges);
+        // Never more than two, never fewer than one, and what is not a number changes nothing.
+        Assert.Equal(2, LaunchRequest.From(["--demo-bridges", "9"]).DemoBridges);
+        Assert.Equal(1, LaunchRequest.From(["--demo-bridges", "0"]).DemoBridges);
+        Assert.Equal(1, LaunchRequest.From(["--demo-bridges", "two"]).DemoBridges);
+    }
+
+    [Fact]
     public void TheDemoArgumentMakesTheRunADemo()
     {
         Assert.True(LaunchRequest.From(["--demo"]).Demo);

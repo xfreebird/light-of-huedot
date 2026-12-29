@@ -12,7 +12,7 @@ namespace LightOfHuedot.Core;
 /// <param name="Link">The link to open, however it was handed over.</param>
 /// <param name="Intro">False with <c>--no-intro</c>: the app starts on its first screen at once (spec/intro.md).</param>
 /// <param name="IntroAt"><c>--intro-at 1.2</c>: the intro stays at that many seconds, to compare it with the other apps'.</param>
-public sealed record LaunchRequest(bool Demo = false, string? Link = null, bool Intro = true, double? IntroAt = null)
+public sealed record LaunchRequest(bool Demo = false, string? Link = null, bool Intro = true, double? IntroAt = null, int DemoBridges = 1)
 {
     /// <summary>What Windows puts before a link when it starts an app that registered a protocol for itself.</summary>
     private const string ProtocolArgument = "----ms-protocol:";
@@ -23,8 +23,10 @@ public sealed record LaunchRequest(bool Demo = false, string? Link = null, bool 
         string? link = null;
         var intro = true;
         double? introAt = null;
+        var demoBridges = 1;
         var linkComesNext = false;
         var momentComesNext = false;
+        var bridgesComeNext = false;
         foreach (var raw in arguments)
         {
             var argument = raw.Trim().Trim('"');
@@ -45,6 +47,15 @@ public sealed record LaunchRequest(bool Demo = false, string? Link = null, bool 
                 momentComesNext = false;
                 continue;
             }
+            if (bridgesComeNext)
+            {
+                if (int.TryParse(argument, NumberStyles.None, CultureInfo.InvariantCulture, out var bridges))
+                {
+                    demoBridges = Math.Clamp(bridges, 1, DemoPlaces.MaxBridges);
+                }
+                bridgesComeNext = false;
+                continue;
+            }
             if (argument.Equals("--demo", StringComparison.OrdinalIgnoreCase) || argument.Equals("/demo", StringComparison.OrdinalIgnoreCase))
             {
                 demo = true;
@@ -61,6 +72,10 @@ public sealed record LaunchRequest(bool Demo = false, string? Link = null, bool 
             {
                 momentComesNext = true;
             }
+            else if (argument.Equals("--demo-bridges", StringComparison.OrdinalIgnoreCase))
+            {
+                bridgesComeNext = true;
+            }
             else if (argument.StartsWith(ProtocolArgument, StringComparison.OrdinalIgnoreCase))
             {
                 link ??= argument[ProtocolArgument.Length..];
@@ -70,7 +85,7 @@ public sealed record LaunchRequest(bool Demo = false, string? Link = null, bool 
                 link ??= argument;
             }
         }
-        return new LaunchRequest(demo, link, intro, introAt);
+        return new LaunchRequest(demo, link, intro, introAt, demoBridges);
     }
 
     /// <summary>The same, from a command line in one piece: split at spaces, except inside double quotes.</summary>

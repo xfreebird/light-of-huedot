@@ -38,7 +38,12 @@ public partial class App : Application
             new VaultSecrets(),
             new HueDiscovery(),
             microphone,
-            startInDemo: _request.Demo);
+            startInDemo: _request.Demo,
+            demoBridges: _request.DemoBridges,
+            sounds: new SoundFiles(AppPaths.SoundFolder),
+            soundPlayer: new MediaSoundPlayer(scheduler),
+            builtInSounds: AppPaths.BuiltInSoundFolder,
+            soundFetcher: new WebSoundFetcher());
         // The intro plays when the app is started by itself: not when a link opened it, and not with --no-intro.
         var intro = _request.Intro && _request.Link is null;
         double? introAt = null;

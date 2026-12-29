@@ -21,6 +21,30 @@ data class HueLight(
     val y: Double? = null,
     /** Set only while the lamp is in colour-temperature mode. */
     val mirek: Int? = null,
+    /**
+     * The lamp is drifting through the colours of a scene by itself (`dynamics.status` is `dynamic_palette`),
+     * which is how a bridge carries a show on (spec/on-the-bridge.md). A lamp that is off can still say so.
+     */
+    val drifts: Boolean = false,
+    /** Whether the lamp can do that at all. */
+    val canDrift: Boolean = true,
+)
+
+/**
+ * A scene as the bridge describes it, as far as the app needs it: to find the one it keeps in a room, and to
+ * see what a bridge that carried a show on is doing now (spec/on-the-bridge.md).
+ */
+data class HueScene(
+    val id: String,
+    /** The room or zone it belongs to. */
+    val groupId: String,
+    val name: String,
+    /** What the app that made it wrote into it. The app's own scenes begin with `lohd.`. */
+    val appdata: String?,
+    /** `inactive`, `static` or `dynamic_palette`. */
+    val active: String,
+    /** The lights it sets. */
+    val lightIds: List<String>,
 )
 
 enum class GroupKind { HOME, ROOM, ZONE }
@@ -100,25 +124,43 @@ data class PairedBridge(
     val fingerprint: String,
 )
 
-/** One write to the bridge: `PUT /clip/v2/resource/<resource>/<id>` with [body] as JSON. */
+/**
+ * One write to the bridge: `PUT /clip/v2/resource/<resource>/<id>` with [body] as JSON. A scene is also made
+ * (`POST`, without an id) and deleted (`DELETE`), which [method] says.
+ *
+ * [slot] tells apart the requests about one thing that must not be folded into one while they wait: writing a
+ * show into a scene and recalling that scene are two requests, and the bridge refuses them as one.
+ */
 data class HueCommand(
     val resource: String,
     val id: String,
     val body: Map<String, Any>,
+    val method: String = PUT,
+    val slot: String = "",
 ) {
-    val key: String get() = "$resource/$id"
-    val isGroup: Boolean get() = resource == GROUPED_LIGHT
+    val key: String get() = if (slot.isEmpty()) "$resource/$id" else "$resource/$id#$slot"
+
+    /**
+     * Whether it counts against the bridge's budget for group commands, one a second: a command to a room, and
+     * every request about a scene (spec/on-the-bridge.md, section 2).
+     */
+    val isGroup: Boolean get() = resource == GROUPED_LIGHT || resource == SCENE
 
     /** This command with [newer]'s top-level settings laid over it. */
     fun mergedWith(newer: HueCommand): HueCommand {
         val merged = LinkedHashMap(body)
         merged.putAll(newer.body)
-        return HueCommand(resource, id, merged)
+        return HueCommand(resource, id, merged, newer.method, slot)
     }
 
     companion object {
         const val LIGHT = "light"
         const val GROUPED_LIGHT = "grouped_light"
+        const val SCENE = "scene"
+
+        const val PUT = "PUT"
+        const val POST = "POST"
+        const val DELETE = "DELETE"
     }
 }
 

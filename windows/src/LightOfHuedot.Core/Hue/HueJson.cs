@@ -60,6 +60,7 @@ public static class HueJson
             var xy = JsonRead.Object(color, "xy");
             var temperature = JsonRead.Object(item, "color_temperature");
             var schema = JsonRead.Object(temperature, "mirek_schema");
+            var dynamics = JsonRead.Object(item, "dynamics");
             lights.Add(new HueLight(
                 Id: id,
                 Name: JsonRead.Text(JsonRead.Object(item, "metadata"), "name") ?? L10n.HueLight,
@@ -73,7 +74,10 @@ public static class HueJson
                 Brightness: JsonRead.Number(dimming, "brightness") ?? 0.0,
                 X: JsonRead.Number(xy, "x"),
                 Y: JsonRead.Number(xy, "y"),
-                Mirek: JsonRead.Number(temperature, "mirek") is { } mirek ? (int)mirek : null));
+                Mirek: JsonRead.Number(temperature, "mirek") is { } mirek ? (int)mirek : null,
+                Drifts: JsonRead.Text(dynamics, "status") == HueScene.DynamicPalette,
+                CanDrift: JsonRead.Items(dynamics, "status_values").Any(value =>
+                    value.ValueKind == JsonValueKind.String && value.GetString() == HueScene.DynamicPalette)));
         }
         return (IReadOnlyList<HueLight>)lights;
     });
@@ -142,6 +146,41 @@ public static class HueJson
             .ThenBy(group => group.Id, StringComparer.Ordinal)
             .ToList();
     });
+
+    /// <summary><c>GET /clip/v2/resource/scene</c> → every scene of the bridge.</summary>
+    public static IReadOnlyList<HueScene> ParseScenes(string text) => Parsing(text, root =>
+    {
+        var scenes = new List<HueScene>();
+        if (root.ValueKind != JsonValueKind.Object) throw new HueException.Api(0, Unexpected);
+        foreach (var item in JsonRead.Items(root, "data"))
+        {
+            if (item.ValueKind != JsonValueKind.Object) continue;
+            if (JsonRead.Text(item, "id") is not { } id) continue;
+            var lights = new List<string>();
+            foreach (var action in JsonRead.Items(item, "actions"))
+            {
+                if (action.ValueKind != JsonValueKind.Object) continue;
+                var target = JsonRead.Object(action, "target");
+                if (JsonRead.Text(target, "rtype") == HueCommand.Light && JsonRead.Text(target, "rid") is { } rid) lights.Add(rid);
+            }
+            scenes.Add(new HueScene(
+                id,
+                JsonRead.Text(JsonRead.Object(item, "group"), "rid") ?? "",
+                JsonRead.Text(JsonRead.Object(item, "metadata"), "appdata"),
+                JsonRead.Text(JsonRead.Object(item, "status"), "active") ?? "inactive",
+                lights));
+        }
+        return (IReadOnlyList<HueScene>)scenes;
+    });
+
+    /// <summary>The answer to a <c>POST</c> that made something → the id it was given, or null when the answer names none.</summary>
+    public static string? ParseCreated(string text) => Parsing(text, root =>
+        root.ValueKind == JsonValueKind.Object
+            ? JsonRead.Items(root, "data")
+                .Where(item => item.ValueKind == JsonValueKind.Object)
+                .Select(item => JsonRead.Text(item, "rid"))
+                .FirstOrDefault(rid => rid is not null)
+            : null);
 
     private static string? GroupedLight(JsonElement item)
     {

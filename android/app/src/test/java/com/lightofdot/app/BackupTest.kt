@@ -8,6 +8,7 @@ import com.lightofdot.app.data.Storage
 import com.lightofdot.app.hue.PairedBridge
 import com.lightofdot.app.hue.PlaceKey
 import com.lightofdot.app.playback.ShowSoundInfo
+import com.lightofdot.app.shows.CommunitySound
 import com.lightofdot.app.shows.CustomShow
 import com.lightofdot.app.shows.ShowTuning
 import com.lightofdot.app.shows.StepColor
@@ -55,6 +56,13 @@ class BackupTest {
         storage.appearance = Appearance.DARK
         storage.restoreOnStop = false
         storage.keepAwake = false
+        storage.showsGoOn = false
+        storage.setCouldNotCarry(bridge.id, true)
+        // A built-in show's sound, switched off and turned down, and sounds off on this device.
+        storage.setSoundOff("aurora", true)
+        storage.saveCameWithAppVolume("lava", 0.3)
+        storage.playSounds = false
+        storage.saveAwaitedSound(glow.id, CommunitySound("forest-walk.mp3", 412345, "d7ba8b93fc1e157715ff12e62a2c025e8f8e3546eabfe1ec36ee26dc4f09aa0d"))
     }
 
     // region What is in the file the backup takes
@@ -71,11 +79,15 @@ class BackupTest {
                 "settings.appearance",
                 "settings.restoreOnStop",
                 "settings.keepAwake",
+                "settings.showsGoOn",
                 "tuning.speed.${glow.id}",
                 "tuning.brightness.${glow.id}",
                 // That the show has a sound, what its file was called and how loud it plays. Not the file.
                 "tuning.soundName.${glow.id}",
                 "tuning.soundVolume.${glow.id}",
+                // What the person did with the sounds two built-in shows came with.
+                "tuning.soundOff.aurora",
+                "tuning.soundVolume.lava",
             ),
             kept.values.keys,
         )
@@ -87,8 +99,13 @@ class BackupTest {
             setOf(
                 "bridges",
                 "bridges.${bridge.id}.host", "bridges.${bridge.id}.name", "bridges.${bridge.id}.fingerprint",
+                // That this bridge could not take a show is about the bridge, and stays on the device.
+                "bridges.${bridge.id}.couldNotCarry",
                 "target.place",
                 "demo", "asked.notifications", "recentShows",
+                // Whether this device plays sounds at all, and a community show's sound that is still to come.
+                "sounds.play",
+                "sounds.awaited.${glow.id}",
             ),
             device.values.keys,
         )
@@ -108,8 +125,10 @@ class BackupTest {
         assertEquals(Appearance.DARK, storage.appearance)
         assertFalse(storage.restoreOnStop)
         assertFalse(storage.keepAwake)
+        assertFalse(storage.showsGoOn)
         assertEquals(1.5, storage.loadTuning(glow.id)!!.speed, 1e-6)
         assertEquals(listOf(bridge), storage.loadBridges())
+        assertTrue(storage.couldNotCarry(bridge.id))
         assertEquals(PlaceKey.of(bridge.id, room), storage.currentPlace)
         assertTrue(storage.demo)
         assertTrue(storage.askedToNotify)
@@ -139,6 +158,14 @@ class BackupTest {
         assertEquals(Appearance.DARK, storage.appearance)
         assertFalse(storage.restoreOnStop)
         assertFalse(storage.keepAwake)
+        // Whether shows go on without the app is a setting like the others, and comes along.
+        assertFalse(storage.showsGoOn)
+        // So does what a built-in show's sound was set to. That sounds were off was the old device's.
+        assertTrue(storage.soundOff("aurora"))
+        assertEquals(0.3, storage.loadCameWithAppVolume("lava"), 1e-6)
+        assertTrue("the new device plays sounds until it is told not to", storage.playSounds)
+        assertTrue(storage.loadAwaitedSounds().isEmpty())
+        assertFalse(storage.couldNotCarry(bridge.id))
         val tuning = storage.loadTuning(glow.id)!!
         assertEquals(1.5, tuning.speed, 1e-6)
         assertEquals(0.4, tuning.brightness, 1e-6)

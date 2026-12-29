@@ -7,6 +7,7 @@ import com.lightofdot.app.hue.PairedBridge
 import com.lightofdot.app.hue.PlaceKey
 import com.lightofdot.app.l10n.L10n
 import com.lightofdot.app.playback.ShowSoundInfo
+import com.lightofdot.app.shows.CommunitySound
 import com.lightofdot.app.shows.CustomShow
 import com.lightofdot.app.shows.CustomShowJson
 import com.lightofdot.app.shows.ShowTuning
@@ -52,6 +53,7 @@ class Storage(private val kept: SharedPreferences, private val device: SharedPre
         val edit = device.edit()
         for (gone in bridgeIds() - bridges.map { it.id }.toSet()) {
             edit.remove(bridgeValue(gone, HOST)).remove(bridgeValue(gone, NAME)).remove(bridgeValue(gone, FINGERPRINT))
+                .remove(bridgeValue(gone, COULD_NOT_CARRY))
         }
         for (bridge in bridges) {
             edit.putString(bridgeValue(bridge.id, HOST), bridge.host)
@@ -95,6 +97,29 @@ class Storage(private val kept: SharedPreferences, private val device: SharedPre
         set(value) {
             kept.edit().putBoolean(KEEP_AWAKE, value).apply()
         }
+
+    /**
+     * "Shows go on without the app" (spec/on-the-bridge.md, section 6): when the app cannot keep playing, the
+     * bridge carries the show on. On unless the person switched it off.
+     */
+    var showsGoOn: Boolean
+        get() = kept.getBoolean(SHOWS_GO_ON, true)
+        set(value) {
+            kept.edit().putBoolean(SHOWS_GO_ON, value).apply()
+        }
+
+    /**
+     * Whether a bridge could not take a show the last time one was to go on there: it refused the app's
+     * scene or its recall, or did not answer. Settings says so until the bridge takes one.
+     */
+    fun couldNotCarry(bridgeId: String): Boolean = device.getBoolean(bridgeValue(bridgeId, COULD_NOT_CARRY), false)
+
+    fun setCouldNotCarry(bridgeId: String, value: Boolean) {
+        if (value == couldNotCarry(bridgeId)) return
+        val edit = device.edit()
+        if (value) edit.putBoolean(bridgeValue(bridgeId, COULD_NOT_CARRY), true) else edit.remove(bridgeValue(bridgeId, COULD_NOT_CARRY))
+        edit.apply()
+    }
 
     /** Light, dark, or as the device is. Kept as the plain word. */
     var appearance: Appearance
@@ -161,6 +186,61 @@ class Storage(private val kept: SharedPreferences, private val device: SharedPre
 
     fun removeSound(showId: String) {
         kept.edit().remove(SOUND_NAME + showId).remove(SOUND_VOLUME + showId).apply()
+    }
+
+    /**
+     * How loud the sound plays that a built-in show came with (spec/show-sound.md, section 5). It is kept
+     * where a picked file's volume is, without a name beside it.
+     */
+    fun loadCameWithAppVolume(showId: String): Double =
+        kept.getFloat(SOUND_VOLUME + showId, ShowSoundInfo.DEFAULT_VOLUME.toFloat()).toDouble()
+            .coerceIn(ShowSoundInfo.MIN_VOLUME, ShowSoundInfo.MAX_VOLUME)
+
+    fun saveCameWithAppVolume(showId: String, volume: Double) {
+        kept.edit().putFloat(SOUND_VOLUME + showId, volume.toFloat()).apply()
+    }
+
+    /** Whether the sound of a built-in show is switched off. Whatever sound the show has stays as it is. */
+    fun soundOff(showId: String): Boolean = kept.getBoolean(SOUND_OFF + showId, false)
+
+    fun setSoundOff(showId: String, off: Boolean) {
+        val edit = kept.edit()
+        if (off) edit.putBoolean(SOUND_OFF + showId, true) else edit.remove(SOUND_OFF + showId)
+        edit.apply()
+    }
+
+    /**
+     * "Play sounds with shows", in Settings: off, no show makes a sound on this device. It belongs to the
+     * device and is in no backup.
+     */
+    var playSounds: Boolean
+        get() = device.getBoolean(PLAY_SOUNDS, true)
+        set(value) {
+            device.edit().putBoolean(PLAY_SOUNDS, value).apply()
+        }
+
+    /**
+     * The sounds of community shows that were asked for and are not there yet (spec/community-sound.md,
+     * section 4): the show's id with what its link said about the file. One stays until its sound has
+     * arrived or the person chose to leave it. It is kept on the device only.
+     */
+    fun loadAwaitedSounds(): Map<String, CommunitySound> {
+        val awaited = LinkedHashMap<String, CommunitySound>()
+        for ((key, value) in device.all) {
+            if (!key.startsWith(AWAITED_SOUND) || value !is String) continue
+            val parts = value.split(SEPARATOR)
+            if (parts.size != 3) continue
+            CommunitySound.of(parts[0], parts[1], parts[2])?.let { awaited[key.removePrefix(AWAITED_SOUND)] = it }
+        }
+        return awaited
+    }
+
+    fun saveAwaitedSound(showId: String, sound: CommunitySound) {
+        device.edit().putString(AWAITED_SOUND + showId, listOf(sound.file, sound.size, sound.sum).joinToString(SEPARATOR)).apply()
+    }
+
+    fun removeAwaitedSound(showId: String) {
+        if (device.contains(AWAITED_SOUND + showId)) device.edit().remove(AWAITED_SOUND + showId).apply()
     }
 
     /** The shows made in the editor, oldest first. */
@@ -235,17 +315,22 @@ class Storage(private val kept: SharedPreferences, private val device: SharedPre
         private const val RESTORE_ON_STOP = SETTINGS + "restoreOnStop"
         private const val KEEP_AWAKE = SETTINGS + "keepAwake"
         private const val APPEARANCE = SETTINGS + "appearance"
+        private const val SHOWS_GO_ON = SETTINGS + "showsGoOn"
         private const val TUNING = "tuning."
         private const val SPEED = TUNING + "speed."
         private const val BRIGHTNESS = TUNING + "brightness."
         private const val SOUND_NAME = TUNING + "soundName."
         private const val SOUND_VOLUME = TUNING + "soundVolume."
+        private const val SOUND_OFF = TUNING + "soundOff."
+        private const val PLAY_SOUNDS = "sounds.play"
+        private const val AWAITED_SOUND = "sounds.awaited."
 
         private const val BRIDGES = "bridges"
         private const val FORMER_BRIDGE = "bridges.former"
         private const val HOST = "host"
         private const val NAME = "name"
         private const val FINGERPRINT = "fingerprint"
+        private const val COULD_NOT_CARRY = "couldNotCarry"
         private const val CURRENT_PLACE = "target.place"
 
         /** What is kept about one bridge of the list: `bridges.<id>.host` and so on. */

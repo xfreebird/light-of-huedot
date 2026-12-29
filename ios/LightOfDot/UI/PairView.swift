@@ -13,6 +13,7 @@ struct PairView: View {
 
     let bridge: DiscoveredBridge
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     @State private var step: Step = .finishing
     @State private var problem: String?
     @State private var attempt = 0
@@ -30,6 +31,8 @@ struct PairView: View {
         .pageBackground()
         .navigationTitle(bridge.name)
         .inlineTitle()
+        // Nothing on this screen takes the focus while it waits, so Escape leads back.
+        .escapeCloses { dismiss() }
         .task(id: attempt) {
             await pair()
         }

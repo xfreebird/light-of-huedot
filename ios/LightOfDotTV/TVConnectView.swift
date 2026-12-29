@@ -160,7 +160,7 @@ struct TVConnectView: View {
         defer { isProbing = false }
         do {
             // In demo mode nothing on the network is asked.
-            guard !model.isDemo else { throw HueError.unreachable(L10n.hueErrorUnreachable) }
+            guard !model.isDemo else { throw HueError.unreachable("") }
             let found = try await HueDiscovery.probe(manualHost)
             if model.isPaired(found.id) {
                 manualError = L10n.commonTwoParts(first: found.name, second: L10n.connectPaired)

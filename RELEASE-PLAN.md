@@ -101,6 +101,11 @@ accepts the terms of the rating body), the trader declaration and the declaratio
 service permissions. The first two are the owner's to give. Google does not review an internal release
 until they are done.
 
+iPhone Duo has its own place for pictures on the App Store, and it is empty in the version sent for review.
+Eight pictures of the folded screen are in `fastlane/screenshots/ios` (`iphoneduo-*`); the open screen is
+still to be taken. Apple locks pictures while a version waits for review, so they go up either after
+the version is withdrawn or with the next one.
+
 The app is offered in every country but mainland China. For new apps there Apple asks for a security
 assessment, a declaration about generated content and a filing number, and does not take a submission
 without them. China can be added under Pricing and Availability once they exist.

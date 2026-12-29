@@ -111,8 +111,8 @@ lane :ios_release do |options|
   watch_profile = ENV.fetch("sigh_#{WATCH_ID}_appstore_profile-name")
   out = File.join(ROOT, "dist", "ios")
   # The watch app travels inside the iOS app and is signed with it.
-  with_manual_signing("LightOfDot" => [team, profile], "LightOfDotWidgets" => [team, widgets_profile],
-                      "LightOfDotWatch" => [team, watch_profile]) do
+  with_manual_signing({ "LightOfDot" => [team, profile], "LightOfDotWidgets" => [team, widgets_profile],
+                      "LightOfDotWatch" => [team, watch_profile] }) do
     version = get_version_number(xcodeproj: PROJECT, target: "LightOfDot", configuration: "Release")
     # The project also has a Mac app: name the platform, or the export takes the Mac method. No "sdk" here:
     # it would be forced on the watch app too, which is built for watchOS inside this archive.
@@ -143,7 +143,7 @@ lane :mac_release do |options|
   team = ENV.fetch("sigh_#{APP_ID}_appstore_macos_team-id")
   profile = ENV.fetch("sigh_#{APP_ID}_appstore_macos_profile-name")
   out = File.join(ROOT, "dist", "macos")
-  with_manual_signing("LightOfDotMac" => [team, profile]) do
+  with_manual_signing({ "LightOfDotMac" => [team, profile] }) do
     version = get_version_number(xcodeproj: PROJECT, target: "LightOfDotMac", configuration: "Release")
     build_mac_app(project: PROJECT, scheme: "LightOfDotMac", configuration: "Release",
                   destination: "generic/platform=macOS", output_directory: out,
@@ -213,7 +213,7 @@ def release_single_target(options, target:, folder:, destination:, sdk:, profile
   team = ENV.fetch("sigh_#{APP_ID}_#{suffix}_team-id")
   profile = ENV.fetch("sigh_#{APP_ID}_#{suffix}_profile-name")
   out = File.join(ROOT, "dist", folder)
-  with_manual_signing(target => [team, profile]) do
+  with_manual_signing({ target => [team, profile] }) do
     version = get_version_number(xcodeproj: PROJECT, target: target, configuration: "Release")
     name = "LightOfHuedot-#{folder}-#{version}.ipa"
     build_app(project: PROJECT, scheme: target, configuration: "Release", destination: destination, sdk: sdk,

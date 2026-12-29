@@ -96,10 +96,12 @@ Written on 2026-12-29, after the Vision Pro version was sent.
 | Microsoft Store | first submission in certification; it is published by itself when it passes. The update is ready to send after that: package 1.0.8.0 (built on GitHub from `97f2bb3`), texts and eight new pictures |
 | Downloads | GitHub releases `v1.0.0-7` (Mac, Android, Linux) and `v1.0.0-8` (Windows); the downloads page points at them |
 
-Open on Google Play before closed testing or production: the content rating questionnaire (its first page
-accepts the terms of the rating body), the trader declaration and the declaration for the foreground
-service permissions. The first two are the owner's to give. Google does not review an internal release
-until they are done.
+Google Play: the content rating (all ages) and the trader declaration are answered and saved on
+2026-12-29, and the setup list is complete. Google still does not take the app for review: with only an
+internal test it keeps "Send app for review" locked, and the dashboard asks for a closed test next. That
+needs countries, a list of testers, and a release with the current build (the draft there has build 5).
+The declaration for the foreground service permissions is open too and asks for a link to a video.
+Production comes after a closed test with at least 12 testers for at least 14 days.
 
 The iPhone version was withdrawn once on 2026-12-29 and sent again with the same build 7, to add eight
 pictures of the folded iPhone Duo (`iphoneduo-*` in `fastlane/screenshots/ios`). Pictures of the open

@@ -60,7 +60,8 @@ Everything build 5 had, and since then:
 - App content: privacy policy, data safety (nothing collected or shared), ads (none), content rating
   questionnaire, target audience, news app (no), government app (no), financial features (none), health
   (none), foreground service declaration (media playback, connected device), permissions.
-- Nothing goes to closed, open or production tracks in this round.
+- Google reviews an app only with a closed test, so build 7 goes to one as well. Nothing goes to the open or
+  production tracks in this round.
 
 ### Microsoft Store
 
@@ -76,13 +77,13 @@ Everything build 5 had, and since then:
 ## What stays with the owner
 
 - Anything that needs a password, a code sent to a phone, or a new agreement to be accepted.
-- Releasing an approved version to the public, and any rollout beyond internal testing on Google Play.
+- Releasing an approved version to the public, and any rollout beyond testing on Google Play.
 - Trying the apps on real hardware: a real Hue Bridge, two Apple devices on one iCloud account, speakers,
   a Vision Pro.
 
 ## State
 
-Written on 2026-12-29, after the Vision Pro version was sent.
+Written on 2026-12-29, after the Android version was sent.
 
 | Piece | State |
 |---|---|
@@ -92,17 +93,16 @@ Written on 2026-12-29, after the Vision Pro version was sent.
 | App Store: Mac | **sent for review** with build 7, new pictures and texts |
 | App Store: Apple TV | **sent for review** with build 6, new pictures and texts |
 | App Store: Vision Pro | **sent for review** with build 8, texts and six pictures; "Contains High Motion" is answered "No" |
-| Google Play | listing texts and pictures sent; build 6 is live on internal testing |
+| Google Play | **in review** with build 7 as a closed test, with the listing and all declarations; build 6 is live on internal testing |
 | Microsoft Store | first submission in certification; it is published by itself when it passes. The update is ready to send after that: package 1.0.8.0 (built on GitHub from `97f2bb3`), texts and eight new pictures |
 | Downloads | GitHub releases `v1.0.0-7` (Mac, Android, Linux) and `v1.0.0-8` (Windows); the downloads page points at them |
 
-Google Play: the content rating (all ages) and the trader declaration are answered and saved on
-2026-12-29. Google reviews the app only with a closed test, so one is set up: 178 countries, a list of
-testers, and build 7 as a draft release. One thing is missing: the declaration for the foreground service
-permissions wants a link to a video of a show that goes on in the background (connected device: continuous
-data transfer to an external device; media playback: media playback). The video is made. With its link in
-the declaration, the release can be confirmed and sent for review. Production comes after a closed test
-with at least 12 testers for at least 14 days.
+Google Play: the closed test with build 7 is in review since 2026-12-29, for 178 countries and a list of
+testers. The declaration for the foreground service permissions names two tasks (continuous data transfer to
+an external device; media playback) and links to an unlisted video of a show that goes on in the background.
+Google's automatic check first said that the privacy policy page was not found. The page answers normally,
+so the issue was marked as fixed; if a reviewer still reports it, look there first. Production comes after a
+closed test with at least 12 testers for at least 14 days.
 
 The iPhone version was withdrawn once on 2026-12-29 and sent again with the same build 7, to add eight
 pictures of the folded iPhone Duo (`iphoneduo-*` in `fastlane/screenshots/ios`). Pictures of the open

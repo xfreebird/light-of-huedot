@@ -108,7 +108,7 @@ only. They open one screen, for pictures and for looking at one thing:
 | Argument | What it does |
 |---|---|
 | `--appearance light\|dark\|system` | The appearance for this run |
-| `--screen home\|show\|editor\|settings\|import` | The screen to open |
+| `--screen home\|places\|show\|sound\|editor\|settings\|import` | The screen to open |
 | `--show <id>\|custom` | The show that screen is about; `custom` is a sample show of one's own |
 | `--autoplay` | Starts that show |
 | `--storeshots` | The stage does not say that the show plays in demo mode |
@@ -118,18 +118,18 @@ only. They open one screen, for pictures and for looking at one thing:
 | `--playing <place>=<show>,…` | Shows that play already, such as `room=aurora,kitchen=campfire` |
 | `--carried <place>=<show>,…` | Shows the bridge is playing by itself |
 | `--refused` | A bridge without room for the shows |
-| `--sound <file>\|off\|missing` | The sound of the show on the screen |
-| `--linksound <answer>` | What fetching a community show's sound comes to, such as `offline` |
+| `--sound <file>\|tone\|none\|on\|off` | The sound of the show on the screen: a file, a short tone, none of one's own, or its switch |
+| `--linksound <file>\|offline\|none` | What the website answers when a community show's sound is fetched |
 
 The app people get drops all of these: no argument can make it play on real lights by itself.
 
 ## Pictures
 
-`screenshots/` shows the app on GNOME, in demo mode: Home in both appearances, a show playing, the editor
+`screenshots/` shows the app on GNOME, in demo mode: Home in both appearances, once with two places playing, a show with its sound, the editor
 and the intro at rest. Each is the window of a development build started with the arguments above:
 
 ```sh
-swift run lightofhuedot --demo --appearance dark --screen home                                         # home-dark.png
+swift run lightofhuedot --demo --appearance dark --screen home --playing room=aurora,kitchen=campfire   # home-dark.png
 swift run lightofhuedot --demo --appearance dark --screen show --show aurora --autoplay --storeshots   # show-playing.png
 swift run lightofhuedot --demo --appearance dark --screen editor --show custom                         # editor.png
 swift run lightofhuedot --demo --appearance light --screen home                                        # home-light.png

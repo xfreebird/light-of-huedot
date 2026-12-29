@@ -54,11 +54,11 @@
   </supports>
   <screenshots>
     <screenshot type="default">
-      <caption>The shows, each with its picture</caption>
+      <caption>The shows, and what plays in which room</caption>
       <image>https://raw.githubusercontent.com/xfreebird/light-of-huedot/main/linux/screenshots/home-dark.png</image>
     </screenshot>
     <screenshot>
-      <caption>A show playing</caption>
+      <caption>A show playing, with its sound</caption>
       <image>https://raw.githubusercontent.com/xfreebird/light-of-huedot/main/linux/screenshots/show-playing.png</image>
     </screenshot>
     <screenshot>

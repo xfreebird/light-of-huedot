@@ -8,6 +8,7 @@ final class NowPlayingBar {
     let root = gtk_revealer_new()!
     private let model: AppModel
     private let rows = vbox(spacing: 6)
+    private let scroller = gtk_scrolled_window_new()!
     private var watcher: Watcher?
     /// Gets the focus when the last show was stopped from here.
     private let afterwards: Widget
@@ -16,8 +17,6 @@ final class NowPlayingBar {
         self.model = model
         self.afterwards = afterwards
         // A home where many rooms play scrolls here, so that the shows above stay in sight.
-        let scroller = gtk_scrolled_window_new()!
-        gtk_scrolled_window_set_policy(scroller.cast(), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC)
         gtk_scrolled_window_set_max_content_height(scroller.cast(), 230)
         gtk_scrolled_window_set_propagate_natural_height(scroller.cast(), 1)
         gtk_scrolled_window_set_child(scroller.cast(), rows)
@@ -44,6 +43,8 @@ final class NowPlayingBar {
             return
         }
         gtk_widget_set_sensitive(rows, 1)
+        // A bar that may scroll is never lower than its scroll bar, which a single row is.
+        gtk_scrolled_window_set_policy(scroller.cast(), GTK_POLICY_NEVER, sessions.count > 3 ? GTK_POLICY_AUTOMATIC : GTK_POLICY_NEVER)
         keepingFocus(in: rows) {
             removeChildren(rows)
             if sessions.count > 1 {

@@ -276,6 +276,7 @@ private struct TileSurface: ViewModifier {
         #endif
     }
 
+    #if !os(visionOS)
     /// A touch is answered by the glass itself, as the system's own glass answers one. A Mac's pointer
     /// is answered by the tile (`TileButtonStyle`), and the glass adds nothing to that.
     @available(iOS 26.0, macOS 26.0, *)
@@ -287,6 +288,7 @@ private struct TileSurface: ViewModifier {
         return tinted.interactive()
         #endif
     }
+    #endif
 
     /// The card of the systems before Liquid Glass, and of a Vision Pro.
     private func card(_ content: Content) -> some View {

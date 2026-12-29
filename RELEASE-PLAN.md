@@ -97,13 +97,13 @@ Written on 2026-12-29 in the evening, after build 9 was sent.
 | Piece | State |
 |---|---|
 | Features | complete on `main` on every platform: iPhone, iPad, Watch, Mac, Apple TV, Vision Pro, Android, Windows, Linux |
-| Builds | build 9 for iPhone, iPad, Watch, Mac, Apple TV and Vision Pro, on TestFlight, and for Android. Windows is at build 8; its build 9 is not made yet |
+| Builds | build 9 for iPhone, iPad, Watch, Mac, Apple TV and Vision Pro, on TestFlight, and for Android. Windows has build 9 for the Store; its direct download is still build 8 |
 | App Store: iPhone, iPad, Watch | **sent for review** again with build 9 and new texts |
 | App Store: Mac | **sent for review** again with build 9 and new texts |
 | App Store: Apple TV | **sent for review** again with build 9 and new texts |
 | App Store: Vision Pro | **sent for review** again with build 9 and new texts; "Contains High Motion" is answered "No" |
 | Google Play | build 7 **passed review** and was published to the closed test; build 9 and the new description are **in review**; build 6 is live on internal testing |
-| Microsoft Store | first submission in certification; it is published by itself when it passes. The update is ready to send after that: a package of build 9, still to be built, texts and eight new pictures |
+| Microsoft Store | first submission **in certification** again with build 9 (package 1.0.9.0), new texts and eight new pictures; it is published by itself when it passes |
 | Downloads | GitHub releases `v1.0.0-7` (Mac, Android, Linux) and `v1.0.0-8` (Windows); the downloads page points at them |
 
 Google Play: the closed test runs in 178 countries for a list of testers. Its first build, 7, passed review on

@@ -738,6 +738,54 @@
         }
       }
     },
+    "bridge.named_message" : {
+      "comment" : "With several Hue Bridges paired: a message about one of them, with that bridge's name before it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "bridge.state.needs_pairing" : {
+      "comment" : "With several Hue Bridges paired, in Settings and in the list of places: this bridge no longer accepts the app's key.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs to be paired again"
+          }
+        }
+      }
+    },
+    "bridge.state.reachable" : {
+      "comment" : "With several Hue Bridges paired, in Settings: this bridge answers.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected"
+          }
+        }
+      }
+    },
+    "bridge.state.unreachable" : {
+      "comment" : "With several Hue Bridges paired, in Settings and in the list of places: this bridge does not answer. Its places are not listed for as long as that lasts.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cannot be reached"
+          }
+        }
+      }
+    },
     "carried.note" : {
       "comment" : "On the screen of a show whose place the Hue Bridge carries on, and under it on a watch.",
       "extractionState" : "manual",
@@ -1808,6 +1856,18 @@
         }
       }
     },
+    "connect.paired" : {
+      "comment" : "In the list of bridges that were found, on a bridge this device is already paired with. It cannot be chosen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paired"
+          }
+        }
+      }
+    },
     "connect.search_again" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1978,6 +2038,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Demo bedroom"
+          }
+        }
+      }
+    },
+    "demo.bridge_first" : {
+      "comment" : "Demo mode started with two Hue Bridges, for checks and pictures (spec/bridges.md): the name of the first, which has the demo room and the demo kitchen. People see demo mode with one bridge, which nothing names.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo bridge 1"
+          }
+        }
+      }
+    },
+    "demo.bridge_second" : {
+      "comment" : "The name of the second demo bridge, which has the demo bedroom.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo bridge 2"
           }
         }
       }
@@ -3331,6 +3415,18 @@
         }
       }
     },
+    "place.on_bridge" : {
+      "comment" : "A room or zone named by itself, when another paired Hue Bridge has a place of the same name. {bridge} is the name of the bridge it is on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$@)"
+          }
+        }
+      }
+    },
     "place.room" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3455,6 +3551,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "About"
+          }
+        }
+      }
+    },
+    "settings.add_bridge" : {
+      "comment" : "Settings: the button that pairs one more Hue Bridge, and the title of the screen that searches for it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a bridge"
           }
         }
       }
@@ -3641,6 +3749,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Any running show stops. To use the bridge again you will need to press its button once more."
+          }
+        }
+      }
+    },
+    "settings.disconnect_named_message" : {
+      "comment" : "Under the question before one of several bridges is disconnected. Only the shows of that bridge's rooms and zones stop.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The shows playing on its lights stop, and the others play on. To use this bridge again you will need to press its button once more."
+          }
+        }
+      }
+    },
+    "settings.disconnect_named_title" : {
+      "comment" : "The question before a bridge is disconnected, when several are paired: it names the bridge.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect %@?"
           }
         }
       }

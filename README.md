@@ -109,11 +109,12 @@ iCloud", and it is on to begin with.
   to your iCloud account. There is no server of ours and no account to make.
 - **The sounds of shows** go the same way, for built-in shows as well as your own (`spec/show-sound.md`,
   section 4). The key-value store says which shows have a sound (key `sounds.v1`: the name the file had,
-  its volume, its size and its SHA-256), and the audio file itself is a record in your private iCloud
+  its volume, its size and its SHA-256; or, for a built-in show, that its sound was switched off or is the
+  one that came with the app again), and the audio file itself is a record in your private iCloud
   database (CloudKit, container `iCloud.com.xfreebird.lightofhuedot`), which only your own devices can
   read. More under "A sound for a show".
 - **What is not:** the bridge and its key, the room you chose, the speed and brightness you set for a
-  show, the appearance and the other settings. Every device pairs with the bridge itself.
+  show, how loud a sound that came with the app plays, the appearance and the other settings. Every device pairs with the bridge itself.
 - **When devices differ,** each show is settled by itself and the newer change wins. A show deleted on one
   device is deleted on the others; the deletion is remembered for 90 days, so that a device that was away
   for a while does not bring the show back.
@@ -246,8 +247,10 @@ The bookkeeping (which place plays what, and whose record of a light it is) is `
 ## A sound for a show (Apple apps)
 
 A show can have a sound: an audio file that plays in a loop for as long as the show plays. The rules are
-in `spec/show-sound.md`; this is how iPhone, iPad, Mac and Vision Pro do it. An Apple TV has no way to
-pick a file: it plays the sounds that iCloud brings from the other devices.
+in `spec/show-sound.md`; this is how iPhone, iPad, Mac and Vision Pro do it. Every built-in show but Live
+Sound comes with one (see "The sounds that come with the app, and silence" below); the others have the file
+you give them. An Apple TV has no way to pick a file: it plays the sounds that come with the app and those
+that iCloud brings from the other devices.
 
 - **On a show's screen**, under speed and brightness, "Add a sound" opens the system's file picker for
   audio files. The app copies the file into a folder of its own and plays the copy, so the original can be
@@ -264,9 +267,9 @@ pick a file: it plays the sounds that iCloud brings from the other devices.
   screen then says "Paused" and has "Carry on".
 - **In the background.** While a sound is heard, iOS and visionOS keep the app running, so the app goes
   on playing the lights itself with the screen locked (`UIBackgroundModes: audio`). A show without a
-  sound, one whose sound is turned down to nothing, and one whose sound another app or a phone call has
-  taken, is carried on by the Hue Bridge instead (see "A show goes on without the app"). After a phone
-  call the sound comes back when the app is opened.
+  sound, one whose sound is switched off or turned down to nothing, and one whose sound another app or a
+  phone call has taken, is carried on by the Hue Bridge instead (see "A show goes on without the app").
+  After a phone call the sound comes back when the app is opened.
 - **Where it is kept.** The copies and what is kept about them (name, volume) are in
   `Application Support/<bundle id>/Sounds`, which no backup takes along. Nothing of it is in a show link
   or in the app's settings. Deleting a show deletes its sound.
@@ -283,7 +286,8 @@ pick a file: it plays the sounds that iCloud brings from the other devices.
   under the switch. 50 MB is the one figure Apple has published for the file of a CloudKit record (in
   the reference of CloudKit's web services); the app's own limit for a sound stays 100 MB.
 - **Apple TV** plays a show's sound through the TV, at the volume it was given, and its show screen
-  names the sound. It keeps the fetched files among its caches, the one place tvOS lets an app keep
+  names the sound. Its Settings have "Play sounds with shows"; one show's sound is switched off on another
+  device. It keeps the fetched files among its caches, the one place tvOS lets an app keep
   files, and tvOS may empty that: what is gone is fetched again at the next launch and when its show
   starts. The show starts at once, and the sound joins when it is there. The sound pauses with its show
   when the app leaves the screen.
@@ -300,6 +304,35 @@ pick a file: it plays the sounds that iCloud brings from the other devices.
   demo mode. This is the only time the app asks the website for anything.
 - **A sound that is gone or damaged** does not stop the show: it plays silently and its screen says that
   the sound is missing.
+
+**The sounds that come with the app, and silence.** The files are in the repository once, in
+`sounds/builtin`. The Xcode project refers to that folder and puts it as it is into the apps for iPhone and
+iPad, Mac, Apple TV and Vision Pro (`ios/project.yml`), not into the watch app or the widgets. The app's list
+is `ios/LightOfDot/Shows/BuiltInSounds.swift`, and `BuiltInSoundTests` holds it, `sounds/builtin/sounds.json`
+and the files in the built app together.
+
+- A built-in show's screen names its sound "The sound that came with the app" and has the switch "Play this
+  show's sound", a volume, and a button to choose a file of your own in its place. With a file of your own
+  the card names the file, and a second button goes back to the sound that came with the app, which deletes
+  your copy. If your copy is gone, the show plays without a sound and its screen says so, until you choose
+  the file again or go back.
+- Settings has "Play sounds with shows", on unless it is switched off. Off, no show makes a sound and every
+  show keeps the sound it has. The switch belongs to the device.
+- Only a sound that is heard counts. A show whose sound is switched off or turned down to nothing, and every
+  show while sounds are off in Settings, is a show without a sound: nothing in Now Playing, no audio session,
+  nothing that keeps the app running, and with the screen locked the Hue Bridge carries it on. That holds
+  from the moment it is switched, also while the app is in the background. It is one place in the code,
+  `AppModel.heardSound(for:)`.
+- No sound begins while the app is off screen, unless one is heard there already: iOS would not let it. A
+  show started from the watch or by Siri then goes to the bridge, and its sound starts when the app is opened.
+- iCloud has an entry for a built-in show only when something was changed: `"x": true` for a sound that was
+  switched off, `"b": true` after going back to the sound that came with the app, or the entry of a file of
+  your own. That a sound is switched off is not forgotten after 90 days, because without its entry the sound
+  would be on again. A version of the app from before these sounds does not know `"b"`: it keeps the file
+  it has, until it is updated.
+- The files are MP3s made to loop (`tools/starter_sounds.py`). `AVPlayerLooper` leaves out the samples an MP3
+  has before and after its sound, so the turn is exact; `BuiltInSoundTests` takes the samples from the player
+  at volume 0 and counts none between the end of a turn and the beginning of the next.
 
 What decides which sound plays is `SoundDirector`, and what is kept is `SoundLibrary`, both in
 `ios/LightOfDot/Shows/ShowSound.swift` and free of any audio framework; the player is
@@ -687,7 +720,8 @@ taken without a hand on the device. They work the same way in the Mac app and th
 | `-carried kitchen=campfire` | Demo places that are shown as carried on by the Hue Bridge ("On the bridge"), in the same form as `-playing`. Demo mode has no bridge that could, so this stands in for one, for that run only. |
 | `-refused YES` | Settings as it is after a bridge could not carry a show on. |
 | `-hover <id>` | The tile of that show is drawn as if a pointer were over it (Mac), since no picture can be taken of a real pointer. |
-| `-sound <path>\|tone\|none` | Gives the show of `-show` the audio file at that path as its sound, as if it had been picked. `tone` is a short tone the app makes itself, for where no file can be reached; `none` takes the show's sound away. With `-autoplay YES` the sound is heard. |
+| `-sound <path>\|tone\|none\|off\|on` | Gives the show of `-show` the audio file at that path as its sound, as if it had been picked. `tone` is a short tone the app makes itself, for where no file can be reached; `none` takes that file away; `off` and `on` turn the switch of a built-in show's sound. |
+| `-playsSounds NO` | Every show is silent, as with "Play sounds with shows" off in Settings. Without it, `-autoplay` and `-playing` are heard: nearly every show has a sound. |
 | `-linksound <path>\|offline\|none` | Stands in for the website, which no start argument ever asks. With `-screen import` the show on offer comes with the audio file at that path as its sound. With `-screen show` the show of `-show` is as if it had just been added with it: a file that is there becomes its sound, and `offline` leaves "Try again" and "Leave it" on its screen. `none` takes such an offer away. |
 | `-soundcloud ok\|full\|large` | Stands in for your iCloud database, in memory: it takes every sound, has no room for any, or takes none for being too large. For the texts of Settings and of a show's sound without an iCloud account. |
 
@@ -749,7 +783,8 @@ hand.
 ## Apple TV
 
 The Apple TV app is the `LightOfDotTV` target and scheme of the same project (tvOS 17 or later). It plays
-shows, with the sounds they were given on your other devices, and changes none.
+shows, with the sounds that come with the app or that they were given on your other devices, and changes
+none.
 
 It is built from the iOS app's own files for the engine, the shows, the bridge, pairing and storage, and
 has its own screens in `ios/LightOfDotTV/`, made for the remote:
@@ -759,8 +794,8 @@ has its own screens in `ios/LightOfDotTV/`, made for the remote:
 - a show's screen with the stage, Play, and speed and brightness as steps to either side of the value (a
   quarter and a tenth), since a remote cannot drag a slider. With more than one room or zone, the place is
   a menu there and at the top of the grid; a place that plays says what it plays there;
-- Settings: the bridge, whether the lights are put back when a show stops, the appearance, and the way out
-  of demo mode.
+- Settings: the bridge, whether the lights are put back when a show stops, whether shows play with their
+  sounds, the appearance, and the way out of demo mode.
 
 Play/Pause on the remote starts and stops a show in the current place, on the grid and on a show's
 screen. Several places can play at once, as on iPhone (see "Several places at once"): choose another place
@@ -779,8 +814,9 @@ What it does not have:
   Apple TV, so the shows are there at the next launch before iCloud has answered. While there are none,
   "Your shows" says where they come from, or to sign in to iCloud when the Apple TV is not;
 - Live Sound: an Apple TV has no microphone, so the show is not listed;
-- a way to give a show a sound, to change its volume or to remove it: an Apple TV has no way to pick a
-  file. It plays the sounds that iCloud brings (see "A sound for a show"), and a show's screen says
+- a way to give a show a sound, to change its volume, to switch it off for one show or to remove it: an
+  Apple TV has no way to pick a file. It plays the sounds that come with the app and those that iCloud
+  brings (see "A sound for a show"), and a show's screen says "The sound that came with the app", or
   "Plays with a sound" and the file's name, or that the sound is on its way. It takes no links and so
   fetches nothing from the website;
 - Siri, Shortcuts, a Live Activity or anything outside the app's own screens.
@@ -810,7 +846,7 @@ Debug builds read launch arguments, for pictures and tests: `-demo YES`, `-appea
 `-screen home|show|settings`, `-show <id>`, `-autoplay YES`, `-place room|kitchen|bedroom` and
 `-playing kitchen=campfire,bedroom=ocean` (as on iOS), `-sampleshow YES` (one show as if it had arrived
 through iCloud), `-sound tone|<path>|none` (gives the show of `-show` a sound as if iCloud had brought it,
-or takes it away), `-carried kitchen=campfire` and `-refused YES` (a place shown as carried on by the Hue
+or takes it away), `-playsSounds NO` (every show silent, as with the switch in Settings), `-carried kitchen=campfire` and `-refused YES` (a place shown as carried on by the Hue
 Bridge, and Settings after a bridge could not, as on iOS) and `-storeshots YES` (the screens as they are with a bridge, without the words "demo
 mode", and with the demo places named Living room, Kitchen and Bedroom). Never start the app without `-demo YES` on a network where the bridge must be left alone:
 the first screen looks for it.

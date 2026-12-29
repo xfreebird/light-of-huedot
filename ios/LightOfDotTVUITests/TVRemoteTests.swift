@@ -8,14 +8,15 @@ final class TVRemoteTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        // A fresh demo: no bridge is looked for, and the settings of an earlier run do not matter.
-        app.launchArguments = ["-demo", "YES", "-appearance", "dark", "-tunings", "none", "-customShows", "none", "-intro", "NO"]
+        // A fresh demo: no bridge is looked for, and the settings of an earlier run do not matter. Nothing
+        // is heard while the tests run.
+        app.launchArguments = ["-demo", "YES", "-playsSounds", "NO", "-appearance", "dark", "-tunings", "none", "-customShows", "none", "-intro", "NO"]
     }
 
     func testAfterTheIntroTheRemoteHasTheShows() {
         // The intro lies over the grid and has the remote while it plays. When it has gone, the focus is
         // on the first show, as it is when the app starts without an intro.
-        app.launchArguments = app.launchArguments.filter { $0 != "-intro" && $0 != "NO" }
+        app.launchArguments = app.launchArguments.dropLast(2)
         app.launch()
         XCTAssertTrue(app.buttons["show-aurora"].waitForExistence(timeout: 30))
         expectFocus(on: "show-aurora")

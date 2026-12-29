@@ -405,3 +405,21 @@ enum SliderKeys {
         min(max(value + Double(direction) * stride(in: range, step: step), range.lowerBound), range.upperBound)
     }
 }
+
+/// A switch on a card of the app's own. In a list the system draws a switch; elsewhere a Mac would draw a
+/// box to tick. It takes the focus as the switches of Settings do.
+struct CardSwitchStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        #if os(iOS) || os(macOS)
+        if KeyReach.movesFocus {
+            content
+                .toggleStyle(KeyReachToggleStyle())
+                .toggleStyle(.switch)
+        } else {
+            content.toggleStyle(.switch)
+        }
+        #else
+        content.toggleStyle(.switch)
+        #endif
+    }
+}

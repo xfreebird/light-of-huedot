@@ -52,8 +52,12 @@ final class AppModel {
     /// The running part of each playing place, by the place's id.
     private var runs: [String: Run] = [:]
     private(set) var tunings: [String: ShowTuning]
-    /// What each show keeps about its sound, by the show's id (spec/show-sound.md).
+    /// What each show keeps about the audio file it was given, by the show's id (spec/show-sound.md).
     private(set) var sounds: [String: ShowSound] = [:]
+    /// What was changed about the sounds the built-in shows came with, by the show's id.
+    private(set) var builtInSounds: [String: BuiltInSoundSetting]
+    /// The switch "Play sounds with shows". Off, no show makes a sound, and each keeps the one it has.
+    private(set) var playsSounds: Bool
     /// The shows whose sound could not be played when it was tried: the copy is damaged.
     private(set) var brokenSounds: Set<String> = []
     /// The shows made in the editor, oldest first.
@@ -160,6 +164,10 @@ final class AppModel {
     @ObservationIgnored private let soundSync: SoundSync?
     /// What is under way for the sounds in iCloud, by the show's id: one thing at a time for each show.
     @ObservationIgnored private var soundTasks: [String: Task<Void, Never>] = [:]
+    /// The shows whose record is to be deleted when what is under way for them is done.
+    @ObservationIgnored private var deletesAfterwards: Set<String> = []
+    /// The shows whose sound was switched on again: iCloud may still have the record of their file.
+    @ObservationIgnored private var perhapsSent: Set<String> = []
     /// The merge that waits for the volume to come to rest.
     @ObservationIgnored private var soundSyncSoon: Task<Void, Never>?
     /// Copies whose sum could not be worked out, by file name. They are not tried again in this run.
@@ -218,6 +226,8 @@ final class AppModel {
             soundSync = nil
         }
         tunings = storage.tunings
+        builtInSounds = storage.builtInSounds
+        playsSounds = storage.playsSounds
         customShows = storage.customShows
         restoreOnStop = storage.restoreOnStop
         keepAwake = storage.keepAwake
@@ -1792,11 +1802,21 @@ final class AppModel {
 
     // MARK: - The sound of a show (spec/show-sound.md)
 
-    /// What a show keeps about its sound; nil when it has none. The show that listens never has one: it
-    /// would hear itself.
+    /// What a show keeps about the audio file it was given; nil when it was given none. The show that
+    /// listens never has one: it would hear itself.
     func sound(for showID: String) -> ShowSound? {
         guard show(id: showID)?.pattern != .sound else { return nil }
         return sounds[showID]
+    }
+
+    /// What a show has for a sound and how it is set: the file it was given, or the sound a built-in
+    /// show came with (spec/show-sound.md, section 5).
+    func soundSetting(for showID: String) -> SoundSetting {
+        guard let config = show(id: showID), config.pattern != .sound else { return SoundSetting() }
+        let changed = builtInSounds[showID] ?? BuiltInSoundSetting()
+        return SoundSetting(
+            own: sounds[showID], cameWithApp: BuiltInSounds.of(showID), isOff: changed.isOff, cameWithAppVolume: changed.volume
+        )
     }
 
     /// True where a show can be given a sound: not on an Apple TV, which has the sounds that iCloud
@@ -1806,10 +1826,47 @@ final class AppModel {
     }
 
     /// The show has a sound that cannot be played any more: the copy is gone or damaged. The show plays
-    /// silently, and its screen says so.
+    /// silently, and its screen says so. A built-in show does not fall back to the sound it came with:
+    /// the person chose another.
     func soundIsMissing(for showID: String) -> Bool {
+        if brokenSounds.contains(showID) { return true }
         guard let sound = sound(for: showID), let soundLibrary else { return false }
-        return brokenSounds.contains(showID) || !soundLibrary.holds(sound)
+        return !soundLibrary.holds(sound)
+    }
+
+    /// The switch "Play sounds with shows" (spec/show-sound.md, section 5). It belongs to this device.
+    func setPlaysSounds(_ value: Bool) {
+        guard value != playsSounds else { return }
+        playsSounds = value
+        storage.playsSounds = value
+        playbackChanged()
+    }
+
+    /// Switches the sound of a built-in show off or on. Whichever sound it has is left as it is.
+    func setSoundOn(_ on: Bool, for showID: String) {
+        guard changesSounds, BuiltInSounds.of(showID) != nil, on == soundSetting(for: showID).isOff else { return }
+        change(builtInSoundOf: showID) { $0.isOff = !on }
+        if on {
+            brokenSounds.remove(showID)
+        }
+        playbackChanged()
+        if !on {
+            soundSync?.noteOff(for: showID)
+        } else if let own = sounds[showID], let shared = own.shared ?? soundLibrary?.measured(own)?.shared {
+            perhapsSent.insert(showID)
+            soundSync?.noteSet(shared, for: showID)
+        } else {
+            soundSync?.noteCameWithApp(for: showID)
+        }
+        syncSounds()
+    }
+
+    private func change(builtInSoundOf showID: String, _ body: (inout BuiltInSoundSetting) -> Void) {
+        var setting = builtInSounds[showID] ?? BuiltInSoundSetting()
+        body(&setting)
+        setting = setting.clamped
+        builtInSounds[showID] = setting == BuiltInSoundSetting() ? nil : setting
+        storage.builtInSounds = builtInSounds
     }
 
     /// The show whose sound plays now, or would if it were not paused.
@@ -1835,12 +1892,15 @@ final class AppModel {
         }
         var kept = adopted
         // A new file for a show keeps the volume the show had.
-        if let before = sounds[showID] {
-            kept.volume = before.volume
-            sounds[showID] = kept
+        kept.volume = soundSetting(for: showID).volume
+        let before = sounds[showID]
+        sounds[showID] = kept
+        if let before {
             soundLibrary.discard(before)
-        } else {
-            sounds[showID] = kept
+        }
+        // Whoever picks a file for a show wants to hear it.
+        if soundSetting(for: showID).isOff {
+            change(builtInSoundOf: showID) { $0.isOff = false }
         }
         brokenSounds.remove(showID)
         soundLibrary.save(sounds)
@@ -1854,11 +1914,28 @@ final class AppModel {
         return .added
     }
 
-    /// Takes a show's sound away and deletes the copy.
+    /// Takes the file a show was given away and deletes the copy. A built-in show then has the sound it
+    /// came with again, as it came.
     func removeSound(for showID: String) {
         guard changesSounds else { return }
-        dropSound(for: showID, noted: true)
+        if BuiltInSounds.of(showID) != nil {
+            // Also a file that has not arrived from iCloud yet.
+            guard sounds[showID] != nil || soundSync?.sound(for: showID) != nil else { return }
+            soundSync?.noteCameWithApp(for: showID, instead: sounds[showID]?.sum)
+            goBackToBuiltInSound(of: showID)
+        } else {
+            dropSound(for: showID, noted: true)
+        }
         syncSounds()
+    }
+
+    /// A built-in show has the sound it came with again, at full volume and switched on.
+    private func goBackToBuiltInSound(of showID: String) {
+        change(builtInSoundOf: showID) { $0 = BuiltInSoundSetting() }
+        brokenSounds.remove(showID)
+        awaitedSounds[showID] = nil
+        dropSound(for: showID, noted: false)
+        playbackChanged()
     }
 
     /// Takes a show's sound away from this device. `noted` when the person did it here, which the other
@@ -1875,59 +1952,86 @@ final class AppModel {
         soundLibrary?.save(sounds)
     }
 
-    /// From 0 to 1; acts at once on a sound that plays.
+    /// From 0 to 1; acts at once on a sound that plays. A sound turned down to nothing is not playing,
+    /// and turned up again it starts from its beginning.
     func setSoundVolume(_ volume: Double, for showID: String) {
-        guard changesSounds, var sound = sounds[showID] else { return }
+        guard changesSounds else { return }
+        guard var sound = sounds[showID] else {
+            // The sound a built-in show came with has its volume on this device only.
+            if BuiltInSounds.of(showID) != nil {
+                change(builtInSoundOf: showID) { $0.volume = volume }
+                playbackChanged()
+            }
+            return
+        }
         sound.volume = volume
         sound = sound.clamped
         guard sound != sounds[showID] else { return }
         sounds[showID] = sound
         soundLibrary?.save(sounds)
         playbackChanged()
-        if let shared = sound.shared {
+        // The entry of a sound that is switched off says that and nothing else.
+        if !soundSetting(for: showID).isOff, let shared = sound.shared {
             soundSync?.noteSet(shared, for: showID)
         }
         // A slider tells of every step on its way; the other devices hear of where it came to rest.
         syncSoundsSoon()
     }
 
-    /// The sound a show plays with: the one it keeps, if its copy is there and plays.
-    private func playableSound(for config: ShowConfig) -> ShowSound? {
-        guard let soundLibrary, config.pattern != .sound, !brokenSounds.contains(config.id),
-              let sound = sounds[config.id], soundLibrary.holds(sound)
-        else { return nil }
-        return sound
+    /// The sound that is heard with a show: the file it was given, if the copy is there and plays, or
+    /// the sound it came with. Nil when none is heard: it has none, it is switched off here or in
+    /// Settings, or it is turned down to nothing. Everything that treats a show with a sound differently
+    /// goes by this.
+    private func heardSound(for config: ShowConfig) -> SoundDirector.Sound? {
+        let setting = soundSetting(for: config.id)
+        guard setting.isHeard(playsSounds: playsSounds), !brokenSounds.contains(config.id) else { return nil }
+        if let own = setting.own {
+            guard let soundLibrary, soundLibrary.holds(own) else { return nil }
+            return SoundDirector.Sound(url: soundLibrary.url(for: own), volume: own.volume)
+        }
+        // The person gave the show another sound, which is on its way from iCloud and joins when it is here.
+        guard awaitedSounds[config.id] == nil, let url = setting.cameWithApp?.url else { return nil }
+        return SoundDirector.Sound(url: url, volume: setting.cameWithAppVolume)
     }
 
-    /// True while a sound is heard, which on iOS keeps the app running off screen. A sound turned down to
-    /// nothing is not played at all, so that silence never keeps the app running.
+    /// True while a sound is heard, which on iOS keeps the app running off screen. A sound that is
+    /// switched off or turned down to nothing is not played at all, so that silence never keeps the app
+    /// running.
     private var soundCarries: Bool {
-        guard let cue = director.cue, !cue.isPaused, cue.volume > 0 else { return false }
+        guard let cue = director.cue, !cue.isPaused else { return false }
         return soundOutput?.isSounding ?? false
     }
 
     /// Brings the player up to date with what plays: one sound at a time, that of the show started last
-    /// among those that have one.
+    /// among those that have one that is heard.
     private func updateSound() {
-        guard let soundOutput, let soundLibrary else { return }
+        guard let soundOutput else { return }
+        // Off screen no sound begins, unless one that is heard already keeps the app running: the system
+        // would not let it, and the show is the bridge's at once (spec/on-the-bridge.md, section 4).
+        let mayBegin = isInFront || soundCarries
+        let current = director.cue
         let candidates = sessions.map { session in
-            SoundDirector.Candidate(
+            // A sound does not go with a show the bridge carries on. When the app takes the show over
+            // again, its sound starts as at any start.
+            var sound = session.isOnBridge || session.isLeaving ? nil : heardSound(for: session.show)
+            if !mayBegin, current?.placeID != session.place.id || current?.startedAt != session.startedAt || current?.url != sound?.url {
+                sound = nil
+            }
+            return SoundDirector.Candidate(
                 placeID: session.place.id,
                 place: session.place.name,
                 showID: session.show.id,
                 showName: session.show.name,
                 startedAt: session.startedAt,
                 // Where the system stops the sound off screen, it waits there with its show.
-                // And a sound does not go with a show the bridge carries on.
-                isPaused: (runs[session.place.id]?.isPausedByPerson ?? false) || (soundPausesOffScreen && !isInFront)
-                    || session.isOnBridge || session.isLeaving,
-                sound: playableSound(for: session.show)
+                isPaused: (runs[session.place.id]?.isPausedByPerson ?? false) || (soundPausesOffScreen && !isInFront),
+                sound: sound
             )
         }
         for step in director.follow(candidates) {
             switch step {
             case .play(let cue):
-                soundOutput.play(soundLibrary.directory.appendingPathComponent(cue.file), volume: cue.volume, title: cue.title, place: cue.place)
+                soundOutput.play(cue.url, volume: cue.volume, title: cue.title, place: cue.place)
             case .pause:
                 soundOutput.pause()
             case .resume:
@@ -2012,9 +2116,18 @@ final class AppModel {
             measure(unmeasured)
             return
         }
-        let work = soundSync.merge(held: heldSounds, knows: { takesSound(showID: $0) })
+        let work = soundSync.merge(
+            held: heldSounds, own: Set(sounds.keys), off: Set(builtInSounds.filter(\.value.isOff).keys),
+            knows: { takesSound(showID: $0) }
+        )
         for id in work.remove {
             dropSound(for: id, noted: false)
+        }
+        for id in work.goBack {
+            goBackToBuiltInSound(of: id)
+        }
+        for id in work.switchOff.union(work.switchOn) {
+            change(builtInSoundOf: id) { $0.isOff = work.switchOff.contains(id) }
         }
         for (id, described) in work.describe {
             guard var sound = sounds[id] else { continue }
@@ -2024,6 +2137,14 @@ final class AppModel {
         }
         if !work.describe.isEmpty {
             soundLibrary.save(sounds)
+        }
+        // Before anything is played: a file on its way takes the place of the sound a show came with.
+        let awaited = work.fetch.mapValues(\.name)
+        let othersAwaited = awaited != awaitedSounds
+        if othersAwaited {
+            awaitedSounds = awaited
+        }
+        if !work.describe.isEmpty || !work.switchOff.isEmpty || !work.switchOn.isEmpty || othersAwaited {
             playbackChanged()
         }
         for (id, sum) in work.delete {
@@ -2034,10 +2155,6 @@ final class AppModel {
         }
         for (id, sound) in work.fetch {
             fetchRecord(of: id, sound)
-        }
-        let awaited = work.fetch.mapValues(\.name)
-        if awaited != awaitedSounds {
-            awaitedSounds = awaited
         }
         soundRoomChanged()
     }
@@ -2076,7 +2193,7 @@ final class AppModel {
             let changed = await work()
             guard let self else { return }
             self.soundTasks[key] = nil
-            if changed {
+            if self.deletesAfterwards.remove(key) != nil || changed {
                 self.syncSounds()
             }
         }
@@ -2134,6 +2251,7 @@ final class AppModel {
             let before = self.sounds[showID]
             self.sounds[showID] = kept.clamped
             self.brokenSounds.remove(showID)
+            self.awaitedSounds[showID] = nil
             soundLibrary.save(self.sounds)
             // The player moves to the file that arrived; then the copy it replaces can go.
             self.playbackChanged()
@@ -2148,8 +2266,14 @@ final class AppModel {
     /// no room, or does not take the file, the sound stays on this device and Settings says so.
     private func saveRecord(of showID: String, _ wanted: SoundLedger.Sound) {
         guard let soundCloud, let soundLibrary, let sound = sounds[showID], sound.sum == wanted.sum else { return }
+        let isPerhapsSent = perhapsSent.remove(showID) != nil
         soundWork(for: showID) { [weak self] in
             do {
+                // Switching a sound off left its record where it was: the file need not go again.
+                if isPerhapsSent, try await soundCloud.sum(of: showID) == wanted.sum {
+                    self?.soundSync?.recordSaved(for: showID, sum: wanted.sum)
+                    return true
+                }
                 try await soundCloud.save(soundLibrary.url(for: sound), sum: wanted.sum, as: showID)
                 self?.soundSync?.recordSaved(for: showID, sum: wanted.sum)
                 return true
@@ -2169,6 +2293,10 @@ final class AppModel {
     /// file there in the meantime.
     private func deleteRecord(of showID: String, sum: String) {
         guard let soundCloud else { return }
+        // The show's file may just be on its way here or there: then this comes right after.
+        if soundTasks[showID] != nil {
+            deletesAfterwards.insert(showID)
+        }
         soundWork(for: showID) { [weak self] in
             do {
                 if try await soundCloud.sum(of: showID) == sum {

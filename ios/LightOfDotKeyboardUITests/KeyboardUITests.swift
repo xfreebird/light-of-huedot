@@ -10,7 +10,7 @@ final class KeyboardUITests: XCTestCase {
         // Every step is tried, so that one run says all that does not work.
         continueAfterFailure = true
         app = XCUIApplication()
-        app.launchArguments = ["-demo", "YES", "-appearance", "dark", "-intro", "NO"]
+        app.launchArguments = ["-demo", "YES", "-playsSounds", "NO", "-appearance", "dark", "-intro", "NO"]
     }
 
     private func element(_ id: String) -> XCUIElement {

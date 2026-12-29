@@ -279,7 +279,7 @@
     <string name="settings_carry_on_detail">When the app can\'t keep playing, the Hue Bridge carries the show on: its colours drift across the lights at the show\'s pace. Steps, flashes and beats come back when the app plays again. For this the app keeps a scene named Light of Huedot in each room it has played in. An assistant linked to your Hue account, such as Alexa, may announce that scene once.</string>
     <!-- Under the switch settings.carry_on, when a bridge refused the show or did not answer as the app left. {bridge} is the bridge's name. -->
     <string name="settings_carry_on_refused">%1$s couldn\'t carry the show on. Shows there pause when the app can\'t keep playing.</string>
-    <!-- Settings, Windows: the switch that silences every show. On by default; it belongs to this device. -->
+    <!-- Settings: the switch that silences every show. On by default; it belongs to this device. -->
     <string name="settings_play_sounds">Play sounds with shows</string>
     <!-- Settings, under that switch. -->
     <string name="settings_play_sounds_detail">When this is off, no show makes a sound. Each show keeps its sound for when you switch it on again.</string>

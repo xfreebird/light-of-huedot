@@ -59,13 +59,21 @@ struct SoundLedger: Equatable {
     struct Entry: LedgerEntry {
         /// When the sound was last changed, or when it was removed: milliseconds since 1970.
         var modified: Double
-        /// The sound, or nil when this entry says that the show's sound was removed.
+        /// The sound, or nil when this entry says that the show's sound was removed. For a built-in show
+        /// that is: its sound was switched off (section 5).
         var sound: Sound?
+        /// The person went back to the sound a built-in show came with. There is no `sound` then.
+        var cameWithApp = false
 
+        private var rank: Int { sound != nil ? 0 : cameWithApp ? 1 : 2 }
+
+        /// There is no file of the person's own for this show any more, or it is switched off.
         var isRemoval: Bool { sound == nil }
 
         func outranks(_ other: Entry) -> Bool {
-            guard let mine = sound, let theirs = other.sound else { return true }
+            // In the same moment off wins over back to the sound that came with the app, and that over a
+            // file.
+            guard let mine = sound, let theirs = other.sound else { return rank >= other.rank }
             return (mine.sum, mine.name, mine.size, mine.volume) >= (theirs.sum, theirs.name, theirs.size, theirs.volume)
         }
     }
@@ -78,9 +86,11 @@ struct SoundLedger: Equatable {
         SoundLedger(entries: Ledger.merged(entries, with: other.entries))
     }
 
-    /// This ledger without the removals that are older than they need to be kept.
+    /// This ledger without the removals that are older than they need to be kept. That a built-in
+    /// show's sound is switched off is no removal to forget: without its entry the sound would be on again.
     func pruned(now: Double) -> SoundLedger {
-        SoundLedger(entries: Ledger.pruned(entries, now: now))
+        let off = entries.filter { $0.value.isRemoval && !$0.value.cameWithApp && BuiltInSounds.of($0.key) != nil }
+        return SoundLedger(entries: Ledger.pruned(entries, now: now).merging(off) { kept, _ in kept })
     }
 
     /// True when this ledger knows something that `other` does not, or knows it more recently.
@@ -92,7 +102,8 @@ struct SoundLedger: Equatable {
 /// The form a ledger has in iCloud:
 ///
 ///     {"sounds": {"<show id>": {"m": 1766870000000, "name": "Rain.m4a", "volume": 0.8, "size": 412345, "sum": "<sha256>"},
-///                 "<show id>": {"m": 1766870000000, "x": true}}}
+///                 "<show id>": {"m": 1766870000000, "x": true},
+///                 "<built-in show's id>": {"m": 1766870000000, "b": true}}}
 extension SoundLedger {
     fileprivate struct Record: Codable {
         var m: Double
@@ -101,6 +112,7 @@ extension SoundLedger {
         var size: Int?
         var sum: String?
         var x: Bool?
+        var b: Bool?
 
         init(_ entry: Entry) {
             m = entry.modified.rounded()
@@ -108,13 +120,15 @@ extension SoundLedger {
             volume = entry.sound?.volume
             size = entry.sound?.size
             sum = entry.sound?.sum
-            x = entry.isRemoval ? true : nil
+            x = entry.isRemoval && !entry.cameWithApp ? true : nil
+            b = entry.cameWithApp ? true : nil
         }
 
         /// What this record says, or nil when it is not as the contract has it.
         var entry: Entry? {
             guard m.isFinite else { return nil }
             if x == true { return Entry(modified: m, sound: nil) }
+            if b == true { return Entry(modified: m, sound: nil, cameWithApp: true) }
             guard let name, let size, let sum, size > 0, size <= ShowSound.maxBytes, ShowSound.isSum(sum) else { return nil }
             let volume = volume.flatMap { $0.isFinite ? $0 : nil } ?? 1
             return Entry(modified: m, sound: Sound(
@@ -192,6 +206,13 @@ final class SoundSync {
     struct Work: Equatable {
         /// The shows whose sound was removed on another device: it goes here too.
         var remove: Set<String> = []
+        /// The built-in shows whose sound was switched off on another device, and the ones where it was
+        /// switched on again.
+        var switchOff: Set<String> = []
+        var switchOn: Set<String> = []
+        /// The built-in shows that have the sound they came with again: a file of the person's own that
+        /// is still here goes.
+        var goBack: Set<String> = []
         /// The same file under another name or at another volume, by show id.
         var describe: [String: SoundLedger.Sound] = [:]
         /// The sounds this device has no file for, or a file with another sum: their records are fetched.
@@ -220,6 +241,10 @@ final class SoundSync {
     /// The sounds iCloud refused since the switch was last turned or the app was started, each with the
     /// sum of the file that was refused. They are not offered again until then.
     private var refused: [String: (sum: String, why: Refusal)] = [:]
+    /// The entries that say "the sound that came with the app" and that this run of the app has written,
+    /// by show id, with their time. A version of the app from before those sounds cannot read such an
+    /// entry and writes its old one again; it is answered once, not for as long as both are open.
+    private var wentBack: [String: Double] = [:]
     /// The sounds that were too large to send at the last merge.
     private var tooLarge: Set<String> = []
     /// The switch in Settings, the one the shows have. While it is off nothing is read or written.
@@ -267,6 +292,31 @@ final class SoundSync {
         }
     }
 
+    /// The person switched a built-in show's sound off. A file of their own stays where it is, on this
+    /// device and in iCloud, for when the sound is switched on again. Call `merge` afterwards.
+    func noteOff(for showID: String) {
+        guard writes else { return }
+        if let known = ledger.entries[showID], known.isRemoval, !known.cameWithApp { return }
+        change {
+            $0.ledger.entries[showID] = SoundLedger.Entry(modified: $0.stamp(for: showID), sound: nil)
+            $0.saved[showID] = nil
+        }
+    }
+
+    /// The person went back to the sound a built-in show came with, or switched it on again. `sum` is
+    /// that of the file of their own the show had here: its record goes. Call `merge` afterwards.
+    func noteCameWithApp(for showID: String, instead sum: String? = nil) {
+        guard writes else { return }
+        let gone = sum ?? ledger.entries[showID]?.sound?.sum ?? saved[showID]
+        change {
+            $0.ledger.entries[showID] = SoundLedger.Entry(modified: $0.stamp(for: showID), sound: nil, cameWithApp: true)
+            $0.saved[showID] = nil
+            if let gone {
+                $0.deletes[showID] = gone
+            }
+        }
+    }
+
     /// The record of this show was saved with this file. Its entry is written at the next `merge`.
     func recordSaved(for showID: String, sum: String) {
         change { $0.saved[showID] = sum }
@@ -303,14 +353,18 @@ final class SoundSync {
 
     /// Call at launch, when the app comes to the front, when iCloud says the store changed, and after
     /// everything noted above. `held` is what this device has: for each show the file's sum and size, and
-    /// the name and volume it is kept with. `knows` says whether a show is one of this device's that can
-    /// have a sound; the sound of a show that has not arrived yet waits for it.
-    func merge(held: [String: SoundLedger.Sound], knows: (String) -> Bool) -> Work {
+    /// the name and volume it is kept with. `own` names the shows with a file of the person's own, also
+    /// where the copy is gone, and `off` the built-in shows whose sound is switched off here. `knows` says
+    /// whether a show is one of this device's that can have a sound; the sound of a show that has not
+    /// arrived yet waits for it.
+    func merge(
+        held: [String: SoundLedger.Sound], own: Set<String> = [], off: Set<String> = [], knows: (String) -> Bool
+    ) -> Work {
         let time = (now().timeIntervalSince1970 * 1_000).rounded()
         var mine = ledger
         if writes {
             // A sound from before the sounds were synced, or one this device lost track of.
-            for (id, sound) in held where mine.entries[id] == nil {
+            for (id, sound) in held where mine.entries[id] == nil && !off.contains(id) {
                 mine.entries[id] = SoundLedger.Entry(modified: time, sound: sound)
             }
         }
@@ -320,15 +374,34 @@ final class SoundSync {
             return Work()
         }
         let theirs = cloud.data(forKey: Self.key).flatMap(SoundLedger.init(data:)) ?? SoundLedger()
+        if writes {
+            // The same for a sound that is off here, unless iCloud knows more about that show.
+            for id in off where mine.entries[id] == nil && theirs.entries[id] == nil {
+                mine.entries[id] = SoundLedger.Entry(modified: time, sound: nil)
+            }
+        }
         let merged = mine.merged(with: theirs).pruned(now: time)
+        /// The records of files that a show no longer has, because it has the sound it came with again.
+        var leftBehind: [String: String] = [:]
 
         var work = Work()
         for (id, entry) in merged.entries {
             guard let sound = entry.sound else {
-                if held[id] != nil { work.remove.insert(id) }
+                let hasOwn = held[id] != nil || own.contains(id)
+                if BuiltInSounds.of(id) == nil {
+                    if hasOwn { work.remove.insert(id) }
+                } else if entry.cameWithApp {
+                    if hasOwn || off.contains(id) { work.goBack.insert(id) }
+                    if wentBack[id] != entry.modified {
+                        leftBehind[id] = held[id]?.sum ?? theirs.entries[id]?.sound?.sum
+                    }
+                } else if !off.contains(id) {
+                    work.switchOff.insert(id)
+                }
                 continue
             }
             guard knows(id) else { continue }
+            if off.contains(id) { work.switchOn.insert(id) }
             if held[id]?.sum != sound.sum {
                 work.fetch[id] = sound
             } else if held[id] != sound {
@@ -337,14 +410,16 @@ final class SoundSync {
         }
 
         var large: Set<String> = []
-        var remaining = deletes.filter { merged.entries[$0.key]?.sound?.sum != $0.value }
+        var remaining = deletes.merging(leftBehind) { known, _ in known }.filter { merged.entries[$0.key]?.sound?.sum != $0.value }
         var stillSaved = saved
         if writes {
             // What this device has to add. A sound's entry waits until its record is saved.
             var ready = SoundLedger()
             for (id, entry) in merged.entries where theirs.entries[id] != entry {
                 guard let sound = entry.sound else {
-                    ready.entries[id] = entry
+                    if !entry.cameWithApp || wentBack[id] != entry.modified || theirs.entries[id] == nil {
+                        ready.entries[id] = entry
+                    }
                     continue
                 }
                 if theirs.entries[id]?.sound?.sum == sound.sum || saved[id] == sound.sum {
@@ -362,6 +437,9 @@ final class SoundSync {
                 if document.count <= Self.maxBytes {
                     cloud.set(document, forKey: Self.key)
                     wrote = true
+                    for (id, entry) in ready.entries where entry.cameWithApp {
+                        wentBack[id] = entry.modified
+                    }
                 }
             }
             // A saved record is remembered until its entry is written, and only while the show still

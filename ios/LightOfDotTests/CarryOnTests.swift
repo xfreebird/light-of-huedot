@@ -673,11 +673,103 @@ final class CarryOnTests: XCTestCase {
         await model.stopAndSettle()
     }
 
+    /// Nearly every show has a sound since the built-in ones come with one: with it heard the app plays
+    /// on by itself with the screen locked, and with it silenced the bridge has the show.
+    func testABuiltInShowPlaysOnWithItsSoundAndIsTheBridgesWithoutIt() async throws {
+        typealias Silencing = (what: String, silence: (AppModel) -> Void, sound: (AppModel) -> Void)
+        let ways: [Silencing] = [
+            ("the show's switch", { $0.setSoundOn(false, for: "campfire") }, { $0.setSoundOn(true, for: "campfire") }),
+            ("the volume", { $0.setSoundVolume(0, for: "campfire") }, { $0.setSoundVolume(0.5, for: "campfire") }),
+            ("the switch in Settings", { $0.setPlaysSounds(false) }, { $0.setPlaysSounds(true) }),
+        ]
+        for way in ways {
+            let bridge = Bridge()
+            let output = FakeSoundOutput()
+            let model = await model(on: bridge, sound: output)
+            await play("campfire", in: "kitchen", on: model, bridge)
+            XCTAssertEqual(output.played, ["campfire.mp3"], way.what)
+
+            // Heard: the app plays on.
+            await leave(model)
+            XCTAssertEqual(bridge.recalls.count, 0, way.what)
+            XCTAssertEqual(model.sessions.map(\.isOnBridge), [false], way.what)
+            XCTAssertTrue(model.playsHere, way.what)
+
+            // Silenced while the app is off screen: the bridge has it from then on.
+            way.silence(model)
+            await model.bridgeSettled()
+            XCTAssertEqual(output.calls.last, .stop, way.what)
+            XCTAssertEqual(bridge.recalls.count, 1, way.what)
+            XCTAssertEqual(model.sessions.map(\.isOnBridge), [true], way.what)
+            // With its sound on again it is still the bridge's: no sound begins off screen.
+            way.sound(model)
+            await model.bridgeSettled()
+            XCTAssertEqual(output.calls.last, .stop, way.what)
+            XCTAssertEqual(model.sessions.map(\.isOnBridge), [true], way.what)
+
+            // Taken over, the show plays from its beginning, and so does its sound.
+            await comeBack(model)
+            XCTAssertEqual(model.sessions.map(\.isOnBridge), [false], way.what)
+            XCTAssertEqual(output.played, ["campfire.mp3", "campfire.mp3"], way.what)
+
+            // Silenced on screen, before the app is left.
+            way.silence(model)
+            XCTAssertEqual(output.calls.last, .stop, way.what)
+            XCTAssertEqual(model.sessions.map(\.isPaused), [false], way.what)
+            await leave(model)
+            XCTAssertEqual(bridge.recalls.count, 2, way.what)
+            XCTAssertEqual(model.sessions.map(\.isOnBridge), [true], way.what)
+
+            // And heard again on screen, the app plays on once more when it is left.
+            await comeBack(model)
+            way.sound(model)
+            XCTAssertTrue(output.isSounding, way.what)
+            await leave(model)
+            XCTAssertEqual(bridge.recalls.count, 2, way.what)
+            XCTAssertEqual(model.sessions.map(\.isOnBridge), [false], way.what)
+            await model.stopAndSettle()
+        }
+    }
+
+    func testASoundThatIsHeardInOnePlaceKeepsTheSilentShowsOfTheOthersWithTheApp() async throws {
+        let bridge = Bridge()
+        let output = FakeSoundOutput()
+        let model = await model(on: bridge, sound: output)
+        model.setSoundOn(false, for: "zen")
+        await play("campfire", in: "kitchen", on: model, bridge)
+        await play("zen", in: "living", on: model, bridge)
+        await leave(model)
+        XCTAssertEqual(bridge.recalls.count, 0)
+        // The show that is heard stops: the other one is the bridge's.
+        model.stop(placeID: "kitchen")
+        await model.bridgeSettled()
+        XCTAssertEqual(bridge.recalls.count, 1)
+        XCTAssertEqual(model.sessions.map(\.isOnBridge), [true])
+        await model.stopAndSettle()
+    }
+
+    /// From the watch or Siri, with the app off screen and nothing heard: its sound may not begin there,
+    /// so the show is the bridge's at once although it has a sound.
+    func testAShowWithASoundThatIsStartedOffScreenIsHandedOverAtOnce() async throws {
+        let bridge = Bridge()
+        let output = FakeSoundOutput()
+        let model = await model(on: bridge, offScreen: true, sound: output)
+        XCTAssertFalse(model.playsHere)
+        await model.start(show("campfire"), in: "kitchen")
+        XCTAssertEqual(output.calls, [])
+        XCTAssertEqual(bridge.recalls.count, 1)
+        XCTAssertEqual(model.sessions.map(\.isOnBridge), [true])
+        await comeBack(model)
+        XCTAssertEqual(output.played, ["campfire.mp3"], "on screen the app plays it, with its sound")
+        await model.stopAndSettle()
+    }
+
     func testAShowThePersonPausedIsNotHandedOver() async throws {
         let bridge = Bridge()
         let output = FakeSoundOutput()
         let model = await model(on: bridge, sound: output)
         _ = await model.setSound(from: try audioFile(), for: "campfire")
+        model.setSoundOn(false, for: "zen")
         await play("campfire", in: "kitchen", on: model, bridge)
         await play("zen", in: "living", on: model, bridge)
         // Paused from the system's controls, which a show with a sound has.

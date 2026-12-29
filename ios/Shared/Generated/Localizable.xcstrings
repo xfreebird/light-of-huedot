@@ -3514,7 +3514,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Light of Huedot plays a show for as long as it is open. When it goes to the background or the device locks, the Hue Bridge carries the show on if “Shows go on without the app” is on; if it is off, the show pauses. A show whose sound is heard keeps playing from this device. The Lock Screen says what plays and has a Stop button."
+            "value" : "While the sound of a show is heard, this device keeps playing it when you leave the app or lock the screen. Without a sound, the Hue Bridge carries the show on instead if “Shows go on without the app” is on; if that is off, the show pauses. The Lock Screen says what plays and has a Stop button."
           }
         }
       }
@@ -3538,7 +3538,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Light of Huedot plays a show for as long as its window is open. When the window is closed or the device is taken off, the Hue Bridge carries the show on if “Shows go on without the app” is on; if it is off, the show pauses. A show whose sound is heard keeps playing from this device."
+            "value" : "While the sound of a show is heard, this device keeps playing it when the window is closed. Without a sound, when the window is closed or the device is taken off, the Hue Bridge carries the show on if “Shows go on without the app” is on; if that is off, the show pauses."
           }
         }
       }
@@ -3730,6 +3730,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lights for shows"
+          }
+        }
+      }
+    },
+    "settings.play_sounds" : {
+      "comment" : "Settings: the switch that silences every show. On by default; it belongs to this device.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play sounds with shows"
+          }
+        }
+      }
+    },
+    "settings.play_sounds_detail" : {
+      "comment" : "Settings, under that switch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When this is off, no show makes a sound. Each show keeps its sound for when you switch it on again."
           }
         }
       }
@@ -3960,6 +3984,18 @@
         }
       }
     },
+    "show.sound.all_off" : {
+      "comment" : "Under a show's sound while Play sounds with shows is off in Settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sounds are switched off in Settings, so the show plays without its sound."
+          }
+        }
+      }
+    },
     "show.sound.awaited" : {
       "comment" : "On a show's screen: the person's other devices have a sound for this show, and its file is still being fetched from their cloud storage.",
       "extractionState" : "manual",
@@ -3968,6 +4004,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The sound of this show is on its way from iCloud. The show can play meanwhile."
+          }
+        }
+      }
+    },
+    "show.sound.back_to_own" : {
+      "comment" : "Button on a built-in show's screen that has a file of the person's own: their copy is deleted and the show has the sound it came with again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go back to the sound that came with the app"
+          }
+        }
+      }
+    },
+    "show.sound.came_with_app" : {
+      "comment" : "On a built-in show's screen, where a picked file's name would stand: the show has the sound it came with.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sound that came with the app"
           }
         }
       }
@@ -4044,7 +4104,7 @@
       }
     },
     "show.sound.locked_note" : {
-      "comment" : "iPhone and iPad, under a show's sound.",
+      "comment" : "iPhone and iPad, under a show's sound, while sounds are not switched off in Settings.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -4062,6 +4122,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The sound is missing, so the show plays without it. Choose the file again, or remove the sound."
+          }
+        }
+      }
+    },
+    "show.sound.missing_own" : {
+      "comment" : "On a built-in show's screen: the file the person picked for it is gone, as after a restore. For a show of the person's own, show.sound.missing stands there.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your file for this show is missing, so the show plays without a sound. Choose the file again, or go back to the sound that came with the app."
+          }
+        }
+      }
+    },
+    "show.sound.on" : {
+      "comment" : "The switch on a built-in show's screen that turns its sound off and on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play this show's sound"
           }
         }
       }
@@ -4142,6 +4226,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This device cannot play that file. Choose an MP3, AAC or WAV file."
+          }
+        }
+      }
+    },
+    "show.sound.use_own" : {
+      "comment" : "Button on a built-in show's screen: pick an audio file in place of the sound that came with the app.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a file of your own"
           }
         }
       }
@@ -4301,7 +4397,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shows you make, and the sounds you give to shows, appear on your other Apple devices that use the same iCloud account. The bridge key stays on this device."
+            "value" : "Shows you make, the sounds you give to shows and the built-in sounds you switch off are the same on your other Apple devices that use the same iCloud account. The bridge key stays on this device."
           }
         }
       }

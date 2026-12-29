@@ -19,6 +19,11 @@ targets:
     sources:
       - LightOfDot
       - Shared
+      # The sounds the built-in shows come with (spec/show-sound.md, section 5): the repository's one folder of
+      # them, put into the app as it is. Not into the widgets and not into the watch app, which plays none.
+      - path: ../sounds/builtin
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: LightOfDotWidgets
       # The Apple Watch app travels inside the iOS app.
@@ -140,6 +145,11 @@ targets:
           - LightOfDot.entitlements
       - Shared
       - LightOfDotMac
+      # The sounds the built-in shows come with (spec/show-sound.md, section 5): the repository's one folder of
+      # them, put into the app as it is. Not into the widgets and not into the watch app, which plays none.
+      - path: ../sounds/builtin
+        type: folder
+        buildPhase: resources
     info:
       path: LightOfDotMac/Info.plist
       properties:
@@ -245,6 +255,11 @@ targets:
         includes:
           - "Generated/**"
       - LightOfDotTV
+      # The sounds the built-in shows come with (spec/show-sound.md, section 5): the repository's one folder of
+      # them, put into the app as it is. Not into the widgets and not into the watch app, which plays none.
+      - path: ../sounds/builtin
+        type: folder
+        buildPhase: resources
     info:
       path: LightOfDotTV/Info.plist
       properties:
@@ -305,6 +320,7 @@ targets:
           # And so are their sounds.
           - SoundFakes.swift
           - SoundSyncTests.swift
+          - BuiltInSoundTests.swift
           - SoundTests.swift
           - StringsTests.swift
           - ThemeTests.swift
@@ -420,6 +436,11 @@ targets:
           - Resources/Assets.xcassets
       - Shared
       - LightOfDotVision
+      # The sounds the built-in shows come with (spec/show-sound.md, section 5): the repository's one folder of
+      # them, put into the app as it is. Not into the widgets and not into the watch app, which plays none.
+      - path: ../sounds/builtin
+        type: folder
+        buildPhase: resources
     info:
       path: LightOfDotVision/Info.plist
       properties:

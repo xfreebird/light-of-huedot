@@ -69,12 +69,12 @@ struct TVHomeView: View {
         } else if sessions.count > 1 {
             Menu {
                 ForEach(sessions) { session in
-                    Button(L10n.commonTwoParts(first: session.show.name, second: TVLaunch.name(of: session.place))) {
+                    Button(L10n.commonTwoParts(first: session.show.name, second: TVLaunch.name(of: session.place, in: model))) {
                         open(session)
                     }
                 }
                 ForEach(sessions) { session in
-                    Button(L10n.playingStopIn(name: session.show.name, place: TVLaunch.name(of: session.place)), systemImage: "stop.fill") {
+                    Button(L10n.playingStopIn(name: session.show.name, place: TVLaunch.name(of: session.place, in: model)), systemImage: "stop.fill") {
                         model.stop(placeID: session.place.id)
                     }
                 }

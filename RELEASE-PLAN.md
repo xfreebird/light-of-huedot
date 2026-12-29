@@ -82,19 +82,19 @@ Everything build 5 had, and since then:
 
 ## State
 
-Written on 2026-12-29, 08:40.
+Written on 2026-12-29, 09:00.
 
 | Piece | State |
 |---|---|
 | Features | complete on `main` on every platform: iPhone, iPad, Watch, Mac, Apple TV, Vision Pro, Android, Windows, Linux |
-| Builds | build 7 for iPhone, iPad, Watch and Mac; build 6 for Apple TV; build 8 for Vision Pro; all on TestFlight. Build 8 is also the next one for Windows; nothing changed for the other platforms after build 7 |
+| Builds | build 7 for iPhone, iPad, Watch and Mac; build 6 for Apple TV; build 8 for Vision Pro; all on TestFlight. Windows is at build 8 too; Android's internal testing at build 6 |
 | App Store: iPhone, iPad, Watch | **sent for review** with build 7, new pictures and texts |
 | App Store: Mac | **sent for review** with build 7, new pictures and texts |
 | App Store: Apple TV | **sent for review** with build 6, new pictures and texts |
 | App Store: Vision Pro | build 8, texts and six pictures are in place. Missing: the answer "No" to "Contains High Motion" (App Motion Information on the version's page), which only the web page takes and which needs a signed-in browser; then review |
 | Google Play | listing texts and pictures sent; build 6 is live on internal testing |
-| Microsoft Store | first submission in certification; it is published by itself when it passes. For the update: texts and eight new pictures are on `main`; missing: the package of build 8, which has a moving preview in "Add this show?" and marks every show that plays |
-| Downloads | GitHub release `v1.0.0-7` with packages for Mac, Android, Windows and Linux; the downloads page points at it |
+| Microsoft Store | first submission in certification; it is published by itself when it passes. The update is ready to send after that: package 1.0.8.0 (built on GitHub from `97f2bb3`), texts and eight new pictures |
+| Downloads | GitHub releases `v1.0.0-7` (Mac, Android, Linux) and `v1.0.0-8` (Windows); the downloads page points at them |
 
 Open on Google Play before closed testing or production: the content rating questionnaire (its first page
 accepts the terms of the rating body) and the trader declaration. Both are the owner's to give. Google

@@ -82,16 +82,18 @@ Everything build 5 had, and since then:
 
 ## State
 
-Written on 2026-12-29, 06:30.
+Written on 2026-12-29, 07:20.
 
 | Piece | State |
 |---|---|
 | Features | complete on `main` on every platform: iPhone, iPad, Watch, Mac, Apple TV, Vision Pro, Android, Windows, Linux |
-| Builds | build 7 for iPhone, iPad, Watch and Mac; build 6 for Apple TV and Vision Pro, which do not have the flaw that made build 7 necessary (the page showed through beside the Stop button); all on TestFlight |
+| Builds | build 7 for iPhone, iPad, Watch and Mac; build 6 for Apple TV; all on TestFlight. Build 8 comes next, for Apple Vision Pro, the Microsoft Store update and the direct downloads |
 | App Store: iPhone, iPad, Watch | **sent for review** with build 7, new pictures and texts |
-| App Store: Mac, Apple TV, Vision Pro | everything but the new pictures is there; sent for review as soon as those are |
+| App Store: Mac | **sent for review** with build 7, new pictures and texts |
+| App Store: Apple TV | **sent for review** with build 6, new pictures and texts |
+| App Store: Vision Pro | not sent yet: words on glass that were hard to read are being corrected; then build 8, new pictures, review |
 | Google Play | listing texts and pictures sent; build 6 is live on internal testing |
-| Microsoft Store | first submission in certification; texts for the update written; missing: new screenshots |
+| Microsoft Store | first submission in certification; it is published by itself when it passes. For the update: texts and eight new pictures are on `main`; missing: the package of build 8, which has a moving preview in "Add this show?" and marks every show that plays |
 | Downloads | GitHub release `v1.0.0-7` with packages for Mac, Android, Windows and Linux; the downloads page points at it |
 
 Open on Google Play before closed testing or production: the content rating questionnaire (its first page

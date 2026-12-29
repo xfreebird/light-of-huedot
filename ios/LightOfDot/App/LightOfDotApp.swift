@@ -6,6 +6,8 @@ struct LightOfDotApp: App {
     #if os(iOS)
     /// Kept for as long as the app runs; it holds the Live Activity of the show that is playing.
     private let liveActivity: ShowActivityController
+    /// The same for the home screen widgets.
+    private let widgets: WidgetDesk
     #else
     @NSApplicationDelegateAdaptor(MacAppDelegate.self) private var appDelegate
     #endif
@@ -18,6 +20,7 @@ struct LightOfDotApp: App {
             storage: Storage(handOvers: HandOverFile.standard),
             cloud: cloud.store, cloudAccount: cloud.hasAccount, sounds: cloud.library, soundCloud: cloud.sounds
         )
+        ShowSoundPlayer.shared.shownShow = { [weak model] in model?.soundingShowID.flatMap { model?.show(id: $0) } }
         model.soundOutput = ShowSoundPlayer.shared
         model.soundFetcher = WebSoundFetcher()
         store.start { [weak model] in model?.syncShows() }
@@ -29,6 +32,7 @@ struct LightOfDotApp: App {
         model.beginsOffScreen()
         model.finishing = { BackgroundTime.run($0) }
         liveActivity = ShowActivityController.connect(model)
+        widgets = WidgetDesk.connect(model)
         // The Apple Watch app is a remote for this one (Watch/WatchLink.swift).
         WatchLink.connect(model)
         #else

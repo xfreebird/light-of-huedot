@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/illustrations.py. Change the drawings there, then run it again. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="120dp"
+    android:height="80dp"
+    android:viewportWidth="120"
+    android:viewportHeight="80">
+    <path android:pathData="M0,0h120v80h-120z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="80" android:startColor="#543F25" android:endColor="#251415" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#8E24AA" android:fillAlpha="0.380" android:pathData="M 0 0 L 120 0 L 120 18 L 0 18 Z" />
+    <path android:fillColor="#E91E63" android:fillAlpha="0.360" android:pathData="M 0 18 L 120 18 L 120 33 L 0 33 Z" />
+    <path android:fillColor="#FF7043" android:fillAlpha="0.420" android:pathData="M 0 33 L 120 33 L 120 48 L 0 48 Z" />
+    <group android:translateX="0.000" android:translateY="0.000" android:rotation="0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="48">
+    <path android:fillColor="#FFB347" android:fillAlpha="0.250" android:pathData="M 85 48 C 85 61.8 73.8 73 60 73 C 46.2 73 35 61.8 35 48 C 35 34.2 46.2 23 60 23 C 73.8 23 85 34.2 85 48 Z" />
+    </group>
+    <group android:translateX="0.000" android:translateY="0.000" android:rotation="0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:fillColor="#FFB347" android:fillAlpha="1.000" android:pathData="M 77 48 C 77 57.4 69.4 65 60 65 C 50.6 65 43 57.4 43 48 C 43 38.6 50.6 31 60 31 C 69.4 31 77 38.6 77 48 Z" />
+    </group>
+    <path android:fillColor="#170B22" android:fillAlpha="0.940" android:pathData="M 0 48 L 120 48 L 120 80 L 0 80 Z" />
+    <group android:translateX="0.000" android:translateY="0.000" android:rotation="0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:strokeColor="#FFB347" android:strokeAlpha="0.701" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M 46 54 L 74 54" />
+    </group>
+    <group android:translateX="2.456" android:translateY="0.000" android:rotation="0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:strokeColor="#FF8A65" android:strokeAlpha="0.698" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M 51 60 L 69 60" />
+    </group>
+    <group android:translateX="0.920" android:translateY="0.000" android:rotation="0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:strokeColor="#FF7043" android:strokeAlpha="0.534" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M 55 66 L 65 66" />
+    </group>
+    <group android:translateX="-2.111" android:translateY="-0.000" android:rotation="-0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:strokeColor="#E91E63" android:strokeAlpha="0.339" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M 57.5 72 L 62.5 72" />
+    </group>
+    <group android:translateX="0.000" android:translateY="-0.000" android:rotation="0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:strokeColor="#05060C" android:strokeAlpha="0.800" android:strokeWidth="1.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M 88 16 C 88.5 15.6 90 13.5 91 13.5 C 92 13.5 93 16 94 16 C 95 16 96 13.5 97 13.5 C 98 13.5 99.5 15.6 100 16" />
+    </group>
+    <group android:translateX="-1.763" android:translateY="0.588" android:rotation="0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:strokeColor="#05060C" android:strokeAlpha="0.700" android:strokeWidth="1" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M 74 24 C 74.3 23.7 75.3 22.4 76 22.4 C 76.7 22.4 77.3 24 78 24 C 78.7 24 79.3 22.4 80 22.4 C 80.7 22.4 81.7 23.7 82 24" />
+    </group>
+</vector>

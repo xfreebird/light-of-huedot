@@ -139,8 +139,7 @@ public class OnTheBridgeTests
         var (net, home, model) = PlayingInTheOffice();
 
         var made = Assert.Single(home.SceneCalls, call => call.Method == "POST");
-        Assert.Single(home.SceneCalls, call => call.Method == "GET");
-        Assert.Equal(2, home.SceneCalls.Count());
+        Assert.Single(home.SceneWrites);
         // The show did not wait for it: its first changes went out before.
         Assert.True(home.Calls.IndexOf(made) > home.Calls.FindIndex(call => call.Method == "PUT"));
 
@@ -181,7 +180,7 @@ public class OnTheBridgeTests
         Assert.DoesNotContain("group", written.Body);
         Assert.DoesNotContain("recall", written.Body);
         Assert.NotEqual(first, home.Scenes.Single().Appdata);
-        Assert.Equal(3, home.SceneCalls.Count());
+        Assert.Equal(2, home.SceneWrites.Count());
     }
 
     [Fact]
@@ -278,7 +277,7 @@ public class OnTheBridgeTests
         model.Close();
         net.Scheduler.AdvanceBy(3_000);
 
-        Assert.Empty(home.SceneCalls);
+        Assert.Empty(home.SceneWrites);
         Assert.Empty(model.Playing);
         Assert.Empty(net.Storage.LoadCarried());
         // The lights were put back, as closing the window always did.
@@ -307,8 +306,10 @@ public class OnTheBridgeTests
 
         Assert.True(sent.IsCompletedSuccessfully);
         Assert.False(model.Sending);
-        // One request for each place, and nothing else in it.
-        Assert.Equal(2, home.Calls.Count);
+        // The scenes are read once more, and then there is one request for each place, and nothing else in it.
+        Assert.Equal(3, home.Calls.Count);
+        Assert.Equal(("GET", "/clip/v2/resource/scene"), (home.Calls[0].Method, home.Calls[0].Path));
+        home.Calls.RemoveAt(0);
         Assert.All(home.Calls, call => Assert.Equal("""{"recall":{"action":"dynamic_palette","duration":2000}}""", call.Body));
         Assert.Equal(home.Scenes.Select(scene => "/clip/v2/resource/scene/" + scene.Id).Order(), home.Calls.Select(call => call.Path).Order());
         Assert.All(home.Scenes, scene => Assert.Equal("dynamic_palette", scene.Active));
@@ -338,7 +339,7 @@ public class OnTheBridgeTests
         model.Close();
         net.Scheduler.AdvanceBy(5_000);
 
-        Assert.Equal(["GET", "POST", "PUT"], home.SceneCalls.Select(call => call.Method));
+        Assert.Equal(["GET", "POST", "GET", "PUT"], home.SceneCalls.Select(call => call.Method));
         Assert.Contains("recall", home.SceneCalls.Last().Body);
         Assert.Equal("dynamic_palette", home.Scenes.Single().Active);
         Assert.True(Assert.Single(net.Storage.LoadCarried()).Handed);
@@ -361,7 +362,7 @@ public class OnTheBridgeTests
         // From now on the place is its rooms, each a place of its own that plays that show.
         Assert.Equal(["r2", "r1"], model.Playing.Select(playing => playing.Place.Id));
         Assert.All(model.Playing, playing => Assert.True(playing.OnTheBridge));
-        Assert.Equal(2, home.SceneCalls.Count(call => call.Body!.Contains("recall")));
+        Assert.Equal(2, home.SceneWrites.Count(call => call.Body!.Contains("recall")));
         var kept = net.Storage.LoadCarried();
         Assert.Equal(["r2", "r1"], kept.Select(place => place.Place.Id));
         Assert.Single(kept.Select(place => place.Mark).Distinct());

@@ -87,6 +87,11 @@ import com.lightofdot.app.shows.ShowCatalog
 import com.lightofdot.app.shows.ShowConfig
 import com.lightofdot.app.shows.ShowTuning
 import com.lightofdot.app.sound.Microphone
+import com.lightofdot.app.ui.StillPictures
+import com.lightofdot.app.widget.WidgetFacts
+import com.lightofdot.app.widget.WidgetMemory
+import com.lightofdot.app.widget.WidgetPlace
+import com.lightofdot.app.widget.Widgets
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -138,8 +143,11 @@ sealed interface PairState {
  * A show goes on without the app (spec/on-the-bridge.md): when the app cannot keep playing in a place, and
  * Stop was not pressed, the place is handed over to its bridge, which carries the show on by itself until the
  * app plays again or someone stops it ([Handover]). Those places are [carried].
+ *
+ * [AppHost] holds the one there is. Without a screen, when a widget starts a show, it is made with [onScreen]
+ * false and behaves from the start as it does while the app is behind other apps.
  */
-class AppViewModel(application: Application) : AndroidViewModel(application), LivePlayer {
+class AppViewModel(application: Application, onScreen: Boolean = true) : AndroidViewModel(application), LivePlayer {
 
     private val app: Application get() = getApplication()
     private val storage = Storage(application)
@@ -323,6 +331,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         nameOf = { place -> nameOf(place) },
         onAnswer = { bridgeId, took -> onBridgeAnswered(bridgeId, took) },
         onChange = { onCarriedChanged() },
+        onGaveWay = { place -> onGaveWay(place) },
+        marksOfThisRun = marksOfThisRun,
     )
 
     /** The player of the one sound that is heard. Its controls on the lock screen act on the show it belongs to. */
@@ -335,6 +345,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
                 this@AppViewModel.stopAll()
             }
         },
+        picture = { show -> StillPictures.of(show, StillPictures.PLAYER_PX, StillPictures.PLAYER_PX) },
     )
 
     /** The sound the player was last told to play. */
@@ -349,7 +360,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
     private var scanJob: Job? = null
     private var pairJob: Job? = null
     private var startJob: Job? = null
-    private var inBackground = false
+    private var inBackground = !onScreen
 
     /**
      * Commands go to the bridge on this scope, which outlives [viewModelScope] by a moment: when the app's
@@ -384,6 +395,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
      * They wait there as shows did before, and are not offered again until the app has been back.
      */
     private val notTaken = HashSet<Long>()
+
+    /**
+     * The shows, by the number of their start, that were paused and may carry on, once the app has looked
+     * whether another device has started a show there in the meantime (spec/on-the-bridge.md, section 9).
+     */
+    private val lookingFirst = HashSet<Long>()
 
     /** The places are being handed over because the app's screens are going, and when that is done. */
     private var leaveJob: Job? = null
@@ -565,6 +582,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
             chosenPlaceKey = key
             storage.currentPlace = key
         }
+        Widgets.changed(app)
     }
 
     /** The show playing in a place, which is named by its key, or null. */
@@ -908,6 +926,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         demo = false
         errorMessage = null
         openSession(link)
+        Widgets.changed(app)
         // What demo mode remembered ended with it; what this device handed over on its bridges counts again.
         if (wasDemo) readCarried()
         pairState = PairState.Idle
@@ -969,6 +988,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         } else if (chosenPlaceKey?.let { PlaceKey.bridgeOf(it) } == bridgeId) {
             chooseFirstPlace()
         }
+        Widgets.changed(app)
     }
 
     private fun disconnectDemoBridge(bridgeId: String) {
@@ -1086,6 +1106,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         link.problem = null
         readName(link, client)
         keepAPlaceChosen(link)
+        Widgets.changed(app)
         // It answers: now it can say what became of the places it carried on.
         takeOver(link)
     }
@@ -1172,6 +1193,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         if (index >= 0) customShows[index] = clean else customShows.add(clean)
         storage.saveCustomShows(customShows)
         ShowShortcuts.renamed(app, clean.toConfig())
+        Widgets.changed(app)
     }
 
     fun deleteCustomShow(id: String) {
@@ -1184,6 +1206,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         storage.saveCustomShows(customShows)
         storage.recentShowIds = storage.recentShowIds - id
         ShowShortcuts.forget(app, id)
+        Widgets.changed(app)
     }
 
     // region Shows from a link
@@ -1593,6 +1616,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
      * right thing, or is gone. It is called whenever one of the things it looks at has changed.
      */
     private fun settle() {
+        Widgets.changed(app)
         canNotify = ShowNotification.canShow(app)
         val all = playingPlaces.sessions
         val notify = canNotify && !notificationDismissed
@@ -1615,13 +1639,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
                 session.engine.pause()
                 continue
             }
-            val mayRun = !session.pausedByUser && showMayRun(
-                onScreen = !inBackground,
-                notificationShowing = notify && ShowRemote.keptAlive.value,
-                listens = session.config.listens,
-            )
-            if (mayRun) {
-                session.engine.resume()
+            if (mayRun(session)) {
+                // One that waited may have lost its lights to another device meanwhile.
+                if (session.engine.isPaused) carryOnAfterALook(session)
             } else {
                 session.engine.pause()
                 // The app cannot keep playing here, and nobody pressed Stop: the show goes on without it.
@@ -1656,6 +1676,49 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         val listed = notify && ShowRemote.keptAlive.value
         ShowNotification.showCarried(app, if (notify && !listed && onBridge.isNotEmpty()) PlayingStatus(onBridge) else null)
         if (notify && !ShowRemote.keptAlive.value && !inBackground && leaveJob?.isActive != true) ShowService.start(app)
+    }
+
+    /** Whether the app can and may play the show of a place as things are now. */
+    private fun mayRun(session: PlaceSession): Boolean = !session.pausedByUser && showMayRun(
+        onScreen = !inBackground,
+        notificationShowing = canNotify && !notificationDismissed && ShowRemote.keptAlive.value,
+        listens = session.config.listens,
+    )
+
+    /**
+     * A show that waited carries on, unless another device has started one in its place since: the app looks
+     * at the bridge's scenes first (spec/on-the-bridge.md, section 9), and holds the show until the bridge has
+     * answered or the look has failed. In demo mode there is nothing to look at.
+     */
+    private fun carryOnAfterALook(session: PlaceSession) {
+        if (demo) {
+            session.engine.resume()
+            return
+        }
+        if (!lookingFirst.add(session.order)) return
+        // Posted, not at once: whoever called is in the middle of settling.
+        viewModelScope.launch(Dispatchers.Main) {
+            handover.look(session.place.bridgeId)
+            lookingFirst -= session.order
+            val now = playingPlaces.sessionIn(session.place.key)?.takeIf { it.order == session.order } ?: return@launch
+            if (!mayRun(now) || handover.isLeaving(now.place.key)) return@launch
+            now.engine.resume()
+            settle()
+        }
+    }
+
+    /**
+     * Another device started a show in a place, and the app's own has ended there. It is said once: on the
+     * screen, or, while the app is not on it, in a notification of its own.
+     */
+    private fun onGaveWay(place: HueGroup) {
+        val line = L10n.playingGaveWay(nameOf(place))
+        if (inBackground && ShowNotification.canShow(app)) {
+            ShowNotification.showGaveWay(app, place.key, line)
+        } else {
+            // Two places can give way at the same look.
+            notice = listOfNotNull(notice, line).joinToString("\n")
+        }
     }
 
     /**
@@ -1888,7 +1951,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
     private fun follow(heard: SoundCue?, status: PlayingStatus?) {
         cue = heard
         val words = status?.takeIf { heard != null }?.let { NotificationContent.of(it) }
-        sound.follow(heard, words?.let { ShowSound.About(it.title, it.text, it.stopLabel) })
+        sound.follow(heard, words?.let { ShowSound.About(it.title, it.text, it.stopLabel, showFor(it.showId)) })
     }
 
     /** A show's sound is missing when the person's file for it is gone, or the sound could not be played. */
@@ -2149,6 +2212,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
             handingOver?.join()
             lastDrain?.join()
             ShowRemote.detach(this@AppViewModel)
+            // From here on the widgets say what goes on without the app.
+            Widgets.changed(app)
             sendScope.cancel()
         }
         super.onCleared()
@@ -2168,6 +2233,27 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
             playingPlaces.sessions.map { describe(it) } +
                 handover.carriedPlaces.filter { !it.demo }.map { it.describe(showFor(it.showId)?.name) }
             ).sortedBy { it.startedAtMs }
+
+    /**
+     * What the widgets are told (spec/widgets.md, section 4). A bridge that has not answered yet, or cannot be
+     * reached, lists no places; the ones it had when it was last asked are still there to choose.
+     */
+    override fun forWidgets(): WidgetFacts {
+        val list = placeList
+        val listed = list.sections.flatMap { section ->
+            section.places.map { WidgetPlace(it.key, it.name, bridge = section.name.takeIf { list.several }) }
+        }
+        val quiet = if (demo) emptySet() else links.filter { it.groups.isEmpty() || it.state != BridgeState.REACHABLE }.map { it.id }.toSet()
+        val remembered = if (quiet.isEmpty()) emptyList() else WidgetMemory(app).places
+        val known = listed.map { it.key }.toSet()
+        return WidgetFacts(
+            ready = phase == Phase.READY,
+            shows = allShows,
+            places = listed + remembered.filter { it.key !in known && PlaceKey.bridgeOf(it.key) in quiet },
+            currentPlace = currentPlace?.key ?: chosenPlaceKey.takeIf { !demo },
+            playing = playing,
+        )
+    }
 
     private fun placeInfos(): List<PlaceInfo> = placeList.infos(
         currentKey = currentPlace?.key,
@@ -2219,6 +2305,37 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         }
     }
 
+    /**
+     * Start, on a widget: the show starts in the place with this key, or in the current place, as the app's
+     * own Play button starts it. The service is in the foreground by now, so the app may play without its
+     * screen. Returns what is to be said when the show did not start, or null.
+     */
+    suspend fun playFromWidget(showId: String, placeKey: String?): String? {
+        // The person asks for a show, so its notification is wanted again.
+        notificationDismissed = false
+        // What the bridges carry on has to be known first: the new show may have to make way for itself there.
+        withTimeoutOrNull(MAX_REFRESH_WAIT_MS) {
+            while (!carriedKnown || refreshing) delay(DRAIN_POLL_MS)
+        }
+        // A bridge that did not answer lists no places. That is not the same as a place that is gone.
+        val asked = placeKey ?: chosenPlaceKey.takeIf { !demo }
+        val listed = if (asked == null) currentPlace != null else placeList.place(asked) != null
+        val silent = links.firstOrNull { it.problem != null && (asked == null || it.id == PlaceKey.bridgeOf(asked)) }
+        if (!demo && !listed && silent != null) return aboutBridge(silent, silent.problem.orEmpty())
+        return when (val outcome = play(showId, placeKey)) {
+            PlayOutcome.Started -> null
+            PlayOutcome.NotSetUp -> L10n.widgetConnectFirst
+            PlayOutcome.NoSuchPlace -> L10n.intentErrorUnknownPlace
+            PlayOutcome.PlaceOnSeveralBridges -> L10n.intentErrorAmbiguousPlace
+            is PlayOutcome.Failed -> outcome.reason
+            // The notification was switched off since the widget was drawn; drawn again, it opens the app.
+            PlayOutcome.NeedsAppOnScreen, PlayOutcome.NeedsMicrophone -> null
+        }
+    }
+
+    /** Whether the sound of a show would be heard if it started now. */
+    fun wouldSound(showId: String): Boolean = soundSetting(showId).heard(playSounds)
+
     /** Why a request that names a place cannot be acted on, or null when the place is found. */
     private fun refusal(found: PlaceFound): PlayOutcome? = when (found) {
         is PlaceFound.One -> null
@@ -2230,7 +2347,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
     override fun stop(place: String?): Int? {
         if (place == null) return stopAll()
         // A place of a bridge that cannot be reached is not listed, and its bridge may still carry a show on.
-        val key = placeInfos().named(place)?.id ?: handover.carriedIn(place)?.key ?: return null
+        val key = placeInfos().named(place)?.id ?: handover.carriedIn(place)?.key
+            ?: playingPlaces.sessionIn(place)?.place?.key ?: return null
         return if (stopShow(key)) 1 else 0
     }
 
@@ -2297,7 +2415,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         /** How long until a bridge that carries a show on and could not be reached is asked again. */
         private const val ASK_AGAIN_MS = 30_000L
 
-        /** How long an assistant's request to play waits for the lights to be fetched. */
+        /**
+         * The marks written into the app's scenes since the process started (spec/on-the-bridge.md, section 9).
+         * They outlive a view model: a show may have been started by one that is gone.
+         */
+        private val marksOfThisRun = HashSet<String>()
+
+        /** How long a request to play from outside the app waits for the lights to be fetched. */
         private const val MAX_REFRESH_WAIT_MS = 10_000L
 
         /** The longest name of a sound's file that is kept for showing. */

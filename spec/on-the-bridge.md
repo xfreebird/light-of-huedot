@@ -77,7 +77,8 @@ setting multiplies every brightness.
   - Mac, Windows, Linux: the app is quit, or the computer goes to sleep. An app that is only in the
     background plays on.
   - Android: the service that plays the shows is being ended. While it runs, the app plays on.
-  - Apple TV: the app leaves the screen.
+  - Apple TV: the app leaves the screen and no show's sound keeps the app running, as on an iPhone. An app
+    that plays no sound is suspended by tvOS within moments, whatever it does.
 - **Handing over a place is one request:** its scene is recalled with
   `{"recall": {"action": "dynamic_palette", "duration": 2000}}`, and nothing else in that request. If the
   show has not been put into the scene yet (the app was sent away within the first moments), that is done
@@ -153,8 +154,9 @@ them.
 - It does not use the lamps' own effects (candle, fire, sparkle and the like) or flashing signals.
 - A device that is switched off or loses the network without warning cannot hand over. The lights then
   stay as the last step left them until the app is back.
-- One device does not show or stop what another device handed over. It can start a show in that place,
-  which takes the lights; the first device then finds its show over.
+- One device does not show or stop what another device plays or handed over. It can start a show in that
+  place, which takes the lights; the first device then finds its show over (section 5) or gives way
+  (section 9).
 
 ## 8. What a real bridge did
 
@@ -191,3 +193,47 @@ Seen in the room by its owner during that check: the colours drift smoothly.
 Not checked on a real bridge: how fast each speed is; a palette of fewer than
 five or of nine colours; writing `metadata` into an existing scene; lights without colour, and lights
 that cannot drift; a zone; more than one bridge.
+
+## 9. Two devices, one room
+
+Two devices that play in the same room at the same time both send to its lights, and the room shows a mix
+of the two shows. So **the show that was started last has the lights**, and the other device gives way.
+The mark in the scene (section 2) is how a device tells the others that it has started a show.
+
+- **Looking.** While the app itself plays a show in a place (not while the bridge carries it), it reads
+  that bridge's scenes (`GET /clip/v2/resource/scene`) once the show has been put into its scene, or has
+  turned out not to go into one, and then every **3 seconds**, counted from the answer; when the answer
+  took longer than three quarters of a second, after four times as long as it took, so that a bridge with
+  hundreds of scenes is not kept busy with them. One request for a
+  bridge, however many of its places play. It is a read and sends nothing to a light, so it does not take
+  the turn of a group command. A look that fails changes nothing; the next one follows 3 seconds later. In
+  demo mode there is nothing to look at.
+- **What counts.** Of the scenes whose `appdata` begins with `lohd.`: those that share a light with the
+  place, by the lights their `actions` name, and the place's own (for all the lights of a bridge, those of
+  its rooms) in any case.
+- **The first look** remembers the mark of each. If one of the place's own scenes that this start was
+  written into already carries another mark than the one written there, the place gives way at once.
+- **Every further look** compares. A scene that carries another mark than the one remembered, or that is
+  new, belongs to a show that someone started after this one: the place **gives way**. A mark that this
+  same run of the app has written, for whichever of its places, never makes a place give way. A scene that
+  is gone changes nothing.
+- **Giving way:** the show ends in that place, with its sound. What waits to be sent to its lights is
+  dropped, no light is put back and no scene is touched: the lights are the other show's now. The record of
+  how they were before is forgotten. The app says once: "Another device started a show in <place>, so this
+  one stopped." Off screen Android says it in a quiet notification. The other places play on.
+- **A place that is paused**, by the person or because the app could not go on, is looked after in the same
+  way while the app runs, and before it carries on.
+- **Before a place is handed over** (section 4) its scene is read once more. If it carries another mark, the
+  place gives way and is not handed over: the recall would start the wrong show, over the other device's.
+- **A show that is not put into a scene because it listens** (Live Sound) still says that it started: when
+  the place has the app's scene already, its `metadata` is written with a new mark, and nothing else. No
+  scene is made for it.
+- **Telling the lights again.** The device that gives way may have sent a last colour after the new show had
+  begun. So **once, 8 seconds after a show was started** in a place, the app sends each light what the show
+  last told it, complete, fading over what is left of its fade and at least 400 ms. Not for a show that is
+  held or carried by then, and not when a show is taken over again (section 5).
+- With "Shows go on without the app" switched off no scene is written, so other devices cannot see that this
+  one started a show. It still looks, and gives way itself.
+- A version of the app from before this rule neither looks nor gives way.
+
+[`two-devices-vectors.json`](two-devices-vectors.json) has the decision as cases; every app runs them.

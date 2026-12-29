@@ -69,6 +69,9 @@ final class CarryOnTests: XCTestCase {
 
         var requests: [Request] { now.requests }
         var sceneRequests: [Request] { requests.filter(\.isAboutScenes) }
+        /// What was asked of scenes apart from reading them. While a show plays the app reads them every few
+        /// seconds (section 9).
+        var sceneWrites: [Request] { sceneRequests.filter { $0.method != "GET" } }
         var recalls: [Request] { sceneRequests.filter(\.isRecall) }
         /// The commands that went to one light, in order.
         func commands(to light: String) -> [[String: Any]] {
@@ -305,7 +308,8 @@ final class CarryOnTests: XCTestCase {
         let firstCommand = try XCTUnwrap(requests.firstIndex { $0.method == "PUT" && $0.path.contains("/resource/light/") })
         let firstScene = try XCTUnwrap(requests.firstIndex(where: \.isAboutScenes))
         XCTAssertLessThan(firstCommand, firstScene, "the show's first changes go out before anything about the scene")
-        XCTAssertEqual(bridge.sceneRequests.map(\.method), ["GET", "POST"], "the scenes are read once, and the scene is made in one request")
+        XCTAssertEqual(bridge.sceneRequests.prefix(2).map(\.method), ["GET", "POST"])
+        XCTAssertEqual(bridge.sceneWrites.map(\.method), ["POST"], "the scene is made in one request")
         XCTAssertEqual(model.sessions.map(\.isOnBridge), [false])
         XCTAssertEqual(storage().handOvers, [], "nothing is handed over while the app plays")
         model.stopAll()
@@ -332,7 +336,7 @@ final class CarryOnTests: XCTestCase {
         let second = try XCTUnwrap(bridge.ownScenes(of: "kitchen").first)
         XCTAssertNotEqual(second.appdata, first.appdata, "each start has its own mark")
         XCTAssertEqual(second.speed, 0.3)
-        XCTAssertEqual(bridge.sceneRequests.map(\.method), ["GET", "PUT", "PUT"], "the scenes are read once in a run of the app")
+        XCTAssertEqual(bridge.sceneWrites.map(\.method), ["PUT", "PUT"], "one request for each start")
         XCTAssertEqual(bridge.now.scenes.first { $0.id == "relax" }?.appdata, nil)
         model.stopAll()
     }
@@ -514,7 +518,7 @@ final class CarryOnTests: XCTestCase {
         // As Siri, a shortcut or the watch asks for it.
         let outcome = await model.play(showID: "campfire", placeID: "kitchen")
         XCTAssertEqual(outcome, .started(show: "Campfire", place: "Kitchen", lights: 3))
-        XCTAssertEqual(bridge.sceneRequests.map(\.method), ["GET", "POST", "PUT"], "put into the scene and recalled before the answer goes out")
+        XCTAssertEqual(bridge.sceneWrites.map(\.method), ["POST", "PUT"], "put into the scene and recalled before the answer goes out")
         XCTAssertEqual(bridge.recalls.count, 1)
         XCTAssertEqual(model.sessions.map(\.isOnBridge), [true])
         XCTAssertFalse(model.waitsForTheApp(placeID: "kitchen"))
@@ -547,7 +551,7 @@ final class CarryOnTests: XCTestCase {
         let engine = model.session(in: "kitchen")?.engine
         await leave(model)
         try await Task.sleep(for: .milliseconds(200))
-        XCTAssertEqual(bridge.sceneRequests.count, 0, "no scene is read, made, written or recalled")
+        XCTAssertEqual(bridge.sceneWrites.count, 0, "no scene is made, written or recalled")
         XCTAssertEqual(model.sessions.map(\.isOnBridge), [false])
         XCTAssertEqual(model.sessions.map(\.isPaused), [true], "the show pauses, as it did before")
         XCTAssertEqual(model.playback.map(\.isPaused), [true])
@@ -555,7 +559,7 @@ final class CarryOnTests: XCTestCase {
         XCTAssertEqual(model.carryOnRefusals, [], "nothing was refused: nothing was asked")
 
         await comeBack(model)
-        XCTAssertEqual(model.sessions.map(\.isPaused), [false])
+        await wait("it carries on once the app has looked") { model.sessions.map(\.isPaused) == [false] }
         XCTAssertTrue(model.session(in: "kitchen")?.engine === engine, "and carries on where it was")
         XCTAssertEqual(bridge.now.scenes.map(\.appdata), ["lohd.aaaaaaaaaaa"], "a scene that was made earlier stays as it is")
         model.stopAll()
@@ -579,7 +583,7 @@ final class CarryOnTests: XCTestCase {
         // Back on screen the show carries on where it was; the next time the bridge takes it.
         let engine = model.session(in: "kitchen")?.engine
         await comeBack(model)
-        XCTAssertEqual(model.sessions.map(\.isPaused), [false])
+        await wait("it carries on once the app has looked") { model.sessions.map(\.isPaused) == [false] }
         XCTAssertTrue(model.session(in: "kitchen")?.engine === engine)
         bridge.change { $0.refusesScenes = false }
         await leave(model)
@@ -1074,7 +1078,7 @@ final class CarryOnTests: XCTestCase {
 
         await model.quit()
         XCTAssertEqual(model.sessions.count, 0)
-        XCTAssertEqual(bridge.sceneRequests.count, 0)
+        XCTAssertEqual(bridge.sceneWrites.count, 0)
         for light in ["l4", "l5", "l6"] {
             let back = try XCTUnwrap(bridge.commands(to: light).last)
             XCTAssertEqual((back["dimming"] as? [String: Double])?["brightness"], 40, "\(light) is as it was before the show")

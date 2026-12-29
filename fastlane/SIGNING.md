@@ -8,7 +8,8 @@ Everything here is done by fastlane lanes in `fastlane/Fastfile`. Run them from 
 | What | Identifier |
 |---|---|
 | iOS, Mac, Apple TV and Vision Pro apps (one App Store record) | `com.xfreebird.lightofhuedot` |
-| iOS extension with the Live Activity | `com.xfreebird.lightofhuedot.widgets` |
+| iOS extension with the widgets and the Live Activity | `com.xfreebird.lightofhuedot.widgets` |
+| App group of the iOS app and that extension | `group.com.xfreebird.lightofhuedot` |
 | Apple Watch app, which travels inside the iOS app | `com.xfreebird.lightofhuedot.watchkitapp` |
 | iCloud container of the iOS, Mac, Apple TV and Vision Pro apps | `iCloud.com.xfreebird.lightofhuedot` |
 | Windows app | the package identity Partner Center gave it: repository variables `LIGHTOFHUEDOT_MSIX_*` |
@@ -34,6 +35,11 @@ the four apps carry both:
 It also has **push notifications**, for the Apple TV app alone: App Store Connect refuses an Apple TV app
 that has CloudKit without the entitlement `aps-environment` (error 90575). No app sends or asks for a
 notification.
+
+The app and its widget extension share the **app group** `group.com.xfreebird.lightofhuedot`: the app writes
+there what its widgets show (`spec/widgets.md`). `register_ids` switches the capability on for both
+identifiers; the group itself is made in the developer portal (Identifiers, App Groups) and chosen there for
+each of the two, and the profiles are renewed afterwards.
 
 The container holds one record type, used in each person's **private database, default zone**:
 

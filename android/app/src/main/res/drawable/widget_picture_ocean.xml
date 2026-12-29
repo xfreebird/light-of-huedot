@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/illustrations.py. Change the drawings there, then run it again. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="120dp"
+    android:height="80dp"
+    android:viewportWidth="120"
+    android:viewportHeight="80">
+    <path android:pathData="M0,0h120v80h-120z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="80" android:startColor="#0C1E40" android:endColor="#061726" />
+        </aapt:attr>
+    </path>
+    <group android:translateX="0.000" android:translateY="0.000" android:rotation="0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="92" android:pivotY="18">
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.120" android:pathData="M 104 18 C 104 24.6 98.6 30 92 30 C 85.4 30 80 24.6 80 18 C 80 11.4 85.4 6 92 6 C 98.6 6 104 11.4 104 18 Z" />
+    </group>
+    <path android:fillColor="#F4F8FF" android:fillAlpha="0.950" android:pathData="M 99 18 C 99 21.9 95.9 25 92 25 C 88.1 25 85 21.9 85 18 C 85 14.1 88.1 11 92 11 C 95.9 11 99 14.1 99 18 Z" />
+    <group android:translateX="31.000" android:translateY="-0.000" android:rotation="-0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:fillColor="#0D47A1" android:fillAlpha="0.950" android:pathData="M -42 45.6 C -41 45.3 -38 44.6 -36 43.9 C -34 43.3 -32 42.4 -30 41.6 C -28 40.8 -26 40 -24 39.4 C -22 38.8 -20 38.3 -18 38.1 C -16 37.9 -14 38 -12 38.2 C -10 38.5 -8 39.1 -6 39.7 C -4 40.3 -2 41.2 0 42 C 2 42.8 4 43.7 6 44.3 C 8 44.9 10 45.5 12 45.8 C 14 46 16 46.1 18 45.9 C 20 45.7 22 45.2 24 44.6 C 26 44 28 43.2 30 42.4 C 32 41.6 34 40.7 36 40.1 C 38 39.4 40 38.7 42 38.4 C 44 38.1 46 37.9 48 38 C 50 38.2 52 38.6 54 39.1 C 56 39.6 58 40.4 60 41.2 C 62 41.9 64 42.9 66 43.6 C 68 44.3 70 45 72 45.4 C 74 45.8 76 46 78 46 C 80 46 82 45.6 84 45.2 C 86 44.7 88 43.9 90 43.2 C 92 42.5 94 41.5 96 40.8 C 98 40.1 100 39.3 102 38.8 C 104 38.4 106 38 108 38 C 110 38 112 38.2 114 38.6 C 116 39 118 39.7 120 40.4 C 122 41.1 124 42.1 126 42.8 C 128 43.6 130 44.4 132 44.9 C 134 45.4 136 45.8 138 46 C 140 46.1 142 45.9 144 45.6 C 146 45.3 148 44.6 150 43.9 C 152 43.3 154 42.4 156 41.6 C 158 40.8 161 39.8 162 39.4 L 162 80 L -42 80 Z" />
+    </group>
+    <group android:translateX="-10.400" android:translateY="-0.000" android:rotation="-0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:fillColor="#0288D1" android:fillAlpha="0.950" android:pathData="M -36 53 C -35 52.5 -32 50.5 -30 49.7 C -28 48.9 -26 48.2 -24 48 C -22 47.9 -20 48.2 -18 48.9 C -16 49.5 -14 50.7 -12 51.8 C -10 52.8 -8 54.3 -6 55.3 C -4 56.3 -2 57.3 0 57.7 C 2 58.1 4 58.1 6 57.7 C 8 57.3 10 56.3 12 55.4 C 14 54.4 16 52.9 18 51.8 C 20 50.8 22 49.5 24 48.9 C 26 48.3 28 47.9 30 48 C 32 48.2 34 48.8 36 49.7 C 38 50.5 40 51.9 42 53 C 44 54.1 46 55.5 48 56.3 C 50 57.1 52 57.8 54 58 C 56 58.1 58 57.8 60 57.1 C 62 56.5 64 55.3 66 54.2 C 68 53.2 70 51.7 72 50.7 C 74 49.7 76 48.7 78 48.3 C 80 47.9 82 47.9 84 48.3 C 86 48.7 88 49.7 90 50.6 C 92 51.6 94 53.1 96 54.2 C 98 55.2 100 56.5 102 57.1 C 104 57.7 106 58.1 108 58 C 110 57.8 112 57.2 114 56.3 C 116 55.5 118 54.1 120 53 C 122 51.9 124 50.5 126 49.7 C 128 48.9 130 48.2 132 48 C 134 47.9 136 48.2 138 48.9 C 140 49.5 142 50.7 144 51.8 C 146 52.8 148 54.3 150 55.3 C 152 56.3 155 57.3 156 57.7 L 156 80 L -36 80 Z" />
+    </group>
+    <group android:translateX="-4.400" android:translateY="0.000" android:rotation="0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:fillColor="#00BCD4" android:fillAlpha="0.970" android:pathData="M -30 60 C -29 60.2 -26 60.4 -24 61.1 C -22 61.7 -20 63.1 -18 64.1 C -16 65.1 -14 66.5 -12 67.1 C -10 67.7 -8 68.1 -6 67.9 C -4 67.8 -2 66.9 0 66.1 C 2 65.2 4 63.7 6 62.8 C 8 61.8 10 60.7 12 60.3 C 14 59.9 16 60 18 60.4 C 20 60.9 22 62 24 63 C 26 64 28 65.4 30 66.3 C 32 67.1 34 67.9 36 68 C 38 68.1 40 67.6 42 66.9 C 44 66.3 46 64.9 48 63.9 C 50 62.9 52 61.5 54 60.9 C 56 60.3 58 59.9 60 60.1 C 62 60.2 64 61.1 66 61.9 C 68 62.8 70 64.3 72 65.2 C 74 66.2 76 67.3 78 67.7 C 80 68.1 82 68 84 67.6 C 86 67.1 88 66 90 65 C 92 64 94 62.6 96 61.7 C 98 60.9 100 60.1 102 60 C 104 59.9 106 60.4 108 61.1 C 110 61.7 112 63.1 114 64.1 C 116 65.1 118 66.5 120 67.1 C 122 67.7 124 68.1 126 67.9 C 128 67.8 130 66.9 132 66.1 C 134 65.2 136 63.7 138 62.8 C 140 61.8 142 60.7 144 60.3 C 146 59.9 149 60.4 150 60.4 L 150 80 L -30 80 Z" />
+    </group>
+    <group android:translateX="0.000" android:translateY="0.000" android:rotation="0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:strokeColor="#FFFFFF" android:strokeAlpha="0.600" android:strokeWidth="1.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M 10 48 C 10.8 47.8 13.3 46.5 15 46.5 C 16.7 46.5 19.2 47.8 20 48" />
+    </group>
+    <group android:translateX="2.976" android:translateY="0.992" android:rotation="0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:strokeColor="#FFFFFF" android:strokeAlpha="0.600" android:strokeWidth="1.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M 66 58 C 67 57.7 70 56 72 56 C 74 56 77 57.7 78 58" />
+    </group>
+    <group android:translateX="-0.746" android:translateY="-0.249" android:rotation="-0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:strokeColor="#FFFFFF" android:strokeAlpha="0.700" android:strokeWidth="1.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M 30 70 C 31 69.7 34 68 36 68 C 38 68 41 69.7 42 70" />
+    </group>
+    <group android:translateX="-2.789" android:translateY="-0.930" android:rotation="-0.000" android:scaleX="1.0000" android:scaleY="1.0000" android:pivotX="60" android:pivotY="40">
+    <path android:strokeColor="#FFFFFF" android:strokeAlpha="0.700" android:strokeWidth="1.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M 92 70 C 92.8 69.8 95.3 68.5 97 68.5 C 98.7 68.5 101.2 69.8 102 70" />
+    </group>
+</vector>

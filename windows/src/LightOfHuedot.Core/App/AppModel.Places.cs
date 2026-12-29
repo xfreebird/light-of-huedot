@@ -50,6 +50,13 @@ public sealed partial class AppModel
         public Task<bool>? ReadingScenes;
         public bool TakingOver;
 
+        /// <summary>The app is looking at the scenes of this bridge; and it was asked to look again since it began.</summary>
+        public bool Looking;
+        public bool LookAgain;
+
+        /// <summary>The next look, while one is waiting for its time.</summary>
+        public IDisposable? NextLook;
+
         /// <summary>Who waits to hear whether the bridge took a command, by the command's key.</summary>
         public readonly Dictionary<string, List<TaskCompletionSource<bool>>> Awaited = new(StringComparer.Ordinal);
 
@@ -556,7 +563,7 @@ public sealed partial class AppModel
             {
                 ErrorMessage = null;
                 if (link is not null) link.FailureStreak = 0;
-                WriteSceneLater(session);
+                TellLater(session);
             }
         }
         catch (HueException error)
@@ -660,11 +667,19 @@ public sealed partial class AppModel
         {
             _sceneWrites.Remove(playing);
         }
+        foreach (var gone in _watches.Keys.Except(_playing.Sessions).ToList()) _watches.Remove(gone);
         foreach (var session in sessions)
         {
-            var mayRun = PlaybackRules.ShowMayRun(onScreen: !_minimised, stopIsVisible: true, listens: session.Config.Listens);
-            if (mayRun) session.Engine.Resume();
-            else session.Engine.Pause();
+            var mayRun = !_asleep && PlaybackRules.ShowMayRun(onScreen: !_minimised, stopIsVisible: true, listens: session.Config.Listens);
+            if (!mayRun)
+            {
+                session.Engine.Pause();
+                if (_watches.TryGetValue(session, out var watch)) watch.Waiting = watch.Cleared = false;
+            }
+            else if (!LooksFirst(session))
+            {
+                session.Engine.Resume();
+            }
         }
         _playing.ShareTheBudget();
         Touch();

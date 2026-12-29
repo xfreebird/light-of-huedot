@@ -5,6 +5,13 @@
     <!-- The field the intro plays on; IntroField in IntroOverlay.kt is the same colour. -->
     <color name="intro_field">#080912</color>
     <color name="accent">#3D4ED8</color>
+    <!-- The widgets on the home screen, which follow the device's own appearance. -->
+    <color name="widget_surface">#FFFFFF</color>
+    <color name="widget_text">#12142A</color>
+    <color name="widget_text_dim">#A612142A</color>
+    <color name="widget_on_accent">#FFFFFF</color>
+    <color name="widget_quiet">#E9EBF5</color>
+    <color name="widget_ripple">#33808080</color>
     <!-- The launcher icon and the shortcut icons are a night sky in both appearances. -->
     <color name="shortcut_background">#0B0D17</color>
     <color name="shortcut_foreground">#8C9EFF</color>

@@ -18,7 +18,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** What the hand-over needs to know about one bridge, and to ask it. */
 interface CarryingBridge {
@@ -45,7 +48,9 @@ class NotSentException : Exception("The request was not sent")
  *   it over and stills the lights that still drift ([takeOver]);
  * - it stops what a bridge carries ([stop]), and makes way for a show that starts where a bridge carries one
  *   ([makeWay]);
- * - it deletes the app's scenes on a bridge that is disconnected ([deleteScenes]). Nothing else deletes them.
+ * - it deletes the app's scenes on a bridge that is disconnected ([deleteScenes]). Nothing else deletes them;
+ * - it looks after the places the app plays: when another device has started a show there, which the marks in
+ *   the scenes say, the place gives way ([look]).
  *
  * A request about a scene goes through its bridge's queue as a group command, one a second ([deliver]); the
  * commands that put lights back go the way they always went ([submit]). Everything here runs on one thread,
@@ -73,7 +78,13 @@ class Handover(
     private val onAnswer: (bridgeId: String, took: Boolean) -> Unit = { _, _ -> },
     /** The list of places a bridge carries has changed. */
     private val onChange: () -> Unit = {},
+    /** Another device started a show in this place, and the app's own has ended there. */
+    private val onGaveWay: (HueGroup) -> Unit = {},
     private val newMark: () -> String = { OnTheBridge.newMark() },
+    /** Every mark this run of the app has written, for whichever of its places. The app keeps it for the whole run. */
+    private val marksOfThisRun: MutableSet<String> = HashSet(),
+    /** A clock that only runs forward, for how long a bridge takes to answer. */
+    private val uptime: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     /** A room or zone with the lights of it that a show drives, and the app's scene there. */
     private class Part(val group: HueGroup, val lights: List<HueLight>, val sceneId: String)
@@ -81,10 +92,24 @@ class Handover(
     /** What was put into the scenes of a place: the show as it was tuned then, room by room. */
     private class Written(val show: BridgeShow, val parts: List<Part>)
 
-    /** The scene of a show that plays: its mark, the writing that is under way, and what came of it. */
-    private class Kept(val mark: String) {
+    /**
+     * What is known about the scene of a show that plays: its mark, the writing that is under way, and what
+     * came of it; and what the app has seen in the bridge's scenes since.
+     */
+    private class Kept(newMark: () -> String) {
+        /** Made when it is first needed: a show that is put into no scene has none. */
+        val mark: String by lazy(LazyThreadSafetyMode.NONE, newMark)
         var job: Job? = null
         var written: Written? = null
+
+        /** The scenes this start wrote its mark into. */
+        val marked = HashMap<String, String>()
+
+        /** The show has been put into its scene, or has turned out not to go into one. From then on it is looked after. */
+        var settled = false
+
+        /** The marks of the look before, by scene; null before the first. */
+        var remembered: Map<String, String>? = null
     }
 
     /** A place that is being handed over: what was remembered for it, and which scenes were recalled. */
@@ -100,6 +125,10 @@ class Handover(
     /** The places whose Stop is on its way to the bridge. They are still remembered until it has arrived. */
     private val ending = HashMap<String, CarriedPlace>()
     private val asking = HashSet<String>()
+
+    /** For each bridge, the looking that goes on while the app plays there, and what keeps two looks apart. */
+    private val looking = HashMap<String, Job>()
+    private val oneLook = HashMap<String, Mutex>()
 
     /** The places a bridge carries, in the order their shows were started. */
     val carriedPlaces: List<CarriedPlace> get() = carried.toList()
@@ -131,27 +160,54 @@ class Handover(
      * A show has started in a place of a bridge, and its first changes are on their way: the show is put
      * into the scene of the place, with a new mark. The show never waits for this. [lights] are the lights
      * it drives, in the place's order.
+     *
+     * A show that listens is put into no scene. It only says that it has started, in the scene that is there.
+     * Once that is done, or has turned out not to be possible, the place is looked after ([look]).
      */
     fun started(session: PlaceSession, lights: List<HueLight>, scope: CoroutineScope) {
         playingChanged()
-        if (!goOn()) return
-        val show = session.config.bridge ?: return
-        val mine = Kept(newMark())
+        val mine = Kept(newMark)
         kept[session.order] = mine
         mine.job = scope.launch {
-            val bridgeId = session.place.bridgeId
-            try {
-                mine.written = write(session.place, lights, show.tunedBy(tuning(session.config.id)), mine.mark)
-                onAnswer(bridgeId, true)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: HueException.Api) {
-                // The bridge refused the scene. Nothing is deleted and made again: the place stays with the app.
-                onAnswer(bridgeId, false)
-            } catch (e: Exception) {
-                // It did not answer, or the queue was emptied under the request. Handing over tries once more.
-            }
+            if (goOn()) tellTheBridge(session, lights, mine)
+            mine.settled = true
+            lookAfter(session.place.bridgeId, scope)
         }
+    }
+
+    private suspend fun tellTheBridge(session: PlaceSession, lights: List<HueLight>, mine: Kept) {
+        val bridgeId = session.place.bridgeId
+        val show = session.config.bridge
+        if (show == null) {
+            // Nobody carries this one on, so nothing is to be said in Settings when it goes wrong.
+            went { say(session.place, mine) }
+            return
+        }
+        try {
+            mine.written = write(session.place, lights, show.tunedBy(tuning(session.config.id)), mine)
+            onAnswer(bridgeId, true)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: HueException.Api) {
+            // The bridge refused the scene. Nothing is deleted and made again: the place stays with the app.
+            onAnswer(bridgeId, false)
+        } catch (e: Exception) {
+            // It did not answer, or the queue was emptied under the request. Handing over tries once more.
+        }
+    }
+
+    /** Writes a new mark into the app's scenes of a place, where it has any, and changes nothing else in them. */
+    private suspend fun say(place: HueGroup, mine: Kept): Boolean {
+        val bridgeId = place.bridgeId
+        val bridge = bridge(bridgeId) ?: return false
+        val scenes = bridge.scenes()
+        for (groupId in ownGroups(place, bridge)) {
+            val scene = OnTheBridge.sceneOf(groupId, scenes) ?: continue
+            marksOfThisRun += mine.mark
+            send(bridgeId, OnTheBridge.say(scene.id, mine.mark))
+            mine.marked[scene.id] = mine.mark
+        }
+        return true
     }
 
     /** The list of playing places has changed: what was kept for a show that no longer plays is let go. */
@@ -161,13 +217,16 @@ class Handover(
         for (order in gone) kept.remove(order)?.job?.cancel()
     }
 
-    private suspend fun write(place: HueGroup, lights: List<HueLight>, show: BridgeShow, mark: String): Written {
+    private suspend fun write(place: HueGroup, lights: List<HueLight>, show: BridgeShow, mine: Kept): Written {
         val bridgeId = place.bridgeId
         val bridge = bridge(bridgeId) ?: throw NotSentException()
         val scenes = bridge.scenes()
         val parts = ArrayList<Part>()
         for ((group, itsLights) in partsOf(place, lights, bridge)) {
-            parts += Part(group, itsLights, put(bridgeId, bridge, group, itsLights, show, mark, scenes))
+            marksOfThisRun += mine.mark
+            val sceneId = put(bridgeId, bridge, group, itsLights, show, mine.mark, scenes)
+            mine.marked[sceneId] = mine.mark
+            parts += Part(group, itsLights, sceneId)
         }
         return Written(show, parts)
     }
@@ -183,6 +242,13 @@ class Handover(
             val inRoom = room.lightIds.mapNotNull { driven[it] }
             if (inRoom.isEmpty()) null else room.copy(lightIds = inRoom.map { it.id }) to inRoom
         }
+    }
+
+    /** The rooms or zones whose scenes are a place's own: itself, or the rooms that have some of its lights. */
+    private fun ownGroups(place: HueGroup, bridge: CarryingBridge): List<String> {
+        if (place.kind != GroupKind.HOME) return listOf(place.id)
+        val lights = place.lightIds.toSet()
+        return bridge.rooms.filter { room -> room.lightIds.any { it in lights } }.map { it.id }
     }
 
     /**
@@ -235,6 +301,95 @@ class Handover(
 
     // endregion
 
+    // region Two devices, one room
+
+    /**
+     * Looks at the scenes of a bridge now, and again and again for as long as the app plays a show there, with
+     * a pause of [pauseAfter] in between. A show that has just been put into its scene has its first look at once, and the looks of the
+     * bridge's other places go on from there: it is one request for a bridge, however many of its places play.
+     */
+    private fun lookAfter(bridgeId: String, scope: CoroutineScope) {
+        looking.remove(bridgeId)?.cancel()
+        looking[bridgeId] = scope.launch {
+            while (lookedAfter(bridgeId).isNotEmpty()) {
+                delay(pauseAfter(look(bridgeId)))
+            }
+        }
+    }
+
+    private fun lookedAfter(bridgeId: String): List<Pair<PlaceSession, Kept>> =
+        places.sessions.filter { it.place.bridgeId == bridgeId }.mapNotNull { session ->
+            kept[session.order]?.takeIf { it.settled }?.let { session to it }
+        }
+
+    /**
+     * Reads the scenes of a bridge and lets every place there give way in which another device has started a
+     * show since (section 9). It is also done before a show that was paused carries on. A look that fails
+     * changes nothing. Returns how many milliseconds the bridge took to answer, or 0 when it did not.
+     */
+    suspend fun look(bridgeId: String): Long {
+        // One look at a time: an answer from before a mark was written must not come after one from after it.
+        oneLook.getOrPut(bridgeId) { Mutex() }.withLock {
+            val asked = lookedAfter(bridgeId)
+            if (asked.isEmpty()) return 0
+            val bridge = bridge(bridgeId) ?: return 0
+            val askedAt = uptime()
+            val scenes = try {
+                bridge.scenes()
+            } catch (e: HueException) {
+                return 0
+            }
+            val took = uptime() - askedAt
+            for ((session, mine) in asked) {
+                // Ended while the bridge was answering, or on its way to it, which has a look of its own.
+                if (kept[session.order] !== mine || isLeaving(session.place.key)) continue
+                if (hasToGiveWay(session.place, mine, bridge, scenes)) giveWay(session)
+            }
+            return took
+        }
+    }
+
+    /** The last look before a place is handed over: the recall would start the other device's show. */
+    private suspend fun hasToGiveWay(session: PlaceSession, mine: Kept): Boolean {
+        val bridgeId = session.place.bridgeId
+        return oneLook.getOrPut(bridgeId) { Mutex() }.withLock {
+            val bridge = bridge(bridgeId) ?: return false
+            val scenes = try {
+                bridge.scenes()
+            } catch (e: HueException) {
+                return false
+            }
+            hasToGiveWay(session.place, mine, bridge, scenes)
+        }
+    }
+
+    private fun hasToGiveWay(place: HueGroup, mine: Kept, bridge: CarryingBridge, scenes: List<HueScene>): Boolean {
+        val groups = ownGroups(place, bridge).toSet()
+        val look = OnTheBridge.look(
+            lights = place.lightIds.toSet(),
+            ownScenes = scenes.filter { it.groupId in groups }.map { it.id }.toSet() + mine.marked.keys,
+            written = mine.marked,
+            marksOfThisRun = marksOfThisRun,
+            remembered = mine.remembered,
+            scenes = scenes,
+        )
+        mine.remembered = look.remembered
+        return look.givesWay
+    }
+
+    /** The lights are the other show's now: nothing more is said to them, or about the scene. */
+    private fun giveWay(session: PlaceSession) {
+        val place = session.place
+        if (places.sessionIn(place.key)?.order != session.order) return
+        val scenes = kept[session.order]?.marked?.keys.orEmpty()
+        drop(place.bridgeId, scenes.map { OnTheBridge.say(it, mark = "").key })
+        places.giveWay(place.key)
+        playingChanged()
+        onGaveWay(place)
+    }
+
+    // endregion
+
     // region Handing over
 
     /**
@@ -282,13 +437,20 @@ class Handover(
         drop(bridgeId, place.commandKeys)
         try {
             landed(bridgeId, place.commandKeys)
-            val scene = kept.getOrPut(session.order) { Kept(newMark()) }
+            val scene = kept.getOrPut(session.order) { Kept(newMark) }
             scene.job?.join()
             if (leaving[key] !== mine) return false
+            val giveWay = hasToGiveWay(session, scene)
+            if (leaving[key] !== mine) return false
+            if (giveWay) {
+                leaving.remove(key)
+                giveWay(session)
+                return false
+            }
             // If the show has not been put into the scene yet, or its settings have changed, that is done first.
             val tuned = show.tunedBy(tuning(session.config.id))
             val written = scene.written?.takeIf { it.show == tuned }
-                ?: write(place, lights, tuned, scene.mark).also { scene.written = it }
+                ?: write(place, lights, tuned, scene).also { scene.written = it }
             if (leaving[key] !== mine) return false
 
             // Remembered before the bridge is asked. If the app ends in between, it finds the place over
@@ -574,6 +736,16 @@ class Handover(
     }
 
     // endregion
+
+    companion object {
+        /** How long after a bridge's answer the app looks at its scenes again, at the least. */
+        const val LOOK_EVERY_MS = 3_000L
+
+        /** A bridge with hundreds of scenes takes its time, and is left alone for this many times as long. */
+        private const val PAUSE_FOR_ANSWER = 4
+
+        fun pauseAfter(answerMs: Long): Long = maxOf(LOOK_EVERY_MS, PAUSE_FOR_ANSWER * answerMs)
+    }
 }
 
 /**

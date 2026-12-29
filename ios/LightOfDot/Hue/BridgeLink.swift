@@ -43,6 +43,9 @@ final class BridgeLink: Identifiable {
     /// The bridge did not answer when it was asked about the places it carries: it is asked again then.
     @ObservationIgnored var askAgain: Task<Void, Never>?
     @ObservationIgnored var unanswered = 0
+    /// Looks at the bridge's scenes every few seconds while the app plays here, to see whether another
+    /// device has started a show on the same lights (spec/on-the-bridge.md, section 9).
+    @ObservationIgnored var watch: Task<Void, Never>?
     /// The question for its lights and places that is under way.
     @ObservationIgnored var refreshing: Task<Void, Never>?
 

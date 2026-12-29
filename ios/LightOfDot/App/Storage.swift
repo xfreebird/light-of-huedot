@@ -23,6 +23,7 @@ final class Storage {
         static let handOvers = "handOvers"
         static let playsSounds = "playsSounds"
         static let builtInSounds = "builtInSounds"
+        static let silencedShows = "silencedShows"
     }
 
     private let defaults: UserDefaults
@@ -134,6 +135,12 @@ final class Storage {
     var playsSounds: Bool {
         get { defaults.bool(forKey: Key.playsSounds) }
         set { defaults.set(newValue, forKey: Key.playsSounds) }
+    }
+
+    /// The shows whose sound is switched off on this device alone, by id (Apple TV).
+    var silencedShows: Set<String> {
+        get { Set(defaults.stringArray(forKey: Key.silencedShows) ?? []) }
+        set { defaults.set(newValue.sorted(), forKey: Key.silencedShows) }
     }
 
     /// What was changed about the sounds the built-in shows came with, by the show's id. A show that is

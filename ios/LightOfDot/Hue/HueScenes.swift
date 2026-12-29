@@ -74,6 +74,12 @@ enum SceneContent {
     /// be in this request; a bridge refuses a recall together with a change.
     static let handOver: [String: Any] = ["recall": ["action": TakeOver.drifting, "duration": handOverMs]]
 
+    /// Says that a show was started here, and nothing about the show: for the show that listens, which no
+    /// scene can hold (section 9).
+    static func mark(_ mark: String) -> [String: Any] {
+        ["metadata": ["name": name, "appdata": prefix + mark]]
+    }
+
     /// The drift ends and the lights keep the show's colours.
     static let stand: [String: Any] = ["recall": ["action": "static"]]
 
@@ -114,12 +120,24 @@ final class SceneKeeper {
     func all() async throws -> [HueScene] {
         let api = api
         let scenes = try await queue.inGroupTurn { try await api.scenes() }
+        saw(scenes)
+        return scenes
+    }
+
+    /// Every scene of the bridge as it is now, for a look that is made again and again while a show plays
+    /// (section 9). It sends nothing to a light, so it does not take the turn of a group command.
+    func look() async throws -> [HueScene] {
+        let scenes = try await api.scenes()
+        saw(scenes)
+        return scenes
+    }
+
+    private func saw(_ scenes: [HueScene]) {
         var own: [String: HueScene] = [:]
         for scene in scenes.sorted(by: { $0.id < $1.id }) where scene.isOwn && own[scene.groupID] == nil {
             own[scene.groupID] = scene
         }
         known = own
-        return scenes
     }
 
     /// The app's scene of a place among `scenes`: of several, the one whose id comes first. `placeID` is
@@ -167,6 +185,15 @@ final class SceneKeeper {
         let id = try await queue.inGroupTurn { try await api.makeScene(content) }
         note(id, mark: mark, in: place, lights: lights)
         return Placed(sceneID: id, mark: mark)
+    }
+
+    /// Writes a new mark into the scene of a place and leaves the rest of it. Nil when the place has no
+    /// scene of the app's: none is made for this.
+    func mark(_ mark: String, in place: HueGroup) async throws -> Placed? {
+        guard let scene = Self.own(of: place.localID, among: try await look()) else { return nil }
+        try await write(scene.id, SceneContent.mark(mark))
+        known?[place.localID]?.appdata = SceneContent.prefix + mark
+        return Placed(sceneID: scene.id, mark: mark)
     }
 
     /// Hands the scene's lights over to the bridge: they drift through its colours from now on.

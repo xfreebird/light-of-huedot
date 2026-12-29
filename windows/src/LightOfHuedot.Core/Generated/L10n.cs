@@ -188,6 +188,8 @@ public static partial class L10n
     public static string PlayingStopIn(string name, string place) => Text("playing.stop_in", name, place);
     /// <summary>{place} +{count:d}</summary>
     public static string PlayingPlaceAndOthers(string place, int count) => Text("playing.place_and_others", place, count);
+    /// <summary>Another device started a show in {place}, so this one stopped.</summary>
+    public static string PlayingGaveWay(string place) => Text("playing.gave_way", place);
     /// <summary>Play</summary>
     public static string ShowPlay => Text("show.play");
     /// <summary>Starting…</summary>
@@ -645,6 +647,7 @@ public static partial class L10n
             ["playing.stop_all"] = "Stop all",
             ["playing.stop_in"] = "Stop {0} in {1}",
             ["playing.place_and_others"] = "{0} +{1}",
+            ["playing.gave_way"] = "Another device started a show in {0}, so this one stopped.",
             ["show.play"] = "Play",
             ["show.starting"] = "Starting…",
             ["show.no_lights"] = "No lights to play on",

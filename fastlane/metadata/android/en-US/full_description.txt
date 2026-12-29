@@ -26,8 +26,8 @@ Build a show step by step: up to 24 steps, each with its length, its fade and on
 SHARE AND DISCOVER
 Send a show as a link, and browse the shows other people made on the Light of Huedot website: one tap adds a show, with its sound. Your shows and settings are part of your device's backup; the key to your bridge is not.
 
-SHORTCUTS AND ASSISTANTS
-Press and hold the app icon for the shows you played last and a shortcut that stops the show. On-device assistants that support app functions can list, play and stop shows for you.
+WIDGETS, SHORTCUTS AND ASSISTANTS
+Put your favourite shows on the home screen: a widget starts a show with one tap, stops it, and says what is playing where. Press and hold the app icon for the shows you played last and a shortcut that stops the show. On-device assistants that support app functions can list, play and stop shows for you.
 
 GOOD TO KNOW
 • Your lights go back to how they were when you stop a show.

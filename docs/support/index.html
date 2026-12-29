@@ -66,9 +66,11 @@
 <li><strong>iPhone, iPad and Vision Pro:</strong> the bridge takes over when the app leaves the screen or the device locks. While a show's sound is playing, the app keeps going in the background like a music player and plays the show in full.</li>
 <li><strong>Android:</strong> the app keeps playing for as long as its notification is allowed. The bridge takes over when you close the app from the recent apps. If the system ends the app by force, the lights stay as they were at that moment.</li>
 <li><strong>Mac and Windows:</strong> the show plays on behind other windows. The bridge takes over when you quit the app or the computer sleeps.</li>
-<li><strong>Apple TV:</strong> the bridge takes over when you leave the app.</li>
+<li><strong>Apple TV:</strong> a show whose sound is playing goes on in the background, like music. tvOS gives a silent app no time there, so the bridge takes over a show without a sound when you leave the app.</li>
 </ul>
 <p>Live Sound cannot be carried on, because it needs the microphone. If other shows stop too, check that "Shows go on without the app" is on in the app's settings.</p>
+<h2 id="two-devices">A show stopped because another device started one</h2>
+<p>Lights can follow one show at a time. When the app on a second device, a phone and an Apple TV for example, starts a show in the same room, the show that started last has the lights, and the first device stops its own within a few seconds and says so. Both devices need version 1.0.0 (9) or later; with an older one the two shows mix their colours until you stop one.</p>
 <h2 id="scene">There is a scene named Light of Huedot in my Hue app or in Alexa</h2>
 <p>The app keeps one such scene in each room it has played in; the bridge needs it to carry a show on. An assistant linked to your Hue account may announce it once. To be rid of it, switch off "Shows go on without the app" and delete the scene in the Hue app, or disconnect the bridge in Light of Huedot.</p>
 <h2 id="sound">I hear no sound, or do not want any</h2>

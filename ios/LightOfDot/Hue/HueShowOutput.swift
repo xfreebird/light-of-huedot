@@ -17,6 +17,11 @@ final class HueShowOutput: ShowOutput {
     let groupedLightID: String?
     private let submit: (HueCommand) -> Void
     private var sent: [String: Sent] = [:]
+    /// What the show last told each light, sent or not, and when.
+    private var told: [String: (command: DotCommand, at: TimeInterval)] = [:]
+    private let clock: () -> TimeInterval
+    /// The shortest fade of a state that is told again.
+    static let repeatMs = 400.0
     /// The lights that may still drift through the colours of a scene, by id. Only a command to the
     /// light itself ends that; a command to its group does not (spec/on-the-bridge.md, section 8). So
     /// until every one of them was told something directly, a change for all lights goes to each light
@@ -25,7 +30,11 @@ final class HueShowOutput: ShowOutput {
 
     /// `stillingDrift` when the lights may be drifting as the show starts: the bridge carried a show
     /// on in this place, or another device's show is there.
-    init(lights: [HueLight], groupedLightID: String?, stillingDrift: Bool = false, submit: @escaping (HueCommand) -> Void) {
+    init(
+        lights: [HueLight], groupedLightID: String?, stillingDrift: Bool = false,
+        clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }, submit: @escaping (HueCommand) -> Void
+    ) {
+        self.clock = clock
         self.lights = lights
         self.groupedLightID = groupedLightID
         self.submit = submit
@@ -37,6 +46,12 @@ final class HueShowOutput: ShowOutput {
     }
 
     func apply(_ frame: RenderedFrame) {
+        let now = clock()
+        for (index, light) in lights.enumerated() {
+            if let command = frame.dots[index] ?? frame.all {
+                told[light.id] = (command, now)
+            }
+        }
         if let all = frame.all {
             if let groupedLightID, lights.count > 1, drifting.isEmpty {
                 sendGroup(all, id: groupedLightID)
@@ -50,6 +65,19 @@ final class HueShowOutput: ShowOutput {
             if let command = frame.dots[index] {
                 send(command, to: lights[index])
             }
+        }
+    }
+
+    /// Tells every light again, by itself and complete, what the show last told it, over what is left of the
+    /// fade. A device that played here before may have sent a last colour after this show had begun
+    /// (spec/on-the-bridge.md, section 9).
+    func tellAgain() {
+        let now = clock()
+        for light in lights {
+            guard let last = told[light.id] else { continue }
+            let left = last.command.transitionMs - (now - last.at) * 1_000
+            sent[light.id] = nil
+            send(DotCommand(last.command.state.color, last.command.state.brightness, transitionMs: max(left, Self.repeatMs)), to: light)
         }
     }
 

@@ -108,9 +108,12 @@ Windows can play it. If not, the show's screen offers "Try again" and "Leave it"
 the only time the app asks the website for anything; the tests put a stand-in in its place.
 
 **A show goes on without the app** (`spec/on-the-bridge.md`). The app keeps one scene named Light of Huedot
-in each room it has played in and hands the playing places over to their bridges when it is quit and when
-the computer goes to sleep; it takes them over again when it starts and when the computer wakes. The switch
-is in Settings and is on by default.
+in each room it has played in and hands the playing places over to their bridges when it is quit and when the
+computer goes to sleep; it takes them over again when it starts and when the computer wakes. The switch is in
+Settings and is on by default. While it plays, the app also reads each bridge's scenes every three seconds,
+or less often where the bridge is slow to answer: when another device has started a show on the same lights,
+the show here gives way, with a notice and without a word to the lights. A show held while the window is
+minimised (Live Sound) or while the computer sleeps carries on only after such a look.
 
 **A show's tile under a pointer** (`spec/tiles.md`). On Home a tile under a mouse or a hovering pen grows to
 1.03, its edge gets lighter and it casts a shadow, within 150 ms; pressed there it sinks to 0.98. With

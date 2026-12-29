@@ -30,7 +30,7 @@ SIRI AND SHORTCUTS
 "Play Aurora in Light of Huedot." Your shows appear in Spotlight and in the Shortcuts app. On devices with Apple Intelligence, an on-device assistant can pick a show for a mood or make a new one from a sentence.
 
 EVERYWHERE
-• iPhone and iPad: a Live Activity on the Lock Screen and in the Dynamic Island, with a Stop button
+• iPhone and iPad: Home Screen widgets that start a show with one tap, and a Live Activity on the Lock Screen and in the Dynamic Island with a Stop button
 • Mac: a menu bar item, and every screen works with the keyboard alone
 • Apple Watch: start and stop a show from your wrist while the app is open on your iPhone
 • Apple TV and Apple Vision Pro: the same shows on the big screen and in your space

@@ -35,10 +35,19 @@ public sealed class HueShowOutput
     private readonly IReadOnlyList<HueLight> _lights;
     private readonly string? _groupedLightId;
     private readonly Action<HueCommand> _submit;
+    private readonly Func<long>? _now;
     private readonly Dictionary<string, Sent> _sent = new(StringComparer.Ordinal);
 
-    public HueShowOutput(IReadOnlyList<HueLight> lights, string? groupedLightId, Action<HueCommand> submit)
+    /// <summary>What the show last asked of each light, and when the light has faded there.</summary>
+    private readonly Dictionary<string, (DotState State, double FadedAtMs)> _told = new(StringComparer.Ordinal);
+
+    /// <param name="lights">The lights in dot order.</param>
+    /// <param name="groupedLightId">What reaches all of them at once, or null.</param>
+    /// <param name="submit">Where the commands go.</param>
+    /// <param name="now">The clock fades are measured by; without one a fade never gets any shorter.</param>
+    public HueShowOutput(IReadOnlyList<HueLight> lights, string? groupedLightId, Action<HueCommand> submit, Func<long>? now = null)
     {
+        _now = now;
         _lights = lights;
         _groupedLightId = groupedLightId;
         _submit = submit;
@@ -84,6 +93,24 @@ public sealed class HueShowOutput
             memory.Forget();
         }
     }
+
+    /// <summary>
+    /// Sends each light what the show last told it, complete, whatever the light is thought to know. It fades
+    /// over what is left of its fade, and at least as long as a light that is put back.
+    /// </summary>
+    public void Repeat()
+    {
+        var now = _now?.Invoke() ?? 0L;
+        foreach (var light in _lights)
+        {
+            if (!_told.TryGetValue(light.Id, out var told)) continue;
+            _sent[light.Id].Forget();
+            Send(light, new DotCommand(told.State, Math.Max(RestoreTransitionMs, told.FadedAtMs - now)));
+        }
+    }
+
+    private void Told(HueLight light, DotCommand command) =>
+        _told[light.Id] = (command.State, (_now?.Invoke() ?? 0L) + Math.Max(0.0, command.TransitionMs));
 
     private bool Send(HueLight light, DotCommand command)
     {
@@ -135,6 +162,7 @@ public sealed class HueShowOutput
             }
         }
         if (body.Count == 0) return false;
+        Told(light, command);
         body["dynamics"] = new JsonMap { ["duration"] = Duration(command.TransitionMs) };
         _submit(new HueCommand(HueCommand.Light, light.Id, body));
         return true;
@@ -142,6 +170,7 @@ public sealed class HueShowOutput
 
     private HueCommand GroupCommand(string groupId, DotCommand command)
     {
+        foreach (var light in _lights) Told(light, command);
         var body = new JsonMap();
         var state = command.State;
         if (state.Brightness <= OffThreshold)

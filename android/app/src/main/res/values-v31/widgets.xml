@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- From Android 12 on the system says how round a widget is, and pictures are cut to a round shape. -->
+    <dimen name="widget_corner">@android:dimen/system_app_widget_background_radius</dimen>
+
+    <style name="WidgetBackground">
+        <item name="android:background">@drawable/widget_background</item>
+        <item name="android:clipToOutline">true</item>
+    </style>
+    <style name="WidgetPicture">
+        <item name="android:background">@drawable/widget_picture_shape</item>
+        <item name="android:clipToOutline">true</item>
+        <item name="android:contentDescription">@null</item>
+        <item name="android:scaleType">centerCrop</item>
+    </style>
+</resources>

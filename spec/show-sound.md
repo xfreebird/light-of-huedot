@@ -41,8 +41,8 @@ every app does about it.
   none: visionOS gives apps no such button, and the speakers are chosen in its Control Centre. On all four
   the system's own controls (Control Centre, the Lock Screen) show the show's name and can pause and stop
   it; pausing there pauses the show in that place, and the show's screen has a button to carry on.
-- **iPhone, iPad, Vision Pro:** while a show's sound plays, the system lets the app keep running with the
-  screen locked, so the lights carry on too. A show without a sound still pauses when the app leaves the
+- **iPhone, iPad, Vision Pro, Apple TV:** while a show's sound plays, the system lets the app keep running
+  with the screen locked, or on Apple TV behind other apps, so the lights carry on too. A show without a sound still pauses when the app leaves the
   screen, as before, and the Live Activity says so. A sound turned down to nothing is not playing, and
   keeps nothing running: an app may not stay awake on silence.
 - **Android:** the sound belongs to the show's ongoing notification, as media, so the notification and
@@ -123,4 +123,7 @@ it was added on, as before.
   switched off, a full entry when they picked a file of their own (then there is a record, as for any
   show), and `{"m": …, "b": true}` when they went back to the sound that came with the app, which also
   deletes the record. Without an entry, a built-in show has the sound that came with the app.
-- Apple TV has these sounds too, and the switch in its settings.
+- Apple TV has these sounds too, and the switch in its settings. A show's screen there has a switch
+  "Play this show's sound" for every show that has one, built in or not. It belongs to that Apple TV: it is
+  not synced, and the show's sound is left as it is.
+- Where the system's controls (section 3) have room for a picture they show the show's own.

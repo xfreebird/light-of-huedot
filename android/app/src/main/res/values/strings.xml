@@ -130,6 +130,8 @@
     <string name="playing_stop_in">Stop %1$s in %2$s</string>
     <!-- Where there is room for one place only: the place whose show was started last, and how many more places play. -->
     <string name="playing_place_and_others">%1$s +%2$d</string>
+    <!-- Said once: two devices played in the same room, and the show that was started last has the lights. {place} is a room or zone. -->
+    <string name="playing_gave_way">Another device started a show in %1$s, so this one stopped.</string>
     <string name="show_play">Play</string>
     <string name="show_starting">Starting…</string>
     <string name="show_no_lights">No lights to play on</string>
@@ -292,6 +294,22 @@
     <string name="settings_keep_awake">Keep screen awake during shows</string>
     <string name="settings_good_to_know">Good to know</string>
     <string name="settings_flashing_note">Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes, and Live Sound jumps with sudden sounds. Abrupt changes are kept below three per second, but skip those shows if flashing lights affect you or anyone in the room.</string>
+    <!-- The name of the small home screen widget, in the list of widgets. -->
+    <string name="widget_show_name">A show</string>
+    <!-- Under the name of the small widget, in the list of widgets. -->
+    <string name="widget_show_detail">Starts one light show, and stops it.</string>
+    <!-- The name of the wide home screen widget, in the list of widgets. -->
+    <string name="widget_shows_name">Light shows</string>
+    <!-- Under the name of the wide widget, in the list of widgets. -->
+    <string name="widget_shows_detail">Four shows to start, and what is playing.</string>
+    <!-- Read aloud by the screen reader for the start button of a show in a widget. -->
+    <string name="widget_start">Start %1$s</string>
+    <!-- In a widget's settings: the show plays in whichever room or zone is chosen in the app. -->
+    <string name="widget_current_place">The place chosen in the app</string>
+    <!-- In the wide widget, where it otherwise says what plays. -->
+    <string name="widget_nothing_playing">No show is playing.</string>
+    <!-- In a widget while the app has no bridge yet. -->
+    <string name="widget_connect_first">Open the app to connect to your Hue Bridge.</string>
     <!-- Siri says this. On Android it is the short message after the launcher's Stop shortcut stopped shows in several places. -->
     <plurals name="intent_stop_stopped_several">
         <item quantity="one">Stopped %1$d show.</item>

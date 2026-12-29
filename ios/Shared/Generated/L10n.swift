@@ -202,6 +202,8 @@ enum L10n {
     static func playingStopIn(name: String, place: String) -> String { text("playing.stop_in", "Stop %1$@ in %2$@", name, place) }
     /// {place} +{count:d}
     static func playingPlaceAndOthers(place: String, count: Int) -> String { text("playing.place_and_others", "%1$@ +%2$lld", place, count) }
+    /// Another device started a show in {place}, so this one stopped.
+    static func playingGaveWay(_ place: String) -> String { text("playing.gave_way", "Another device started a show in %@, so this one stopped.", place) }
     /// {count:d} more
     static func playingMore(_ count: Int) -> String { plural("playing.more", "%lld more", "%lld more", count) }
     /// Slower
@@ -224,8 +226,8 @@ enum L10n {
     static var tvSettingsReadOnlyTitle: String { text("tv.settings.read_only_title", "On Apple TV") }
     /// Here you play shows. You make and change them on iPhone, iPad or Mac, and they appear here through iCloud, …
     static var tvSettingsShowsAndSoundsNote: String { text("tv.settings.shows_and_sounds_note", "Here you play shows. You make and change them on iPhone, iPad or Mac, and they appear here through iCloud, with the sounds you gave them.") }
-    /// A show runs while Light of Huedot is on screen, and the Apple TV stays awake for as long as one plays. When…
-    static var tvSettingsAwakeNote: String { text("tv.settings.awake_note", "A show runs while Light of Huedot is on screen, and the Apple TV stays awake for as long as one plays. When you leave the app, the Hue Bridge carries the show on if “Shows go on without the app” is on; if it is off, the show pauses.") }
+    /// The Apple TV stays awake for as long as a show plays on screen. When you leave the app, a show whose sound …
+    static var tvSettingsAwakeNote: String { text("tv.settings.awake_note", "The Apple TV stays awake for as long as a show plays on screen. When you leave the app, a show whose sound is heard plays on. A show without a sound cannot: tvOS halts the app, and the Hue Bridge carries the show on if “Shows go on without the app” is on; if it is off, the show pauses.") }
     /// Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes. Abrupt changes are kept below three per seco…
     static var tvSettingsFlashingNote: String { text("tv.settings.flashing_note", "Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes. Abrupt changes are kept below three per second, but skip those shows if flashing lights affect you or anyone in the room.") }
     /// Disconnecting removes the bridge's key from this Apple TV. To revoke it on the bridge as well, remove Light…
@@ -566,6 +568,22 @@ enum L10n {
     static var livePausedOpenApp: String { text("live.paused_open_app", "Paused. Open the app to carry on.") }
     /// Playing on screen
     static var livePlayingOnScreen: String { text("live.playing_on_screen", "Playing on screen") }
+    /// A show
+    static var widgetShowName: String { text("widget.show.name", "A show") }
+    /// Starts one light show, and stops it.
+    static var widgetShowDetail: String { text("widget.show.detail", "Starts one light show, and stops it.") }
+    /// Light shows
+    static var widgetShowsName: String { text("widget.shows.name", "Light shows") }
+    /// Four shows to start, and what is playing.
+    static var widgetShowsDetail: String { text("widget.shows.detail", "Four shows to start, and what is playing.") }
+    /// Start {name}
+    static func widgetStart(_ name: String) -> String { text("widget.start", "Start %@", name) }
+    /// The place chosen in the app
+    static var widgetCurrentPlace: String { text("widget.current_place", "The place chosen in the app") }
+    /// No show is playing.
+    static var widgetNothingPlaying: String { text("widget.nothing_playing", "No show is playing.") }
+    /// Open the app to connect to your Hue Bridge.
+    static var widgetConnectFirst: String { text("widget.connect_first", "Open the app to connect to your Hue Bridge.") }
     /// Playing {name} in {place}.
     static func intentPlayPlayingIn(name: String, place: String) -> String { text("intent.play.playing_in", "Playing %1$@ in %2$@.", name, place) }
     /// Playing {name} on screen. Connect a Hue Bridge to see it on your lights.

@@ -46,6 +46,16 @@ struct TVSettingsView: View {
                 } footer: {
                     Text(L10n.settingsCarryOnDetail)
                 }
+                Section {
+                    // Off, no show makes a sound (spec/show-sound.md, section 5).
+                    Toggle(L10n.settingsPlaySounds, isOn: Binding(
+                        get: { model.playsSounds },
+                        set: { model.setPlaysSounds($0) }
+                    ))
+                    .accessibilityIdentifier("play-sounds-toggle")
+                } footer: {
+                    Text(L10n.settingsPlaySoundsDetail)
+                }
             }
             .frame(width: 860)
         }

@@ -288,6 +288,12 @@ struct SoundLibrary: Sendable {
 /// One sound at a time: that of the show started last among the playing shows that have one. When that
 /// show stops, the sound of the one started before it comes back, from its beginning.
 struct SoundDirector: Equatable, Sendable {
+    /// A sound that can be heard: a copy of the person's file, or one that came with the app.
+    struct Sound: Equatable, Sendable {
+        var url: URL
+        var volume = 1.0
+    }
+
     /// A place that plays, as far as its sound goes.
     struct Candidate: Equatable, Sendable {
         var placeID: String
@@ -298,8 +304,9 @@ struct SoundDirector: Equatable, Sendable {
         var startedAt: Date
         /// The person holds this place's show. Its sound waits with it.
         var isPaused = false
-        /// The show's sound, when it has one that can be played. A show that listens never has one.
-        var sound: ShowSound?
+        /// The show's sound, when it has one that is heard. A sound that is switched off, turned down to
+        /// nothing or gone is none, and a show that listens never has one.
+        var sound: Sound?
     }
 
     /// The sound that plays.
@@ -307,16 +314,19 @@ struct SoundDirector: Equatable, Sendable {
         var placeID: String
         var showID: String
         var startedAt: Date
-        var file: String
+        var url: URL
         /// The show's name and where it plays, as the system's controls show them.
         var title: String
         var place: String
         var volume: Double
         var isPaused: Bool
 
+        /// The file's name.
+        var file: String { url.lastPathComponent }
+
         /// The same show, started at the same moment in the same place, with the same file.
         func continues(_ other: Cue) -> Bool {
-            placeID == other.placeID && showID == other.showID && startedAt == other.startedAt && file == other.file
+            placeID == other.placeID && showID == other.showID && startedAt == other.startedAt && url == other.url
         }
     }
 
@@ -339,8 +349,8 @@ struct SoundDirector: Equatable, Sendable {
         let wanted: Cue? = candidates.last { $0.sound != nil }.flatMap { candidate in
             candidate.sound.map { sound in
                 Cue(
-                    placeID: candidate.placeID, showID: candidate.showID, startedAt: candidate.startedAt, file: sound.file,
-                    title: candidate.showName, place: candidate.place, volume: sound.clamped.volume, isPaused: candidate.isPaused
+                    placeID: candidate.placeID, showID: candidate.showID, startedAt: candidate.startedAt, url: sound.url,
+                    title: candidate.showName, place: candidate.place, volume: sound.volume, isPaused: candidate.isPaused
                 )
             }
         }

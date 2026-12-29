@@ -138,34 +138,36 @@ final class SoundSyncTests: XCTestCase {
     func testRemovalsAreKeptNinetyDaysAndThenLetGo() {
         let day = 24.0 * 60 * 60 * 1_000
         let ledger = SoundLedger(entries: [
-            "aurora": .init(modified: 0, sound: nil),
+            "custom-evening": .init(modified: 0, sound: nil),
             "ocean": .init(modified: 0, sound: sound("old but there")),
         ])
-        XCTAssertNotNil(ledger.pruned(now: 90 * day).entries["aurora"], "kept for ninety days")
-        XCTAssertNil(ledger.pruned(now: 90 * day + 1).entries["aurora"])
+        XCTAssertNotNil(ledger.pruned(now: 90 * day).entries["custom-evening"], "kept for ninety days")
+        XCTAssertNil(ledger.pruned(now: 90 * day + 1).entries["custom-evening"])
         XCTAssertNotNil(ledger.pruned(now: 400 * day).entries["ocean"], "a sound is never let go for its age")
     }
 
     func testADeviceThatWasAwayDoesNotBringARemovedSoundBack() async throws {
         let phone = device("phone"), mac = device("mac")
-        await phone.give(try audio(), to: "aurora")
+        let own = phone.model.save(CustomShow(id: CustomShow.idPrefix + "evening", name: "Evening", steps: CustomShow.starterSteps))
+        await phone.give(try audio(), to: own.id)
         await mac.refresh()
         clock.pass(60)
-        phone.model.removeSound(for: "aurora")
+        phone.model.removeSound(for: own.id)
         await phone.model.soundsSettled()
 
         // Eighty days later the Mac is opened again.
         clock.pass(80 * 24 * 60 * 60)
         await mac.refresh()
-        XCTAssertNil(mac.model.sound(for: "aurora"))
-        XCTAssertNil(cloud.records["aurora"])
-        XCTAssertEqual(store.sounds["aurora"]?["x"] as? Bool, true)
+        XCTAssertNil(mac.model.sound(for: own.id))
+        XCTAssertNil(cloud.records[own.id])
+        XCTAssertEqual(store.sounds[own.id]?["x"] as? Bool, true)
     }
 
     func testTheStoreHoldsTheFormEveryAppleAppReads() throws {
         let ledger = SoundLedger(entries: [
             "aurora": .init(modified: 1_766_870_000_000, sound: SoundLedger.Sound(name: "Rain on the roof.m4a", volume: 0.8, size: 412_345, sum: sum("rain"))),
             "custom-evening": .init(modified: 1_766_870_000_001, sound: nil),
+            "zen": .init(modified: 1_766_870_000_002, sound: nil, cameWithApp: true),
         ])
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: ledger.data) as? [String: Any])
         XCTAssertEqual(Array(object.keys), ["sounds"])
@@ -178,6 +180,8 @@ final class SoundSyncTests: XCTestCase {
         XCTAssertEqual(sounds["aurora"]?["sum"] as? String, sum("rain"))
         XCTAssertEqual(Set(try XCTUnwrap(sounds["custom-evening"]).keys), ["m", "x"])
         XCTAssertEqual(sounds["custom-evening"]?["x"] as? Bool, true)
+        XCTAssertEqual(Set(try XCTUnwrap(sounds["zen"]).keys), ["m", "b"])
+        XCTAssertEqual(sounds["zen"]?["b"] as? Bool, true)
         XCTAssertEqual(SoundLedger(data: ledger.data), ledger, "and it is read back as it was written")
         XCTAssertEqual(ledger.data, ledger.data, "the same bytes for the same sounds")
     }
@@ -353,20 +357,21 @@ final class SoundSyncTests: XCTestCase {
 
     func testRemovingASoundWritesARemovalAndDeletesTheRecord() async throws {
         let phone = device("phone"), mac = device("mac")
-        await phone.give(try audio(), to: "aurora")
+        let own = phone.model.save(CustomShow(id: CustomShow.idPrefix + "evening", name: "Evening", steps: CustomShow.starterSteps))
+        await phone.give(try audio(), to: own.id)
         await mac.refresh()
         XCTAssertEqual(mac.copies.count, 1)
 
         clock.pass(10)
-        phone.model.removeSound(for: "aurora")
+        phone.model.removeSound(for: own.id)
         await phone.model.soundsSettled()
-        XCTAssertEqual(store.sounds["aurora"]?["x"] as? Bool, true)
-        XCTAssertEqual(store.sounds["aurora"]?["m"] as? Double, ms)
-        XCTAssertNil(store.sounds["aurora"]?["sum"])
-        XCTAssertNil(cloud.records["aurora"])
+        XCTAssertEqual(store.sounds[own.id]?["x"] as? Bool, true)
+        XCTAssertEqual(store.sounds[own.id]?["m"] as? Double, ms)
+        XCTAssertNil(store.sounds[own.id]?["sum"])
+        XCTAssertNil(cloud.records[own.id])
 
         await mac.refresh()
-        XCTAssertNil(mac.model.sound(for: "aurora"))
+        XCTAssertNil(mac.model.sound(for: own.id))
         XCTAssertEqual(mac.copies, [], "its copy goes too")
         XCTAssertEqual(store.writes(of: SoundSync.key), 2, "the device that only followed wrote nothing")
         XCTAssertEqual(cloud.count("delete"), 1)
@@ -400,7 +405,7 @@ final class SoundSyncTests: XCTestCase {
         clock.pass(10)
         phone.model.removeSound(for: "aurora")
         await phone.model.soundsSettled()
-        XCTAssertEqual(store.sounds["aurora"]?["x"] as? Bool, true)
+        XCTAssertEqual(store.sounds["aurora"]?["b"] as? Bool, true)
         XCTAssertNotNil(cloud.records["aurora"])
 
         // Meanwhile another device gives the show another sound.
@@ -467,6 +472,235 @@ final class SoundSyncTests: XCTestCase {
         XCTAssertEqual(store.sounds["aurora"]?["volume"] as? Double, 0.5)
         XCTAssertEqual(store.sounds["aurora"]?["m"] as? Double, ahead + 1)
         XCTAssertEqual(phone.model.sound(for: "aurora")?.volume, 0.5, "and it is not taken back at the next merge")
+    }
+
+    // MARK: - The sounds that come with the app (section 5)
+
+    private func entry(_ showID: String) -> [String: AnyHashable]? {
+        store.sounds[showID]?.compactMapValues { $0 as? AnyHashable }
+    }
+
+    func testABuiltInShowHasNoEntryUntilSomethingIsChanged() async throws {
+        let phone = device("phone"), mac = device("mac")
+        await phone.model.start(try XCTUnwrap(ShowCatalog.show(id: "campfire")))
+        XCTAssertEqual(phone.output.played, ["campfire.mp3"])
+        phone.model.setSoundVolume(0.4, for: "campfire")
+        phone.model.setPlaysSounds(false)
+        phone.model.setPlaysSounds(true)
+        await phone.refresh()
+        await mac.refresh()
+        XCTAssertNil(store.values[SoundSync.key], "every device has these sounds; how loud, and the switch in Settings, belong to the device")
+        XCTAssertEqual(cloud.asked, [], "and a sound that came with the app is never sent anywhere")
+        XCTAssertEqual(mac.model.soundSetting(for: "campfire").volume, 1)
+        phone.model.stopAll()
+    }
+
+    func testSwitchingABuiltInShowsSoundOffReachesTheOtherDevicesAndSoDoesSwitchingItOn() async throws {
+        let phone = device("phone"), mac = device("mac")
+        await mac.model.start(try XCTUnwrap(ShowCatalog.show(id: "zen")))
+        phone.model.setSoundOn(false, for: "zen")
+        await phone.refresh()
+        XCTAssertEqual(entry("zen"), ["m": ms, "x": true])
+        await mac.refresh()
+        XCTAssertTrue(mac.model.soundSetting(for: "zen").isOff)
+        XCTAssertEqual(mac.output.calls.last, .stop, "a show that plays there falls silent")
+
+        clock.pass(10)
+        mac.model.setSoundOn(true, for: "zen")
+        await mac.refresh()
+        XCTAssertEqual(entry("zen"), ["m": ms, "b": true], "it has the sound that came with the app")
+        await phone.refresh()
+        XCTAssertFalse(phone.model.soundSetting(for: "zen").isOff)
+        XCTAssertEqual(store.writes(of: SoundSync.key), 2)
+        XCTAssertEqual(cloud.asked, [], "no file is involved")
+        mac.model.stopAll()
+    }
+
+    func testAnOwnFileThatIsSwitchedOffStaysForWhenItIsOnAgain() async throws {
+        let phone = device("phone"), mac = device("mac")
+        await phone.give(try audio("Rain.wav"), to: "ocean")
+        await mac.refresh()
+        clock.pass(10)
+        phone.model.setSoundOn(false, for: "ocean")
+        await phone.refresh()
+        XCTAssertEqual(entry("ocean"), ["m": ms, "x": true])
+        XCTAssertNotNil(cloud.records["ocean"], "off is not gone")
+        await mac.refresh()
+        XCTAssertTrue(mac.model.soundSetting(for: "ocean").isOff)
+        XCTAssertEqual(mac.model.sound(for: "ocean")?.name, "Rain.wav")
+
+        // Switched on again on the other device: the same file, and it need not travel again.
+        clock.pass(10)
+        mac.model.setSoundOn(true, for: "ocean")
+        await mac.model.soundsSettled()
+        XCTAssertEqual(store.sounds["ocean"]?["name"] as? String, "Rain.wav")
+        await phone.refresh()
+        XCTAssertFalse(phone.model.soundSetting(for: "ocean").isOff)
+        XCTAssertEqual(phone.model.sound(for: "ocean")?.name, "Rain.wav")
+        XCTAssertEqual(cloud.count("save"), 1)
+        XCTAssertEqual(cloud.count("file"), 1)
+        XCTAssertEqual(cloud.count("delete"), 0)
+    }
+
+    func testGoingBackToTheSoundThatCameWithTheAppDeletesTheRecordAndEveryCopy() async throws {
+        let phone = device("phone"), mac = device("mac")
+        await phone.give(try audio("Rain.wav"), to: "ocean")
+        await mac.refresh()
+        await mac.model.start(try XCTUnwrap(ShowCatalog.show(id: "ocean")))
+        XCTAssertEqual(mac.copies.count, 1)
+
+        clock.pass(10)
+        phone.model.removeSound(for: "ocean")
+        await phone.model.soundsSettled()
+        XCTAssertEqual(entry("ocean"), ["m": ms, "b": true])
+        XCTAssertNil(cloud.records["ocean"])
+        XCTAssertEqual(phone.copies, [])
+
+        await mac.refresh()
+        XCTAssertEqual(mac.copies, [])
+        XCTAssertEqual(mac.output.calls.last, .play(file: "ocean.mp3", volume: 1), "a show that plays there changes over at once")
+        XCTAssertEqual(store.writes(of: SoundSync.key), 2, "the device that only followed wrote nothing")
+        XCTAssertEqual(cloud.count("delete"), 1)
+        mac.model.stopAll()
+    }
+
+    func testAFilePickedLaterOnAnotherDeviceWinsOverOffAndOverBack() async throws {
+        let phone = device("phone"), mac = device("mac")
+        phone.model.setSoundOn(false, for: "zen")
+        phone.model.setSoundOn(false, for: "yoga")
+        phone.model.setSoundOn(true, for: "yoga")
+        await phone.refresh()
+        await mac.refresh()
+        clock.pass(10)
+        await mac.give(try audio("Bells.wav"), to: "zen")
+        await mac.give(try audio("Waves.wav", seconds: 0.3), to: "yoga")
+        await phone.refresh()
+        for (id, name) in ["zen": "Bells.wav", "yoga": "Waves.wav"] {
+            XCTAssertEqual(phone.model.soundSetting(for: id).own?.name, name)
+            XCTAssertFalse(phone.model.soundSetting(for: id).isOff, id)
+        }
+    }
+
+    func testOffBackAndAFileOfTheSameMomentEndTheSameOnBothSides() {
+        let off = SoundLedger(entries: ["zen": .init(modified: 2_000, sound: nil)])
+        let back = SoundLedger(entries: ["zen": .init(modified: 2_000, sound: nil, cameWithApp: true)])
+        let file = SoundLedger(entries: ["zen": .init(modified: 2_000, sound: sound("file"))])
+        for (one, two, wins) in [(off, back, off), (off, file, off), (back, file, back)] {
+            XCTAssertEqual(one.merged(with: two), wins)
+            XCTAssertEqual(two.merged(with: one), wins)
+        }
+    }
+
+    /// The entry says how the show is, and is not a removal to forget: without it the sound would be on.
+    func testABuiltInShowThatIsSwitchedOffStaysOffForGood() async throws {
+        let phone = device("phone")
+        phone.model.setSoundOn(false, for: "zen")
+        phone.model.setSoundOn(false, for: "yoga")
+        phone.model.setSoundOn(true, for: "yoga")
+        await phone.refresh()
+        clock.pass(200 * 24 * 60 * 60)
+        await phone.refresh()
+        phone.model.setSoundOn(false, for: "ocean")
+        await phone.refresh()
+        XCTAssertEqual(Set(store.sounds.keys), ["zen", "ocean"], "that yoga has the sound it came with needs no entry after ninety days")
+        let new = device("new")
+        await new.refresh()
+        XCTAssertTrue(new.model.soundSetting(for: "zen").isOff)
+        XCTAssertFalse(new.model.soundSetting(for: "yoga").isOff)
+    }
+
+    func testAnOwnFileOnItsWayIsNotReplacedByTheSoundThatCameWithTheApp() async throws {
+        let phone = device("phone"), mac = device("mac")
+        await phone.give(try audio("Rain.wav"), to: "ocean")
+        cloud.failure = .unavailable
+        await mac.refresh()
+        await mac.model.start(try XCTUnwrap(ShowCatalog.show(id: "ocean")))
+        XCTAssertEqual(mac.output.calls, [], "the person chose another")
+        XCTAssertEqual(mac.model.awaitedSound(for: "ocean"), "Rain.wav")
+
+        // They need not wait for it.
+        clock.pass(10)
+        mac.model.removeSound(for: "ocean")
+        XCTAssertEqual(mac.output.played, ["ocean.mp3"])
+        XCTAssertNil(mac.model.awaitedSound(for: "ocean"))
+        cloud.failure = nil
+        await mac.refresh()
+        XCTAssertNil(cloud.records["ocean"])
+        mac.model.stopAll()
+    }
+
+    func testWhatIsSwitchedOffWhileICloudIsOffIsToldWhenItIsOnAgain() async throws {
+        let phone = device("phone"), mac = device("mac")
+        phone.model.setKeepsShowsInCloud(false)
+        phone.model.setSoundOn(false, for: "zen")
+        await phone.refresh()
+        XCTAssertNil(store.values[SoundSync.key])
+        phone.model.setKeepsShowsInCloud(true)
+        await phone.model.soundsSettled()
+        await mac.refresh()
+        XCTAssertTrue(mac.model.soundSetting(for: "zen").isOff)
+    }
+
+    // MARK: - Beside a version of the app without those sounds
+
+    /// The entries as such a version reads them: it knows no `b`, so an entry with it is none, and it
+    /// leaves out what it cannot read when it writes.
+    private func asReadBefore(_ sounds: [String: [String: Any]]) -> [String: [String: Any]] {
+        sounds.filter { $0.value["x"] as? Bool == true || $0.value["sum"] != nil }
+    }
+
+    func testAnOlderVersionThatWritesItsOldEntryAgainIsAnsweredOnceAndNotForever() async throws {
+        let phone = device("phone")
+        await phone.give(try audio("Rain.wav"), to: "ocean")
+        phone.model.setSoundOn(false, for: "zen")
+        await phone.refresh()
+        let old = try XCTUnwrap(store.sounds["ocean"]), record = try XCTUnwrap(cloud.records["ocean"])
+        clock.pass(10)
+        phone.model.removeSound(for: "ocean")
+        await phone.model.soundsSettled()
+
+        // The older app cannot read the entry, still has the file and tells of it again, as before.
+        func olderAppMerges() throws {
+            var sounds = asReadBefore(store.sounds)
+            sounds["ocean"] = old
+            try store.setSounds(sounds)
+            cloud.records["ocean"] = record
+        }
+        try olderAppMerges()
+        let writes = store.writes(of: SoundSync.key)
+        for _ in 0..<5 {
+            await phone.refresh()
+            XCTAssertNil(phone.model.sound(for: "ocean"), "what the person did here holds here")
+            XCTAssertEqual(phone.copies, [])
+        }
+        XCTAssertEqual(store.writes(of: SoundSync.key), writes, "two apps that are open do not write against each other for good")
+        XCTAssertNotNil(cloud.records["ocean"], "and the older one is not left with an entry without a file")
+        XCTAssertEqual(entry("zen")?["x"], true, "what it can read it keeps")
+
+        // The next start of this app says it once more.
+        let again = device("phone", defaults: phone.defaults)
+        await again.refresh()
+        XCTAssertEqual(store.sounds["ocean"]?["b"] as? Bool, true)
+        XCTAssertNil(cloud.records["ocean"])
+        XCTAssertNil(again.model.sound(for: "ocean"))
+    }
+
+    func testASoundAnOlderVersionRemovedIsSilenceHereAndNothingIsLost() async throws {
+        let phone = device("phone")
+        await phone.give(try audio("Rain.wav"), to: "ocean")
+        clock.pass(10)
+        // The older app has only "Remove the sound": a removal, and the record goes.
+        try store.setSounds(["ocean": ["m": ms, "x": true]])
+        cloud.records["ocean"] = nil
+        await phone.refresh()
+        XCTAssertTrue(phone.model.soundSetting(for: "ocean").isOff)
+        XCTAssertEqual(phone.copies.count, 1)
+
+        clock.pass(10)
+        phone.model.setSoundOn(true, for: "ocean")
+        await phone.model.soundsSettled()
+        XCTAssertNotNil(cloud.records["ocean"], "the file is sent again before the entry says it is there")
+        XCTAssertEqual(store.sounds["ocean"]?["name"] as? String, "Rain.wav")
     }
 
     // MARK: - When iCloud cannot take it

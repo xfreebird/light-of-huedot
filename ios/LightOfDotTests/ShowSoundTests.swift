@@ -119,7 +119,7 @@ final class ShowSoundTests: XCTestCase {
         ShowCatalog.show(id: id)!
     }
 
-    private func candidate(_ place: String, _ show: String, at seconds: TimeInterval, sound: ShowSound?, paused: Bool = false) -> SoundDirector.Candidate {
+    private func candidate(_ place: String, _ show: String, at seconds: TimeInterval, sound: SoundDirector.Sound?, paused: Bool = false) -> SoundDirector.Candidate {
         SoundDirector.Candidate(
             placeID: "id-" + place, place: place, showID: show, showName: show.capitalized,
             startedAt: Date(timeIntervalSince1970: seconds), isPaused: paused, sound: sound
@@ -128,6 +128,10 @@ final class ShowSoundTests: XCTestCase {
 
     private func sound(_ file: String, volume: Double = 1) -> ShowSound {
         ShowSound(name: file, file: file, volume: volume)
+    }
+
+    private func heard(_ file: String, volume: Double = 1) -> SoundDirector.Sound {
+        SoundDirector.Sound(url: folder.appendingPathComponent(file), volume: volume)
     }
 
     // MARK: - Where the file is kept
@@ -289,7 +293,7 @@ final class ShowSoundTests: XCTestCase {
         XCTAssertEqual(director.follow([]), [])
         XCTAssertEqual(director.follow([candidate("Living", "aurora", at: 1, sound: nil)]), [], "no sound, nothing to play")
 
-        let rain = sound("aurora.rain.wav", volume: 0.8), waves = sound("ocean.waves.m4a")
+        let rain = heard("aurora.rain.wav", volume: 0.8), waves = heard("ocean.waves.m4a")
         var steps = director.follow([candidate("Living", "aurora", at: 1, sound: rain)])
         guard case .play(let first)? = steps.first, steps.count == 1 else { return XCTFail("\(steps)") }
         XCTAssertEqual(first.file, "aurora.rain.wav")
@@ -314,7 +318,7 @@ final class ShowSoundTests: XCTestCase {
 
     func testWhenThatShowStopsTheSoundOfTheOneBeforeItComesBackFromItsBeginning() {
         var director = SoundDirector()
-        let rain = sound("aurora.rain.wav"), waves = sound("ocean.waves.m4a")
+        let rain = heard("aurora.rain.wav"), waves = heard("ocean.waves.m4a")
         let living = candidate("Living", "aurora", at: 1, sound: rain), kitchen = candidate("Kitchen", "ocean", at: 2, sound: waves)
         _ = director.follow([living])
         _ = director.follow([living, kitchen])
@@ -329,7 +333,7 @@ final class ShowSoundTests: XCTestCase {
 
     func testTheSameShowStartedAgainStartsItsSoundAgain() {
         var director = SoundDirector()
-        let rain = sound("aurora.rain.wav")
+        let rain = heard("aurora.rain.wav")
         _ = director.follow([candidate("Living", "aurora", at: 1, sound: rain)])
         let steps = director.follow([candidate("Living", "aurora", at: 9, sound: rain)])
         guard case .play? = steps.first else { return XCTFail("\(steps)") }
@@ -337,15 +341,15 @@ final class ShowSoundTests: XCTestCase {
 
     func testAnotherFileForTheShowThatPlaysIsPlayedAtOnce() {
         var director = SoundDirector()
-        _ = director.follow([candidate("Living", "aurora", at: 1, sound: sound("aurora.one.wav"))])
-        let steps = director.follow([candidate("Living", "aurora", at: 1, sound: sound("aurora.two.wav"))])
+        _ = director.follow([candidate("Living", "aurora", at: 1, sound: heard("aurora.one.wav"))])
+        let steps = director.follow([candidate("Living", "aurora", at: 1, sound: heard("aurora.two.wav"))])
         guard case .play(let cue)? = steps.first else { return XCTFail("\(steps)") }
         XCTAssertEqual(cue.file, "aurora.two.wav")
     }
 
     func testPausingTheShowPausesTheSoundAndCarryingOnCarriesItOn() {
         var director = SoundDirector()
-        let rain = sound("aurora.rain.wav")
+        let rain = heard("aurora.rain.wav")
         _ = director.follow([candidate("Living", "aurora", at: 1, sound: rain)])
         XCTAssertEqual(director.follow([candidate("Living", "aurora", at: 1, sound: rain, paused: true)]), [.pause])
         XCTAssertEqual(director.follow([candidate("Living", "aurora", at: 1, sound: rain, paused: true)]), [])
@@ -354,16 +358,16 @@ final class ShowSoundTests: XCTestCase {
 
     func testAShowThatStartsPausedHasItsSoundReadyAndWaiting() {
         var director = SoundDirector()
-        let steps = director.follow([candidate("Living", "aurora", at: 1, sound: sound("aurora.rain.wav"), paused: true)])
+        let steps = director.follow([candidate("Living", "aurora", at: 1, sound: heard("aurora.rain.wav"), paused: true)])
         XCTAssertEqual(steps.count, 2)
         XCTAssertEqual(steps.last, .pause)
     }
 
     func testVolumeAndNamesGoToThePlayerWithoutStartingTheSoundAgain() {
         var director = SoundDirector()
-        _ = director.follow([candidate("Living", "aurora", at: 1, sound: sound("aurora.rain.wav"))])
-        XCTAssertEqual(director.follow([candidate("Living", "aurora", at: 1, sound: sound("aurora.rain.wav", volume: 0.3))]), [.volume(0.3)])
-        var renamed = candidate("Living", "aurora", at: 1, sound: sound("aurora.rain.wav", volume: 0.3))
+        _ = director.follow([candidate("Living", "aurora", at: 1, sound: heard("aurora.rain.wav"))])
+        XCTAssertEqual(director.follow([candidate("Living", "aurora", at: 1, sound: heard("aurora.rain.wav", volume: 0.3))]), [.volume(0.3)])
+        var renamed = candidate("Living", "aurora", at: 1, sound: heard("aurora.rain.wav", volume: 0.3))
         renamed.showName = "Northern lights"
         renamed.place = "Lounge"
         XCTAssertEqual(director.follow([renamed]), [.describe(title: "Northern lights", place: "Lounge")])
@@ -393,6 +397,7 @@ final class ShowSoundTests: XCTestCase {
         let (model, output) = demoModel()
         _ = await model.setSound(from: try audioFile("rain.wav"), for: "aurora")
         _ = await model.setSound(from: try audioFile("waves.wav"), for: "ocean")
+        model.setSoundOn(false, for: "zen")
         let rain = try XCTUnwrap(model.sound(for: "aurora")).file, waves = try XCTUnwrap(model.sound(for: "ocean")).file
 
         await model.start(show("aurora"))
@@ -441,16 +446,18 @@ final class ShowSoundTests: XCTestCase {
     }
 
     func testRemovingTheSoundStopsItAndDeletesTheCopy() async throws {
+        // A show of the person's own; a built-in one goes back to the sound it came with (BuiltInSoundTests).
         let (model, output) = demoModel()
-        _ = await model.setSound(from: try audioFile(), for: "aurora")
-        let kept = try XCTUnwrap(model.sound(for: "aurora"))
-        await model.start(show("aurora"))
-        model.removeSound(for: "aurora")
+        let own = model.save(CustomShow(id: CustomShow.idPrefix + "evening", name: "Evening", steps: CustomShow.starterSteps))
+        _ = await model.setSound(from: try audioFile(), for: own.id)
+        let kept = try XCTUnwrap(model.sound(for: own.id))
+        await model.start(try XCTUnwrap(model.show(id: own.id)))
+        model.removeSound(for: own.id)
         XCTAssertEqual(output.calls.last, .stop)
-        XCTAssertNil(model.sound(for: "aurora"))
+        XCTAssertNil(model.sound(for: own.id))
         XCTAssertFalse(library.holds(kept))
         XCTAssertEqual(library.load(), [:])
-        XCTAssertTrue(model.isPlaying(showID: "aurora"), "the show plays on")
+        XCTAssertTrue(model.isPlaying(showID: own.id), "the show plays on")
         model.stopAll()
     }
 
@@ -548,6 +555,7 @@ final class ShowSoundTests: XCTestCase {
     func testPauseFromTheSystemsControlsHoldsTheShowAndItsSoundAndPlayCarriesOn() async throws {
         let (model, output) = demoModel()
         _ = await model.setSound(from: try audioFile(), for: "aurora")
+        model.setSoundOn(false, for: "zen")
         await model.start(show("aurora"))
         await model.start(show("zen"), in: DemoPlace.kitchen.groupID)
 
@@ -570,6 +578,7 @@ final class ShowSoundTests: XCTestCase {
     func testStopFromTheSystemsControlsStopsTheShowWhoseSoundPlays() async throws {
         let (model, output) = demoModel()
         _ = await model.setSound(from: try audioFile(), for: "ocean")
+        model.setSoundOn(false, for: "aurora")
         await model.start(show("aurora"))
         await model.start(show("ocean"), in: DemoPlace.kitchen.groupID)
         output.onEvent?(.stopAsked)
@@ -617,6 +626,7 @@ final class ShowSoundTests: XCTestCase {
     func testWhileASoundPlaysEveryShowCarriesOnOffScreen() async throws {
         let (model, output) = demoModel()
         _ = await model.setSound(from: try audioFile(), for: "aurora")
+        model.setSoundOn(false, for: "zen")
         await model.start(show("aurora"))
         await model.start(show("zen"), in: DemoPlace.kitchen.groupID)
         XCTAssertTrue(output.isSounding)
@@ -635,6 +645,7 @@ final class ShowSoundTests: XCTestCase {
 
     func testAShowWithoutASoundStillPausesOffScreen() async {
         let (model, output) = demoModel()
+        model.setSoundOn(false, for: "aurora")
         await model.start(show("aurora"))
         model.setForeground(false)
         XCTAssertEqual(model.sessions.map(\.isPaused), [true])
@@ -657,6 +668,7 @@ final class ShowSoundTests: XCTestCase {
     func testPauseOnTheLockScreenHoldsEveryShowBecauseNothingKeepsTheAppRunning() async throws {
         let (model, output) = demoModel()
         _ = await model.setSound(from: try audioFile(), for: "aurora")
+        model.setSoundOn(false, for: "zen")
         await model.start(show("aurora"))
         await model.start(show("zen"), in: DemoPlace.kitchen.groupID)
         model.setForeground(false)
@@ -789,6 +801,10 @@ final class ShowSoundTests: XCTestCase {
 
         await PictureArguments(show: "ocean", sound: try audioFile("picked.wav").path).apply(to: model)
         XCTAssertEqual(model.sound(for: "ocean")?.name, "picked.wav")
+        await PictureArguments(show: "zen", sound: PictureArguments.soundOff).apply(to: model)
+        XCTAssertTrue(model.soundSetting(for: "zen").isOff)
+        await PictureArguments(show: "zen", sound: PictureArguments.soundOn).apply(to: model)
+        XCTAssertFalse(model.soundSetting(for: "zen").isOff)
         XCTAssertEqual(PictureArguments(defaults: {
             let defaults = UserDefaults(suiteName: "sound-\(UUID().uuidString)")!
             defaults.set("tone", forKey: "sound")

@@ -5,6 +5,9 @@ import UniformTypeIdentifiers
 /// The sound of a show, on the show's screen (spec/show-sound.md): the way to pick an audio file, and
 /// for a show that has one its name, its volume, the AirPlay button and the ways to change or remove it.
 ///
+/// A built-in show came with a sound (section 5). Its card has the switch for it, and in place of the
+/// way to remove it the way back from a file of the person's own to the sound that came with the app.
+///
 /// A show without a sound may be waiting for one: the sound a community show came with, which is being
 /// fetched from the website or could not be (spec/community-sound.md, section 4), or a sound the person's
 /// other devices have, which is on its way from iCloud. The card says so above the way to pick a file.
@@ -20,7 +23,9 @@ struct ShowSoundCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if let sound {
+            if model.soundSetting(for: config.id).cameWithApp != nil {
+                builtIn
+            } else if let sound {
                 chosen(sound)
             } else {
                 if let offer = model.soundOffer(for: config.id) {
@@ -130,12 +135,86 @@ struct ShowSoundCard: View {
         }
     }
 
+    /// The sound of a built-in show: the one it came with, or a file of the person's own in its place.
+    @ViewBuilder
+    private var builtIn: some View {
+        let setting = model.soundSetting(for: config.id)
+        let isAwaited = setting.own == nil && model.awaitedSound(for: config.id) != nil
+        if setting.isOff {
+            heading
+            soundSwitch(isOn: false)
+        } else {
+            headingWithSpeakers
+            soundSwitch(isOn: true)
+            if isAwaited {
+                waiting(L10n.showSoundAwaited)
+                    .accessibilityIdentifier("sound-awaited")
+            } else {
+                name(setting.own?.name ?? L10n.showSoundCameWithApp)
+                if model.soundIsMissing(for: config.id) {
+                    missing(setting.own == nil ? L10n.showSoundMissing : L10n.showSoundMissingOwn)
+                }
+                volume(setting.volume)
+            }
+            HStack(spacing: 16) {
+                pickButton(setting.own == nil ? L10n.showSoundUseOwn : L10n.showSoundReplace)
+                Spacer(minLength: 8)
+                if setting.own != nil || isAwaited {
+                    Button {
+                        model.removeSound(for: config.id)
+                    } label: {
+                        roundIcon(L10n.showSoundBackToOwn, symbol: "arrow.uturn.backward", tint: Theme.accent)
+                    }
+                    .drawnByTheApp(in: .circle)
+                    .help(L10n.showSoundBackToOwn)
+                    .accessibilityIdentifier("sound-back")
+                }
+            }
+            notes
+        }
+    }
+
+    private func soundSwitch(isOn: Bool) -> some View {
+        Toggle(L10n.showSoundOn, isOn: Binding(get: { isOn }, set: { model.setSoundOn($0, for: config.id) }))
+            .modifier(CardSwitchStyle())
+            .font(.subheadline)
+            .foregroundStyle(Theme.text)
+            .tint(Theme.accent)
+            .accessibilityIdentifier("sound-on")
+    }
+
+    /// The sound of a show of the person's own.
     @ViewBuilder
     private func chosen(_ sound: ShowSound) -> some View {
+        headingWithSpeakers
+        name(sound.name)
+        if model.soundIsMissing(for: config.id) {
+            missing(L10n.showSoundMissing)
+        }
+        volume(sound.volume)
+        HStack(spacing: 16) {
+            pickButton(L10n.showSoundReplace)
+            Spacer(minLength: 8)
+            Button(role: .destructive) {
+                model.removeSound(for: config.id)
+            } label: {
+                roundIcon(L10n.showSoundRemove, symbol: "trash", tint: Theme.warning)
+            }
+            .drawnByTheApp(in: .circle)
+            .accessibilityIdentifier("sound-remove")
+        }
+        notes
+    }
+
+    private var heading: some View {
+        Text(L10n.showSoundTitle)
+            .font(.headline)
+            .foregroundStyle(Theme.text)
+    }
+
+    private var headingWithSpeakers: some View {
         HStack(spacing: 12) {
-            Text(L10n.showSoundTitle)
-                .font(.headline)
-                .foregroundStyle(Theme.text)
+            heading
             Spacer(minLength: 8)
             #if os(iOS) || os(macOS)
             // visionOS has no such button; there the speakers are chosen in Control Centre.
@@ -146,43 +225,53 @@ struct ShowSoundCard: View {
                 .accessibilityIdentifier("sound-speakers")
             #endif
         }
+    }
+
+    private func name(_ text: String) -> some View {
         HStack(spacing: 10) {
             Image(systemName: "music.note")
                 .foregroundStyle(Theme.accent)
                 .accessibilityHidden(true)
-            Text(sound.name)
+            Text(text)
                 .font(.subheadline)
                 .foregroundStyle(Theme.text)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .accessibilityIdentifier("sound-name")
         }
-        if model.soundIsMissing(for: config.id) {
-            Label(L10n.showSoundMissing, systemImage: "exclamationmark.triangle.fill")
-                .font(.footnote)
-                .foregroundStyle(Theme.warning)
-                .accessibilityIdentifier("sound-missing")
-        }
+    }
+
+    private func missing(_ text: String) -> some View {
+        Label(text, systemImage: "exclamationmark.triangle.fill")
+            .font(.footnote)
+            .foregroundStyle(Theme.warning)
+            .accessibilityIdentifier("sound-missing")
+    }
+
+    private func volume(_ volume: Double) -> some View {
         HStack(spacing: 12) {
             Image(systemName: "speaker.fill")
                 .foregroundStyle(Theme.secondaryText)
                 .accessibilityHidden(true)
             StepSlider(
-                value: Binding(get: { sound.volume }, set: { model.setSoundVolume($0, for: config.id) }),
+                value: Binding(get: { volume }, set: { model.setSoundVolume($0, for: config.id) }),
                 range: ShowSound.volumeRange,
                 step: 0.05
             )
             .accessibilityLabel(L10n.showSoundVolume)
-            .accessibilityValue(L10n.commonPercent(Int((sound.volume * 100).rounded())))
+            .accessibilityValue(L10n.commonPercent(Int((volume * 100).rounded())))
             Image(systemName: "speaker.wave.3.fill")
                 .foregroundStyle(Theme.secondaryText)
                 .accessibilityHidden(true)
         }
+    }
+
+    private func pickButton(_ title: String) -> some View {
         HStack(spacing: 16) {
             Button {
                 isPicking = true
             } label: {
-                Text(L10n.showSoundReplace)
+                Text(title)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.accent)
                     .padding(.horizontal, 16)
@@ -192,30 +281,42 @@ struct ShowSoundCard: View {
             }
             .drawnByTheApp(in: .capsule)
             .disabled(isAdding)
+            .accessibilityIdentifier("sound-pick")
             if isAdding {
                 ProgressView()
                     .controlSize(.small)
             }
-            Spacer(minLength: 8)
-            Button(role: .destructive) {
-                model.removeSound(for: config.id)
-            } label: {
-                Label(L10n.showSoundRemove, systemImage: "trash")
-                    .labelStyle(.iconOnly)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.warning)
-                    .frame(width: 40, height: 40)
-                    .floatingControl(in: Circle(), fill: Theme.surfaceRaised)
-                    .contentShape(Circle())
-            }
-            .drawnByTheApp(in: .circle)
-            .accessibilityIdentifier("sound-remove")
         }
-        #if os(iOS)
-        Text(L10n.showSoundLockedNote)
+    }
+
+    private func roundIcon(_ title: String, symbol: String, tint: Color) -> some View {
+        Label(title, systemImage: symbol)
+            .labelStyle(.iconOnly)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(tint)
+            .frame(width: 40, height: 40)
+            .floatingControl(in: Circle(), fill: Theme.surfaceRaised)
+            .contentShape(Circle())
+    }
+
+    /// Why nothing is heard while sounds are switched off in Settings; on an iPhone and iPad otherwise
+    /// what the sound does with the screen locked.
+    @ViewBuilder
+    private var notes: some View {
+        if !model.playsSounds {
+            note(L10n.showSoundAllOff)
+                .accessibilityIdentifier("sound-all-off")
+        } else {
+            #if os(iOS)
+            note(L10n.showSoundLockedNote)
+            #endif
+        }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
             .font(.footnote)
             .foregroundStyle(Theme.secondaryText)
-        #endif
     }
 
     /// The app copies the file, so the one that was picked is only read, and only now.

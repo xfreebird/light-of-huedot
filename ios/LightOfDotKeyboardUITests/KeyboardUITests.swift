@@ -120,4 +120,48 @@ final class KeyboardUITests: XCTestCase {
         key("n", .command)
         XCTAssertTrue(element("editor-name").waitForExistence(timeout: 10), "Command-N opens the editor for a new show")
     }
+
+    func testTheListOfPlacesIsChosenFromAndClosedWithKeys() {
+        app.launchArguments += ["-screen", "places", "-playing", "kitchen=campfire"]
+        app.launch()
+        XCTAssertTrue(element("place-demo").waitForExistence(timeout: 60))
+        picture("places")
+        key(.escape)
+        XCTAssertTrue(element("place-demo").waitForNonExistence(timeout: 10), "Escape closes the list")
+        XCTAssertTrue(element("show-aurora").exists, "and nothing else happens")
+        XCTAssertFalse(element("play-button").exists)
+        // An iPhone's list is chosen from with the system's Full Keyboard Access.
+        guard !isPhone else { return }
+
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(element("place-demo").waitForExistence(timeout: 60))
+        key(.tab)
+        key(.upArrow)
+        key(.upArrow)
+        key(.downArrow)
+        picture("places-second-row")
+        key(.space)
+        XCTAssertTrue(element("place-demo").waitForNonExistence(timeout: 10), "Space chooses the place that has the focus")
+        XCTAssertTrue(app.staticTexts["Demo kitchen · 4 dots"].waitForExistence(timeout: 5), "which is the second one")
+    }
+
+    /// Return, Space and the arrows belong to a sheet that is open, and to a field that is typed in.
+    func testKeysWithoutAModifierDoNothingBehindASheetOrInAField() {
+        app.launchArguments += ["-screen", "import"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Evening glow"].waitForExistence(timeout: 60))
+        key(.escape)
+        XCTAssertTrue(app.staticTexts["Evening glow"].waitForNonExistence(timeout: 10), "Escape closes the sheet")
+        key("n", .command)
+        let name = element("editor-name")
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        if !isPhone {
+            key(.tab)
+        }
+        guard (name.value(forKey: "hasKeyboardFocus") as? Bool) == true else { return }
+        app.typeText("a b")
+        XCTAssertTrue((name.value as? String)?.contains("a b") ?? false, "a space is typed: \(name.value ?? "")")
+        XCTAssertTrue(name.exists)
+    }
 }

@@ -213,9 +213,11 @@ private struct TileKeys: ViewModifier {
         // up the focus it would take with the system's setting on: Tab stops once at a tile.
         content
             .environment(\.tileIsLit, focus.wrappedValue == id || isMarked)
-            .focusable(false)
+            .givesUpItsOwnFocus()
             .focusable()
+            #if os(macOS)
             .focusEffectDisabled()
+            #endif
     }
 }
 #endif

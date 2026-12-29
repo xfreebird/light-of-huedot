@@ -100,7 +100,7 @@ struct AppCommands: Commands {
     let model: AppModel
 
     var body: some Commands {
-        // One bridge, and one place the screens act on: there is nothing a second window could add. What
+        // There is one current place the screens act on: there is nothing a second window could add. What
         // the File menu does have is a new show, and the way in for a show someone shared.
         CommandGroup(replacing: .newItem) {
             Button(L10n.keysNewShow) {
@@ -225,7 +225,7 @@ struct KeyReachButtonStyle: PrimitiveButtonStyle {
             // The button inside gives up the focus it would take with the system's setting on, so that
             // Tab stops once at it whatever the setting says.
             Button(configuration)
-                .focusable(false)
+                .givesUpItsOwnFocus()
                 .focusable(isEnabled)
                 .onKeyPress(keys: [.return, .space]) { _ in
                     configuration.trigger()
@@ -240,7 +240,7 @@ struct KeyReachButtonStyle: PrimitiveButtonStyle {
 private struct KeyReachToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         Toggle(configuration)
-            .focusable(false)
+            .givesUpItsOwnFocus()
             .focusable()
             .onKeyPress(keys: [.space]) { _ in
                 configuration.isOn.toggle()
@@ -321,6 +321,17 @@ enum ArrowKeyOrder {
 }
 
 extension View {
+    /// For a control inside something that takes the focus in its stead, so that Tab stops once at the two
+    /// of them. A Mac's control takes the focus with "Keyboard navigation" on. On an iPad it takes none by
+    /// itself, and refusing it there would keep the focus from what is around it as well.
+    func givesUpItsOwnFocus() -> some View {
+        #if os(macOS)
+        focusable(false)
+        #else
+        self
+        #endif
+    }
+
     /// For a screen or a sheet: its buttons and switches take the keyboard's focus (see `KeyReach`).
     func keyReach() -> some View {
         #if os(iOS) || os(macOS)
@@ -380,7 +391,7 @@ extension View {
     /// focus, and the left and right arrow keys call `move` with -1 and 1.
     func arrowsMove(_ move: @escaping (Int) -> Void) -> some View {
         #if os(iOS) || os(macOS)
-        focusable(false)
+        givesUpItsOwnFocus()
             .focusable(KeyReach.movesFocus)
             .onKeyPress(keys: [.leftArrow, .rightArrow], phases: [.down, .repeat]) { press in
                 move(press.key == .leftArrow ? -1 : 1)

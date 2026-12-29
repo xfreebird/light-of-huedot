@@ -94,6 +94,9 @@ internal sealed class DotStage : Grid
     private int _laidOutCount = -1;
     private double _laidOutScale;
 
+    /// <summary>True from the moment the stage is taken off the screen until it is put there again.</summary>
+    private bool _away;
+
     public DotStage(double padding = 20, double radius = 28)
     {
         Background = Look.Brush(Look.Palette.Stage);
@@ -105,11 +108,8 @@ internal sealed class DotStage : Grid
         _timer.Interval = TimeSpan.FromMilliseconds(33);
         _timer.Tick += (_, _) => Step();
         SizeChanged += (_, _) => LayOut();
-        Unloaded += (_, _) =>
-        {
-            _timer.Stop();
-            Follow(null);
-        };
+        Loaded += (_, _) => Return();
+        Unloaded += (_, _) => Rest();
     }
 
     /// <summary>How much larger than usual the dots are drawn, where there is room to spare.</summary>
@@ -137,8 +137,32 @@ internal sealed class DotStage : Grid
         if (_engine is not null) _engine.FrameApplied -= OnFrame;
         _engine = engine;
         if (engine is null) return;
-        engine.FrameApplied += OnFrame;
+        if (!_away) engine.FrameApplied += OnFrame;
         Set(engine.Dots, glide: false);
+    }
+
+    /// <summary>Off the screen the stage draws nothing and hears no frames, but it remembers which show it follows.</summary>
+    private void Rest()
+    {
+        // A dialog moves its content while it opens, and Unloaded for the old place arrives after Loaded for the
+        // new one. The stage is on the screen then, and no other Loaded follows.
+        if (_away || IsLoaded) return;
+        _away = true;
+        _timer.Stop();
+        if (_engine is { } engine) engine.FrameApplied -= OnFrame;
+    }
+
+    /// <summary>On the screen again, the stage goes on from the show's present frame.</summary>
+    private void Return()
+    {
+        if (!_away) return;
+        _away = false;
+        if (_engine is { } engine)
+        {
+            engine.FrameApplied += OnFrame;
+            Set(engine.Dots, glide: true);
+        }
+        if (_dots.Any(dot => dot.Moving)) _timer.Start();
     }
 
     private void OnFrame()
@@ -180,7 +204,7 @@ internal sealed class DotStage : Grid
             if (!dot.Moving) Place(dot, dot.ToColor, dot.ToLevel);
             moving |= dot.Moving;
         }
-        if (moving && !_timer.IsRunning) _timer.Start();
+        if (moving && !_away && !_timer.IsRunning) _timer.Start();
     }
 
     private void Step()

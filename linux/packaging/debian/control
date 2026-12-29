@@ -1,0 +1,52 @@
+Source: lightofhuedot
+Section: utils
+Priority: optional
+Maintainer: Light of Huedot <packaging@lightofhuedot.invalid>
+# The Swift 6 toolchain is not a Debian package: install it from swift.org (or swiftly) and build with
+# `dpkg-buildpackage -b -d`, or let scripts/package-linux.sh build and stage first (LIGHTOFHUEDOT_STAGE).
+Build-Depends: debhelper-compat (= 13),
+               pkgconf | pkg-config,
+               libadwaita-1-dev (>= 1.5),
+               libgtk-4-dev (>= 4.14),
+               libsoup-3.0-dev,
+               libsecret-1-dev,
+               libpulse-dev,
+               libgstreamer1.0-dev,
+               libgstreamer-plugins-base1.0-dev,
+               zlib1g-dev
+Standards-Version: 4.7.0
+Homepage: https://xfreebird.github.io/light-of-huedot/
+Rules-Requires-Root: no
+
+Package: lightofhuedot
+Architecture: any
+Depends: ${shlibs:Depends},
+         ${misc:Depends},
+         libadwaita-1-0 (>= 1.5),
+         libgtk-4-1 (>= 4.14),
+         libsoup-3.0-0,
+         libsecret-1-0,
+         libpulse0,
+         libgstreamer1.0-0,
+         libgstreamer-plugins-base1.0-0,
+         gstreamer1.0-plugins-base,
+         gstreamer1.0-plugins-good,
+         zlib1g
+Recommends: gnome-keyring | org.freedesktop.secrets,
+            gstreamer1.0-pulseaudio | gstreamer1.0-pipewire | gstreamer1.0-alsa,
+            gstreamer1.0-libav
+Description: light shows for Philips Hue lights
+ Light of Huedot plays light shows on Philips Hue lights: slow northern
+ lights, a campfire, a thunderstorm, a turning colour wheel and thirteen
+ more, in a room, a zone or the whole home.
+ .
+  * seventeen built-in shows, each with its own speed and brightness, and
+    sixteen of them with a quiet sound
+  * a show of its own in every room, several at once
+  * an editor for shows of your own, which can be shared as a link
+  * Live Sound: the lights follow what the microphone hears
+  * a demo mode that plays every show on screen without touching a light
+ .
+ The app finds the Hue Bridge on the local network and talks to it
+ directly; there is no account. The bridge's key is kept in the Secret
+ Service (GNOME Keyring, KWallet).

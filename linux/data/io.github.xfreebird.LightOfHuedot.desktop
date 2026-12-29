@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Light of Huedot
+GenericName=Light Shows
+Comment=Light shows for Philips Hue lights
+Exec=lightofhuedot %u
+Icon=io.github.xfreebird.LightOfHuedot
+Terminal=false
+Categories=Utility;GTK;GNOME;
+Keywords=Hue;Philips;lights;lamp;colour;color;show;
+MimeType=x-scheme-handler/lightofhuedot;
+StartupNotify=true

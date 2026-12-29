@@ -22,10 +22,15 @@ final class IntroMotionTests: XCTestCase {
     }
 
     private func vectors() throws -> Vectors {
+        #if os(Linux)
+        // The Linux tests have no bundle: they read the file where it is in the repository.
+        let url = SpecFile.url("intro-vectors.json")
+        #else
         let url = try XCTUnwrap(
             Bundle(for: Self.self).url(forResource: "intro-vectors", withExtension: "json"),
             "spec/intro-vectors.json is not in the test bundle"
         )
+        #endif
         return try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: url))
     }
 

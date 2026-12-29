@@ -1,4 +1,6 @@
+#if canImport(CloudKit)
 import CloudKit
+#endif
 import XCTest
 @testable import LightOfDot
 
@@ -924,6 +926,7 @@ final class SoundSyncTests: XCTestCase {
     }
 
     // MARK: - CloudKit, as far as it can be tried without an account
+    #if canImport(CloudKit)
 
     func testAnAppIsAllowedCloudKitOnlyWithTheServiceAndThisContainer() {
         let container = CloudKitSounds.container
@@ -969,4 +972,5 @@ final class SoundSyncTests: XCTestCase {
         XCTAssertEqual(CloudKitSounds.recordType, "ShowSound")
         XCTAssertEqual([CloudKitSounds.fileField, CloudKitSounds.sumField], ["file", "sum"])
     }
+    #endif
 }

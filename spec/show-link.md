@@ -1,6 +1,6 @@
 # Sharing a show, and keeping shows across devices
 
-This is the contract every app follows: iOS, macOS, tvOS, visionOS, watchOS, Android and Windows. The
+This is the contract every app follows: iOS, macOS, tvOS, visionOS, watchOS, Android, Windows and Linux. The
 reference is `tools/show_link.py`; the vectors every app's tests read are `spec/show-link-vectors.json`.
 
 ## 1. What is shared
@@ -153,3 +153,9 @@ Wi-Fi transfer to a new phone.
 ### Windows
 
 Shows are kept in the app's roaming-free local data. To move a show, share it.
+
+### Linux
+
+Shows are kept in a file of the person's own (`$XDG_DATA_HOME/lightofhuedot/shows.json`), which a backup
+of the home folder takes along. To move a show, share it. A Linux desktop has no share sheet: Share puts
+the line of text and the web link on the clipboard and says so (`share.copied`).

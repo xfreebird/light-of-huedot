@@ -1,4 +1,6 @@
+#if canImport(SwiftUI)
 import SwiftUI
+#endif
 
 /// Whether the app looks light, dark, or the way the device does. Chosen in Settings.
 enum Appearance: String, CaseIterable, Identifiable, Sendable {
@@ -9,6 +11,7 @@ enum Appearance: String, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
+    #if canImport(SwiftUI)
     /// Nil leaves the choice to the device.
     var colorScheme: ColorScheme? {
         switch self {
@@ -17,6 +20,7 @@ enum Appearance: String, CaseIterable, Identifiable, Sendable {
         case .dark: .dark
         }
     }
+    #endif
 
     var title: String {
         switch self {

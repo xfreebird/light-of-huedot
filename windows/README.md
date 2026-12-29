@@ -251,10 +251,10 @@ Nothing is uploaded to the Store from here.
 `store/screenshots/` holds eight pictures of 2720 × 1604 pixels, in the order of the listing: Home in the dark
 appearance with shows playing in two rooms, a show playing, a show with its sound, the list of places with two
 bridges, the editor, a community show about to be added with its sound, Home in the light appearance, and
-Settings. They were taken in demo mode from the ARM64 app of the ZIP (the community show from a Debug build), in a
-maximised window on a desktop of 2720 × 1700 pixels at 200 %, and cut to the window, so no taskbar and no
-pointer is in them. To take them again, start the app with these arguments, maximise the window, and capture each
-screen:
+Settings. They were taken in demo mode from the ARM64 app of the ZIP (both Home pictures, the list of places and
+the community show from a Debug build), in a maximised window on a desktop of 2720 × 1700 pixels at 200 %, and
+cut to the window, so no taskbar and no pointer is in them. To take them again, start the app with these
+arguments, maximise the window, and capture each screen:
 
 | Picture | Arguments after `--demo --no-intro` |
 | --- | --- |

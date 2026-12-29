@@ -19,8 +19,9 @@ final class StandInBridge {
         return log.split(separator: "\n").map(String.init)
     }
 
-    /// Starts one. The tests that need it are skipped where Python or OpenSSL is not installed.
-    init() throws {
+    /// Starts one, with the id and the name it says it has. The tests that need it are skipped where Python
+    /// or OpenSSL is not installed.
+    init(id: String = "001788fffe000001", name: String = "Stand-in") throws {
         guard let python = Self.find("python3"), let openssl = Self.find("openssl") else {
             throw XCTSkip("the stand-in bridge needs python3 and openssl")
         }
@@ -31,7 +32,7 @@ final class StandInBridge {
         made.executableURL = openssl
         made.arguments = [
             "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "2",
-            "-subj", "/CN=001788fffe000001", "-keyout", "key.pem", "-out", "cert.pem",
+            "-subj", "/CN=\(id)", "-keyout", "key.pem", "-out", "cert.pem",
         ]
         made.currentDirectoryURL = folder
         made.standardOutput = FileHandle.nullDevice
@@ -50,7 +51,7 @@ final class StandInBridge {
         try Self.script.write(to: folder.appendingPathComponent("bridge.py"), atomically: true, encoding: .utf8)
         process = Process()
         process.executableURL = python
-        process.arguments = ["bridge.py"]
+        process.arguments = ["bridge.py", id.uppercased(), name]
         process.currentDirectoryURL = folder
         let output = Pipe()
         process.standardOutput = output
@@ -88,7 +89,7 @@ final class StandInBridge {
     }
 
     private static let script = #"""
-    import http.server, json, ssl
+    import http.server, json, ssl, sys
 
     seen = open("requests.log", "a", buffering=1)
 
@@ -102,7 +103,7 @@ final class StandInBridge {
             seen.write(f"{self.command} {self.path}\n")
             status = 200
             if self.path == "/api/0/config":
-                reply = {"name": "Stand-in", "bridgeid": "001788FFFE000001", "modelid": "BSB002", "apiversion": "1.60.0"}
+                reply = {"name": sys.argv[2], "bridgeid": sys.argv[1], "modelid": "BSB002", "apiversion": "1.60.0"}
             elif self.path == "/api" and self.command == "POST":
                 reply = [{"success": {"username": "stand-in-key", "clientkey": "00"}}]
             elif self.path == "/echo":

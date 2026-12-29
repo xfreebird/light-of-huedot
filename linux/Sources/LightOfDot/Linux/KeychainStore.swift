@@ -1,11 +1,11 @@
 import CLibSecret
 import Foundation
 
-/// Keeps the bridge's app key in the Secret Service (GNOME Keyring, KWallet, KeePassXC), one item per
+/// Keeps the app key of each bridge in the Secret Service (GNOME Keyring, KWallet, KeePassXC), one item per
 /// bridge id. The key is never written into the app's own files.
 ///
 /// Every call waits for the service to answer. That is a moment, unless the keyring is locked and asks for
-/// its password first. The app asks only when it starts with a bridge remembered, when it pairs and when
+/// its password first. The app asks only when it starts with bridges remembered, when it pairs and when
 /// it lets a bridge go; demo mode never does.
 enum KeychainStore {
     private static let schemaName = "io.github.xfreebird.LightOfHuedot.BridgeKey"

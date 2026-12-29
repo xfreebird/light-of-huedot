@@ -139,8 +139,8 @@ final class SeveralBridgesTests: XCTestCase {
         XCTAssertEqual(meant("Kitchen (Upstairs)", from: "c"), "a/k", "said with its bridge")
         XCTAssertEqual(list.named("Garden", currentBridge: "a"), .none)
 
-        // An Apple TV has no Siri requests and no Shortcuts.
-        #if !os(tvOS)
+        // An Apple TV has no Siri requests and no Shortcuts, and Linux has neither.
+        #if !os(tvOS) && !os(Linux)
         XCTAssertEqual(PlaceEntityQuery.matching("kitchen", in: list, currentBridge: "b").map(\.id), ["b/k"])
         XCTAssertEqual(PlaceEntityQuery.matching("kitchen", in: list, currentBridge: "c").map(\.id), ["a/k", "b/k"], "the system asks which one")
         XCTAssertEqual(PlaceEntity(list.all[0], in: list).bridge, "Upstairs")

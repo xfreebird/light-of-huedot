@@ -196,7 +196,7 @@ enum Theme {
         .huedot-rows > row { border-radius: 12px; padding: 8px 10px; }
         .huedot-accent { color: \(hex(c.accent)); }
         .huedot-small { padding: 4px 16px; }
-        .huedot-warning-text { color: \(hex(c.warning)); }
+        .huedot-warning-text, .huedot-trouble .subtitle { color: \(hex(c.warning)); }
         .huedot-note { background-color: \(hex(c.surfaceRaised)); border-radius: 16px; padding: 14px; }
         .huedot-stage {
           background-color: \(hex(c.stage));

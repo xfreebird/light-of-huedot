@@ -14,14 +14,21 @@ final class PlacePicker {
     private var watchers: [Watcher] = []
 
     /// The places as the list shows them. With one bridge there is one part without a heading; several
-    /// bridges have a part each, under the bridge's name.
+    /// bridges have a part each, under the bridge's name (spec/bridges.md, section 2).
     struct Part {
         var heading: String?
+        /// Nil with one bridge.
+        var bridge: BridgeStatus?
         var places: [HueGroup]
     }
 
     private var parts: [Part] {
-        [Part(heading: nil, places: model.groups)]
+        let list = model.placeList
+        guard list.several else { return [Part(places: list.all)] }
+        let bridges = model.bridges
+        return list.sections.map { section in
+            Part(heading: section.name, bridge: bridges.first { $0.id == section.id }, places: section.places)
+        }
     }
 
     /// - Parameter opensFor: whether `model.showsPlaces` is meant for this one: the screen it is on is the
@@ -31,6 +38,8 @@ final class PlacePicker {
         addClasses(button, "huedot-chip-button")
         gtk_widget_set_valign(button, GTK_ALIGN_CENTER)
         gtk_widget_set_tooltip_text(button, L10n.homeChoosePlaceHint)
+        // A place with its bridge's name can be long: in a narrow window it is cut, and the window stays narrow.
+        gtk_menu_button_set_can_shrink(button.cast(), 1)
 
         let content = vbox(spacing: 8)
         setMargins(content, all: 8)
@@ -71,12 +80,13 @@ final class PlacePicker {
     private func showCurrent() {
         let title: String
         if let group = model.selectedGroup {
-            title = L10n.commonTwoParts(first: group.name, second: lightCount(group.lightIDs.count, demo: model.isDemo))
+            title = L10n.commonTwoParts(first: model.name(of: group), second: lightCount(group.lightIDs.count, demo: model.isDemo))
         } else {
             title = model.isRefreshing ? L10n.homeLoadingLights : L10n.homeNoLightsFound
         }
         gtk_menu_button_set_label(button.cast(), title)
-        gtk_widget_set_sensitive(button, model.groups.isEmpty ? 0 : 1)
+        // With several bridges the list also says what is wrong with one that has no places now.
+        gtk_widget_set_sensitive(button, model.groups.isEmpty && !model.placeList.several ? 0 : 1)
     }
 
     private func showPlaces() {
@@ -88,13 +98,19 @@ final class PlacePicker {
             rows = [:]
             for part in parts {
                 if let heading = part.heading {
-                    append(list, label(heading, "huedot-secondary", "heading"))
+                    let title = label(heading, "huedot-secondary", "heading")
+                    setMargins(title, top: 6, start: 10, end: 10)
+                    append(list, title)
+                }
+                if part.places.isEmpty {
+                    if let bridge = part.bridge { append(list, withoutPlaces(bridge)) }
+                    continue
                 }
                 let box = gtk_list_box_new()!
                 gtk_list_box_set_selection_mode(box.cast(), GTK_SELECTION_NONE)
                 addClasses(box, "huedot-rows")
                 for group in part.places {
-                    let row = row(for: group, session: sessions[group.id], isSelected: group.id == selected)
+                    let row = row(for: group, session: sessions[group.id], isSelected: group.id == selected, several: parts.count > 1)
                     rows[row] = group.id
                     gtk_list_box_append(box.cast(), row)
                 }
@@ -110,9 +126,27 @@ final class PlacePicker {
         }
     }
 
-    private func row(for group: HueGroup, session: PlaySession?, isSelected: Bool) -> Widget {
+    /// What stands under a bridge that has no places at this moment: what is wrong with it, and the way out.
+    private func withoutPlaces(_ bridge: BridgeStatus) -> Widget {
+        let state = label(bridge.state == .reachable ? L10n.homeNoDimmableLights : bridge.state.title, wraps: true)
+        gtk_widget_set_hexpand(state, 1)
+        setClass(state, bridge.state.isTrouble ? "huedot-warning-text" : "huedot-secondary", true)
+        let line = hbox(spacing: 12)
+        setMargins(line, top: 4, bottom: 8, start: 10, end: 10)
+        append(line, state)
+        if bridge.state.isTrouble {
+            append(line, wayOutButton(model, bridgeID: bridge.id, needsPairing: bridge.state == .needsPairing, isRefreshing: bridge.isRefreshing) { [weak self] in
+                guard let self else { return }
+                gtk_menu_button_popdown(self.button.cast())
+            })
+        }
+        return line
+    }
+
+    private func row(for group: HueGroup, session: PlaySession?, isSelected: Bool, several: Bool) -> Widget {
         let kind = switch group.kind {
-        case .home: L10n.placeWholeHome
+        // All the lights of one bridge of several, which are not the whole home.
+        case .home: several ? L10n.hueBridge : L10n.placeWholeHome
         case .room: L10n.placeRoom
         case .zone: L10n.placeZone
         }

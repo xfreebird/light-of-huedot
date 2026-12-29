@@ -2,7 +2,7 @@ import Foundation
 
 /// What the app remembers, kept as two small files instead of in the system's defaults:
 ///
-///     $XDG_CONFIG_HOME/lightofhuedot/settings.json   the bridge, the room, the settings
+///     $XDG_CONFIG_HOME/lightofhuedot/settings.json   the bridges, the current place, the settings
 ///     $XDG_DATA_HOME/lightofhuedot/shows.json        the shows made in the editor
 ///
 /// Beside them, and not written here, are the audio files of shows (`$XDG_DATA_HOME/lightofhuedot/Sounds`)
@@ -124,6 +124,16 @@ final class FileDefaults: UserDefaults {
         // As a start argument is written: YES, true, 1.
         case let text as String: return NSString(string: text).boolValue
         default: return false
+        }
+    }
+
+    override func integer(forKey defaultName: String) -> Int {
+        switch object(forKey: defaultName) {
+        case let number as NSNumber: return number.intValue
+        case let number as Int: return number
+        // As a start argument is written.
+        case let text as String: return Int(text) ?? 0
+        default: return 0
         }
     }
 

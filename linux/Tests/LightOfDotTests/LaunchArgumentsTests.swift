@@ -55,6 +55,20 @@ final class LaunchArgumentsTests: XCTestCase {
         XCTAssertFalse(LaunchArguments(["--demo", "--appearance", "dark"], development: true).isForPictures, "a look is no picture")
     }
 
+    @MainActor
+    func testDemoModeCanHaveTwoBridges() {
+        let arguments = LaunchArguments(["--demo", "--demo-bridges", "2"], development: true)
+        XCTAssertEqual(arguments.storage, ["demo": "YES", "demoBridges": "2"])
+        XCTAssertFalse(arguments.isForPictures, "that is no screen of its own")
+        let storage = Storage(defaults: FileDefaults(settings: nil, shows: nil, arguments: arguments.storage))
+        XCTAssertEqual(storage.demoBridgeCount, 2)
+        for nonsense in ["many", "-3", "0"] {
+            XCTAssertEqual(Storage(defaults: FileDefaults(settings: nil, shows: nil, arguments: ["demoBridges": nonsense])).demoBridgeCount, 1, nonsense)
+        }
+        XCTAssertEqual(LaunchArguments(["--demo", "--demo-bridges", "2"], development: false).storage, ["demo": "YES"])
+        XCTAssertEqual(LaunchArguments(["--demo-bridges", "2"], development: true).storage, [:])
+    }
+
     func testPictureArgumentsAreDroppedInTheAppPeopleGet() {
         let arguments = LaunchArguments(
             ["--demo", "--appearance", "dark", "--screen", "show", "--show", "aurora", "--autoplay", "--storeshots", "--intro-at", "2.2", "--motion", "off",

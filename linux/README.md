@@ -4,9 +4,10 @@ The Linux app of Light of Huedot: Swift, with GTK 4 and libadwaita called throug
 GTK 4.14 and libadwaita 1.5 or later (Ubuntu 24.04, Fedora 40 and what came after), on x86-64 and ARM64.
 
 It has the screens of the Windows app: Connect and pairing, Home with the shows' pictures, a show for every
-place and what plays where, a show with its stage and its sound, the editor for shows of your own, shows
-shared as links and added from a link, demo mode, the settings, and the light and the dark appearance. The engine is not a port: it is the iOS app's own Swift
-code, so a show plays here exactly as it does there.
+place and what plays where, places on several bridges, a show with its stage and its sound, the editor for
+shows of your own, shows shared as links and added from a link, demo mode, the settings, and the light and the
+dark appearance. The engine is not a port: it is the iOS app's own Swift code, so a show plays here exactly as
+it does there.
 
 ## Project map
 
@@ -19,12 +20,12 @@ linux/
       Shared/                     links into ../ios/LightOfDot: the show engine and its patterns, the
                                   seventeen shows, the editor's shows, show links, the Hue API client, the
                                   queue that keeps to the bridge's rate limit, the sound analysis, the
-                                  places and their sessions, the shows' sounds, the bridge's own scenes,
+                                  bridges, their places and what plays there, the shows' sounds, the bridge's own scenes,
                                   AppModel, Storage, the intro's motion, the outlines of the show pictures
       Linux/                      what Linux does itself, under the names the shared code asks for:
         Network.swift, HueTransport.swift   HTTPS with libsoup 3, pinned to the bridge's certificate
         Mdns.swift, HueDiscovery.swift      finding a bridge: mDNS, the cloud lookup, a typed address
-        KeychainStore.swift                 the bridge's key in the Secret Service (libsecret)
+        KeychainStore.swift                 each bridge's key in the Secret Service (libsecret)
         FileDefaults.swift                  settings and shows as two JSON files (see below)
         SoundListener.swift                 the microphone, through PulseAudio or PipeWire
         ShowSoundPlayer.swift               the sound of a show: SoundSource.swift decodes and turns the
@@ -80,9 +81,9 @@ swift test
 .build/debug/lightofhuedot --demo
 ```
 
-`--demo` shows six lights on screen and no bridge: nothing is sent anywhere, nothing is read from or
-written to the settings, the shows or the keyring, and the app stands apart from one that is already
-running.
+`--demo` shows three places with six, four and three dots on screen and no bridge: nothing is sent anywhere,
+nothing is read from or written to the settings, the shows or the keyring, and the app stands apart from one
+that is already running.
 
 The tests need no bridge, no network, no desktop and no loudspeaker. The ones for the connection start a
 stand-in bridge or website on 127.0.0.1 (a few lines of Python, with a certificate made by `openssl`), the
@@ -108,7 +109,8 @@ only. They open one screen, for pictures and for looking at one thing:
 | Argument | What it does |
 |---|---|
 | `--appearance light\|dark\|system` | The appearance for this run |
-| `--screen home\|places\|show\|sound\|editor\|settings\|import` | The screen to open |
+| `--demo-bridges 2` | Demo mode with two bridges that are not there: the first has the demo room and the demo kitchen, the second the demo bedroom |
+| `--screen home\|places\|show\|sound\|editor\|settings\|import\|connect\|bridge\|pair` | The screen to open. `connect` is the first screen, `bridge` the search for one more bridge, `pair` the one that waits for a bridge's button; in demo mode they ask nothing on the network |
 | `--show <id>\|custom` | The show that screen is about; `custom` is a sample show of one's own |
 | `--autoplay` | Starts that show |
 | `--storeshots` | The stage does not say that the show plays in demo mode |
@@ -159,12 +161,20 @@ The AppStream metainfo names the first four by their address in the repository, 
   sounding beside it.
 - **The sounds of the built-in shows** are files in `share/lightofhuedot/sounds`, beside the program's
   `bin`. A development build takes them from `sounds/builtin`.
+- **Several bridges** (`spec/bridges.md`). "Add a bridge" in the settings opens the search again; a bridge
+  that is paired is shown there as such. The settings have a section for each bridge, with how it is and what
+  helps, and the list of places a heading for each. What goes wrong with one bridge is said on the home
+  screen with its name, and the shows on the others play on. When the app closes, every bridge is handed its
+  own places, all at the same time. With one bridge nothing is different but "Add a bridge".
+- **An update keeps the bridge.** Settings written by a version that knew one bridge are taken in at the first
+  start: the bridge, its key and the chosen place. An older version does not find the bridge in them again.
 - **The bridge's certificate is pinned.** While pairing, the certificate the bridge shows is remembered;
   afterwards only that one is accepted, and nothing is sent to a device that shows another.
 - **Finding a bridge** asks the local network first (mDNS, `_hue._tcp`, with a socket of the app's own:
   no Avahi is needed). Only when nothing answers within three seconds is Philips' lookup service asked
   (`discovery.meethue.com`). An address can always be typed.
-- **The bridge key is in the Secret Service** (GNOME Keyring, KWallet), through libsecret.
+- **The bridge keys are in the Secret Service** (GNOME Keyring, KWallet), through libsecret, one for each
+  bridge under the bridge's id.
 - **Settings and shows are two files a person can read**, written whole each time:
   `$XDG_CONFIG_HOME/lightofhuedot/settings.json` and `$XDG_DATA_HOME/lightofhuedot/shows.json`, with the
   sound files of one's own in `Sounds/` beside the shows. What the bridge was handed is in

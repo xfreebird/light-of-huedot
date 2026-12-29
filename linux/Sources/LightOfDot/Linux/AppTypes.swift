@@ -11,6 +11,18 @@ enum Route: Hashable {
     case editor(String?)
     /// Asking an assistant for a show in plain words. The Linux app has none; the shared code names it.
     case assistant
+    /// The search for one more bridge, from Settings.
+    case addBridge
+    /// Pairing with a bridge while the app has others.
+    case pair(DiscoveredBridge)
+
+    /// Whether this is one of the screens a bridge is paired on.
+    var isAboutPairing: Bool {
+        switch self {
+        case .addBridge, .pair: true
+        default: false
+        }
+    }
 }
 
 /// Where a shape gets its colour: from the show's own palette (the index wraps around), or a fixed `0xRRGGBB`.

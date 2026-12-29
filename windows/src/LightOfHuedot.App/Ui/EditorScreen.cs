@@ -418,13 +418,7 @@ internal sealed class EditorScreen : IScreen
                     _engine = null;
                 }
                 _stage.Follow(null);
-                var still = new DotVisual[count];
-                for (var index = 0; index < count; index++)
-                {
-                    var shown = step.Colors[index % step.Colors.Count];
-                    still[index] = new DotVisual(new DotState(shown.Rgb, shown.Brightness), 300);
-                }
-                _stage.Set(still, glide: true);
+                _stage.Set(DotStage.Still(step, count), glide: true);
             }
             _stage.Description = previewing ? L10n.EditorPreviewOfShow : L10n.EditorStepAsItWillLook(stepAt + 1, draft.Steps.Count);
             _caption.Text = previewing ? L10n.EditorPreviewing : L10n.EditorStepOf(stepAt + 1, draft.Steps.Count);

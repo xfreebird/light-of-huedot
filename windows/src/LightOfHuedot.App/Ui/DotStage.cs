@@ -170,6 +170,18 @@ internal sealed class DotStage : Grid
         if (_engine is { } engine) Set(engine.Dots, glide: true);
     }
 
+    /// <summary>The dots of one step of a show, as they look once they have reached its colours.</summary>
+    public static DotVisual[] Still(TimelineStep step, int count)
+    {
+        var still = new DotVisual[count];
+        for (var index = 0; index < count; index++)
+        {
+            var shown = step.Colors[index % step.Colors.Count];
+            still[index] = new DotVisual(new DotState(shown.Rgb, shown.Brightness), 300);
+        }
+        return still;
+    }
+
     /// <summary>Shows <paramref name="dots"/>; with <paramref name="glide"/> each dot travels there over its own time.</summary>
     public void Set(IReadOnlyList<DotVisual> dots, bool glide)
     {

@@ -311,8 +311,16 @@ internal static class ImportDialogs
         // Small dots, so six of them stand in one row of the dialog.
         var stage = new DotStage(padding: 16, radius: 20) { Height = 120, DotScale = 0.6, Description = L10n.ShowPreviewOf(show.Name) };
         var preview = new ShowEngine(config, AppModel.DemoDots, groupAvailable: true);
-        stage.Follow(preview);
-        if (Animations.Enabled) preview.Start(ui.Scheduler);
+        if (Animations.Enabled)
+        {
+            stage.Follow(preview);
+            preview.Start(ui.Scheduler);
+        }
+        else if (show.Steps.FirstOrDefault(step => step.Colors.Count > 0) is { } first)
+        {
+            // Windows is set to show no animations: the show's first colours, standing still.
+            stage.Set(DotStage.Still(first, AppModel.DemoDots), glide: false);
+        }
         var name = Look.Text(show.Name.Length > 0 ? show.Name : CustomShow.DefaultName, 18, bold: true);
         var facts = Look.Text(config.Tagline, 14, Look.Dim(Look.Palette.Surface));
         var note = Look.Text(L10n.ImportNote, 13, Look.Dim(Look.Palette.Surface));

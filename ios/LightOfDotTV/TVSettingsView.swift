@@ -58,7 +58,10 @@ struct TVSettingsView: View {
                     Text(L10n.settingsPlaySoundsDetail)
                 }
             }
-            .frame(width: 860)
+            // The row the focus is on grows past the list's own edges: it has room there, and is not cut off.
+            .contentMargins(.horizontal, 40, for: .scrollContent)
+            .scrollClipDisabled()
+            .frame(width: 940)
         }
         .padding(.top, 12)
         .background(Theme.background.ignoresSafeArea())

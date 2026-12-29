@@ -292,7 +292,7 @@ final class TVSoundTests: XCTestCase {
 
     // MARK: - Off screen
 
-    func testTheSoundWaitsWithItsShowWhileTheAppIsOffScreen() async throws {
+    func testAShowWithASoundPlaysOnWhileAnotherAppIsOnTheScreen() async throws {
         let phone = phone()
         await give(try audio(), to: "aurora", on: phone)
         let (television, output) = television()
@@ -300,12 +300,54 @@ final class TVSoundTests: XCTestCase {
         await television.start(aurora)
         XCTAssertEqual(output.played.count, 1)
 
-        // tvOS stops the app's sound and suspends the app.
+        // tvOS lets an app whose sound is heard run on.
+        let calls = output.calls
         television.setForeground(false)
-        XCTAssertEqual(output.calls.last, .pause)
+        XCTAssertEqual(output.calls, calls, "the sound is heard on")
+        XCTAssertEqual(television.sessions.map(\.isPaused), [false], "and the show plays on")
         television.setForeground(true)
-        XCTAssertEqual(output.calls.last, .resume)
-        XCTAssertEqual(output.played.count, 1, "it carries on from where it was")
+        XCTAssertEqual(output.calls, calls)
+        television.stopAll()
+    }
+
+    func testAShowThatIsNotHeardWaitsWhileTheAppIsOffScreen() async throws {
+        let (television, output) = television()
+        television.setSilencedHere(true, for: "aurora")
+        await television.start(aurora)
+        XCTAssertEqual(output.calls, [])
+        // Demo mode has no bridge that could carry the show on.
+        television.setForeground(false)
+        XCTAssertEqual(television.sessions.map(\.isPaused), [true])
+        television.setForeground(true)
+        XCTAssertEqual(television.sessions.map(\.isPaused), [false])
+        television.stopAll()
+    }
+
+    // MARK: - One show without its sound
+
+    func testTheSoundOfOneShowIsSwitchedOffOnThisAppleTVAlone() async throws {
+        let phone = phone()
+        await give(try audio(), to: "aurora", on: phone)
+        let storage = storage()
+        let (television, output) = television(storage)
+        await television.soundsSettled()
+        let written = store.events.list
+        await television.start(aurora)
+        XCTAssertEqual(output.played.count, 1)
+
+        television.setSilencedHere(true, for: "aurora")
+        XCTAssertEqual(output.calls.last, .stop, "at once, and the show plays on")
+        XCTAssertTrue(television.isPlaying(showID: "aurora"))
+        XCTAssertNotNil(television.sound(for: "aurora"), "the sound itself stays")
+        await refresh(television)
+        XCTAssertEqual(store.events.list, written, "no other device hears of it")
+        XCTAssertEqual(output.played.count, 1)
+        XCTAssertEqual(storage.silencedShows, ["aurora"], "and it is remembered")
+
+        television.setSilencedHere(false, for: "aurora")
+        XCTAssertEqual(output.played.count, 2)
+        XCTAssertEqual(storage.silencedShows, [])
+        television.stopAll()
     }
 
     func testTheSwitchIsTheOneTheShowsHave() async throws {

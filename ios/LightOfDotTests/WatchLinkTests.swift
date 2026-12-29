@@ -205,7 +205,7 @@ final class WatchLinkTests: XCTestCase {
         let reply = await link.handle(.play("campfire"))
         guard case .refused(.notOnScreen, _) = reply else { return XCTFail("\(reply)") }
         XCTAssertEqual(model.sessions.count, 0, "nothing is left waiting for the app")
-        XCTAssertEqual(bridge.sceneRequests.count, 0)
+        XCTAssertEqual(bridge.sceneWrites.count, 0)
     }
 
     func testTheWatchIsToldWhichPlaceTheBridgeCarries() async {

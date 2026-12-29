@@ -4646,7 +4646,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A show runs while Light of Huedot is on screen, and the Apple TV stays awake for as long as one plays. When you leave the app, the Hue Bridge carries the show on if “Shows go on without the app” is on; if it is off, the show pauses."
+            "value" : "The Apple TV stays awake for as long as a show plays on screen. When you leave the app, a show whose sound is heard plays on. A show without a sound cannot: tvOS halts the app, and the Hue Bridge carries the show on if “Shows go on without the app” is on; if it is off, the show pauses."
           }
         }
       }

@@ -79,6 +79,9 @@ targets:
           - iCloud.com.xfreebird.lightofhuedot
         com.apple.developer.icloud-services:
           - CloudKit
+        # What the app tells its widgets (spec/widgets.md) lies in a folder the two share.
+        com.apple.security.application-groups:
+          - group.com.xfreebird.lightofhuedot
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.xfreebird.lightofhuedot
@@ -93,6 +96,20 @@ targets:
     sources:
       - LightOfDotWidgets
       - Shared
+      # The built-in shows and their drawings.
+      - path: LightOfDot
+        includes:
+          - "Core/Motion.swift"
+          - "Core/RGB.swift"
+          - "Core/SeededRandom.swift"
+          - "Core/VectorPath.swift"
+          - "Shows/BridgeShow.swift"
+          - "Shows/CustomShow.swift"
+          - "Shows/ShowCatalog.swift"
+          - "Shows/ShowModels.swift"
+          - "Sound/SoundReading.swift"
+          - "UI/IllustrationData.swift"
+          - "UI/ShowPicture.swift"
     info:
       path: LightOfDotWidgets/Info.plist
       properties:
@@ -101,6 +118,11 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: LightOfDotWidgets/LightOfDotWidgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.xfreebird.lightofhuedot
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.xfreebird.lightofhuedot.widgets
@@ -123,6 +145,8 @@ targets:
       # What the bridge is given for a show, and when the app takes a show over again
       # (spec/on-the-bridge.md): the same cases and the same values for every app.
       - path: ../spec/on-the-bridge-vectors.json
+        buildPhase: resources
+      - path: ../spec/two-devices-vectors.json
         buildPhase: resources
       - path: ../spec/bridge-shows.json
         buildPhase: resources
@@ -215,6 +239,8 @@ targets:
       # (spec/on-the-bridge.md): the same cases and the same values for every app.
       - path: ../spec/on-the-bridge-vectors.json
         buildPhase: resources
+      - path: ../spec/two-devices-vectors.json
+        buildPhase: resources
       - path: ../spec/bridge-shows.json
         buildPhase: resources
     dependencies:
@@ -244,6 +270,7 @@ targets:
           - "UI/DotField.swift"
           - "UI/IllustrationData.swift"
           - "UI/Illustrations.swift"
+          - "UI/ShowPicture.swift"
           - "UI/IntroView.swift"
           - "UI/Theme.swift"
           - "Resources/PrivacyInfo.xcprivacy"
@@ -270,6 +297,10 @@ targets:
           UIColorName: LaunchBackground
         UIRequiredDeviceCapabilities:
           - arm64
+        # The sound of a show plays on when another app is on the screen, and for as long as it does the show
+        # is sent too (spec/show-sound.md, section 3).
+        UIBackgroundModes:
+          - audio
         # Without this an Apple TV app is always light.
         UIUserInterfaceStyle: Automatic
         NSLocalNetworkUsageDescription: Light of Huedot looks for your Hue Bridge on this network and sends light shows to it.
@@ -332,10 +363,13 @@ targets:
           # The bridge carries a show on when the Apple TV app leaves the screen.
           - OnTheBridgeTests.swift
           - CarryOnTests.swift
+          - TwoDevicesTests.swift
       - LightOfDotTVTests
       # What the bridge is given for a show, and when the app takes a show over again
       # (spec/on-the-bridge.md): the same cases and the same values for every app.
       - path: ../spec/on-the-bridge-vectors.json
+        buildPhase: resources
+      - path: ../spec/two-devices-vectors.json
         buildPhase: resources
       - path: ../spec/bridge-shows.json
         buildPhase: resources
@@ -512,6 +546,8 @@ targets:
       # What the bridge is given for a show, and when the app takes a show over again
       # (spec/on-the-bridge.md): the same cases and the same values for every app.
       - path: ../spec/on-the-bridge-vectors.json
+        buildPhase: resources
+      - path: ../spec/two-devices-vectors.json
         buildPhase: resources
       - path: ../spec/bridge-shows.json
         buildPhase: resources

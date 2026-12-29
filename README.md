@@ -295,10 +295,10 @@ that iCloud brings from the other devices.
 - **AirPlay.** Beside the sound, iPhone, iPad and Mac have the system's button for choosing speakers.
   visionOS has no such button for apps; there the speakers are chosen in Control Centre.
 - **The system's controls** (Control Centre, the Lock Screen, the Mac's Now Playing) show the show's name
-  and where it plays, and can pause and stop it. Pausing there pauses the show in that place as well; its
+  and where it plays, with the show's own picture, and can pause and stop it. Pausing there pauses the show in that place as well; its
   screen then says "Paused" and has "Carry on".
-- **In the background.** While a sound is heard, iOS and visionOS keep the app running, so the app goes
-  on playing the lights itself with the screen locked (`UIBackgroundModes: audio`). A show without a
+- **In the background.** While a sound is heard, iOS, tvOS and visionOS keep the app running, so the app goes
+  on playing the lights itself with the screen locked, or on Apple TV behind other apps (`UIBackgroundModes: audio`). A show without a
   sound, one whose sound is switched off or turned down to nothing, and one whose sound another app or a
   phone call has taken, is carried on by the Hue Bridge instead (see "A show goes on without the app").
   After a phone call the sound comes back when the app is opened.
@@ -318,11 +318,10 @@ that iCloud brings from the other devices.
   under the switch. 50 MB is the one figure Apple has published for the file of a CloudKit record (in
   the reference of CloudKit's web services); the app's own limit for a sound stays 100 MB.
 - **Apple TV** plays a show's sound through the TV, at the volume it was given, and its show screen
-  names the sound. Its Settings have "Play sounds with shows"; one show's sound is switched off on another
-  device. It keeps the fetched files among its caches, the one place tvOS lets an app keep
+  names the sound and has a switch, "Play this show's sound", for this Apple TV alone: the other devices are
+  told nothing. Its Settings have "Play sounds with shows" for all of them. It keeps the fetched files among its caches, the one place tvOS lets an app keep
   files, and tvOS may empty that: what is gone is fetched again at the next launch and when its show
-  starts. The show starts at once, and the sound joins when it is there. The sound pauses with its show
-  when the app leaves the screen.
+  starts. The show starts at once, and the sound joins when it is there.
 - **A show from the community gallery** can come with a sound (`spec/community-sound.md`). The sheet
   that offers the show then says so, with the file's size, and has two buttons: "Add with its sound" and
   "Add without the sound". Nothing is fetched before that choice. With the sound, the show is added and
@@ -394,8 +393,8 @@ are there only while the app plays; they come back when it does.
   pace from how long a step lasts.
 - **Handing over.** When the app cannot keep playing it recalls the scene, one request for each place and
   one a second for the bridge, and from then on sends those lights nothing. That is: on iPhone, iPad and
-  Vision Pro when the app goes to the background or the device locks, unless a sound that is heard keeps
-  the app running; on Apple TV when the app leaves the screen; on a Mac when the app quits or the Mac
+  Vision Pro when the app goes to the background or the device locks, and on Apple TV when the app leaves
+  the screen, unless a sound that is heard keeps the app running; on a Mac when the app quits or the Mac
   goes to sleep (quitting waits for it, three seconds and one more for each place, eight at most; sleep
   is held for as long). A show you paused is not handed over, and Live Sound never is: it needs the
   microphone. "All lights" is handed over as its rooms and is its rooms from then on.
@@ -414,6 +413,12 @@ are there only while the app plays; they come back when it does.
   the app leaves, the show pauses, and Settings says that the bridge could not carry it on.
 - **Demo mode** has no bridge: a show that was playing when the app was left plays again from its
   beginning when the app is back.
+- **Two devices in one room.** The show that was started last has the lights. While the app plays it reads
+  the bridge's scenes every three seconds; when another device's mark stands in a scene that shares a light
+  with the place, the show ends here, the app says so, and nothing more is sent to those lights. A place
+  that was paused looks first and carries on afterwards. The decision is in
+  `ios/LightOfDot/Shows/TwoDevices.swift`, with the cases of `spec/two-devices-vectors.json`. A device with
+  the switch above off gives way too, but others cannot see that it started a show.
 
 What the app handed over (place, show, mark, when it started, what the lights were before) is kept on the
 device, outside any backup, and is not synced. The pure parts, what the bridge is given for a show and
@@ -509,6 +514,16 @@ Activity: the Lock Screen lists up to three places, the ones started last, each 
 under "Playing in 2 places" and "Stop all"; the Dynamic Island, which has room for one, shows the place
 started last with the number of the others ("Kitchen +1") and a button that stops all. A tap on a place
 opens its show in the app. The views are in the widget extension, `ios/LightOfDotWidgets/`.
+
+**iOS: home screen widgets** (`spec/widgets.md`). "A show" (small) has one show with its picture and a
+button that starts and stops it; "Light shows" (medium) has four, under a line that says what plays, with a
+Stop button. The shows and the place are chosen in the widget's settings. A start button wakes the app in the
+background, and the Hue Bridge carries the show on from the first moment; with "Shows go on without the app"
+off, and in demo mode, it opens the show's screen instead. The widgets are in
+`ios/LightOfDotWidgets/ShowWidgets.swift`. What they know the app writes into the app group
+`group.com.xfreebird.lightofhuedot` (`ios/Shared/WidgetState.swift`, `ios/LightOfDot/Live/WidgetDesk.swift`): the
+person's own shows, the names of the places, what plays; no key and no address of a bridge. A build that is
+not signed for the group has widgets that start shows and do not know what plays.
 
 **macOS: menu bar item.** A Mac does not suspend an app behind other windows, so a show keeps playing
 there, also after the window is closed. For as long as a show plays, the menu bar has an item with the
@@ -838,7 +853,7 @@ has its own screens in `ios/LightOfDotTV/`, made for the remote:
 
 - Connect (with "Try demo mode") and Pair, as on iPhone;
 - the shows as a grid. The picture of the card the focus is on moves, the others stand still;
-- a show's screen with the stage, Play, and speed and brightness as steps to either side of the value (a
+- a show's screen with the stage, Play, a switch for the show's sound, and speed and brightness as steps to either side of the value (a
   quarter and a tenth), since a remote cannot drag a slider. With more than one room or zone, the place is
   a menu there and at the top of the grid; a place that plays says what it plays there;
 - Settings: the bridges (it pairs with its own, see "Several bridges"), whether the lights are put back
@@ -849,8 +864,10 @@ screen. Several places can play at once, as on iPhone (see "Several places at on
 in the menu and start a show there. The button at the top of the grid that leads to the show that plays
 becomes a menu then, "Playing in 2 places", with each place's show, a way to stop each, and Stop all. The
 Apple TV stays awake for as long as a show plays; left alone it would start its screen saver and then
-sleep. When the app leaves the screen the Hue Bridge carries the shows on, and the app takes them over
-when it is back, as on iOS; Settings has the switch for it.
+sleep. When the app leaves the screen while a show's sound is heard, both play on behind the other app
+(`UIBackgroundModes: audio`), and the remote's Play/Pause and Control Centre act on them. tvOS suspends an
+app that plays no sound, so a silent show is carried on by the Hue Bridge, and the app takes it over when it
+is back, as on iOS; Settings has the switch for it.
 
 What it does not have:
 
@@ -861,8 +878,9 @@ What it does not have:
   Apple TV, so the shows are there at the next launch before iCloud has answered. While there are none,
   "Your shows" says where they come from, or to sign in to iCloud when the Apple TV is not;
 - Live Sound: an Apple TV has no microphone, so the show is not listed;
-- a way to give a show a sound, to change its volume, to switch it off for one show or to remove it: an
-  Apple TV has no way to pick a file. It plays the sounds that come with the app and those that iCloud
+- a way to give a show a sound, to change its volume or to remove it: an
+  Apple TV has no way to pick a file. A show that has a sound has a switch for it on its screen, for this
+  Apple TV alone. It plays the sounds that come with the app and those that iCloud
   brings (see "A sound for a show"), and a show's screen says "The sound that came with the app", or
   "Plays with a sound" and the file's name, or that the sound is on its way. It takes no links and so
   fetches nothing from the website;
@@ -1321,7 +1339,7 @@ published from there. More in [`linux/README.md`](linux/README.md).
 | App | Identifier |
 |---|---|
 | iOS app and Mac app | `com.xfreebird.lightofhuedot` |
-| iOS extension that holds the Live Activity | `com.xfreebird.lightofhuedot.widgets` |
+| iOS extension with the widgets and the Live Activity | `com.xfreebird.lightofhuedot.widgets` |
 | iCloud container of the Apple apps, for the sounds of shows | `iCloud.com.xfreebird.lightofhuedot` |
 | Android app | `com.xfreebird.lightofhuedot` |
 | Linux app | `io.github.xfreebird.LightOfHuedot` |

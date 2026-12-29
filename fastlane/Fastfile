@@ -88,6 +88,18 @@ lane :register_ids do
     Spaceship::ConnectAPI::BundleIdCapability.create(bundle_id_id: app.id, capability_type: "PUSH_NOTIFICATIONS")
     UI.success("Switched push notifications on for #{APP_ID}; its profiles must be renewed: certs force:true")
   end
+  # The app tells its widgets what plays through an app group (spec/widgets.md). The switch is set here; the
+  # group itself can only be made, and chosen for both identifiers, in the developer portal (SIGNING.md).
+  [APP_ID, WIDGETS_ID].each do |identifier|
+    bundle = Spaceship::ConnectAPI::BundleId.all(filter: { identifier: identifier }, includes: "bundleIdCapabilities")
+                                            .find { |found| found.identifier == identifier }
+    if (bundle.bundle_id_capabilities || []).any? { |capability| capability.capability_type == "APP_GROUPS" }
+      UI.message("App groups are already on for #{identifier}")
+    else
+      Spaceship::ConnectAPI::BundleIdCapability.create(bundle_id_id: bundle.id, capability_type: "APP_GROUPS")
+      UI.success("Switched app groups on for #{identifier}; choose the group in the developer portal, then renew the profiles: certs force:true")
+    end
+  end
 end
 
 desc "Create what is missing (owner, on their Mac): App IDs, certificates and profiles for every Apple platform. force:true renews the profiles"

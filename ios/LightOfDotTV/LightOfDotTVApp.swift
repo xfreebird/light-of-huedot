@@ -10,9 +10,10 @@ struct LightOfDotTVApp: App {
         let store = ICloudShowStore()
         let cloud = AppCloud.forApp(beside: store)
         let model = TVCloud.model(reading: cloud.store, sounds: cloud.library, soundCloud: cloud.sounds)
+        ShowSoundPlayer.shared.shownShow = { [weak model] in model?.soundingShowID.flatMap { model?.show(id: $0) } }
         model.soundOutput = ShowSoundPlayer.shared
-        // tvOS suspends the app soon after it leaves the screen: handing the shows over to the Hue
-        // Bridge is given the time it takes.
+        // tvOS suspends the app soon after it leaves the screen, unless a sound is heard: handing the
+        // shows over to the Hue Bridge is given the time it takes.
         model.beginsOffScreen()
         model.finishing = { BackgroundTime.run($0) }
         // Whenever iCloud says another device wrote something, the shows and their sounds are brought up to date.
@@ -50,10 +51,7 @@ enum TVCloud {
         reading cloud: CloudStore, storage: Storage = Storage(), now: @escaping () -> Date = Date.init,
         sounds: SoundLibrary? = nil, soundCloud: (any SoundCloud)? = nil
     ) -> AppModel {
-        let model = AppModel(storage: storage, cloud: cloud, cloudWrites: false, now: now, sounds: sounds, soundCloud: soundCloud)
-        // tvOS stops an app's sound when the app leaves the screen. The show is the Hue Bridge's from then on.
-        model.soundPausesOffScreen = true
-        return model
+        AppModel(storage: storage, cloud: cloud, cloudWrites: false, now: now, sounds: sounds, soundCloud: soundCloud)
     }
 
     /// What stands under "Your shows" while there are none.

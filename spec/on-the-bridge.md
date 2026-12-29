@@ -202,7 +202,9 @@ The mark in the scene (section 2) is how a device tells the others that it has s
 
 - **Looking.** While the app itself plays a show in a place (not while the bridge carries it), it reads
   that bridge's scenes (`GET /clip/v2/resource/scene`) once the show has been put into its scene, or has
-  turned out not to go into one, and then every **3 seconds**, counted from the answer. One request for a
+  turned out not to go into one, and then every **3 seconds**, counted from the answer; when the answer
+  took longer than three quarters of a second, after four times as long as it took, so that a bridge with
+  hundreds of scenes is not kept busy with them. One request for a
   bridge, however many of its places play. It is a read and sends nothing to a light, so it does not take
   the turn of a group command. A look that fails changes nothing; the next one follows in its time. In
   demo mode there is nothing to look at.

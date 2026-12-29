@@ -6,6 +6,8 @@ import WidgetKit
 @main
 struct LightOfDotWidgets: WidgetBundle {
     var body: some Widget {
+        OneShowWidget()
+        ShowsWidget()
         ShowLiveActivity()
     }
 }
@@ -92,24 +94,31 @@ private struct LockScreenShowView: View {
         }
     }
 
+    /// One place, in two lines beside the button. The colours stand before the name and the clock after the
+    /// place: as columns of their own they left the name about 50 points on a phone 375 points wide.
     private func single(_ place: ShowActivityAttributes.ContentState.Place) -> some View {
         HStack(spacing: 12) {
-            ColorDots(colors: place.colors, size: 22)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(place.showName)
-                    .font(.headline)
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                Text(state.statusLine)
-                    .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.7))
-                    .lineLimit(2)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    ColorDots(colors: place.colors, size: 16)
+                    Text(place.showName)
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                HStack(spacing: 8) {
+                    Text(state.statusLine)
+                        .font(.subheadline)
+                        .lineLimit(2)
+                        .layoutPriority(1)
+                    if !place.isPaused {
+                        ShowClock(place: place, alignment: .leading)
+                    }
+                }
+                .foregroundStyle(.white.opacity(0.7))
             }
-            Spacer(minLength: 8)
-            if !place.isPaused {
-                ShowClock(place: place)
-                    .foregroundStyle(.white.opacity(0.7))
-            }
+            Spacer(minLength: 0)
             StopButton(all: false)
         }
         .padding(16)
@@ -174,6 +183,7 @@ private struct LockScreenShowView: View {
 /// paused, because the time would not be true.
 private struct ShowClock: View {
     let place: ShowActivityAttributes.ContentState.Place
+    var alignment: TextAlignment = .trailing
 
     var body: some View {
         if place.isPaused {
@@ -183,8 +193,11 @@ private struct ShowClock: View {
         } else {
             Text(place.startedAt, style: .timer)
                 .font(.subheadline.monospacedDigit())
-                .multilineTextAlignment(.trailing)
-                .frame(maxWidth: 56)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .multilineTextAlignment(alignment)
+                // A running clock takes all the width it is offered.
+                .frame(maxWidth: 60)
         }
     }
 }
@@ -197,7 +210,10 @@ private struct StopButton: View {
         Button(intent: StopShowActivityIntent(placeID: nil)) {
             Label(all ? L10n.playingStopAll : L10n.commonStop, systemImage: "stop.fill")
                 .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
         }
+        // The text beside the button gives way, never the button: squeezed, it wrote its word downwards.
+        .fixedSize()
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.capsule)
         .tint(ShowActivityStyle.accent)
@@ -228,7 +244,7 @@ enum ShowActivityStyle {
     /// The app's tint as it is on a dark page (0x8C9EFF): the Live Activity is dark in both appearances.
     static let accent = Color(red: 0x8C / 255.0, green: 0x9E / 255.0, blue: 1.0)
     /// Opens the app, for a row whose own link could not be made.
-    static let fallbackLink = URL(string: "lightofhuedot://")!
+    static let fallbackLink = ShowLinkOut.app
 
     static func color(_ hex: Int?) -> Color {
         guard let hex else { return accent }
@@ -239,15 +255,8 @@ enum ShowActivityStyle {
         )
     }
 
-    /// Opens the show's screen in the app, with the place it plays in as the current one. Has to match
-    /// `DeepLink` in the app.
+    /// Opens the show's screen in the app, with the place it plays in as the current one.
     static func link(to place: ShowActivityAttributes.ContentState.Place?) -> URL? {
-        guard let place else { return nil }
-        var parts = URLComponents()
-        parts.scheme = "lightofhuedot"
-        parts.host = "show"
-        parts.path = "/" + place.showID
-        parts.queryItems = [URLQueryItem(name: "place", value: place.id)]
-        return parts.url
+        place.map { ShowLinkOut.show($0.showID, placeID: $0.id) }
     }
 }

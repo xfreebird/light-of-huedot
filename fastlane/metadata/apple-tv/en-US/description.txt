@@ -13,10 +13,10 @@ SIXTEEN SHOWS
 Every show has its own speed and brightness, and a small moving picture so you can tell them apart at a glance.
 
 A SOUND FOR EVERY SHOW
-Rain and thunder with the storm, a crackling fire, waves, a slow breath to follow: every show comes with its own sound, played through your TV or your AirPlay speakers. One switch silences them all.
+Rain and thunder with the storm, a crackling fire, waves, a slow breath to follow: every show comes with its own sound, played through your TV or your AirPlay speakers. Turn one show's sound off, or silence them all with one switch.
 
 EVERY ROOM ITS OWN SHOW
-Several shows play at once, each in its room or zone, on one Hue Bridge or several. Leave the app and the Hue Bridge carries the show on, drifting its colours across the lights by itself.
+Several shows play at once, each in its room or zone, on one Hue Bridge or several. Open another app and a show with a sound plays on in the background, like music. A silent show is carried on by the Hue Bridge, which drifts its colours across the lights by itself.
 
 YOUR OWN SHOWS
 Shows you build in Light of Huedot on iPhone, iPad, Mac or Apple Vision Pro appear on the Apple TV through iCloud with their sounds, ready to play. Building and changing them happens on those devices.

@@ -13,9 +13,9 @@ import MediaPlayer
 ///   and can pause and stop it. What they ask for goes to the app, which pauses or stops the show.
 /// - When the system takes the sound away (a phone call, another app that plays, headphones pulled
 ///   out), it says so; after a call the sound comes back by itself.
-/// - On an Apple TV the sound plays through the television's output while the app is on screen, and
-///   that is all: the remote's Play/Pause button already belongs to the show's screen, so nothing is
-///   handed to the system's controls there.
+/// - On an Apple TV it is the same: the sound plays on behind other apps, and the remote's Play/Pause
+///   button and Control Centre act on it there. While the app is on screen that button belongs to the
+///   show's screen.
 @MainActor
 final class ShowSoundPlayer: ShowSoundOutput {
     /// The app's one player. On a Mac the AirPlay button has to be told which player it is for.
@@ -45,6 +45,10 @@ final class ShowSoundPlayer: ShowSoundOutput {
     private var looperObservation: NSKeyValueObservation?
     private var observers: [NSObjectProtocol] = []
     private var wasSounding = false
+    /// The show whose sound plays, for its picture in the system's controls. The app says it.
+    var shownShow: () -> ShowConfig? = { nil }
+    /// The picture that was made last, and the show and colours it is of.
+    private var artwork: (showID: String, palette: [RGB], picture: MPMediaItemArtwork)?
 
     private init() {
         statusObservation = player.observe(\.timeControlStatus) { [weak self] _, _ in
@@ -266,7 +270,7 @@ final class ShowSoundPlayer: ShowSoundOutput {
         onEvent?(.soundingChanged)
     }
 
-    // MARK: - The audio session (iOS and visionOS)
+    // MARK: - The audio session (iOS, tvOS and visionOS)
 
     private func takeSession() -> Bool {
         #if os(iOS) || os(visionOS)
@@ -295,7 +299,7 @@ final class ShowSoundPlayer: ShowSoundOutput {
     }
 
     private func watchSession() {
-        #if os(iOS) || os(visionOS)
+        #if !os(macOS)
         let center = NotificationCenter.default
         let session = AVAudioSession.sharedInstance()
         observers = [
@@ -312,7 +316,7 @@ final class ShowSoundPlayer: ShowSoundOutput {
         #endif
     }
 
-    #if os(iOS) || os(visionOS)
+    #if !os(macOS)
     /// A phone call pauses the sound and it comes back afterwards. Another app that starts to play ends
     /// it: the system does not say "resume" then, and the show carries on without its sound until the
     /// person asks for it again.
@@ -341,7 +345,6 @@ final class ShowSoundPlayer: ShowSoundOutput {
     // MARK: - The system's controls
 
     private func connectSystemControls() {
-        #if !os(tvOS)
         let commands = MPRemoteCommandCenter.shared()
         let asks: [(MPRemoteCommand, ShowSoundEvent)] = [
             (commands.playCommand, .playAsked),
@@ -363,13 +366,11 @@ final class ShowSoundPlayer: ShowSoundOutput {
         for command in [commands.nextTrackCommand, commands.previousTrackCommand, commands.changePlaybackPositionCommand] {
             command.isEnabled = false
         }
-        #endif
     }
 
     /// Says what plays to Control Centre and the Lock Screen: the show's name, where it plays, and
     /// whether it is paused. With no sound there is nothing to say, and the controls go away.
     private func tellSystem() {
-        #if !os(tvOS)
         let commands = MPRemoteCommandCenter.shared()
         for command in [commands.playCommand, commands.pauseCommand, commands.togglePlayPauseCommand, commands.stopCommand] {
             command.isEnabled = hasCue
@@ -383,7 +384,7 @@ final class ShowSoundPlayer: ShowSoundOutput {
             return
         }
         let isPlaying = isSounding
-        center.nowPlayingInfo = [
+        var info: [String: Any] = [
             MPMediaItemPropertyTitle: title,
             MPMediaItemPropertyArtist: place,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
@@ -391,9 +392,34 @@ final class ShowSoundPlayer: ShowSoundOutput {
             MPNowPlayingInfoPropertyIsLiveStream: true,
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0,
         ]
+        info[MPMediaItemPropertyArtwork] = picture()
+        center.nowPlayingInfo = info
         #if os(macOS)
         center.playbackState = isPlaying ? .playing : .paused
         #endif
+    }
+
+    /// The show's own picture, square, for the player in Control Centre and on the Lock Screen.
+    private func picture() -> MPMediaItemArtwork? {
+        guard let show = shownShow() else { return nil }
+        if let artwork, artwork.showID == show.id, artwork.palette == show.palette {
+            return artwork.picture
+        }
+        let side = 600
+        guard let drawn = ShowPicture.draw(showID: show.id, palette: show.palette, width: side, height: side) else { return nil }
+        let picture = Self.artwork(of: drawn, side: side)
+        artwork = (show.id, show.palette, picture)
+        return picture
+    }
+
+    /// The system asks for the picture on a queue of its own.
+    private nonisolated static func artwork(of picture: CGImage, side: Int) -> MPMediaItemArtwork {
+        let size = CGSize(width: side, height: side)
+        #if canImport(UIKit)
+        let image = UIImage(cgImage: picture)
+        #else
+        let image = NSImage(cgImage: picture, size: size)
         #endif
+        return MPMediaItemArtwork(boundsSize: size) { @Sendable _ in image }
     }
 }

@@ -5,30 +5,6 @@ import UIKit
 import AppKit
 #endif
 
-/// Where a shape gets its colour: from the show's own palette (the index wraps around), or a fixed `0xRRGGBB`.
-/// The second value is the opacity.
-enum Ink: Equatable, Sendable {
-    case palette(Int, Double = 1)
-    case fixed(UInt32, Double = 1)
-}
-
-/// One filled or stroked outline of an illustration, drawn on a 120 × 80 canvas, and how it moves if it does.
-struct IllustrationShape: Equatable, Sendable {
-    let path: String
-    let fill: Ink?
-    let stroke: Ink?
-    let width: Double
-    let motion: Motion?
-
-    init(_ path: String, fill: Ink? = nil, stroke: Ink? = nil, width: Double = 0, motion: Motion? = nil) {
-        self.path = path
-        self.fill = fill
-        self.stroke = stroke
-        self.width = width
-        self.motion = motion
-    }
-}
-
 /// The picture that stands for a show: a small scene drawn in the show's own colours, gently moving.
 /// Always 3:2. With `animated` false, or with Reduce Motion on, it stands still as it is at time 0.
 /// It is decoration, so VoiceOver skips it; the card around it carries the show's name.
@@ -201,9 +177,7 @@ final class IllustrationLayerView: PlatformView {
     }
 
     private func build(_ outlines: [IllustrationOutline], _ palette: [RGB]) {
-        let top = RGB(hex: 0x0B0D17).mixed(with: palette[0], amount: 0.30)
-        let bottom = RGB(hex: 0x07080F).mixed(with: palette[1 % palette.count], amount: 0.12)
-        backdrop.colors = [Self.color(top, 1), Self.color(bottom, 1)]
+        backdrop.colors = ShowPicture.backdrop(palette)
 
         shapes.forEach { $0.layer.removeFromSuperlayer() }
         shapes = outlines.map { outline in
@@ -215,8 +189,8 @@ final class IllustrationLayerView: PlatformView {
             layer.anchorPoint = CGPoint(x: pivot.x / Self.canvas.width, y: pivot.y / Self.canvas.height)
             layer.position = pivot
             layer.path = outline.path.cgPath
-            layer.fillColor = shape.fill.map { Self.color($0, palette) }
-            layer.strokeColor = shape.stroke.map { Self.color($0, palette) }
+            layer.fillColor = shape.fill.map { ShowPicture.color($0, palette) }
+            layer.strokeColor = shape.stroke.map { ShowPicture.color($0, palette) }
             layer.lineWidth = shape.width
             layer.lineCap = .round
             layer.lineJoin = .round
@@ -256,67 +230,5 @@ final class IllustrationLayerView: PlatformView {
         CATransaction.setDisableActions(true)
         change()
         CATransaction.commit()
-    }
-
-    private static func color(_ ink: Ink, _ palette: [RGB]) -> CGColor {
-        switch ink {
-        case .palette(let index, let alpha):
-            return color(palette[index % palette.count], alpha)
-        case .fixed(let hex, let alpha):
-            return color(RGB(hex: hex), alpha)
-        }
-    }
-
-    private static func color(_ rgb: RGB, _ alpha: Double) -> CGColor {
-        CGColor(srgbRed: rgb.r, green: rgb.g, blue: rgb.b, alpha: alpha)
-    }
-}
-
-/// An illustration shape with its outline already built.
-struct IllustrationOutline: Sendable {
-    let shape: IllustrationShape
-    let path: Path
-}
-
-/// Outlines are read from text once per drawing, not on every redraw.
-@MainActor
-private enum IllustrationCache {
-    private static var built: [String: [IllustrationOutline]] = [:]
-
-    /// The name of the drawing a show uses. All shows made in the editor share one.
-    static func key(for showID: String) -> String {
-        showID.hasPrefix(CustomShow.idPrefix) ? IllustrationData.customID : showID
-    }
-
-    static func outlines(for showID: String) -> [IllustrationOutline] {
-        let key = key(for: showID)
-        if let ready = built[key] {
-            return ready
-        }
-        let outlines = IllustrationData.shapes(for: showID).map {
-            IllustrationOutline(shape: $0, path: Path(commands: VectorPath.parse($0.path)))
-        }
-        built[key] = outlines
-        return outlines
-    }
-}
-
-extension Path {
-    init(commands: [VectorCommand]) {
-        self.init()
-        for command in commands {
-            switch command {
-            case .move(let x, let y):
-                move(to: CGPoint(x: x, y: y))
-            case .line(let x, let y):
-                addLine(to: CGPoint(x: x, y: y))
-            case .quad(let cx, let cy, let x, let y):
-                addQuadCurve(to: CGPoint(x: x, y: y), control: CGPoint(x: cx, y: cy))
-            case .cubic(let c1x, let c1y, let c2x, let c2y, let x, let y):
-                addCurve(to: CGPoint(x: x, y: y), control1: CGPoint(x: c1x, y: c1y), control2: CGPoint(x: c2x, y: c2y))
-            case .close:
-                closeSubpath()
-            }
-        }
     }
 }

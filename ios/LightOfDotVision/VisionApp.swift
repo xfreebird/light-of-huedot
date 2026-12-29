@@ -18,6 +18,7 @@ struct LightOfDotVisionApp: App {
         // visionOS may start the app without a window, for Siri, and suspends it when its window is closed.
         model.beginsOffScreen()
         model.finishing = { BackgroundTime.run($0) }
+        ShowSoundPlayer.shared.shownShow = { [weak model] in model?.soundingShowID.flatMap { model?.show(id: $0) } }
         model.soundOutput = ShowSoundPlayer.shared
         model.soundFetcher = WebSoundFetcher()
         store.start { [weak model] in model?.syncShows() }

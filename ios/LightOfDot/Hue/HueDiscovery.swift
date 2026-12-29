@@ -23,6 +23,8 @@ final class HueDiscovery {
             bridges = DemoBridge.allCases.map(\.discovered)
             return
         }
+        // The app that hosts the unit tests must not go and look for a real bridge.
+        guard NSClassFromString("XCTestCase") == nil else { return }
         bridges = []
         isSearching = true
         generation += 1

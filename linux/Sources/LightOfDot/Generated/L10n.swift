@@ -232,7 +232,7 @@ enum L10n {
     static var tvSettingsReadOnlyTitle: String { text("tv.settings.read_only_title") }
     /// Here you play shows. You make and change them on iPhone, iPad or Mac, and they appear here through iCloud, …
     static var tvSettingsShowsAndSoundsNote: String { text("tv.settings.shows_and_sounds_note") }
-    /// A show runs while Light of Huedot is on screen, and the Apple TV stays awake for as long as one plays. When…
+    /// The Apple TV stays awake for as long as a show plays on screen. When you leave the app, a show whose sound …
     static var tvSettingsAwakeNote: String { text("tv.settings.awake_note") }
     /// Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes. Abrupt changes are kept below three per seco…
     static var tvSettingsFlashingNote: String { text("tv.settings.flashing_note") }
@@ -930,7 +930,7 @@ enum L10n {
             "tv.show.remote_hint": "Play/Pause on the remote starts and stops the show.",
             "tv.settings.read_only_title": "On Apple TV",
             "tv.settings.shows_and_sounds_note": "Here you play shows. You make and change them on iPhone, iPad or Mac, and they appear here through iCloud, with the sounds you gave them.",
-            "tv.settings.awake_note": "A show runs while Light of Huedot is on screen, and the Apple TV stays awake for as long as one plays. When you leave the app, the Hue Bridge carries the show on if “Shows go on without the app” is on; if it is off, the show pauses.",
+            "tv.settings.awake_note": "The Apple TV stays awake for as long as a show plays on screen. When you leave the app, a show whose sound is heard plays on. A show without a sound cannot: tvOS halts the app, and the Hue Bridge carries the show on if “Shows go on without the app” is on; if it is off, the show pauses.",
             "tv.settings.flashing_note": "Thunderstorm, Disco Pulse, Fireworks and Rock contain flashes. Abrupt changes are kept below three per second, but skip those shows if flashing lights affect you or anyone in the room.",
             "tv.settings.disconnect_note": "Disconnecting removes the bridge's key from this Apple TV. To revoke it on the bridge as well, remove Light of Huedot in the Hue app.",
             "watch.shows_title": "Shows",

@@ -24,6 +24,7 @@ struct TVShowView: View {
             VStack(alignment: .leading, spacing: 30) {
                 details
                 playButton
+                soundSwitch
                 steps
                 // The room or zone the show plays in; a menu when there is more than one.
                 TVPlaceControl()
@@ -107,7 +108,8 @@ struct TVShowView: View {
     /// The show's sound: the one it was given on another of the person's devices and which iCloud brought
     /// (spec/show-sound.md, section 4), by its name, or that it is still on its way; for a built-in show
     /// otherwise the sound that came with the app. A sound that was switched off on another device is
-    /// none. An Apple TV changes nothing about it, except that Settings silences every show.
+    /// none. An Apple TV changes nothing about it; the switch below silences it on this Apple TV, and the
+    /// one in Settings every show.
     @ViewBuilder
     private var sound: some View {
         let setting = model.soundSetting(for: config.id)
@@ -133,6 +135,25 @@ struct TVShowView: View {
             .font(.caption)
             .foregroundStyle(Theme.secondaryText)
             .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Whether this show has a sound that could be heard here, and so a switch for it.
+    private var hasSound: Bool {
+        let setting = model.soundSetting(for: config.id)
+        return model.playsSounds && !setting.isOff && setting.hasSound
+    }
+
+    @ViewBuilder
+    private var soundSwitch: some View {
+        if hasSound {
+            Toggle(isOn: Binding(
+                get: { !model.silencedShows.contains(config.id) },
+                set: { model.setSilencedHere(!$0, for: config.id) }
+            )) {
+                Label(L10n.showSoundOn, systemImage: model.silencedShows.contains(config.id) ? "speaker.slash.fill" : "speaker.wave.2.fill")
+            }
+            .accessibilityIdentifier("show-sound-switch")
+        }
     }
 
     private var playButton: some View {

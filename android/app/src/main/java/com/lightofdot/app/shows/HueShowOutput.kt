@@ -16,6 +16,8 @@ import kotlin.math.roundToLong
 class HueShowOutput(
     private val lights: List<HueLight>,
     private val groupedLightId: String?,
+    /** A clock that only runs forward, in milliseconds: how long ago a light was told something. */
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
     private val submit: (HueCommand) -> Unit,
 ) {
     /** What a light was last told, as far as we know. Null means "not known". */
@@ -36,6 +38,11 @@ class HueShowOutput(
     }
 
     private val sent: Map<String, Sent> = lights.associate { it.id to Sent() }
+
+    /** What the show last asked of a light, and when. */
+    private class Told(val command: DotCommand, val atMs: Long)
+
+    private val told = HashMap<String, Told>()
 
     /** The next frame for every dot goes to each light by itself, whether or not the room has a group. */
     private var eachLightNext = false
@@ -62,7 +69,9 @@ class HueShowOutput(
     fun apply(frame: RenderedFrame): Int {
         var commands = 0
         val all = frame.all
+        val now = clock()
         if (all != null) {
+            for (light in lights) told[light.id] = Told(all, now)
             val groupId = groupedLightId
             if (groupId != null && lights.size > 1 && !eachLightNext) {
                 submit(groupCommand(groupId, all))
@@ -74,9 +83,25 @@ class HueShowOutput(
         }
         for ((index, command) in frame.dots) {
             val light = lights.getOrNull(index) ?: continue
+            told[light.id] = Told(command, now)
             if (send(light, command)) commands += 1
         }
         return commands
+    }
+
+    /**
+     * Tells every light once more what the show last told it, complete, each by itself: another device that
+     * played here may have sent a last colour after this show had begun (spec/on-the-bridge.md, section 9). A
+     * light fades over what is left of its fade, and never faster than [TELL_AGAIN_MS].
+     */
+    fun tellAgain() {
+        val now = clock()
+        for (light in lights) {
+            val last = told[light.id] ?: continue
+            val left = last.command.transitionMs - (now - last.atMs)
+            sent[light.id]?.forget()
+            send(light, last.command.copy(transitionMs = maxOf(left, TELL_AGAIN_MS)))
+        }
     }
 
     /** Call when [command] did not reach the bridge: the next command to those lights is then complete again. */
@@ -167,6 +192,9 @@ class HueShowOutput(
         private const val BRIGHTNESS_THRESHOLD = 0.5
         private const val XY_THRESHOLD = 0.002
         private const val RESTORE_TRANSITION_MS = 400
+
+        /** The shortest fade of what is told a second time. */
+        const val TELL_AGAIN_MS = 400.0
 
         /** Engine brightness (0..1) as the bridge's percentage: 1..100, one decimal. */
         fun percent(brightness: Double): Double =

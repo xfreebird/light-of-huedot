@@ -331,6 +331,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         object : ShowSound.Controls {
             override fun pause() = pauseSoundingShow()
             override fun carryOn() = carryOnSoundingShow()
+        onGaveWay = { place -> onGaveWay(place) },
+        marksOfThisRun = marksOfThisRun,
             override fun stopAll() {
                 this@AppViewModel.stopAll()
             }
@@ -394,6 +396,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
      * over to their bridges; the system waits for the answer, for a few seconds.
      */
     private val shutdownReceiver = object : BroadcastReceiver() {
+    /**
+     * The shows, by the number of their start, that were paused and may carry on, once the app has looked
+     * whether another device has started a show there in the meantime (spec/on-the-bridge.md, section 9).
+     */
+    private val lookingFirst = HashSet<Long>()
+
         override fun onReceive(context: Context, intent: Intent) {
             leave()
             val handingOver = leaveJob?.takeIf { it.isActive } ?: return
@@ -1615,13 +1623,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
                 session.engine.pause()
                 continue
             }
-            val mayRun = !session.pausedByUser && showMayRun(
-                onScreen = !inBackground,
-                notificationShowing = notify && ShowRemote.keptAlive.value,
-                listens = session.config.listens,
-            )
-            if (mayRun) {
-                session.engine.resume()
+            if (mayRun(session)) {
+                // One that waited may have lost its lights to another device meanwhile.
+                if (session.engine.isPaused) carryOnAfterALook(session)
             } else {
                 session.engine.pause()
                 // The app cannot keep playing here, and nobody pressed Stop: the show goes on without it.
@@ -1674,6 +1678,49 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         if (demo || session.order in notTaken) return
         if (!handover.canHandOver(session) || handover.isLeaving(session.place.key)) return
         val lights = lightsOf(session.place)
+    /** Whether the app can and may play the show of a place as things are now. */
+    private fun mayRun(session: PlaceSession): Boolean = !session.pausedByUser && showMayRun(
+        onScreen = !inBackground,
+        notificationShowing = canNotify && !notificationDismissed && ShowRemote.keptAlive.value,
+        listens = session.config.listens,
+    )
+
+    /**
+     * A show that waited carries on, unless another device has started one in its place since: the app looks
+     * at the bridge's scenes first (spec/on-the-bridge.md, section 9), and holds the show until the bridge has
+     * answered or the look has failed. In demo mode there is nothing to look at.
+     */
+    private fun carryOnAfterALook(session: PlaceSession) {
+        if (demo) {
+            session.engine.resume()
+            return
+        }
+        if (!lookingFirst.add(session.order)) return
+        // Posted, not at once: whoever called is in the middle of settling.
+        viewModelScope.launch(Dispatchers.Main) {
+            handover.look(session.place.bridgeId)
+            lookingFirst -= session.order
+            val now = playingPlaces.sessionIn(session.place.key)?.takeIf { it.order == session.order } ?: return@launch
+            if (!mayRun(now) || handover.isLeaving(now.place.key)) return@launch
+            now.engine.resume()
+            settle()
+        }
+    }
+
+    /**
+     * Another device started a show in a place, and the app's own has ended there. It is said once: on the
+     * screen, or, while the app is not on it, in a notification of its own.
+     */
+    private fun onGaveWay(place: HueGroup) {
+        val line = L10n.playingGaveWay(nameOf(place))
+        if (inBackground && ShowNotification.canShow(app)) {
+            ShowNotification.showGaveWay(app, place.key, line)
+        } else {
+            // Two places can give way at the same look.
+            notice = listOfNotNull(notice, line).joinToString("\n")
+        }
+    }
+
         sendScope.launch {
             ShowRemote.whileWorking {
                 if (!handover.handOver(session, lights, restoreOnStop)) notTaken += session.order
@@ -2297,7 +2344,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
         /** How long until a bridge that carries a show on and could not be reached is asked again. */
         private const val ASK_AGAIN_MS = 30_000L
 
-        /** How long an assistant's request to play waits for the lights to be fetched. */
+        /**
+         * The marks written into the app's scenes since the process started (spec/on-the-bridge.md, section 9).
+         * They outlive a view model: a show may have been started by one that is gone.
+         */
+        private val marksOfThisRun = HashSet<String>()
+
+        /** How long a request to play from outside the app waits for the lights to be fetched. */
         private const val MAX_REFRESH_WAIT_MS = 10_000L
 
         /** The longest name of a sound's file that is kept for showing. */

@@ -45,6 +45,40 @@ class OnTheBridgeTest {
         return mapOf("xy" to mapOf("x" to point.x, "y" to point.y))
     }
 
+    // region Two devices, one room: the shared cases
+
+    @Test
+    fun whetherAPlaceGivesWayIsDecidedAsEveryAppDecidesIt() {
+        val cases = JSONObject(File(RepoFiles.root, "spec/two-devices-vectors.json").readText()).getJSONArray("cases")
+        assertTrue("The file has cases", cases.length() >= 10)
+        fun strings(from: JSONObject, key: String) = from.getJSONArray(key).let { all -> List(all.length()) { all.getString(it) } }
+        fun marks(from: JSONObject, key: String) = from.getJSONObject(key).let { all -> all.keys().asSequence().associateWith { all.getString(it) } }
+        for (i in 0 until cases.length()) {
+            val case = cases.getJSONObject(i)
+            val name = case.getString("name")
+            val given = case.getJSONArray("scenes")
+            val scenes = List(given.length()) { index ->
+                val scene = given.getJSONObject(index)
+                HueScene(scene.getString("id"), "a room", "A scene", scene.getString("appdata"), "inactive", strings(scene, "lights"))
+            }
+
+            val look = OnTheBridge.look(
+                lights = strings(case, "lights").toSet(),
+                ownScenes = strings(case, "ownScenes").toSet(),
+                written = marks(case, "written"),
+                marksOfThisRun = strings(case, "marksOfThisRun").toSet(),
+                remembered = if (case.isNull("remembered")) null else marks(case, "remembered"),
+                scenes = scenes,
+            )
+
+            assertEquals(name, case.getBoolean("givesWay"), look.givesWay)
+            // Every scene that counts is remembered, and no other.
+            assertTrue(name, look.remembered.keys.all { id -> scenes.single { it.id == id }.isOurs })
+        }
+    }
+
+    // endregion
+
     // region Taking over: the shared cases
 
     @Test

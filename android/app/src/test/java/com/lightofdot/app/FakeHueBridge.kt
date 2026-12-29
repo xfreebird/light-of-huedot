@@ -6,6 +6,7 @@ import com.lightofdot.app.hue.HueGroup
 import com.lightofdot.app.hue.HueLight
 import com.lightofdot.app.hue.HueScene
 import com.lightofdot.app.playback.CarryingBridge
+import kotlinx.coroutines.delay
 
 /**
  * A bridge that is not there, for the tests of shows that go on without the app. It keeps scenes and lights
@@ -56,6 +57,9 @@ class FakeHueBridge(
 
     /** How often it was asked for its scenes, and for its lights. */
     var askedForScenes = 0
+
+    /** How long it takes to answer with its scenes. */
+    var scenesTakeMs = 0L
     var askedForLights = 0
 
     /** Called when a scene has been made, for another device to make one in the same moment. */
@@ -69,6 +73,7 @@ class FakeHueBridge(
     override suspend fun scenes(): List<HueScene> {
         if (down) throw HueException.Unreachable()
         askedForScenes += 1
+        if (scenesTakeMs > 0) delay(scenesTakeMs)
         return scenes.values.map { HueScene(it.id, it.group, it.name, it.appdata, it.active, it.lightIds) }
     }
 

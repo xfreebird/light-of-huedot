@@ -87,6 +87,7 @@ import com.lightofdot.app.shows.ShowCatalog
 import com.lightofdot.app.shows.ShowConfig
 import com.lightofdot.app.shows.ShowTuning
 import com.lightofdot.app.sound.Microphone
+import com.lightofdot.app.ui.StillPictures
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -340,6 +341,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
     )
 
     /** The sound the player was last told to play. */
+        picture = { show -> StillPictures.of(show, StillPictures.PLAYER_PX, StillPictures.PLAYER_PX) },
     private var cue: SoundCue? = null
 
     /** Counts the sounds added to each show, so that a show's new sound is not taken for the one before. */
@@ -1935,7 +1937,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Li
     private fun follow(heard: SoundCue?, status: PlayingStatus?) {
         cue = heard
         val words = status?.takeIf { heard != null }?.let { NotificationContent.of(it) }
-        sound.follow(heard, words?.let { ShowSound.About(it.title, it.text, it.stopLabel) })
+        sound.follow(heard, words?.let { ShowSound.About(it.title, it.text, it.stopLabel, showFor(it.showId)) })
     }
 
     /** A show's sound is missing when the person's file for it is gone, or the sound could not be played. */

@@ -1117,9 +1117,11 @@ to remove the sound; they are kept to one row so that Play stays on the screen u
   when it is picked.
 - While a sound plays, the foreground service has the type `mediaPlayback` beside `connectedDevice`, and
   the notification is a media notification with a media session: the notification shade and the lock
-  screen show the show's name with Pause and Stop, and the system's chooser of speakers and headphones is
-  on it. On Android 14 and later a third small button beside the sound, "Choose speakers", opens the same
-  chooser from the show's screen while the sound plays. A media notification cannot be a Live Update.
+  screen show the show's name and its picture with Pause and Stop, and the system's chooser of speakers and
+  headphones is on it. The picture is the show's illustration standing still, 512 pixels square, drawn away
+  from the main thread and kept (`ui/StillPictures.kt`). On Android 14 and later a third small button beside
+  the sound, "Choose speakers", opens the same chooser from the show's screen while the sound plays. A media
+  notification cannot be a Live Update.
 - Pause there pauses the show together with its sound, and the show's screen then offers "Carry on".
 - The chooser has the device's speaker and wired and Bluetooth outputs. There is no Cast: a Cast device
   fetches what it plays over the network, and the sound is a file that stays on the device.

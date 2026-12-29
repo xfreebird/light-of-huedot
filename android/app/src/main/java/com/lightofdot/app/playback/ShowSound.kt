@@ -1,6 +1,7 @@
 package com.lightofdot.app.playback
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
@@ -15,6 +16,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import com.lightofdot.app.R
+import com.lightofdot.app.shows.ShowConfig
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,7 +51,12 @@ import kotlin.coroutines.resume
  * playback service for as long as there is a sound. Everything here runs on the main thread.
  */
 @OptIn(UnstableApi::class)
-class ShowSound(context: Context, private val controls: Controls) {
+class ShowSound(
+    context: Context,
+    private val controls: Controls,
+    /** Draws the picture of a show for the player's controls, away from the main thread. */
+    private val picture: suspend (ShowConfig) -> Bitmap,
+) {
 
     /** What the controls of the sound ask for. The view model does it, and the sound follows the show. */
     interface Controls {
@@ -58,8 +65,8 @@ class ShowSound(context: Context, private val controls: Controls) {
         fun stopAll()
     }
 
-    /** What the session says about the sound: the show's name, where it plays, and what Stop is called. */
-    data class About(val title: String, val text: String, val stopLabel: String)
+    /** What the session says about the sound: the show's name, where it plays, what Stop is called, and the show. */
+    data class About(val title: String, val text: String, val stopLabel: String, val show: ShowConfig? = null)
 
     private val context = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -83,7 +90,11 @@ class ShowSound(context: Context, private val controls: Controls) {
     private val failed = HashSet<String>()
 
     /** What the session was last told, so that it is told again only when something changed. */
-    private var told: Pair<About, Boolean>? = null
+    private var told: Triple<About, Boolean, Bitmap?>? = null
+
+    /** The picture of the show the session was last asked about, once it has been drawn. */
+    private var art: Pair<ShowConfig, Bitmap>? = null
+    private var drawing: Pair<ShowConfig, Job>? = null
 
     private val current = MutableStateFlow(SoundState())
 
@@ -290,8 +301,10 @@ class ShowSound(context: Context, private val controls: Controls) {
             return
         }
         val playing = sounding
-        if (told == words to playing) return
-        told = words to playing
+        val art = words.show?.let { artOf(it) }
+        val news = Triple(words, playing, art)
+        if (told == news) return
+        told = news
         val media = session ?: MediaSession(context, SESSION_TAG).also {
             it.setCallback(callback)
             session = it
@@ -303,6 +316,7 @@ class ShowSound(context: Context, private val controls: Controls) {
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, words.text)
                 // A loop has no end, so there is no length and no bar to drag.
                 .putLong(MediaMetadata.METADATA_KEY_DURATION, -1L)
+                .apply { if (art != null) putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art) }
                 .build(),
         )
         media.setPlaybackState(
@@ -320,6 +334,23 @@ class ShowSound(context: Context, private val controls: Controls) {
                 .build(),
         )
         media.isActive = true
+    }
+
+    /**
+     * The picture of [show] for the controls, or null while it is still being drawn: the session says the
+     * rest at once, and is told again when the picture is there.
+     */
+    private fun artOf(show: ShowConfig): Bitmap? {
+        art?.let { (of, bitmap) -> if (of == show) return bitmap }
+        if (drawing?.first == show) return null
+        drawing?.second?.cancel()
+        // Posted, not at once: whoever asked is in the middle of telling the session.
+        drawing = show to scope.launch(Dispatchers.Main) {
+            art = show to picture(show)
+            drawing = null
+            tellSession()
+        }
+        return null
     }
 
     // endregion

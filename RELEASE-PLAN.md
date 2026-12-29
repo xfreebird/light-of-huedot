@@ -1,4 +1,4 @@
-# Release plan: Light of Huedot 1.0.0, build 6
+# Release plan: Light of Huedot 1.0.0, builds 6 and 7
 
 The first version sent to the stores for review. This file says what goes into it, in which order it is
 made ready, and where each store stands. It is kept up to date while the work goes on; the last section
@@ -26,7 +26,7 @@ Everything build 5 had, and since then:
    Android: built-in sounds, community sounds, keyboard.
    Windows: built-in sounds, community sounds, hover, keyboard.
    Linux: catch up with all of the above (it shares the Apple engine), then merge.
-2. **Build 6 from one commit of `main`**, on this Mac and in the two virtual machines first, GitHub's
+2. **Build from one commit of `main`**, on this Mac and in the two virtual machines first, GitHub's
    runners only for what cannot be built here (Linux x86-64):
    iPhone and iPad, Mac, Apple TV, Vision Pro (with the watch app inside the iPhone app), Android bundle
    and APK, Windows Store package and ZIPs, Linux packages.
@@ -35,7 +35,7 @@ Everything build 5 had, and since then:
 4. **Texts and answers** for each store, from `fastlane/metadata` and `windows/store`: description, what
    is new, keywords, review notes, privacy answers, age rating, content declarations.
 5. **Upload and send for review**, store by store (next section).
-6. **GitHub release** `v1.0.0-6` from the same commit, with the direct downloads and their checksums, and
+6. **GitHub release** `v1.0.0-7` from the same commit, with the direct downloads and their checksums, and
    the downloads page of the website pointing at it.
 
 ## Store by store
@@ -82,20 +82,17 @@ Everything build 5 had, and since then:
 
 ## State
 
-Written on 2026-12-29, 03:50.
+Written on 2026-12-29, 05:45.
 
 | Piece | State |
 |---|---|
-| Android | complete on `main` |
-| Windows | complete on `main`; packages built and started by GitHub's run |
-| Apple: rooms, sound, glass, iCloud sounds, community sounds, shows on the bridge, hover, glass tiles, built-in sounds | on `main`, CI green |
-| Apple: keyboard | mostly on `main`, the last screens on a branch |
-| Apple: several bridges | in work on the same branch |
-| Linux | in work on its branch: catching up with `main` |
+| Features | complete on `main` on every platform: iPhone, iPad, Watch, Mac, Apple TV, Vision Pro, Android, Windows, Linux |
+| Build 6 | on TestFlight for all four Apple platforms, on Google Play's internal testing track, packages made for Windows and Linux |
+| Build 7 | needed for iPhone, iPad and Mac: on a show's screen the page showed through beside and below the Stop button. Apple TV and Vision Pro do not have that bar and keep build 6 in the stores |
+| Downloads | all made again as build 7 from one commit, so that the page offers one version |
+| App Store | texts, review notes, review contact, privacy answers and availability done; missing: the new pictures, build 7, the submission |
 | Google Play | listing texts and pictures sent; build 6 is live on internal testing |
-| App Store | texts, review notes and review contact sent for all four platforms; privacy answers published; available in all countries; build 5 in TestFlight; missing: build 6, its pictures, the submission |
-| Microsoft Store | first submission in certification; texts for the update written |
-| Pictures | Google Play retaken; App Store and Microsoft Store still to be retaken |
+| Microsoft Store | first submission in certification; texts for the update written; missing: new screenshots |
 
 Open on Google Play before closed testing or production: the content rating questionnaire (its first page
 accepts the terms of the rating body) and the trader declaration. Both are the owner's to give. Google

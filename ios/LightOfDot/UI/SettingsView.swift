@@ -209,6 +209,18 @@ struct SettingsView: View {
             }
             .listRowBackground(Theme.surface)
 
+            // Off, no show makes a sound (spec/show-sound.md, section 5).
+            Section {
+                Toggle(L10n.settingsPlaySounds, isOn: Binding(
+                    get: { model.playsSounds },
+                    set: { model.setPlaysSounds($0) }
+                ))
+                .accessibilityIdentifier("play-sounds-toggle")
+            } footer: {
+                Text(L10n.settingsPlaySoundsDetail)
+            }
+            .listRowBackground(Theme.surface)
+
             Section {
                 Toggle(L10n.settingsRestoreLights, isOn: Binding(
                     get: { model.restoreOnStop },

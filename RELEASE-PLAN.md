@@ -82,21 +82,27 @@ Everything build 5 had, and since then:
 
 ## State
 
-Written on 2026-12-29, 02:30.
+Written on 2026-12-29, 03:50.
 
 | Piece | State |
 |---|---|
 | Android | complete on `main` |
 | Windows | complete on `main`; packages built and started by GitHub's run |
-| Apple: rooms, sound, glass, iCloud sounds, community sounds | on `main` |
-| Apple: shows on the bridge, hover, glass tiles, keyboard | committed on its branch, last fixes |
-| Apple: several bridges, built-in sounds | next |
-| Linux | on its branch, waiting for the Apple engine |
+| Apple: rooms, sound, glass, iCloud sounds, community sounds, shows on the bridge, hover, glass tiles, built-in sounds | on `main`, CI green |
+| Apple: keyboard | mostly on `main`, the last screens on a branch |
+| Apple: several bridges | in work on the same branch |
+| Linux | in work on its branch: catching up with `main` |
 | Google Play | listing texts and pictures sent; build 6 is live on internal testing |
-| App Store | texts written; build 5 in TestFlight; nothing submitted |
+| App Store | texts, review notes and review contact sent for all four platforms; privacy answers published; available in all countries; build 5 in TestFlight; missing: build 6, its pictures, the submission |
 | Microsoft Store | first submission in certification; texts for the update written |
 | Pictures | Google Play retaken; App Store and Microsoft Store still to be retaken |
 
 Open on Google Play before closed testing or production: the content rating questionnaire (its first page
 accepts the terms of the rating body) and the trader declaration. Both are the owner's to give. Google
 does not review an internal release until they are done.
+
+Open on the App Store for mainland China only: Apple asks for a filing number and two declarations there.
+They are left empty, so the app may not be offered in mainland China.
+
+When a show from outside the project is first taken into `community/`, the App Store's content rights
+answer has to change from "no third-party content" to "yes, with the rights to it".

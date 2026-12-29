@@ -17,8 +17,8 @@ import Foundation
 ///                      that could, so this stands in for one; nothing of it is kept beyond the run
 ///     -refused YES     Settings as it is after a bridge could not carry a show on
 ///     -sound <path>    gives the show of `-show` the audio file at this path as its sound, as if it had
-///                      been picked; `tone` for a short tone the app makes itself; `none` takes the
-///                      show's sound away
+///                      been picked; `tone` for a short tone the app makes itself; `none` takes that
+///                      file away; `off` and `on` turn the switch of a built-in show's sound
 ///     -linksound <path>  stands in for the website: with `-screen import` the show on offer comes with
 ///                      the audio file at this path as its sound; with `-screen show` the show of `-show`
 ///                      is as if it had just been added with it. `offline` for a website that does not
@@ -53,7 +53,7 @@ struct PictureArguments: Equatable {
     var carried: String?
     /// `-refused YES`: Settings says that the bridge could not carry a show on.
     var refused = false
-    /// What `-sound` named: a path, `tone` or `none`; nil when it was not given.
+    /// What `-sound` named: a path, `tone`, `none`, `off` or `on`; nil when it was not given.
     var sound: String?
     /// What `-linksound` named: a path, `offline` or `none`; nil when it was not given.
     var linkSound: String?
@@ -206,6 +206,8 @@ struct PictureArguments: Equatable {
     /// What `-sound` named.
     static let soundTone = "tone"
     static let noSound = "none"
+    static let soundOff = "off"
+    static let soundOn = "on"
 
     /// Gives a show a sound as if the file had been picked, or takes it away.
     @MainActor
@@ -213,6 +215,8 @@ struct PictureArguments: Equatable {
         switch sound {
         case noSound:
             model.removeSound(for: config.id)
+        case soundOff, soundOn:
+            model.setSoundOn(sound == soundOn, for: config.id)
         case soundTone:
             // Made here, so that no file has to be reachable from inside the app's sandbox.
             let file = FileManager.default.temporaryDirectory.appendingPathComponent("Test tone.wav")

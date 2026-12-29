@@ -155,10 +155,50 @@ final class TVSoundTests: XCTestCase {
         let written = store.events.list
         await refresh(television)
         XCTAssertNil(television.sound(for: "aurora"))
-        XCTAssertEqual(output.calls.last, .stop, "the sound stops")
+        XCTAssertEqual(output.calls.last, .play(file: "aurora.mp3", volume: 1), "it has the sound that came with the app again")
         XCTAssertTrue(television.isPlaying, "and the show plays on")
         XCTAssertEqual(tvCopies(), [])
         XCTAssertEqual(store.events.list, written)
+    }
+
+    // MARK: - The sounds that come with the app (section 5)
+
+    func testTheSoundsThatComeWithTheAppPlayOnTheAppleTVToo() async {
+        let (television, output) = television()
+        await television.start(aurora)
+        XCTAssertEqual(output.calls, [.play(file: "aurora.mp3", volume: 1)])
+        television.setPlaysSounds(false)
+        XCTAssertEqual(output.calls.last, .stop, "the switch in its settings silences every show")
+        XCTAssertTrue(television.isPlaying)
+        television.setPlaysSounds(true)
+        XCTAssertEqual(output.played.count, 2)
+        television.stopAll()
+    }
+
+    func testWhatWasSwitchedOffOnTheIPhoneIsSilentHereAndCannotBeSwitchedHere() async throws {
+        let phone = phone()
+        phone.setSoundOn(false, for: "aurora")
+        await phone.soundsSettled()
+        let (television, output) = television()
+        await television.soundsSettled()
+        XCTAssertTrue(television.soundSetting(for: "aurora").isOff)
+        await television.start(aurora)
+        XCTAssertEqual(output.calls, [])
+
+        let written = store.events.list
+        television.setSoundOn(true, for: "aurora")
+        television.setSoundVolume(0.2, for: "ocean")
+        await refresh(television)
+        XCTAssertTrue(television.soundSetting(for: "aurora").isOff)
+        XCTAssertEqual(television.soundSetting(for: "ocean").volume, 1)
+        XCTAssertEqual(store.events.list, written)
+
+        clock.pass(30)
+        phone.setSoundOn(true, for: "aurora")
+        await phone.soundsSettled()
+        await refresh(television)
+        XCTAssertEqual(output.played, ["aurora.mp3"])
+        television.stopAll()
     }
 
     // MARK: - tvOS may empty the folder

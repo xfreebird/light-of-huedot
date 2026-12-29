@@ -3,6 +3,9 @@ import MediaPlayer
 
 /// Plays the sound of a show: one audio file, in a loop without a gap, for as long as the show plays.
 ///
+/// - The loop is the system's (`AVPlayerLooper`). It leaves out the samples an MP3 has before and after
+///   its sound, as the file's first frame tells it to, so that the last sample of a turn is followed by the
+///   first one of the next. `BuiltInSoundTests` measures that.
 /// - It fades in over half a second and out over half a second, so that it never clicks.
 /// - It plays as music does: through the device's output or the AirPlay speakers the person chose, and
 ///   on with the screen locked. On iOS that is what keeps the app running off screen, and with it the show.
@@ -24,6 +27,8 @@ final class ShowSoundPlayer: ShowSoundOutput {
     var onEvent: ((ShowSoundEvent) -> Void)?
 
     private var looper: AVPlayerLooper?
+    /// The file that was asked for and is not loaded yet, because what played before is still fading out.
+    private var next: URL?
     /// A sound was asked for and not stopped since.
     private var hasCue = false
     /// The app wants the sound to be heard: it was asked for and is not paused.
@@ -66,8 +71,10 @@ final class ShowSoundPlayer: ShowSoundOutput {
     }
 
     func play(_ url: URL, volume: Double, title: String, place: String) {
-        let wasHeard = hasCue && player.timeControlStatus != .paused
+        // Also a sound that was stopped a moment ago and is still fading out.
+        let wasHeard = player.timeControlStatus != .paused
         hasCue = true
+        next = url
         wantsToPlay = true
         isHeldBySystem = false
         self.volume = volume
@@ -80,7 +87,7 @@ final class ShowSoundPlayer: ShowSoundOutput {
                 await self?.ramp(to: 0)
             }
             guard let self, !Task.isCancelled else { return }
-            self.load(url)
+            self.loadNext()
             self.startIfWanted()
             await self.ramp(to: self.volume)
         }
@@ -96,6 +103,8 @@ final class ShowSoundPlayer: ShowSoundOutput {
             await self?.ramp(to: 0)
             guard let self, !Task.isCancelled else { return }
             self.player.pause()
+            // Paused before it began: it is ready for when it carries on.
+            self.loadNext()
         }
         tellSystem()
         soundingMayHaveChanged()
@@ -107,7 +116,12 @@ final class ShowSoundPlayer: ShowSoundOutput {
         isHeldBySystem = false
         fade?.cancel()
         fade = Task { [weak self] in
-            guard let self else { return }
+            if self?.next != nil {
+                // Paused and carried on while what played before was still fading out.
+                await self?.ramp(to: 0)
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.loadNext()
             self.startIfWanted()
             await self.ramp(to: self.volume)
         }
@@ -118,6 +132,13 @@ final class ShowSoundPlayer: ShowSoundOutput {
     func setVolume(_ volume: Double) {
         self.volume = volume
         guard hasCue else { return }
+        // The sound this volume is for has not begun, or it is paused: what plays fades out as it was, and
+        // the sound fades in to the new volume.
+        if !wantsToPlay || (next != nil && volume > 0) {
+            tellSystem()
+            soundingMayHaveChanged()
+            return
+        }
         fade?.cancel()
         fade = nil
         player.volume = Float(volume)
@@ -126,6 +147,7 @@ final class ShowSoundPlayer: ShowSoundOutput {
             startIfWanted()
         } else {
             player.pause()
+            loadNext()
         }
         tellSystem()
         soundingMayHaveChanged()
@@ -154,13 +176,24 @@ final class ShowSoundPlayer: ShowSoundOutput {
 
     // MARK: - The player
 
+    private func loadNext() {
+        guard let url = next else { return }
+        next = nil
+        load(url)
+    }
+
+    /// The loop as this player plays it.
+    static func loop(_ item: AVPlayerItem, on player: AVQueuePlayer) -> AVPlayerLooper {
+        AVPlayerLooper(player: player, templateItem: item)
+    }
+
     private func load(_ url: URL) {
         looperObservation = nil
         looper?.disableLooping()
         player.pause()
         player.removeAllItems()
         player.volume = 0
-        let looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
+        let looper = Self.loop(AVPlayerItem(url: url), on: player)
         // A file that is gone or damaged shows here.
         looperObservation = looper.observe(\.status) { [weak self] looper, _ in
             guard looper.status == .failed else { return }
@@ -170,6 +203,7 @@ final class ShowSoundPlayer: ShowSoundOutput {
     }
 
     private func unload() {
+        next = nil
         looperObservation = nil
         looper?.disableLooping()
         looper = nil

@@ -316,6 +316,18 @@ enum L10n {
     static var showSoundFetchAgain: String { text("show.sound.fetch_again", "Try again") }
     /// Leave it
     static var showSoundFetchLeave: String { text("show.sound.fetch_leave", "Leave it") }
+    /// The sound that came with the app
+    static var showSoundCameWithApp: String { text("show.sound.came_with_app", "The sound that came with the app") }
+    /// Play this show's sound
+    static var showSoundOn: String { text("show.sound.on", "Play this show's sound") }
+    /// Choose a file of your own
+    static var showSoundUseOwn: String { text("show.sound.use_own", "Choose a file of your own") }
+    /// Go back to the sound that came with the app
+    static var showSoundBackToOwn: String { text("show.sound.back_to_own", "Go back to the sound that came with the app") }
+    /// Your file for this show is missing, so the show plays without a sound. Choose the file again, or go back to…
+    static var showSoundMissingOwn: String { text("show.sound.missing_own", "Your file for this show is missing, so the show plays without a sound. Choose the file again, or go back to the sound that came with the app.") }
+    /// Sounds are switched off in Settings, so the show plays without its sound.
+    static var showSoundAllOff: String { text("show.sound.all_off", "Sounds are switched off in Settings, so the show plays without its sound.") }
     /// Carry on
     static var showCarryOn: String { text("show.carry_on", "Carry on") }
     /// Silence
@@ -476,10 +488,14 @@ enum L10n {
     static var settingsCarryOnDetail: String { text("settings.carry_on_detail", "When the app can't keep playing, the Hue Bridge carries the show on: its colours drift across the lights at the show's pace. Steps, flashes and beats come back when the app plays again. For this the app keeps a scene named Light of Huedot in each room it has played in. An assistant linked to your Hue account, such as Alexa, may announce that scene once.") }
     /// {bridge} couldn't carry the show on. Shows there pause when the app can't keep playing.
     static func settingsCarryOnRefused(_ bridge: String) -> String { text("settings.carry_on_refused", "%@ couldn't carry the show on. Shows there pause when the app can't keep playing.", bridge) }
+    /// Play sounds with shows
+    static var settingsPlaySounds: String { text("settings.play_sounds", "Play sounds with shows") }
+    /// When this is off, no show makes a sound. Each show keeps its sound for when you switch it on again.
+    static var settingsPlaySoundsDetail: String { text("settings.play_sounds_detail", "When this is off, no show makes a sound. Each show keeps its sound for when you switch it on again.") }
     /// Keep screen awake during shows
     static var settingsKeepAwake: String { text("settings.keep_awake", "Keep screen awake during shows") }
-    /// Light of Huedot plays a show for as long as it is open. When it goes to the background or the device locks,…
-    static var settingsBackgroundNoteIos: String { text("settings.background_note_ios", "Light of Huedot plays a show for as long as it is open. When it goes to the background or the device locks, the Hue Bridge carries the show on if “Shows go on without the app” is on; if it is off, the show pauses. A show whose sound is heard keeps playing from this device. The Lock Screen says what plays and has a Stop button.") }
+    /// While the sound of a show is heard, this device keeps playing it when you leave the app or lock the screen.…
+    static var settingsBackgroundNoteIos: String { text("settings.background_note_ios", "While the sound of a show is heard, this device keeps playing it when you leave the app or lock the screen. Without a sound, the Hue Bridge carries the show on instead if “Shows go on without the app” is on; if that is off, the show pauses. The Lock Screen says what plays and has a Stop button.") }
     /// A show keeps playing behind other windows and after this window is closed. While one plays, the menu bar sh…
     static var settingsBackgroundNoteMac: String { text("settings.background_note_mac", "A show keeps playing behind other windows and after this window is closed. While one plays, the menu bar shows what it is and has a Stop command. When you quit Light of Huedot or the Mac goes to sleep, the Hue Bridge carries the show on if “Shows go on without the app” is on; if it is off, quitting stops the show and puts the lights back.") }
     /// Keep this Mac awake during shows
@@ -588,8 +604,8 @@ enum L10n {
     static func intentEntityAsText(name: String, tagline: String, about: String) -> String { text("intent.entity.as_text", "%1$@: %2$@. %3$@", name, tagline, about) }
     /// Open Settings
     static var showMicrophoneOpenSettings: String { text("show.microphone_open_settings", "Open Settings") }
-    /// Light of Huedot plays a show for as long as its window is open. When the window is closed or the device is …
-    static var settingsBackgroundNoteVision: String { text("settings.background_note_vision", "Light of Huedot plays a show for as long as its window is open. When the window is closed or the device is taken off, the Hue Bridge carries the show on if “Shows go on without the app” is on; if it is off, the show pauses. A show whose sound is heard keeps playing from this device.") }
+    /// While the sound of a show is heard, this device keeps playing it when the window is closed. Without a sound…
+    static var settingsBackgroundNoteVision: String { text("settings.background_note_vision", "While the sound of a show is heard, this device keeps playing it when the window is closed. Without a sound, when the window is closed or the device is taken off, the Hue Bridge carries the show on if “Shows go on without the app” is on; if that is off, the show pauses.") }
     /// Aurora
     static var catalogAuroraName: String { text("catalog.aurora.name", "Aurora") }
     /// Slow northern lights
@@ -724,8 +740,8 @@ enum L10n {
     static var syncToggle: String { text("sync.toggle", "Keep my shows in iCloud") }
     /// Shows you make appear on your other Apple devices that use the same iCloud account. The bridge key stays on…
     static var syncNote: String { text("sync.note", "Shows you make appear on your other Apple devices that use the same iCloud account. The bridge key stays on this device.") }
-    /// Shows you make, and the sounds you give to shows, appear on your other Apple devices that use the same iClo…
-    static var syncNoteWithSounds: String { text("sync.note_with_sounds", "Shows you make, and the sounds you give to shows, appear on your other Apple devices that use the same iCloud account. The bridge key stays on this device.") }
+    /// Shows you make, the sounds you give to shows and the built-in sounds you switch off are the same on your ot…
+    static var syncNoteWithSounds: String { text("sync.note_with_sounds", "Shows you make, the sounds you give to shows and the built-in sounds you switch off are the same on your other Apple devices that use the same iCloud account. The bridge key stays on this device.") }
     /// Sign in to iCloud on this device to use this.
     static var syncUnavailable: String { text("sync.unavailable", "Sign in to iCloud on this device to use this.") }
     /// Your shows no longer fit in iCloud. They stay on this device.

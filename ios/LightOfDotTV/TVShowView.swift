@@ -104,24 +104,35 @@ struct TVShowView: View {
         }
     }
 
-    /// The show's sound, which it was given on another of the person's devices and which iCloud brought
-    /// (spec/show-sound.md, section 4): its name, or that it is still on its way. An Apple TV changes
-    /// nothing about it.
+    /// The show's sound: the one it was given on another of the person's devices and which iCloud brought
+    /// (spec/show-sound.md, section 4), by its name, or that it is still on its way; for a built-in show
+    /// otherwise the sound that came with the app. A sound that was switched off on another device is
+    /// none. An Apple TV changes nothing about it, except that Settings silences every show.
     @ViewBuilder
     private var sound: some View {
-        if let sound = model.sound(for: config.id) {
-            Label(L10n.showSoundPlaysWith(sound.name), systemImage: "music.note")
-                .font(.caption)
-                .foregroundStyle(Theme.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
+        let setting = model.soundSetting(for: config.id)
+        if setting.isOff {
+            EmptyView()
+        } else if !model.playsSounds, setting.hasSound {
+            soundLine(L10n.showSoundAllOff, symbol: "speaker.slash")
+                .accessibilityIdentifier("show-sound-all-off")
+        } else if let own = setting.own {
+            soundLine(L10n.showSoundPlaysWith(own.name), symbol: "music.note")
                 .accessibilityIdentifier("show-sound")
         } else if model.awaitedSound(for: config.id) != nil {
-            Label(L10n.showSoundAwaited, systemImage: "icloud.and.arrow.down")
-                .font(.caption)
-                .foregroundStyle(Theme.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
+            soundLine(L10n.showSoundAwaited, symbol: "icloud.and.arrow.down")
                 .accessibilityIdentifier("show-sound-awaited")
+        } else if setting.cameWithApp != nil {
+            soundLine(L10n.showSoundCameWithApp, symbol: "music.note")
+                .accessibilityIdentifier("show-sound")
         }
+    }
+
+    private func soundLine(_ text: String, symbol: String) -> some View {
+        Label(text, systemImage: symbol)
+            .font(.caption)
+            .foregroundStyle(Theme.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var playButton: some View {

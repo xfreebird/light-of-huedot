@@ -21,6 +21,8 @@ final class Storage {
         static let carriesOn = "carriesOn"
         static let refusedBridges = "refusedBridges"
         static let handOvers = "handOvers"
+        static let playsSounds = "playsSounds"
+        static let builtInSounds = "builtInSounds"
     }
 
     private let defaults: UserDefaults
@@ -31,7 +33,7 @@ final class Storage {
     init(defaults: UserDefaults = .standard, handOvers: (any HandOverStore)? = nil) {
         self.defaults = defaults
         handOverStore = handOvers
-        defaults.register(defaults: [Key.restoreOnStop: true, Key.keepAwake: true, Key.showsInCloud: true, Key.carriesOn: true])
+        defaults.register(defaults: [Key.restoreOnStop: true, Key.keepAwake: true, Key.showsInCloud: true, Key.carriesOn: true, Key.playsSounds: true])
     }
 
     /// The bridges this device is paired with, in the order they were paired. The key of each is in the
@@ -125,6 +127,28 @@ final class Storage {
     var carriesOn: Bool {
         get { defaults.bool(forKey: Key.carriesOn) }
         set { defaults.set(newValue, forKey: Key.carriesOn) }
+    }
+
+    /// The switch "Play sounds with shows" (spec/show-sound.md, section 5). It belongs to this device and
+    /// is not synced. On until the person turns it off.
+    var playsSounds: Bool {
+        get { defaults.bool(forKey: Key.playsSounds) }
+        set { defaults.set(newValue, forKey: Key.playsSounds) }
+    }
+
+    /// What was changed about the sounds the built-in shows came with, by the show's id. A show that is
+    /// not here has its sound as it came.
+    var builtInSounds: [String: BuiltInSoundSetting] {
+        get {
+            guard let data = defaults.data(forKey: Key.builtInSounds),
+                  let decoded = try? JSONDecoder().decode([String: BuiltInSoundSetting].self, from: data) else { return [:] }
+            return decoded.filter { BuiltInSounds.of($0.key) != nil }.mapValues(\.clamped)
+        }
+        set {
+            if let data = try? JSONEncoder().encode(newValue) {
+                defaults.set(data, forKey: Key.builtInSounds)
+            }
+        }
     }
 
     /// The bridges, by id, that could not take a show when the app last left. Settings says so.

@@ -38,27 +38,15 @@ final class KeyboardUITests: XCTestCase {
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: file)
     }
 
-    private func expectFocus(on id: String, _ why: String) {
-        let focused = NSPredicate(format: "hasFocus == true")
-        let waiting = expectation(for: focused, evaluatedWith: element(id))
-        if XCTWaiter().wait(for: [waiting], timeout: 5) != .completed {
-            XCTFail("\(id) has not the focus: \(why)")
-        }
-    }
-
     private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
 
-    /// On an iPad the system's focus is on the tile. An iPhone has no such focus; there the home screen
-    /// marks a tile itself, and says so as the tile being the selected one.
-    private func expectTile(_ id: String, _ why: String) {
-        if isPhone {
-            let selected = NSPredicate(format: "isSelected == true")
-            let waiting = expectation(for: selected, evaluatedWith: element(id))
-            if XCTWaiter().wait(for: [waiting], timeout: 5) != .completed {
-                XCTFail("\(id) is not the marked tile: \(why)")
-            }
-        } else {
-            expectFocus(on: id, why)
+    /// iOS has no focus that a keyboard moves from tile to tile; the screens that have a list to choose
+    /// from mark one entry themselves, and say so as it being the selected one.
+    private func expectMark(on id: String, _ why: String) {
+        let selected = NSPredicate(format: "isSelected == true")
+        let waiting = expectation(for: selected, evaluatedWith: element(id))
+        if XCTWaiter().wait(for: [waiting], timeout: 5) != .completed {
+            XCTFail("\(id) is not marked: \(why)")
         }
     }
 
@@ -66,17 +54,17 @@ final class KeyboardUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(element("show-aurora").waitForExistence(timeout: 60))
         key(.tab)
-        expectTile("show-aurora", "Tab goes to the first tile")
+        expectMark(on: "show-aurora", "Tab goes to the first tile")
         key(.rightArrow)
-        expectTile("show-sunset", "the right arrow goes to the tile beside")
+        expectMark(on: "show-sunset", "the right arrow goes to the tile beside")
         picture("tile-with-the-focus")
         key(.leftArrow)
-        expectTile("show-aurora", "and the left arrow back")
+        expectMark(on: "show-aurora", "and the left arrow back")
         key(.downArrow)
         key(.upArrow)
-        expectTile("show-aurora", "down and up again")
+        expectMark(on: "show-aurora", "down and up again")
         key(.rightArrow)
-        expectTile("show-sunset", "right once more")
+        expectMark(on: "show-sunset", "right once more")
         key(Self.returnKey)
         picture("tile-opened")
         XCTAssertTrue(element("play-button").waitForExistence(timeout: 10), "Return opens the tile that has the focus")
@@ -126,24 +114,22 @@ final class KeyboardUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(element("place-demo").waitForExistence(timeout: 60))
         picture("places")
-        key(.escape)
-        XCTAssertTrue(element("place-demo").waitForNonExistence(timeout: 10), "Escape closes the list")
-        XCTAssertTrue(element("show-aurora").exists, "and nothing else happens")
-        XCTAssertFalse(element("play-button").exists)
-        // An iPhone's list is chosen from with the system's Full Keyboard Access.
-        guard !isPhone else { return }
+        key(.downArrow)
+        expectMark(on: "place-demo", "the first key is on the current place")
+        key(.downArrow)
+        expectMark(on: "place-demo-kitchen", "and the next goes down")
+        picture("places-second-row")
+        key(.space)
+        XCTAssertTrue(element("place-demo").waitForNonExistence(timeout: 10), "Space chooses the place that is marked")
+        XCTAssertTrue(app.staticTexts["Demo kitchen · 4 dots"].waitForExistence(timeout: 5), "which is the second one")
+        XCTAssertFalse(element("play-button").exists, "and nothing behind the list heard the key")
 
         app.terminate()
         app.launch()
         XCTAssertTrue(element("place-demo").waitForExistence(timeout: 60))
-        key(.tab)
-        key(.upArrow)
-        key(.upArrow)
-        key(.downArrow)
-        picture("places-second-row")
-        key(.space)
-        XCTAssertTrue(element("place-demo").waitForNonExistence(timeout: 10), "Space chooses the place that has the focus")
-        XCTAssertTrue(app.staticTexts["Demo kitchen · 4 dots"].waitForExistence(timeout: 5), "which is the second one")
+        key(.escape)
+        XCTAssertTrue(element("place-demo").waitForNonExistence(timeout: 10), "Escape closes the list")
+        XCTAssertTrue(element("show-aurora").exists, "and nothing else happens")
     }
 
     /// Return, Space and the arrows belong to a sheet that is open, and to a field that is typed in.
@@ -151,14 +137,16 @@ final class KeyboardUITests: XCTestCase {
         app.launchArguments += ["-screen", "import"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Evening glow"].waitForExistence(timeout: 60))
+        // The home screen is behind the sheet, and does not hear these.
+        key(.rightArrow)
+        key(.space)
+        XCTAssertFalse(element("play-button").waitForExistence(timeout: 3))
         key(.escape)
         XCTAssertTrue(app.staticTexts["Evening glow"].waitForNonExistence(timeout: 10), "Escape closes the sheet")
         key("n", .command)
         let name = element("editor-name")
         XCTAssertTrue(name.waitForExistence(timeout: 10))
-        if !isPhone {
-            key(.tab)
-        }
+        key(.tab)
         guard (name.value(forKey: "hasKeyboardFocus") as? Bool) == true else { return }
         app.typeText("a b")
         XCTAssertTrue((name.value as? String)?.contains("a b") ?? false, "a space is typed: \(name.value ?? "")")

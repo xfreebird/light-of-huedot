@@ -184,39 +184,22 @@ enum GridKeys {
 // MARK: - Controls that take the focus in their own right
 
 /// A Mac lets Tab stop at buttons, switches and sliders only with "Keyboard navigation" on in System
-/// Settings, which is off until someone turns it on, and an iPad only with Full Keyboard Access. The app
-/// is to be usable with a keyboard as it comes, so its controls take the focus themselves: Tab stops at
-/// them, Return or Space presses, and the system draws its focus ring around them.
+/// Settings, which is off until someone turns it on. The app is to be usable with a keyboard as it comes,
+/// so on a Mac its controls take the focus themselves: Tab stops at them, Return or Space presses, and the
+/// system draws its focus ring around them.
 ///
-/// An iPhone has no focus that a keyboard moves, so there nothing of this is laid around a control: the
-/// home screen has a mark of its own for its tiles, the shortcuts work, and everything else is reached
-/// with the system's Full Keyboard Access.
-enum KeyReach {
-    /// Whether a keyboard can move a focus on this device without anything being turned on.
-    static var movesFocus: Bool {
-        #if os(macOS)
-        true
-        #elseif os(iOS)
-        UIDevice.current.userInterfaceIdiom != .phone
-        #else
-        false
-        #endif
-    }
-}
-
+/// iOS gives the focus of a keyboard to text fields and, without Full Keyboard Access, to nothing else,
+/// on an iPad as on an iPhone. There the lists that matter keep a mark of their own (see `MarkKeys`), the
+/// shortcuts work, and everything else is reached with the system's Full Keyboard Access.
+#if os(macOS)
 /// The focus for a button, laid around it as a style of its own; the look the button has comes from the
 /// style named after it: `.pressStyle(.plain)` in place of `.buttonStyle(.plain)`. A button that names
 /// no style has the focus from `keyReach()` on its screen.
 struct KeyReachButtonStyle: PrimitiveButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        #if os(iOS) || os(macOS)
         Reach(configuration: configuration)
-        #else
-        Button(configuration)
-        #endif
     }
 
-    #if os(iOS) || os(macOS)
     private struct Reach: View {
         let configuration: PrimitiveButtonStyleConfiguration
         @Environment(\.isEnabled) private var isEnabled
@@ -225,7 +208,7 @@ struct KeyReachButtonStyle: PrimitiveButtonStyle {
             // The button inside gives up the focus it would take with the system's setting on, so that
             // Tab stops once at it whatever the setting says.
             Button(configuration)
-                .givesUpItsOwnFocus()
+                .focusable(false)
                 .focusable(isEnabled)
                 .onKeyPress(keys: [.return, .space]) { _ in
                     configuration.trigger()
@@ -233,60 +216,17 @@ struct KeyReachButtonStyle: PrimitiveButtonStyle {
                 }
         }
     }
-    #endif
 }
 
-#if os(iOS) || os(macOS)
 private struct KeyReachToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         Toggle(configuration)
-            .givesUpItsOwnFocus()
+            .focusable(false)
             .focusable()
             .onKeyPress(keys: [.space]) { _ in
                 configuration.isOn.toggle()
                 return .handled
             }
-    }
-}
-
-/// Buttons and switches of a screen take the focus, where a keyboard can move one.
-private struct KeyReachScreen: ViewModifier {
-    func body(content: Content) -> some View {
-        if KeyReach.movesFocus {
-            content
-                .buttonStyle(KeyReachButtonStyle())
-                .toggleStyle(KeyReachToggleStyle())
-        } else {
-            content
-        }
-    }
-}
-
-private struct PressStyle<Style: PrimitiveButtonStyle>: ViewModifier {
-    let style: Style
-
-    func body(content: Content) -> some View {
-        if KeyReach.movesFocus {
-            content
-                .buttonStyle(KeyReachButtonStyle())
-                .buttonStyle(style)
-        } else {
-            content.buttonStyle(style)
-        }
-    }
-}
-
-private struct PressLookStyle<Style: ButtonStyle>: ViewModifier {
-    let style: Style
-
-    func body(content: Content) -> some View {
-        if KeyReach.movesFocus {
-            content
-                .buttonStyle(KeyReachButtonStyle())
-                .buttonStyle(style)
-        } else {
-            content.buttonStyle(style)
-        }
     }
 }
 
@@ -311,6 +251,36 @@ private struct ArrowKeys<ID: Hashable>: ViewModifier {
 }
 #endif
 
+#if os(iOS)
+/// The keys of a mark a screen keeps itself, on an iPad and an iPhone: the arrow keys and Tab move it, and
+/// Return or Space presses what it is on. They are shortcuts without a modifier, for screens that have no
+/// field to type in, and only while the screen is the one that is seen.
+struct MarkKeys: View {
+    let isActive: Bool
+    let move: (GridKeys.Direction) -> Void
+    /// One further (1) or back (-1) in reading order.
+    let step: (Int) -> Void
+    let press: () -> Void
+
+    var body: some View {
+        Group {
+            Button("") { move(.left) }.keyboardShortcut(.leftArrow, modifiers: [])
+            Button("") { move(.right) }.keyboardShortcut(.rightArrow, modifiers: [])
+            Button("") { move(.up) }.keyboardShortcut(.upArrow, modifiers: [])
+            Button("") { move(.down) }.keyboardShortcut(.downArrow, modifiers: [])
+            Button("") { step(1) }.keyboardShortcut(.tab, modifiers: [])
+            Button("") { step(-1) }.keyboardShortcut(.tab, modifiers: .shift)
+            Button("", action: press).keyboardShortcut(.return, modifiers: [])
+            Button("", action: press).keyboardShortcut(.space, modifiers: [])
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .accessibilityHidden(true)
+        .disabled(!isActive)
+    }
+}
+#endif
+
 enum ArrowKeyOrder {
     /// The one before or after `id` in a row or a list, or nil at its end: the focus then stays.
     static func neighbour<ID: Hashable>(of id: ID, in ids: [ID], back: Bool) -> ID? {
@@ -321,21 +291,11 @@ enum ArrowKeyOrder {
 }
 
 extension View {
-    /// For a control inside something that takes the focus in its stead, so that Tab stops once at the two
-    /// of them. A Mac's control takes the focus with "Keyboard navigation" on. On an iPad it takes none by
-    /// itself, and refusing it there would keep the focus from what is around it as well.
-    func givesUpItsOwnFocus() -> some View {
-        #if os(macOS)
-        focusable(false)
-        #else
-        self
-        #endif
-    }
-
     /// For a screen or a sheet: its buttons and switches take the keyboard's focus (see `KeyReach`).
     func keyReach() -> some View {
-        #if os(iOS) || os(macOS)
-        modifier(KeyReachScreen())
+        #if os(macOS)
+        buttonStyle(KeyReachButtonStyle())
+            .toggleStyle(KeyReachToggleStyle())
         #else
         self
         #endif
@@ -349,7 +309,11 @@ extension View {
             // does not stop at it.
             Button("", action: close)
                 .buttonStyle(.plain)
+                #if os(iOS)
+                .keyboardShortcut(.escape, modifiers: [])
+                #else
                 .keyboardShortcut(.cancelAction)
+                #endif
                 .frame(width: 0, height: 0)
                 .opacity(0)
                 .accessibilityHidden(true)
@@ -372,16 +336,18 @@ extension View {
 
     /// The look of a button, and the keyboard's focus with it (see `KeyReachButtonStyle`).
     func pressStyle<S: ButtonStyle>(_ style: S) -> some View {
-        #if os(iOS) || os(macOS)
-        modifier(PressLookStyle(style: style))
+        #if os(macOS)
+        buttonStyle(KeyReachButtonStyle())
+            .buttonStyle(style)
         #else
         buttonStyle(style)
         #endif
     }
 
     func pressStyle<S: PrimitiveButtonStyle>(_ style: S) -> some View {
-        #if os(iOS) || os(macOS)
-        modifier(PressStyle(style: style))
+        #if os(macOS)
+        buttonStyle(KeyReachButtonStyle())
+            .buttonStyle(style)
         #else
         buttonStyle(style)
         #endif
@@ -390,9 +356,9 @@ extension View {
     /// For a slider or a picker, which the system gives the focus only with its setting on: it takes the
     /// focus, and the left and right arrow keys call `move` with -1 and 1.
     func arrowsMove(_ move: @escaping (Int) -> Void) -> some View {
-        #if os(iOS) || os(macOS)
-        givesUpItsOwnFocus()
-            .focusable(KeyReach.movesFocus)
+        #if os(macOS)
+        focusable(false)
+            .focusable()
             .onKeyPress(keys: [.leftArrow, .rightArrow], phases: [.down, .repeat]) { press in
                 move(press.key == .leftArrow ? -1 : 1)
                 return .handled
@@ -405,7 +371,7 @@ extension View {
     /// One of a row (`.horizontal`) or a list (`.vertical`) of things that take the focus: the arrow
     /// keys along it move the focus to the one before and the one after.
     func arrowKeys<ID: Hashable>(_ id: ID, among ids: [ID], focus: FocusState<ID?>.Binding, along axis: Axis) -> some View {
-        #if os(iOS) || os(macOS)
+        #if os(macOS)
         modifier(ArrowKeys(id: id, ids: ids, focus: focus, axis: axis))
         #else
         self
@@ -432,14 +398,10 @@ enum SliderKeys {
 /// box to tick. It takes the focus as the switches of Settings do.
 struct CardSwitchStyle: ViewModifier {
     func body(content: Content) -> some View {
-        #if os(iOS) || os(macOS)
-        if KeyReach.movesFocus {
-            content
-                .toggleStyle(KeyReachToggleStyle())
-                .toggleStyle(.switch)
-        } else {
-            content.toggleStyle(.switch)
-        }
+        #if os(macOS)
+        content
+            .toggleStyle(KeyReachToggleStyle())
+            .toggleStyle(.switch)
         #else
         content.toggleStyle(.switch)
         #endif

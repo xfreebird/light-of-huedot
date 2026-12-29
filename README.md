@@ -618,15 +618,15 @@ with tests of when each can be used).
   the tile. At the edge of the grid an arrow key is left to the system, which scrolls with it. The tile
   that has the focus shows the lighter edge a Mac's tile has under a pointer, on an iPad and iPhone
   too.
-- **Every other button, switch and slider** takes the focus as well, on a Mac and an iPad: Tab and
-  Shift-Tab go through them, Space or Return presses, the arrow keys move a slider, a choice between
-  words, a row of colours or steps, and the list of places. That does not depend on "Keyboard navigation"
-  in the Mac's System Settings, nor on Full Keyboard Access on an iPad; both work beside it.
-- **On an iPhone** the system gives the focus to text fields only, so the home screen keeps a mark of its
-  own that the arrow keys move. The other controls are reached with Full Keyboard Access (Settings,
-  Accessibility, Keyboards) or with the shortcuts above.
-- **The list of places** opens with the focus on the current place. Up and Down move along it, Return or
-  Space chooses, Tab leads to the Stop of a place that plays.
+- **On a Mac every other button, switch and slider** takes the focus as well: Tab and Shift-Tab go through
+  them, Space or Return presses, the arrow keys move a slider, a choice between words, a row of colours or
+  steps, and the list of places. That does not depend on "Keyboard navigation" in System Settings.
+- **On an iPad and an iPhone** the system gives the focus to text fields only. So the home screen and the
+  list of places keep a mark of their own on one entry, which the arrow keys and Tab move and Return or
+  Space presses. The other controls are reached with Full Keyboard Access (Settings, Accessibility,
+  Keyboards) or with the shortcuts above.
+- **The list of places** begins with the current place. Up and Down move along it and Return or Space
+  chooses. On a Mac Tab leads to the Stop of a place that plays.
 - **A key without a modifier** does something only for what has the focus. In a text field it types, and
   while a sheet is open nothing behind it hears a key.
 - **A question on a Mac** gives Tab no way to a button that deletes, so Command-Delete presses it. Return

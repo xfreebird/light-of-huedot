@@ -96,8 +96,8 @@ extension View {
     /// focus only with the system's setting for it on (Keyboard navigation on a Mac, Full Keyboard
     /// Access on an iPad), so the tile takes it in its own right.
     ///
-    /// `isMarked` is for an iPhone, which has no focus for a keyboard to move: the home screen keeps a
-    /// mark of its own there, and the tile that has it is drawn as the one that has the focus.
+    /// `isMarked` is for an iPad and an iPhone, which have no focus for a keyboard to move: the home screen
+    /// keeps a mark of its own there (`MarkKeys`), and the tile that has it is drawn as the one that has the focus.
     func tileKeys(
         _ id: String, focus: FocusState<String?>.Binding, isMarked: Bool = false,
         to neighbour: @escaping (GridKeys.Direction) -> String?, press: @escaping () -> Void
@@ -112,11 +112,13 @@ extension View {
     /// What is behind a row of a list that is pressed. On a Mac the row is quietly marked while the
     /// pointer is over it, as the rows of a menu are. Elsewhere the system answers a pointer itself, or
     /// there is none.
-    func pressableRow() -> some View {
+    ///
+    /// `isMarked` is for a row that a keyboard is on where the system has no focus to show (`MarkKeys`).
+    func pressableRow(isMarked: Bool = false) -> some View {
         #if os(macOS)
         modifier(RowHover())
         #else
-        listRowBackground(Theme.surface)
+        listRowBackground(isMarked ? Theme.surfaceRaised : Theme.surface)
         #endif
     }
 }
@@ -213,9 +215,9 @@ private struct TileKeys: ViewModifier {
         // up the focus it would take with the system's setting on: Tab stops once at a tile.
         content
             .environment(\.tileIsLit, focus.wrappedValue == id || isMarked)
-            .givesUpItsOwnFocus()
-            .focusable()
             #if os(macOS)
+            .focusable(false)
+            .focusable()
             .focusEffectDisabled()
             #endif
     }

@@ -20,12 +20,11 @@ struct HomeView: View {
     private static let linkTile = "link"
 
     #if os(iOS)
-    /// An iPhone has no focus for a keyboard to move, as an iPad and a Mac have: without Full Keyboard
-    /// Access, Tab and the arrow keys go nowhere there. So on an iPhone the home screen keeps a mark of
-    /// its own on one tile, which the same keys move and Return or Space opens. It is there from the
+    /// An iPad and an iPhone have no focus for a keyboard to move, as a Mac has: without Full Keyboard
+    /// Access, Tab and the arrow keys go nowhere but to text fields. So there the home screen keeps a mark
+    /// of its own on one tile, which the same keys move and Return or Space opens. It is there from the
     /// first of those keys on, and where it was when one comes back to the home screen.
     @State private var markedTile: String?
-    private var keepsItsOwnMark: Bool { UIDevice.current.userInterfaceIdiom == .phone }
 
     /// The keys act on the home screen only while it is what is seen.
     private var isInFront: Bool {
@@ -53,23 +52,6 @@ struct HomeView: View {
         }
     }
 
-    /// The keys of the mark, as shortcuts without a modifier: the home screen has no field to type in.
-    private var markKeys: some View {
-        Group {
-            Button("") { moveMark(.left) }.keyboardShortcut(.leftArrow, modifiers: [])
-            Button("") { moveMark(.right) }.keyboardShortcut(.rightArrow, modifiers: [])
-            Button("") { moveMark(.up) }.keyboardShortcut(.upArrow, modifiers: [])
-            Button("") { moveMark(.down) }.keyboardShortcut(.downArrow, modifiers: [])
-            Button("") { stepMark(by: 1) }.keyboardShortcut(.tab, modifiers: [])
-            Button("") { stepMark(by: -1) }.keyboardShortcut(.tab, modifiers: .shift)
-            Button("") { pressMark() }.keyboardShortcut(.return, modifiers: [])
-            Button("") { pressMark() }.keyboardShortcut(.space, modifiers: [])
-        }
-        .frame(width: 0, height: 0)
-        .opacity(0)
-        .accessibilityHidden(true)
-        .disabled(!isInFront)
-    }
     #endif
 
     private func isMarked(_ id: String) -> Bool {
@@ -161,9 +143,7 @@ struct HomeView: View {
             }
             #if os(iOS)
             .background {
-                if keepsItsOwnMark {
-                    markKeys
-                }
+                MarkKeys(isActive: isInFront, move: moveMark, step: { stepMark(by: $0) }, press: pressMark)
             }
             // The tile that is marked is brought onto the screen.
             .onChange(of: markedTile) { _, marked in

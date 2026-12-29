@@ -8,6 +8,23 @@ struct PlacePicker: View {
     @Environment(\.dismiss) private var dismiss
     /// The place whose row has the keyboard's focus: the arrow keys move it up and down the list.
     @FocusState private var focusedPlace: String?
+    #if os(iOS)
+    /// The place the keys are on, on an iPad and an iPhone, which have no focus to move (`MarkKeys`).
+    @State private var markedPlace: String?
+
+    private func moveMark(back: Bool) {
+        guard let from = markedPlace else { return markedPlace = model.selectedGroup?.id }
+        markedPlace = ArrowKeyOrder.neighbour(of: from, in: model.groups.map(\.id), back: back) ?? from
+    }
+    #endif
+
+    private func isMarked(_ group: HueGroup) -> Bool {
+        #if os(iOS)
+        markedPlace == group.id
+        #else
+        false
+        #endif
+    }
 
     var body: some View {
         NavigationStack {
@@ -19,6 +36,24 @@ struct PlacePicker: View {
                 try? await Task.sleep(for: .milliseconds(150))
                 focusedPlace = model.selectedGroup?.id
             }
+            #if os(iOS)
+            .background {
+                MarkKeys(
+                    isActive: true,
+                    move: { direction in
+                        if direction == .up || direction == .down {
+                            moveMark(back: direction == .up)
+                        }
+                    },
+                    step: { moveMark(back: $0 < 0) },
+                    press: {
+                        guard let markedPlace else { return }
+                        model.select(groupID: markedPlace)
+                        dismiss()
+                    }
+                )
+            }
+            #endif
             .scrollContentBackground(.hidden)
             .sheetBackground()
             .tint(Theme.accent)
@@ -93,7 +128,7 @@ struct PlacePicker: View {
                     Section {
                         ForEach(section.places) { group in
                             row(for: group)
-                                .pressableRow()
+                                .pressableRow(isMarked: isMarked(group))
                         }
                         if section.places.isEmpty {
                             withoutPlaces(section.id)
@@ -110,7 +145,7 @@ struct PlacePicker: View {
                 }
                 ForEach(model.groups) { group in
                     row(for: group)
-                        .pressableRow()
+                        .pressableRow(isMarked: isMarked(group))
                 }
             }
         }
@@ -127,7 +162,7 @@ struct PlacePicker: View {
     private func rows(_ places: [HueGroup]) -> some View {
         ForEach(places) { group in
             row(for: group)
-                .pressableRow()
+                .pressableRow(isMarked: isMarked(group))
             if group.id != places.last?.id {
                 Theme.hairline.frame(height: 1)
             }
@@ -198,6 +233,7 @@ struct PlacePicker: View {
             // Two buttons in one row: each answers only where it is drawn.
             .pressStyle(.plain)
             .arrowKeys(group.id, among: model.groups.map(\.id), focus: $focusedPlace, along: .vertical)
+            .accessibilityAddTraits(isMarked(group) ? .isSelected : [])
             .accessibilityIdentifier("place-\(group.id)")
             if let session {
                 Button {

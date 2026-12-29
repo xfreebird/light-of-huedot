@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
   "date": "2026-12-29",
-  "release": "https://github.com/xfreebird/light-of-huedot/releases/tag/v1.0.0-7",
+  "release": "https://github.com/xfreebird/light-of-huedot/releases/tag/v1.0.0-9",
   "platforms": {
     "ios": {
       "store": "soon",
@@ -37,74 +37,74 @@
         {
           "label": "Flatpak, x86-64",
           "what": "For any distribution with Flatpak: flatpak install --user followed by the file.",
-          "url": "https://github.com/xfreebird/light-of-huedot/releases/download/v1.0.0-7/lightofhuedot-1.0.0-7-x86_64.flatpak",
-          "version": "1.0.0 (7)",
+          "url": "https://github.com/xfreebird/light-of-huedot/releases/download/v1.0.0-9/lightofhuedot-1.0.0-9-x86_64.flatpak",
+          "version": "1.0.0 (9)",
           "architecture": "x86-64",
-          "size": 22045064,
-          "sha256": "01adcd0ab84d2013f5cb554d75e401a0a8c6d60716e5213c0e713fa5f9f72ff9"
+          "size": 22065496,
+          "sha256": "71fc3c2ad1ec23ac5d7d451b3596a599649100825be41a9bcb13fa70d6587dd6"
         },
         {
           "label": "Flatpak, ARM64",
           "what": "For any distribution with Flatpak: flatpak install --user followed by the file.",
-          "url": "https://github.com/xfreebird/light-of-huedot/releases/download/v1.0.0-7/lightofhuedot-1.0.0-7-aarch64.flatpak",
-          "version": "1.0.0 (7)",
+          "url": "https://github.com/xfreebird/light-of-huedot/releases/download/v1.0.0-9/lightofhuedot-1.0.0-9-aarch64.flatpak",
+          "version": "1.0.0 (9)",
           "architecture": "ARM64",
-          "size": 21092160,
-          "sha256": "5f3de179f8e6113a438ede619808f965e88249ef43771371c0a4a3fbaf713c11"
+          "size": 21108080,
+          "sha256": "05fcd9d66bc08b0f6c1c801a389c89f06572daf6d52b29daedbff197443bf8a6"
         },
         {
           "label": "Debian and Ubuntu, x86-64",
           "what": "Install it with apt install followed by the file.",
-          "url": "https://github.com/xfreebird/light-of-huedot/releases/download/v1.0.0-7/lightofhuedot_1.0.0-7_amd64.deb",
-          "version": "1.0.0 (7)",
+          "url": "https://github.com/xfreebird/light-of-huedot/releases/download/v1.0.0-9/lightofhuedot_1.0.0-9_amd64.deb",
+          "version": "1.0.0 (9)",
           "architecture": "x86-64",
-          "size": 24175778,
-          "sha256": "900a3319f9801fd224e59d921c7fa15ad0935841209d554cbe2bf39fb9cf46ba"
+          "size": 24222334,
+          "sha256": "294731c9198cd3ce2905c58c559b92075cad0c04faa10bee25ee8bf700bdc610"
         },
         {
           "label": "Debian and Ubuntu, ARM64",
           "what": "Install it with apt install followed by the file.",
-          "url": "https://github.com/xfreebird/light-of-huedot/releases/download/v1.0.0-7/lightofhuedot_1.0.0-7_arm64.deb",
-          "version": "1.0.0 (7)",
+          "url": "https://github.com/xfreebird/light-of-huedot/releases/download/v1.0.0-9/lightofhuedot_1.0.0-9_arm64.deb",
+          "version": "1.0.0 (9)",
           "architecture": "ARM64",
-          "size": 23640478,
-          "sha256": "79d274ed96114b4de44d85d8e07bb74539609a80fa8fda8e75082bfb04212b52"
+          "size": 23628862,
+          "sha256": "6c74c06d989bf26ab14cacdc7f60aac51909dbe42b4c6a15a8185e7141693e56"
         },
         {
           "label": "Fedora, x86-64",
           "what": "Install it with dnf install followed by the file.",
-          "url": "https://github.com/xfreebird/light-of-huedot/releases/download/v1.0.0-7/lightofhuedot-1.0.0-7.x86_64.rpm",
-          "version": "1.0.0 (7)",
+          "url": "https://github.com/xfreebird/light-of-huedot/releases/download/v1.0.0-9/lightofhuedot-1.0.0-9.x86_64.rpm",
+          "version": "1.0.0 (9)",
           "architecture": "x86-64",
-          "size": 29888608,
-          "sha256": "d577af0a5bbf590a638fc6ff660ec8260301c6dc31d333191c88bb964c40d39c"
+          "size": 29911418,
+          "sha256": "a46090971acaaf9e48b93c624603709bc59d41d2e9bb2f61f8dc3e3cb6ce0c65"
         },
         {
           "label": "Fedora, ARM64",
           "what": "Install it with dnf install followed by the file.",
-          "url": "https://github.com/xfreebird/light-of-huedot/releases/download/v1.0.0-7/lightofhuedot-1.0.0-7.aarch64.rpm",
-          "version": "1.0.0 (7)",
+          "url": "https://github.com/xfreebird/light-of-huedot/releases/download/v1.0.0-9/lightofhuedot-1.0.0-9.aarch64.rpm",
+          "version": "1.0.0 (9)",
           "architecture": "ARM64",
-          "size": 29284978,
-          "sha256": "06b6b51c49693629c49b87da2bc15b3c79036b08888080a8ed25509b3c3787b3"
+          "size": 29304470,
+          "sha256": "9b90f0e702dc3c130884aea4c492a1f478000e1514ac560a642f90766b5c5049"
         },
         {
           "label": "Archive, x86-64",
           "what": "The program and its files, to unpack where you like.",
-          "url": "https://github.com/xfreebird/light-of-huedot/releases/download/v1.0.0-7/lightofhuedot-1.0.0-7-x86_64.tar.gz",
-          "version": "1.0.0 (7)",
+          "url": "https://github.com/xfreebird/light-of-huedot/releases/download/v1.0.0-9/lightofhuedot-1.0.0-9-x86_64.tar.gz",
+          "version": "1.0.0 (9)",
           "architecture": "x86-64",
-          "size": 29995539,
-          "sha256": "ef3261e712b903ae252a5645b8aa4dff99807c785085f564a448691f03a6d857"
+          "size": 30023036,
+          "sha256": "54a4041ff64f05fcfa115dac7c7911b903ca3d653d314257a937130d2be7694b"
         },
         {
           "label": "Archive, ARM64",
           "what": "The program and its files, to unpack where you like.",
-          "url": "https://github.com/xfreebird/light-of-huedot/releases/download/v1.0.0-7/lightofhuedot-1.0.0-7-aarch64.tar.gz",
-          "version": "1.0.0 (7)",
+          "url": "https://github.com/xfreebird/light-of-huedot/releases/download/v1.0.0-9/lightofhuedot-1.0.0-9-aarch64.tar.gz",
+          "version": "1.0.0 (9)",
           "architecture": "ARM64",
-          "size": 29383271,
-          "sha256": "86f03f1da99e3ea26a2133f893ef20d78daea1f5f8ef451f7d38ea7027f6d8dc"
+          "size": 29401903,
+          "sha256": "470f7bb5870349a0c7a61c91c8a091f63d02c17dc6319fecb31753c1d39cd422"
         }
       ]
     }

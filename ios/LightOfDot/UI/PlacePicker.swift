@@ -12,8 +12,13 @@ struct PlacePicker: View {
     var body: some View {
         NavigationStack {
             places
-            // The sheet takes the focus when it opens, on the place that is the current one.
-            .defaultFocus($focusedPlace, model.selectedGroup?.id)
+            // The sheet takes the focus when it opens, on the place that is the current one. It is moved
+            // there once the system has put it on the first row: a default focus that is declared would
+            // take it back there with every arrow key.
+            .task {
+                try? await Task.sleep(for: .milliseconds(150))
+                focusedPlace = model.selectedGroup?.id
+            }
             .scrollContentBackground(.hidden)
             .sheetBackground()
             .tint(Theme.accent)
@@ -58,8 +63,6 @@ struct PlacePicker: View {
                 }
                 ForEach(model.groups) { group in
                     row(for: group)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 9)
                         .pressableRow()
                     if group.id != model.groups.last?.id {
                         Theme.hairline.frame(height: 1)
@@ -114,6 +117,11 @@ struct PlacePicker: View {
                             .accessibilityLabel(L10n.commonSelected)
                     }
                 }
+                #if os(macOS)
+                // Inside the button, so that the focus ring goes round the whole row.
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                #endif
                 .contentShape(Rectangle())
             }
             // Two buttons in one row: each answers only where it is drawn.
@@ -131,6 +139,9 @@ struct PlacePicker: View {
                         .background(Theme.accent, in: Circle())
                 }
                 .pressStyle(.borderless)
+                #if os(macOS)
+                .padding(.trailing, 14)
+                #endif
                 .accessibilityLabel(L10n.playingStopIn(name: session.show.name, place: group.name))
             }
         }

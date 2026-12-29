@@ -49,7 +49,16 @@ internal sealed class FakeHome(string id, string host, string name)
     /// <summary>It takes what is asked about scenes and never answers.</summary>
     public bool SilentAboutScenes { get; set; }
 
+    /// <summary>What has to be over before it answers a request to a path; null when it answers at once.</summary>
+    public Func<string, Task?>? Delay { get; set; }
+
     public IEnumerable<FakeBridge.Call> SceneCalls => Calls.Where(call => call.Path.Contains("/scene", StringComparison.Ordinal));
+
+    /// <summary>What was asked about scenes except to list them, which the app does every few seconds while it plays.</summary>
+    public IEnumerable<FakeBridge.Call> SceneWrites => SceneCalls.Where(call => call.Method != "GET");
+
+    /// <summary>Another device started a show in a room: it wrote a mark of its own into the scene there.</summary>
+    public void StartedElsewhere(string group, string mark = "zzzzzzzzzzz") => Scenes.First(scene => scene.Group == group).Appdata = "lohd." + mark;
 
     public Lamp LampOf(string lightId) => Lamps.First(lamp => lamp.Id == lightId);
 
@@ -98,7 +107,7 @@ internal sealed class FakeHome(string id, string host, string name)
         return this;
     }
 
-    private sealed class MaybeSilent(IHueTransport inner, Func<string, bool> silent) : IHueTransport
+    private sealed class MaybeSilent(IHueTransport inner, Func<string, bool> silent, Func<string, Task?> delay) : IHueTransport
     {
         public string Host => inner.Host;
 
@@ -111,13 +120,23 @@ internal sealed class FakeHome(string id, string host, string name)
             CancellationToken cancel = default)
         {
             var answer = inner.Request(method, path, body, headers, readTimeoutMs, cancel);
-            return silent(path) ? new TaskCompletionSource<HttpResponse>().Task : answer;
+            if (!silent(path)) return delay(path) is { } wait ? Later(wait, answer) : answer;
+            var never = new TaskCompletionSource<HttpResponse>();
+            cancel.Register(() => never.TrySetCanceled(cancel));
+            return never.Task;
+        }
+
+        private static async Task<HttpResponse> Later(Task wait, Task<HttpResponse> answer)
+        {
+            await wait;
+            return await answer;
         }
     }
 
     public IHueTransport Transport(BridgeTrust trust) => new MaybeSilent(
         Answering(trust),
-        path => SilentAboutScenes && path.Contains("/scene", StringComparison.Ordinal));
+        path => SilentAboutScenes && path.Contains("/scene", StringComparison.Ordinal),
+        path => Delay?.Invoke(path));
 
     private FakeBridge Answering(BridgeTrust trust) => new FakeBridge(call =>
     {
@@ -313,6 +332,8 @@ internal sealed class Net
 
     public FakePlayer Player { get; } = new();
 
+    public IMicrophone Microphone { get; set; } = new NoMicrophone();
+
     /// <summary>Where the sounds the built-in shows come with are, when a test has them.</summary>
     public string? BuiltInFolder { get; set; }
 
@@ -328,7 +349,7 @@ internal sealed class Net
             new Storage(Settings),
             Secrets,
             new Finder(this),
-            new NoMicrophone(),
+            Microphone,
             (host, trust) => Homes.First(home => home.Host == host).Transport(trust),
             startInDemo: demo,
             demoBridges: demoBridges,
@@ -352,6 +373,20 @@ internal sealed class Net
     }
 
     public static string Key(FakeHome home, string placeId) => PlaceKey.Of(home.Id, placeId);
+}
+
+/// <summary>A microphone that is there and hears one steady tone.</summary>
+internal sealed class HearingMicrophone : IMicrophone
+{
+    public bool IsAllowed => true;
+
+    public bool Start() => true;
+
+    public void Stop()
+    {
+    }
+
+    public SoundReading Reading() => new(1.0, 220.0, 1.0);
 }
 
 /// <summary>A player that plays nothing and writes down what it was told.</summary>

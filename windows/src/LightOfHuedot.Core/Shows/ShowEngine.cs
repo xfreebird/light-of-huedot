@@ -116,6 +116,9 @@ public sealed class ShowEngine
 
     public bool IsRunning => _running;
 
+    /// <summary>True once the first frame has been applied.</summary>
+    public bool HasBegun => _lastLevel is not null;
+
     /// <summary>True between <see cref="Pause"/> and <see cref="Resume"/>.</summary>
     public bool IsPaused => _paused;
 

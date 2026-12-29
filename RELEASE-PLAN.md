@@ -82,19 +82,21 @@ Everything build 5 had, and since then:
 
 ## State
 
-Written on 2026-12-29, before the features of step 1 are complete.
+Written on 2026-12-29, 02:30.
 
 | Piece | State |
 |---|---|
-| Android: rooms, sound, several bridges, shows on the bridge, tile hover | on `main` |
-| Windows: rooms, sound, several bridges, shows on the bridge | on `main` |
+| Android | complete on `main` |
+| Windows | complete on `main`; packages built and started by GitHub's run |
 | Apple: rooms, sound, glass, iCloud sounds, community sounds | on `main` |
-| Apple: shows on the bridge, hover, glass tiles, keyboard | in work |
-| Apple: several bridges, built-in sounds | waiting |
-| Android and Windows: built-in sounds, community sounds, keyboard | in work |
+| Apple: shows on the bridge, hover, glass tiles, keyboard | committed on its branch, last fixes |
+| Apple: several bridges, built-in sounds | next |
 | Linux | on its branch, waiting for the Apple engine |
-| Build 6 | not built |
-| Store pictures | build 5's, to be retaken |
-| App Store | build 5 in TestFlight; nothing submitted |
-| Google Play | drafts only; nothing submitted |
-| Microsoft Store | first submission in certification |
+| Google Play | listing texts and pictures sent; build 6 is live on internal testing |
+| App Store | texts written; build 5 in TestFlight; nothing submitted |
+| Microsoft Store | first submission in certification; texts for the update written |
+| Pictures | Google Play retaken; App Store and Microsoft Store still to be retaken |
+
+Open on Google Play before closed testing or production: the content rating questionnaire (its first page
+accepts the terms of the rating body) and the trader declaration. Both are the owner's to give. Google
+does not review an internal release until they are done.

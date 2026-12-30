@@ -1,0 +1,2 @@
+• When you close the app and the Hue Bridge carries a show on, the lights now visibly move. Calm shows such as Rainbow Wheel or Aurora looked frozen before.
+• A show no longer stops by itself because of a mark an earlier show had left on the bridge.

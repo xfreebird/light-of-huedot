@@ -74,9 +74,8 @@ Build 9 adds, before the first review has begun:
 
 ### Microsoft Store
 
-- A first submission is in certification already. It stays untouched until Microsoft answers.
-- Prepared for the update that follows: the build 6 package, the listing texts in `windows/store`, new
-  screenshots. The update is created once the first submission is through.
+- The first submission passed and the app is in the Store. Every later version is an update made in Partner
+  Center: "Start update", the new `.msixupload`, and "What's new" from `windows/store/listing/en-us/release_notes.txt`.
 
 ### Outside the stores
 
@@ -97,13 +96,13 @@ Written on 2026-12-29 in the evening, after build 9 was sent.
 | Piece | State |
 |---|---|
 | Features | complete on `main` on every platform: iPhone, iPad, Watch, Mac, Apple TV, Vision Pro, Android, Windows, Linux |
-| Builds | build 10 for iPhone, iPad, Watch, Mac, Apple TV and Vision Pro, on TestFlight, and for Android on the closed test: shows carried by the bridge visibly move, and old marks no longer end a show. The versions in review are still build 9. Windows has build 9 for the Store, and Linux as packages |
+| Builds | build 10 for iPhone, iPad, Watch, Mac, Apple TV and Vision Pro, on TestFlight, and for Android on the closed test: shows carried by the bridge visibly move, and old marks no longer end a show. The versions in review are still build 9. Windows has build 10 as an update for the Store. Linux has build 9, as packages |
 | App Store: iPhone, iPad, Watch | **sent for review** again with build 9 and new texts |
 | App Store: Mac | **sent for review** again with build 9 and new texts |
 | App Store: Apple TV | **sent for review** again with build 9 and new texts |
 | App Store: Vision Pro | **sent for review** again with build 9 and new texts; "Contains High Motion" is answered "No" |
 | Google Play | build 7 **passed review** and was published to the closed test; build 10 was sent to it on 2026-12-30 in place of build 9; build 6 is live on internal testing |
-| Microsoft Store | first submission **in certification** again with build 9 (package 1.0.9.0), new texts and eight new pictures; it is published by itself when it passes |
+| Microsoft Store | **published** on 2026-12-30 with build 9 (package 1.0.9.0). The update to build 10 (package 1.0.10.0) was sent for certification the same day; it is published by itself when it passes |
 | Website | the downloads page leads to the stores only; Linux, which has no store, has its packages there (GitHub release `v1.0.0-9`; the files for Mac, Android and Windows were taken off GitHub). A store button appears with `python3 tools/downloads.py store <platform>` once that store has published the app |
 
 Google Play: the closed test runs in 178 countries for a list of testers. Its first build, 7, passed review on

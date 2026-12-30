@@ -96,11 +96,11 @@ Written on 2026-12-29 in the evening, after build 9 was sent.
 | Piece | State |
 |---|---|
 | Features | complete on `main` on every platform: iPhone, iPad, Watch, Mac, Apple TV, Vision Pro, Android, Windows, Linux |
-| Builds | build 10 for iPhone, iPad, Watch, Mac, Apple TV and Vision Pro, on TestFlight, and for Android on the closed test: shows carried by the bridge visibly move, and old marks no longer end a show. The versions in review are still build 9. Windows has build 10 as an update for the Store. Linux has build 9, as packages |
-| App Store: iPhone, iPad, Watch | **sent for review** again with build 9 and new texts |
-| App Store: Mac | **sent for review** again with build 9 and new texts |
-| App Store: Apple TV | **sent for review** again with build 9 and new texts |
-| App Store: Vision Pro | **sent for review** again with build 9 and new texts; "Contains High Motion" is answered "No" |
+| Builds | build 10 for iPhone, iPad, Watch, Mac, Apple TV and Vision Pro, on TestFlight, and for Android on the closed test: shows carried by the bridge visibly move, and old marks no longer end a show. The App Store reviews have build 10 too. Windows has build 10 as an update for the Store. Linux has build 9, as packages |
+| App Store: iPhone, iPad, Watch | **sent for review** again on 2026-12-30, with build 10 in place of build 9 |
+| App Store: Mac | **sent for review** again on 2026-12-30, with build 10 in place of build 9 |
+| App Store: Apple TV | **sent for review** again on 2026-12-30, with build 10 in place of build 9 |
+| App Store: Vision Pro | **sent for review** again on 2026-12-30, with build 10 in place of build 9; "Contains High Motion" is answered "No" |
 | Google Play | build 7 **passed review** and was published to the closed test; build 10 was sent to it on 2026-12-30 in place of build 9; build 6 is live on internal testing |
 | Microsoft Store | **published** on 2026-12-30 with build 9 (package 1.0.9.0). The update to build 10 (package 1.0.10.0) was sent for certification the same day; it is published by itself when it passes |
 | Website | the downloads page leads to the stores only; Linux, which has no store, has its packages there (GitHub release `v1.0.0-9`; the files for Mac, Android and Windows were taken off GitHub). A store button appears with `python3 tools/downloads.py store <platform>` once that store has published the app |

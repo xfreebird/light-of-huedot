@@ -54,6 +54,11 @@ final class CarryOnTests: XCTestCase {
             var refusesScenes = false
             /// A name and a mark written into a scene that exists are not taken.
             var refusesMarks = false
+            /// A name and a mark written into a scene that exists are answered as done and are not kept.
+            var ignoresMarks = false
+            /// After a scene was written, so many readings still show the mark it had before.
+            var staleReadings = 0
+            var stale: [String: (mark: String?, left: Int)] = [:]
             var made = 0
             var requests: [Request] = []
         }
@@ -100,7 +105,14 @@ final class CarryOnTests: XCTestCase {
                 case ("GET", "zone"):
                     return (200, Data(Self.zones.utf8))
                 case ("GET", "scene"):
-                    return (200, try JSONSerialization.data(withJSONObject: ["errors": [Any](), "data": state.scenes.map(Self.json)]))
+                    let scenes = state.scenes.map { scene -> Scene in
+                        guard let old = state.stale[scene.id], old.left > 0 else { return scene }
+                        state.stale[scene.id]?.left -= 1
+                        var shown = scene
+                        shown.appdata = old.mark
+                        return shown
+                    }
+                    return (200, try JSONSerialization.data(withJSONObject: ["errors": [Any](), "data": scenes.map(Self.json)]))
                 case ("POST", "scene"):
                     if state.refusesScenes { return (200, Self.refusal) }
                     state.made += 1
@@ -129,7 +141,10 @@ final class CarryOnTests: XCTestCase {
                     // The lights drift on, and the scene no longer says that it plays.
                     var scene = state.scenes[index]
                     scene.active = "inactive"
+                    let old = scene.appdata
                     write(json, into: &scene)
+                    if state.ignoresMarks { scene.appdata = old }
+                    if state.staleReadings > 0 { state.stale[scene.id] = (old, state.staleReadings) }
                     state.scenes[index] = scene
                     return (200, Data())
                 case ("DELETE", "scene"):

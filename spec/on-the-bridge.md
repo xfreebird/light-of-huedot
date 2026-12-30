@@ -217,6 +217,13 @@ The mark in the scene (section 2) is how a device tells the others that it has s
   new, belongs to a show that someone started after this one: the place **gives way**. A mark that this
   same run of the app has written, for whichever of its places, never makes a place give way. A scene that
   is gone changes nothing.
+- **An old mark is not another device.** A bridge may go on showing the mark a scene had for a moment after a
+  new one was written, or say "done" and never take a new mark into a scene that exists (section 8: not
+  checked). So the app keeps, for each room or zone, the marks it has itself written over, and reads any of
+  them as the one it wrote last: in the looks, before a hand-over, and when it takes a show over again
+  (section 5). Before it writes over a scene it knows, it reads the scenes once more, so that it knows what it
+  replaces. What was replaced in a scene that is handed over is remembered with the hand-over. Every start
+  makes a new mark, so an old one never comes back with another show.
 - **Giving way:** the show ends in that place, with its sound. What waits to be sent to its lights is
   dropped, no light is put back and no scene is touched: the lights are the other show's now. The record of
   how they were before is forgotten. The app says once: "Another device started a show in <place>, so this

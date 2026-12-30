@@ -88,6 +88,8 @@ struct HandOver: Codable, Equatable, Sendable {
     var startedAt: Date
     /// What the lights were before the show.
     var lights: [HueLight]
+    /// The marks this one took the place of, which the bridge may still show. Older versions wrote none.
+    var replaced: SceneKeeper.Replaced?
 
     /// Stands for the bridge in demo mode: nothing carries a show there, and one that played when the
     /// app was left plays again when the app is back.

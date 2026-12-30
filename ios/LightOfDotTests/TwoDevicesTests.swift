@@ -113,6 +113,66 @@ final class TwoDevicesTests: XCTestCase {
         first.stopAll()
     }
 
+    /// The room has the app's scene from an earlier evening, and the bridge says "done" to the new mark but
+    /// goes on showing the old one, for a while or for good. Nobody else is there: the show plays on, is
+    /// handed over when the app leaves the screen, and is taken over again.
+    func testAMarkTheBridgeKeepsOrShowsLateIsNotAnotherDevice() async throws {
+        for (name, ignores, stale) in [("late", false, 4), ("never", true, 0)] {
+            let bridge = Bridge()
+            bridge.change {
+                $0.scenes = [.init(id: "old", group: "kitchen", appdata: "lohd.earlierrun0", lights: ["l4", "l5", "l6"])]
+                $0.ignoresMarks = ignores
+                $0.staleReadings = stale
+            }
+            let model = await device(bridge)
+            await model.start(ShowCatalog.show(id: "campfire")!, in: "kitchen", announce: false)
+            await model.sceneSettled(placeID: "kitchen")
+            await looks(bridge, 8)
+            XCTAssertEqual(model.sessions.map(\.show.id), ["campfire"], "\(name): it plays on")
+            XCTAssertNil(model.linkNotice, name)
+
+            model.setForeground(false)
+            await model.bridgeSettled()
+            XCTAssertEqual(model.sessions.map(\.isOnBridge), [true], "\(name): the bridge carries it")
+            XCTAssertEqual(bridge.recalls.count, 1, name)
+            model.setForeground(true)
+            await model.bridgeSettled()
+            await looks(bridge, 6)
+            XCTAssertEqual(model.sessions.map(\.isOnBridge), [false], "\(name): the app has it again")
+
+            // Another device is still seen.
+            bridge.change { $0.ignoresMarks = false; $0.stale = [:]; $0.scenes[0].appdata = "lohd.anotherone0" }
+            await wait("\(name): it gives way to another device") { model.sessions.isEmpty }
+        }
+    }
+
+    /// The same after the system closed the app: the next run knows which marks the last one had replaced.
+    func testTheNextRunKnowsAnOldMarkTheBridgeStillShows() async throws {
+        let bridge = Bridge()
+        bridge.change {
+            $0.scenes = [.init(id: "old", group: "kitchen", appdata: "lohd.earlierrun0", lights: ["l4", "l5", "l6"])]
+            $0.ignoresMarks = true
+        }
+        let first = await device(bridge)
+        await play("campfire", in: "kitchen", on: first)
+        first.setForeground(false)
+        await first.bridgeSettled()
+        XCTAssertEqual(first.sessions.map(\.isOnBridge), [true])
+
+        let second = AppModel(storage: Storage(defaults: UserDefaults(suiteName: suites[0])!), transport: { _ in bridge }, sounds: nil)
+        second.groupInterval = 0.03
+        second.lookInterval = 0.05
+        second.repeatAfter = 600
+        second.beginsOffScreen()
+        await second.adopt(PairedBridge(id: "test-bridge", host: "bridge.invalid", name: "Test", fingerprint: ""))
+        second.setForeground(true)
+        await second.bridgeSettled()
+        await looks(bridge)
+        XCTAssertEqual(second.sessions.map(\.show.id), ["campfire"])
+        XCTAssertEqual(second.sessions.map(\.isOnBridge), [false], "the app has it again")
+        second.stopAll()
+    }
+
     func testGivingWaySendsNothingMore() async throws {
         let bridge = Bridge()
         let model = await device(bridge)

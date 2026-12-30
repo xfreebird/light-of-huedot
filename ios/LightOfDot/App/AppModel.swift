@@ -1651,6 +1651,8 @@ final class AppModel {
         runs[placeID]?.sceneTask = Task { @MainActor [weak self] in
             defer { self?.placed(placeID: placeID, token: token) }
             var scenes: [String: SceneKeeper.Placed] = [:]
+            // What another device put there since the last look is written over knowingly.
+            await keeper.refresh(before: parts)
             for part in parts {
                 guard !Task.isCancelled else { return .unanswered }
                 do {
@@ -2170,6 +2172,9 @@ final class AppModel {
                 run.wasLeft = true
             } else {
                 run.isCarried = true
+                if let replaced = record.replaced {
+                    link?.scenes?.remember(replaced, in: record.place.localID)
+                }
             }
             runs[record.place.id] = run
         }
@@ -2187,7 +2192,8 @@ final class AppModel {
             guard let run = runs[entry.place.id], isDemo ? run.wasLeft : run.isCarried else { continue }
             records.append(HandOver(
                 bridgeID: isDemo ? HandOver.demo : entry.place.bridgeID, place: entry.place, showID: entry.showID, mark: run.mark,
-                startedAt: entry.startedAt, lights: board.records(of: entry.place)
+                startedAt: entry.startedAt, lights: board.records(of: entry.place),
+                replaced: isDemo ? nil : link(of: entry.place)?.scenes?.replaced[entry.place.localID]
             ))
         }
         guard records != savedHandOvers else { return }

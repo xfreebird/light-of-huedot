@@ -12,6 +12,8 @@ final class ShowActivityController {
     /// The last piece of work sent to the system. Each new one waits for it, so updates arrive in order.
     private var pending: Task<Void, Never>?
     private var comingToFront: Task<Void, Never>?
+    /// Nothing plays: the activity goes in a moment, unless a show starts before.
+    private var leaving: Task<Void, Never>?
 
     /// Call once, when the app starts.
     static func connect(_ model: AppModel) -> ShowActivityController {
@@ -34,7 +36,7 @@ final class ShowActivityController {
         controller.comingToFront = Task { @MainActor [weak model, weak controller] in
             for await _ in NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification).map({ _ in () }) {
                 guard let model, let controller else { return }
-                if controller.activity == nil, !model.playback.isEmpty {
+                if controller.activity.map({ !Self.isShown($0.activityState) }) ?? true, !model.playback.isEmpty {
                     controller.show(model.playback)
                 }
             }
@@ -44,12 +46,19 @@ final class ShowActivityController {
 
     /// Shows everything that plays, or ends the activity when nothing does.
     func show(_ playback: [PlaybackStatus]) {
+        leaving?.cancel()
+        leaving = nil
         guard !playback.isEmpty else {
-            end()
+            endSoon()
             return
         }
         let state = Self.state(for: playback)
         let content = ActivityContent(state: state, staleDate: nil)
+        // One that was swiped away, or that the system took down after its hours, cannot be brought back by
+        // an update: the shows get a new one, as soon as the app is in front.
+        if let activity, !Self.isShown(activity.activityState) {
+            self.activity = nil
+        }
         if let activity {
             enqueue { await activity.update(content) }
             return
@@ -58,6 +67,22 @@ final class ShowActivityController {
         // Activities off; the show plays the same either way.
         guard ActivityAuthorizationInfo().areActivitiesEnabled, !state.isPaused else { return }
         activity = try? Activity.request(attributes: ShowActivityAttributes(), content: content, pushType: nil)
+    }
+
+    /// A new activity that is asked for in the same moment as the one before it ends is active for the
+    /// system and yet never drawn on the Lock Screen (seen on iOS 27.2). That is what happens when a show
+    /// starts right after the app does, with the activity of its last run still there. So while the app is in
+    /// front, where nobody sees the activity, it stays for a second, and a show that starts takes it on.
+    private func endSoon() {
+        guard activity != nil, UIApplication.shared.applicationState == .active else {
+            end()
+            return
+        }
+        leaving = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            self?.end()
+        }
     }
 
     private func end() {
@@ -70,7 +95,7 @@ final class ShowActivityController {
     /// may well be carrying the show on that it tells of, so it is kept and brought up to date; were
     /// there several, the others are taken down.
     private func adoptLeftover() {
-        let leftovers = Activity<ShowActivityAttributes>.activities
+        let leftovers = Activity<ShowActivityAttributes>.activities.filter { Self.isShown($0.activityState) }
         activity = leftovers.first
         let others = Array(leftovers.dropFirst())
         guard !others.isEmpty else { return }
@@ -78,6 +103,14 @@ final class ShowActivityController {
             for activity in others {
                 await activity.end(nil, dismissalPolicy: .immediate)
             }
+        }
+    }
+
+    /// Whether the person still sees an activity in this state.
+    nonisolated static func isShown(_ state: ActivityState) -> Bool {
+        switch state {
+        case .ended, .dismissed: false
+        default: true
         }
     }
 

@@ -110,6 +110,15 @@ final class SceneKeeper {
     /// The app's scene of each room or zone, by the id it has on the bridge, as this run of the app last saw them.
     /// Nil until the bridge was asked.
     private var known: [String: HueScene]?
+    /// What this app wrote over in its scene of each room or zone: the marks that were there before, and its
+    /// own that took their place. A bridge may go on showing an old mark for a while, or not take a new one
+    /// into a scene that exists; an old mark must not pass for another device (section 9).
+    private(set) var replaced: [String: Replaced] = [:]
+
+    struct Replaced: Codable, Equatable, Sendable {
+        var old: Set<String>
+        var mark: String
+    }
 
     init(api: HueAPI, queue: CommandQueue) {
         self.api = api
@@ -119,7 +128,7 @@ final class SceneKeeper {
     /// Every scene of the bridge as it is now. One request.
     func all() async throws -> [HueScene] {
         let api = api
-        let scenes = try await queue.inGroupTurn { try await api.scenes() }
+        let scenes = asWritten(try await queue.inGroupTurn { try await api.scenes() })
         saw(scenes)
         return scenes
     }
@@ -127,9 +136,44 @@ final class SceneKeeper {
     /// Every scene of the bridge as it is now, for a look that is made again and again while a show plays
     /// (section 9). It sends nothing to a light, so it does not take the turn of a group command.
     func look() async throws -> [HueScene] {
-        let scenes = try await api.scenes()
+        let scenes = asWritten(try await api.scenes())
         saw(scenes)
         return scenes
+    }
+
+    /// Reads the scenes again before those of `places` are written over: what is known of them may be old.
+    /// Where there is none yet nothing is written over, and the first time the bridge is asked in any case.
+    func refresh(before places: [HueGroup]) async {
+        guard places.contains(where: { known?[$0.localID] != nil }) else { return }
+        _ = try? await look()
+    }
+
+    /// The scenes with the mark this app wrote where the bridge still shows one that was written over. No
+    /// other device ever writes a mark a second time: every start makes a new one.
+    private func asWritten(_ scenes: [HueScene]) -> [HueScene] {
+        scenes.map { scene in
+            guard scene.isOwn, let own = replaced[scene.groupID], own.old.contains(scene.mark) else { return scene }
+            var scene = scene
+            scene.appdata = SceneContent.prefix + own.mark
+            return scene
+        }
+    }
+
+    /// `mark` takes the place of what the scene of a room or zone carries.
+    private func replace(_ old: String, with mark: String, in groupID: String) {
+        var marks = replaced[groupID]?.old ?? []
+        marks.insert(old)
+        if let own = replaced[groupID]?.mark {
+            marks.insert(own)
+        }
+        marks.remove(mark)
+        replaced[groupID] = Replaced(old: marks, mark: mark)
+    }
+
+    /// What an earlier run of the app had replaced in a scene it handed over.
+    func remember(_ earlier: Replaced, in groupID: String) {
+        guard replaced[groupID] == nil else { return }
+        replaced[groupID] = earlier
     }
 
     private func saw(_ scenes: [HueScene]) {
@@ -167,6 +211,7 @@ final class SceneKeeper {
         if let scene = try await scene(of: place) {
             do {
                 try await write(scene.id, SceneContent.show(show, lights: lights, mark: mark))
+                replace(scene.mark, with: mark, in: place.localID)
                 note(scene.id, mark: mark, in: place, lights: lights)
                 return Placed(sceneID: scene.id, mark: mark)
             } catch HueError.badResponse(404) {
@@ -192,6 +237,7 @@ final class SceneKeeper {
     func mark(_ mark: String, in place: HueGroup) async throws -> Placed? {
         guard let scene = Self.own(of: place.localID, among: try await look()) else { return nil }
         try await write(scene.id, SceneContent.mark(mark))
+        replace(scene.mark, with: mark, in: place.localID)
         known?[place.localID]?.appdata = SceneContent.prefix + mark
         return Placed(sceneID: scene.id, mark: mark)
     }

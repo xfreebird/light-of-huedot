@@ -77,7 +77,7 @@ public sealed partial class AppModel
             try
             {
                 if (link.Api is not { } client) return false;
-                var scenes = await client.FetchScenes();
+                var scenes = await FetchScenes(link, client);
                 if (!ReferenceEquals(link.Api, client)) return false;
                 KeepScenes(link, scenes, tidy: true);
                 return true;
@@ -136,7 +136,7 @@ public sealed partial class AppModel
         if (BridgeShow.Of(session.Config) is not { } listed) return false;
         var watch = WatchOf(session);
         var show = listed.Tuned(TuningFor(session.Config.Id));
-        if (!await ReadScenes(link) || link.Scenes is not { } scenes) return false;
+        if (!await ReadBeforeWriting(link, session.Place) || link.Scenes is not { } scenes) return false;
         var written = true;
         foreach (var room in ScenePlaces(link, session.Place))
         {
@@ -145,8 +145,10 @@ public sealed partial class AppModel
             _marks.Add(session.Mark);
             if (scenes.TryGetValue(room.Id, out var sceneId))
             {
+                var before = link.Marks.GetValueOrDefault(room.Id);
                 if (await Submit(link, new HueCommand(HueCommand.Scene, sceneId, body)))
                 {
+                    WroteOver(link, room.Id, before, session.Mark);
                     watch.Written[sceneId] = session.Mark;
                     continue;
                 }
@@ -425,7 +427,7 @@ public sealed partial class AppModel
         {
             _carried[part] = new CarriedPlace(
                 part.Place, part.Config.Id, part.Mark, part.StartedAtMs, records.HeldOf(part.Place.LightIds),
-                link.Scenes?.GetValueOrDefault(part.Place.Id));
+                link.Scenes?.GetValueOrDefault(part.Place.Id), Replaced: OldMarks(link, part.Place));
             _watches[part] = watch;
         }
         SaveCarried();
@@ -473,7 +475,7 @@ public sealed partial class AppModel
             // Stopped, or taken back because the computer woke, while the bridge was answering.
             if (taken && _carried.TryGetValue(part, out var record))
             {
-                _carried[part] = record with { SceneId = sceneId, Handed = true };
+                _carried[part] = record with { SceneId = sceneId, Handed = true, Replaced = OldMarks(link, part.Place) };
             }
         }
         SaveCarried();
@@ -487,13 +489,16 @@ public sealed partial class AppModel
         if (link.Api is not { } client) return null;
         try
         {
-            return await client.FetchScenes(_awake.Token);
+            return await FetchScenes(link, client, _awake.Token);
         }
         catch (Exception error) when (error is HueException or OperationCanceledException)
         {
             return null;
         }
     }
+
+    private static IReadOnlyList<string> OldMarks(BridgeLink link, HueGroup place) =>
+        link.Replaced.GetValueOrDefault(place.Id)?.Old.Order(StringComparer.Ordinal).ToList() ?? [];
 
     private void SaveCarried() => _storage.SaveCarried(_carried.Values.ToList());
 
@@ -519,7 +524,12 @@ public sealed partial class AppModel
         }
         foreach (var record in _storage.LoadCarried())
         {
-            if (LinkOf(record.Place.BridgeId) is null || ShowFor(record.ShowId) is not { } config) continue;
+            if (LinkOf(record.Place.BridgeId) is not { } link || ShowFor(record.ShowId) is not { } config) continue;
+            // The bridge may still show a mark that an earlier run of the app wrote over.
+            if (record.Replaced is { Count: > 0 } old)
+            {
+                link.Replaced.TryAdd(record.Place.Id, new GivingWay.Replaced(old.ToHashSet(StringComparer.Ordinal), record.Mark));
+            }
             _carried[_playing.Adopt(record.Place, config, record.StartedAtMs, record.Mark, record.Before)] = record;
         }
         SaveCarried();
@@ -540,7 +550,7 @@ public sealed partial class AppModel
             var listed = true;
             try
             {
-                scenes = await client.FetchScenes();
+                scenes = await FetchScenes(link, client);
             }
             catch (HueException.Api)
             {

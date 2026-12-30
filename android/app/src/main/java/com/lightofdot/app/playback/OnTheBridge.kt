@@ -188,6 +188,29 @@ object OnTheBridge {
 
     // region Two devices, one room
 
+    /**
+     * What this app wrote over in its scene of a room or zone: the marks that were there before ([old]), and its
+     * own that took their place. A bridge may go on showing an old mark for a while, or not take a new one into a
+     * scene that exists; an old mark must not pass for another device (section 9).
+     */
+    data class Replaced(val old: Set<String>, val mark: String) {
+        /** The same after [next] took the place of what the scene carried, which was [before]. */
+        fun then(before: String, next: String) = Replaced(old + mark + before - next, next)
+    }
+
+    /**
+     * The scenes with the mark this app wrote where the bridge still shows one that was written over.
+     * [replaced] is asked by the room or zone. No other device ever writes a mark a second time: every start
+     * makes a new one.
+     */
+    fun asWritten(scenes: List<HueScene>, replaced: (groupId: String) -> Replaced?): List<HueScene> = scenes.map { scene ->
+        val own = if (scene.isOurs) replaced(scene.groupId) else null
+        if (own != null && markOf(scene) in own.old) scene.copy(appdata = appdata(own.mark)) else scene
+    }
+
+    /** The mark in a scene of the app's own. */
+    fun markOf(scene: HueScene): String = scene.appdata.orEmpty().removePrefix(OURS)
+
     /** What a look at a bridge's scenes comes to for a place: whether it gives way, and the marks to remember. */
     data class Look(val givesWay: Boolean, val remembered: Map<String, String>)
 
@@ -212,7 +235,7 @@ object OnTheBridge {
     ): Look {
         val now = scenes
             .filter { it.isOurs && (it.id in ownScenes || it.lightIds.any { light -> light in lights }) }
-            .associate { it.id to it.appdata.orEmpty().removePrefix(OURS) }
+            .associate { it.id to markOf(it) }
         val givesWay = now.any { (id, mark) ->
             val expected = if (remembered == null) written[id] ?: mark else remembered[id]
             mark != expected && mark !in marksOfThisRun

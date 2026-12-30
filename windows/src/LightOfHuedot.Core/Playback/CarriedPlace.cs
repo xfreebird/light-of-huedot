@@ -5,7 +5,8 @@ namespace LightOfHuedot.Core;
 /// <summary>
 /// What the app remembers about a place it handed over to the bridge: the place, the show, the mark, when the
 /// show started, and what the lights were before it. <c>Handed</c> is true once the bridge has confirmed that
-/// it took the show; <c>SceneId</c> is the app's scene in that room.
+/// it took the show; <c>SceneId</c> is the app's scene in that room; <c>Replaced</c> are the marks this one took
+/// the place of, which the bridge may still show (older versions wrote none).
 /// </summary>
 public sealed record CarriedPlace(
     HueGroup Place,
@@ -14,7 +15,8 @@ public sealed record CarriedPlace(
     long StartedAtMs,
     IReadOnlyList<HueLight> Before,
     string? SceneId = null,
-    bool Handed = false)
+    bool Handed = false,
+    IReadOnlyList<string>? Replaced = null)
 {
     public static string Encode(IReadOnlyList<CarriedPlace> places) => HueJson.Encode(places.Select(place => (object?)new JsonMap
     {
@@ -29,6 +31,7 @@ public sealed record CarriedPlace(
         ["started"] = (double)place.StartedAtMs,
         ["scene"] = place.SceneId,
         ["handed"] = place.Handed,
+        ["replaced"] = (place.Replaced ?? []).Select(mark => (object?)mark).ToList(),
         ["before"] = place.Before.Select(light => (object?)new JsonMap
         {
             ["id"] = light.Id,
@@ -96,7 +99,11 @@ public sealed record CarriedPlace(
                     (long)(JsonRead.Number(item, "started") ?? 0.0),
                     before,
                     JsonRead.Text(item, "scene"),
-                    JsonRead.Bool(item, "handed", false)));
+                    JsonRead.Bool(item, "handed", false),
+                    JsonRead.Items(item, "replaced")
+                        .Where(old => old.ValueKind == JsonValueKind.String)
+                        .Select(old => old.GetString()!)
+                        .ToList()));
             }
         }
         catch (JsonException)

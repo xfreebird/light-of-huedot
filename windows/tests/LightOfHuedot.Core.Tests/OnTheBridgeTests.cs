@@ -760,13 +760,14 @@ public class OnTheBridgeTests
         var place = new HueGroup("r1", "Office", GroupKind.Zone, ["l1", "l2"], "g1", "001788fffe1a2b3c");
         var before = new HueLight("l1", "Lamp", "d1", true, true, true, 153, 454, true, 40.5, 0.4, 0.3, 366);
         var off = new HueLight("l2", "Other", "d2", true, false, false, 153, 500, false, 0.0);
-        var kept = new CarriedPlace(place, "aurora", "k3v9x0a7q2m", 1_800_000_000_123, [before, off], "scene-1", Handed: true);
+        var kept = new CarriedPlace(place, "aurora", "k3v9x0a7q2m", 1_800_000_000_123, [before, off], "scene-1", Handed: true, Replaced: ["aaaaaaaaaaa", "bbbbbbbbbbb"]);
 
         var read = Assert.Single(CarriedPlace.Parse(CarriedPlace.Encode([kept])));
         Assert.Equal(kept.Place with { LightIds = [] }, read.Place with { LightIds = [] });
         Assert.Equal(kept.Place.LightIds, read.Place.LightIds);
         Assert.Equal((kept.ShowId, kept.Mark, kept.StartedAtMs, kept.SceneId, kept.Handed), (read.ShowId, read.Mark, read.StartedAtMs, read.SceneId, read.Handed));
         Assert.Equal(kept.Before, read.Before);
+        Assert.Equal(kept.Replaced, read.Replaced);
         Assert.Empty(CarriedPlace.Parse("not json"));
         Assert.Empty(CarriedPlace.Parse(null));
     }

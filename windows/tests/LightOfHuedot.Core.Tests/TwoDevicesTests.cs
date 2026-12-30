@@ -206,6 +206,81 @@ public class TwoDevicesTests
         Assert.Null(model.Notice);
     }
 
+    /// <summary>
+    /// The office has the app's scene from an earlier evening, and the bridge says "done" to the new mark but
+    /// goes on showing the old one, for a while or for good. Nobody else is there: the show plays on, is
+    /// handed over when the computer sleeps, and is taken over again.
+    /// </summary>
+    [Theory]
+    [InlineData(false, 4)]
+    [InlineData(true, 0)]
+    public void AMarkTheBridgeKeepsOrShowsLateIsNotAnotherDevice(bool ignores, int stale)
+    {
+        var home = Net.First();
+        home.AddScene("s-office", "r1", "lohd.earlierrun0", "inactive", "l1", "l2");
+        (home.IgnoresMarks, home.StaleReadings) = (ignores, stale);
+        var net = new Net().Paired(home);
+        var model = net.Start();
+        model.StartShow(Show(model, "aurora"), Net.Key(home, "r1"));
+        net.Scheduler.AdvanceBy(20_000);
+        Assert.Single(model.Playing);
+        Assert.Null(model.Notice);
+
+        model.OnSuspend();
+        net.Scheduler.AdvanceBy(5_000);
+        Assert.Equal("dynamic_palette", home.Scenes.Single().Active);
+        model.OnResume();
+        net.Scheduler.AdvanceBy(20_000);
+        Assert.False(Assert.Single(model.Playing).Engine!.IsPaused);
+        Assert.Null(model.Notice);
+
+        // The next show there is no other device's either, and another device is still seen.
+        model.StartShow(Show(model, "ocean"), Net.Key(home, "r1"));
+        net.Scheduler.AdvanceBy(20_000);
+        Assert.Single(model.Playing);
+        Assert.Null(model.Notice);
+        home.StartedElsewhere("r1");
+        net.Scheduler.AdvanceBy(3_000);
+        Assert.Empty(model.Playing);
+        Assert.Equal(L10n.PlayingGaveWay("Office"), model.Notice);
+    }
+
+    /// <summary>A mark another device wrote since the last look at the bridge is replaced knowingly by the next start.</summary>
+    [Fact]
+    public void WhatAnotherDeviceWroteBeforeAStartIsReplacedKnowingly()
+    {
+        var (net, home, model) = PlayingInTheOffice();
+        model.StopAll();
+        net.Scheduler.AdvanceBy(5_000);
+        home.StartedElsewhere("r1");
+        home.IgnoresMarks = true;
+        model.StartShow(Show(model, "ocean"), Net.Key(home, "r1"));
+        net.Scheduler.AdvanceBy(20_000);
+        Assert.Single(model.Playing);
+        Assert.Null(model.Notice);
+    }
+
+    [Fact]
+    public void TheNextRunKnowsAnOldMarkTheBridgeStillShows()
+    {
+        var home = Net.First();
+        home.AddScene("s-office", "r1", "lohd.earlierrun0", "inactive", "l1", "l2");
+        home.IgnoresMarks = true;
+        var net = new Net().Paired(home);
+        var first = net.Start();
+        first.StartShow(Show(first, "aurora"), Net.Key(home, "r1"));
+        net.Scheduler.AdvanceBy(3_000);
+        first.OnSuspend();
+        net.Scheduler.AdvanceBy(5_000);
+        first.Close();
+
+        var second = net.Start();
+        net.Scheduler.AdvanceBy(20_000);
+        var playing = Assert.Single(second.Playing);
+        Assert.False(playing.Engine!.IsPaused);
+        Assert.Null(second.Notice);
+    }
+
     [Fact]
     public void SeveralPlacesThatGiveWayAtOnceAreAllNamed()
     {

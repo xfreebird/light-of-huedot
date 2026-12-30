@@ -35,6 +35,8 @@ data class CarriedPlace(
     /** The lights of the place, in its order, as they were before any show. */
     val lights: List<HueLight>,
     val demo: Boolean = false,
+    /** The marks [mark] took the place of, which the bridge may still show. Older versions wrote none. */
+    val replaced: List<String> = emptyList(),
 ) {
     val key: String get() = place.key
 }
@@ -121,6 +123,7 @@ class CarriedPlaces(private val file: File) {
             "scene" to place.sceneId,
             "started" to place.startedAtMs,
             "demo" to place.demo,
+            "replaced" to place.replaced,
             // In demo mode a place has dots and no lights: only what they are called is kept.
             "dots" to place.place.lightIds,
             "lights" to place.lights.map { light ->
@@ -170,6 +173,9 @@ class CarriedPlaces(private val file: File) {
             val dots = ArrayList<String>()
             val dotItems = item.optJSONArray("dots")
             for (i in 0 until (dotItems?.length() ?: 0)) dotItems?.optString(i)?.takeIf { it.isNotEmpty() }?.let { dots += it }
+            val replaced = ArrayList<String>()
+            val oldMarks = item.optJSONArray("replaced")
+            for (i in 0 until (oldMarks?.length() ?: 0)) oldMarks?.optString(i)?.takeIf { it.isNotEmpty() }?.let { replaced += it }
             val name = item.optString("name")
             return CarriedPlace(
                 place = HueGroup(
@@ -188,6 +194,7 @@ class CarriedPlaces(private val file: File) {
                 startedAtMs = item.optLong("started", 0L),
                 lights = lights,
                 demo = item.optBoolean("demo", false),
+                replaced = replaced,
             )
         }
 

@@ -90,13 +90,15 @@ public sealed partial class AppModel
     private async Task WriteMark(PlaceSession session, BridgeLink link)
     {
         var watch = WatchOf(session);
-        var scenes = await ReadScenes(link) ? link.Scenes : null;
+        var scenes = await ReadBeforeWriting(link, session.Place) ? link.Scenes : null;
         foreach (var room in ScenePlaces(link, session.Place))
         {
             if (scenes is null || !scenes.TryGetValue(room.Id, out var sceneId)) continue;
             _marks.Add(session.Mark);
+            var before = link.Marks.GetValueOrDefault(room.Id);
             if (await Submit(link, new HueCommand(HueCommand.Scene, sceneId, new JsonMap { ["metadata"] = Metadata(session) })))
             {
+                WroteOver(link, room.Id, before, session.Mark);
                 watch.Written[sceneId] = session.Mark;
             }
             else if (ReferenceEquals(link.Scenes, scenes))
@@ -107,6 +109,55 @@ public sealed partial class AppModel
         }
         LookAfter(session, link);
     }
+
+    // endregion
+
+    // region Old marks
+
+    /// <summary>
+    /// The scenes of a bridge as they are now, with the mark this app wrote where the bridge still shows one
+    /// that was written over. No other device ever writes a mark a second time: every start makes a new one.
+    /// </summary>
+    private static async Task<IReadOnlyList<HueScene>> FetchScenes(BridgeLink link, HueApi client, CancellationToken cancel = default)
+    {
+        var scenes = (await client.FetchScenes(cancel)).Select(AsWritten).ToList();
+        foreach (var group in scenes.Where(IsOurs).GroupBy(scene => scene.GroupId, StringComparer.Ordinal))
+        {
+            link.Marks[group.Key] = MarkOf(group.MinBy(scene => scene.Id, StringComparer.Ordinal)!);
+        }
+        return scenes;
+
+        HueScene AsWritten(HueScene scene) =>
+            IsOurs(scene) && link.Replaced.GetValueOrDefault(scene.GroupId) is { } own && own.Old.Contains(MarkOf(scene))
+                ? scene with { Appdata = TakeOver.AppdataPrefix + own.Mark }
+                : scene;
+
+        static string MarkOf(HueScene scene) => scene.Appdata![TakeOver.AppdataPrefix.Length..];
+    }
+
+    /// <summary>
+    /// Makes sure the app's scenes are known, and reads them again where a place has one already: what another
+    /// device put there since is written over knowingly. A second reading that fails changes nothing.
+    /// </summary>
+    private async Task<bool> ReadBeforeWriting(BridgeLink link, HueGroup place)
+    {
+        var known = link.Scenes;
+        if (!await ReadScenes(link)) return false;
+        if (known is null || link.Api is not { } client || !ScenePlaces(link, place).Any(room => known.ContainsKey(room.Id))) return true;
+        try
+        {
+            await FetchScenes(link, client);
+        }
+        catch (HueException)
+        {
+            // What was known before has to do.
+        }
+        return true;
+    }
+
+    /// <summary>The bridge took a mark into a scene that was there.</summary>
+    private static void WroteOver(BridgeLink link, string roomId, string? before, string mark) =>
+        link.Replaced[roomId] = GivingWay.Replaced.With(link.Replaced.GetValueOrDefault(roomId), before, mark);
 
     // endregion
 
@@ -138,7 +189,7 @@ public sealed partial class AppModel
         var tookMs = 0L;
         try
         {
-            scenes = await client.FetchScenes();
+            scenes = await FetchScenes(link, client);
         }
         catch (HueException)
         {

@@ -1120,6 +1120,58 @@ class HandoverTest {
         assertTrue(rig.carried.isEmpty() && rig.remembered.isEmpty())
     }
 
+    /**
+     * The room has the app's scene from an earlier evening, and the bridge says "done" to the new mark but goes
+     * on showing the old one, for a while or for good. Nobody else is there: the show plays on, is handed over
+     * and is taken over again.
+     */
+    private fun anOldMarkIsNotAnotherDevice(ignores: Boolean, stale: Int) = runTest {
+        val rig = Rig(this)
+        rig.bridge.put(FakeHueBridge.Scene("old", "kitchen", "lohd.earlierrun0", listOf("a", "b")))
+        rig.bridge.ignoresMarks = ignores
+        rig.bridge.staleReadings = stale
+        val session = playing(rig, kitchen)
+        advanceTimeBy(20_000)
+        assertEquals(listOf("kitchen"), rig.playing)
+        assertTrue(rig.gaveWay.isEmpty())
+
+        assertTrue(rig.handover.handOver(session, rig.lightsOf(kitchen), restore = true))
+        advanceTimeBy(3_000)
+        assertEquals(listOf("kitchen"), rig.carried)
+        assertEquals(1, rig.bridge.recalls.size)
+        assertTrue(rig.handover.takeOver(bridgeId) { rig.resume(it) })
+        assertEquals(listOf("kitchen"), rig.playing)
+
+        // The next show there is no other device's either, and another device is still seen.
+        playing(rig, kitchen, lava)
+        advanceTimeBy(20_000)
+        assertEquals(listOf("kitchen"), rig.playing)
+        assertTrue(rig.gaveWay.isEmpty())
+        rig.anotherDeviceStarts("old")
+        advanceTimeBy(3_100)
+        assertTrue(rig.playing.isEmpty())
+        assertEquals(listOf("kitchen"), rig.gaveWay)
+    }
+
+    @Test
+    fun aMarkTheBridgeShowsLateIsNotAnotherDevice() = anOldMarkIsNotAnotherDevice(ignores = false, stale = 4)
+
+    @Test
+    fun aMarkTheBridgeNeverTakesIsNotAnotherDevice() = anOldMarkIsNotAnotherDevice(ignores = true, stale = 0)
+
+    @Test
+    fun theNextRunKnowsAnOldMarkTheBridgeStillShows() = runTest {
+        val rig = Rig(this)
+        rig.bridge.put(FakeHueBridge.Scene("old", "kitchen", "lohd.earlierrun0", listOf("a", "b")))
+        rig.bridge.ignoresMarks = true
+        handedOver(rig, kitchen)
+        val handover = rig.newHandover()
+        handover.load(demo = false, bridgeIds = listOf(bridgeId))
+
+        assertTrue(handover.takeOver(bridgeId) { rig.resume(it) })
+        assertEquals(listOf("kitchen"), rig.playing)
+    }
+
     @Test
     fun givingWayDropsWhatWaitsAndForgetsHowTheLightsWere() = runTest {
         val rig = Rig(this)

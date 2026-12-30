@@ -126,6 +126,9 @@ class Handover(
     private val ending = HashMap<String, CarriedPlace>()
     private val asking = HashSet<String>()
 
+    /** The marks this app wrote over, by bridge and by room or zone. */
+    private val replaced = HashMap<Pair<String, String>, OnTheBridge.Replaced>()
+
     /** For each bridge, the looking that goes on while the app plays there, and what keeps two looks apart. */
     private val looking = HashMap<String, Job>()
     private val oneLook = HashMap<String, Mutex>()
@@ -151,7 +154,23 @@ class Handover(
         ending.keys.retainAll(mine.map { it.key }.toSet())
         carried.clear()
         carried += mine.filter { it.key !in ending }
+        // The bridge may still show a mark that an earlier run of the app wrote over.
+        for (place in mine) {
+            if (place.demo || place.replaced.isEmpty()) continue
+            replaced.getOrPut(place.place.bridgeId to place.place.id) { OnTheBridge.Replaced(place.replaced.toSet(), place.mark) }
+        }
         onChange()
+    }
+
+    /** The scenes of a bridge as they are now, an old mark read as the one that took its place. */
+    private suspend fun scenesOf(bridgeId: String, bridge: CarryingBridge): List<HueScene> =
+        OnTheBridge.asWritten(bridge.scenes()) { groupId -> replaced[bridgeId to groupId] }
+
+    /** The bridge took [mark] into a scene that was there. */
+    private fun wroteOver(bridgeId: String, scene: HueScene, mark: String) {
+        val key = bridgeId to scene.groupId
+        val before = OnTheBridge.markOf(scene)
+        replaced[key] = (replaced[key] ?: OnTheBridge.Replaced(emptySet(), before)).then(before, mark)
     }
 
     // region The scene the app keeps in a room
@@ -200,11 +219,12 @@ class Handover(
     private suspend fun say(place: HueGroup, mine: Kept): Boolean {
         val bridgeId = place.bridgeId
         val bridge = bridge(bridgeId) ?: return false
-        val scenes = bridge.scenes()
+        val scenes = scenesOf(bridgeId, bridge)
         for (groupId in ownGroups(place, bridge)) {
             val scene = OnTheBridge.sceneOf(groupId, scenes) ?: continue
             marksOfThisRun += mine.mark
             send(bridgeId, OnTheBridge.say(scene.id, mine.mark))
+            wroteOver(bridgeId, scene, mine.mark)
             mine.marked[scene.id] = mine.mark
         }
         return true
@@ -220,7 +240,7 @@ class Handover(
     private suspend fun write(place: HueGroup, lights: List<HueLight>, show: BridgeShow, mine: Kept): Written {
         val bridgeId = place.bridgeId
         val bridge = bridge(bridgeId) ?: throw NotSentException()
-        val scenes = bridge.scenes()
+        val scenes = scenesOf(bridgeId, bridge)
         val parts = ArrayList<Part>()
         for ((group, itsLights) in partsOf(place, lights, bridge)) {
             marksOfThisRun += mine.mark
@@ -269,14 +289,18 @@ class Handover(
         val ours = OnTheBridge.oursOf(group.id, scenes)
         if (ours.isNotEmpty()) {
             send(bridgeId, OnTheBridge.write(ours.first().id, lights, show, mark))
+            wroteOver(bridgeId, ours.first(), mark)
             for (extra in ours.drop(1)) submit(bridgeId, OnTheBridge.delete(extra.id))
             return ours.first().id
         }
         send(bridgeId, OnTheBridge.make(group.id, group.kind, lights, show, mark))
         // The bridge names what it made, and another device may have made one in the same moment.
-        val now = OnTheBridge.oursOf(group.id, bridge.scenes())
+        val now = OnTheBridge.oursOf(group.id, scenesOf(bridgeId, bridge))
         val first = now.firstOrNull() ?: throw HueException.Api(0, L10n.hueErrorNotUnderstood)
-        if (first.appdata != OnTheBridge.appdata(mark)) send(bridgeId, OnTheBridge.write(first.id, lights, show, mark))
+        if (first.appdata != OnTheBridge.appdata(mark)) {
+            send(bridgeId, OnTheBridge.write(first.id, lights, show, mark))
+            wroteOver(bridgeId, first, mark)
+        }
         for (extra in now.drop(1)) submit(bridgeId, OnTheBridge.delete(extra.id))
         return first.id
     }
@@ -335,7 +359,7 @@ class Handover(
             val bridge = bridge(bridgeId) ?: return 0
             val askedAt = uptime()
             val scenes = try {
-                bridge.scenes()
+                scenesOf(bridgeId, bridge)
             } catch (e: HueException) {
                 return 0
             }
@@ -355,7 +379,7 @@ class Handover(
         return oneLook.getOrPut(bridgeId) { Mutex() }.withLock {
             val bridge = bridge(bridgeId) ?: return false
             val scenes = try {
-                bridge.scenes()
+                scenesOf(bridgeId, bridge)
             } catch (e: HueException) {
                 return false
             }
@@ -514,6 +538,7 @@ class Handover(
         startedAtMs = session.startedAtMs,
         lights = lights,
         demo = demo,
+        replaced = if (demo) emptyList() else replaced[place.bridgeId to place.id]?.old.orEmpty().sorted(),
     )
 
     private fun carry(records: List<CarriedPlace>) {
@@ -573,7 +598,7 @@ class Handover(
             val scenes: List<HueScene>
             val lights: List<HueLight>
             try {
-                scenes = bridge.scenes()
+                scenes = scenesOf(bridgeId, bridge)
                 lights = bridge.lights()
             } catch (e: HueException) {
                 return false

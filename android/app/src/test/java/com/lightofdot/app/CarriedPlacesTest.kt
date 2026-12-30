@@ -49,6 +49,7 @@ class CarriedPlacesTest {
         sceneId = "scene-$place",
         startedAtMs = startedAtMs,
         lights = listOf(colour, white),
+        replaced = listOf("ccccccccccc", "ddddddddddd"),
     )
 
     private fun store() = CarriedPlaces(File(folder.root, CarriedPlaces.FILE))

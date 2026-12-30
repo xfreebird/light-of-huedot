@@ -46,6 +46,21 @@ internal sealed class FakeHome(string id, string host, string name)
     /// <summary>It answers every request about a scene with an error.</summary>
     public bool RefusesScenes { get; set; }
 
+    /// <summary>A mark written into a scene that exists is answered as done, and is not kept.</summary>
+    public bool IgnoresMarks { get; set; }
+
+    /// <summary>After a scene that exists was written, so many readings still show the mark it had before.</summary>
+    public int StaleReadings { get; set; }
+
+    private readonly Dictionary<string, (string? Mark, int Left)> _stale = [];
+
+    private string? ShownMark(Scene scene)
+    {
+        if (!_stale.TryGetValue(scene.Id, out var old) || old.Left == 0) return scene.Appdata;
+        _stale[scene.Id] = (old.Mark, old.Left - 1);
+        return old.Mark;
+    }
+
     /// <summary>It takes what is asked about scenes and never answers.</summary>
     public bool SilentAboutScenes { get; set; }
 
@@ -177,11 +192,12 @@ internal sealed class FakeHome(string id, string host, string name)
         if (RefusesScenes) return new HttpResponse(400, """{"errors":[{"description":"no"}],"data":[]}""");
         if (call.Method == "GET")
         {
-            return Data(Scenes.Select(scene =>
+            return Data(Scenes.Select(scene => (scene, mark: ShownMark(scene))).Select(each => Listed(each.scene, each.mark)));
+            static string Listed(Scene scene, string? mark) =>
                 "{\"id\":\"" + scene.Id + "\",\"group\":{\"rid\":\"" + scene.Group + "\",\"rtype\":\"room\"}," +
-                "\"metadata\":{\"name\":\"" + scene.Name + "\"" + (scene.Appdata is null ? "" : ",\"appdata\":\"" + scene.Appdata + "\"") + "}," +
+                "\"metadata\":{\"name\":\"" + scene.Name + "\"" + (mark is null ? "" : ",\"appdata\":\"" + mark + "\"") + "}," +
                 "\"actions\":[" + string.Join(",", scene.Lights.Select(light => "{\"target\":{\"rid\":\"" + light + "\",\"rtype\":\"light\"}}")) + "]," +
-                "\"status\":{\"active\":\"" + scene.Active + "\"}}"));
+                "\"status\":{\"active\":\"" + scene.Active + "\"}}";
         }
         using var body = System.Text.Json.JsonDocument.Parse(string.IsNullOrEmpty(call.Body) ? "{}" : call.Body);
         var root = body.RootElement;
@@ -218,7 +234,10 @@ internal sealed class FakeHome(string id, string host, string name)
             return Data([]);
         }
         // Writing into a playing scene makes it inactive, while the lights drift on.
+        var old = known.Appdata;
         Write(known, root, call.Body);
+        if (IgnoresMarks) known.Appdata = old;
+        if (StaleReadings > 0) _stale[known.Id] = (old, StaleReadings);
         if (known.Active == "dynamic_palette") known.Active = "inactive";
         return Data([]);
     }

@@ -48,6 +48,10 @@ public sealed partial class AppModel
         /// <summary>The app's scenes on this bridge, by the room or zone each is in; null until the bridge was asked.</summary>
         public Dictionary<string, string>? Scenes;
         public Task<bool>? ReadingScenes;
+
+        /// <summary>The mark last seen in the app's scene of each room or zone, and what the app wrote over there.</summary>
+        public readonly Dictionary<string, string> Marks = new(StringComparer.Ordinal);
+        public readonly Dictionary<string, GivingWay.Replaced> Replaced = new(StringComparer.Ordinal);
         public bool TakingOver;
 
         /// <summary>The app is looking at the scenes of this bridge; and it was asked to look again since it began.</summary>

@@ -55,6 +55,13 @@ class FakeHueBridge(
     /** The requests it refuses, as a bridge refuses what it does not understand. */
     var refuses: (HueCommand) -> Boolean = { false }
 
+    /** A mark written into a scene that exists is answered as done, and is not kept. */
+    var ignoresMarks = false
+
+    /** After a scene that exists was written, so many readings still show the mark it had before. */
+    var staleReadings = 0
+    private val stale = HashMap<String, Pair<String?, Int>>()
+
     /** How often it was asked for its scenes, and for its lights. */
     var askedForScenes = 0
 
@@ -74,7 +81,13 @@ class FakeHueBridge(
         if (down) throw HueException.Unreachable()
         askedForScenes += 1
         if (scenesTakeMs > 0) delay(scenesTakeMs)
-        return scenes.values.map { HueScene(it.id, it.group, it.name, it.appdata, it.active, it.lightIds) }
+        return scenes.values.map { HueScene(it.id, it.group, it.name, shownMark(it), it.active, it.lightIds) }
+    }
+
+    private fun shownMark(scene: Scene): String? {
+        val (old, left) = stale[scene.id] ?: return scene.appdata
+        if (left > 1) stale[scene.id] = old to left - 1 else stale.remove(scene.id)
+        return old
     }
 
     override suspend fun lights(): List<HueLight> {
@@ -110,7 +123,10 @@ class FakeHueBridge(
         when {
             command.method == HueCommand.DELETE -> scenes.remove(scene.id)
             recall == null -> {
+                val old = scene.appdata
                 write(scene, command.body)
+                if (ignoresMarks) scene.appdata = old
+                if (staleReadings > 0) stale[scene.id] = old to staleReadings
                 scene.active = "inactive"
             }
             command.body.size > 1 -> throw HueException.Api(400, "Recall cannot be combined with anything else")

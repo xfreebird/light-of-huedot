@@ -173,6 +173,29 @@ final class TwoDevicesTests: XCTestCase {
         second.stopAll()
     }
 
+    /// The bridge is found at another address while a show plays: the marks it replaced are still known.
+    func testABridgeAtAnotherAddressStillShowsAnOldMark() async throws {
+        let bridge = Bridge()
+        bridge.change {
+            $0.scenes = [.init(id: "old", group: "kitchen", appdata: "lohd.earlierrun0", lights: ["l4", "l5", "l6"])]
+            $0.ignoresMarks = true
+        }
+        let model = await device(bridge)
+        await play("campfire", in: "kitchen", on: model)
+        // It no longer answers where it was, and is found by its id.
+        bridge.change { $0.isSilent = true }
+        model.findBridge = { _ in
+            bridge.change { $0.isSilent = false }
+            return "elsewhere.invalid"
+        }
+        await model.refresh(bridgeID: "test-bridge")
+        XCTAssertEqual(model.links.map(\.bridge.host), ["elsewhere.invalid"])
+        await looks(bridge, 8)
+        XCTAssertEqual(model.sessions.map(\.show.id), ["campfire"], "it plays on")
+        XCTAssertNil(model.linkNotice)
+        model.stopAll()
+    }
+
     func testGivingWaySendsNothingMore() async throws {
         let bridge = Bridge()
         let model = await device(bridge)

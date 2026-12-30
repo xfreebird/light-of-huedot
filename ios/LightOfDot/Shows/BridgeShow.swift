@@ -21,7 +21,7 @@ struct BridgeShow: Equatable, Sendable {
     static let speedRange = 0.05...1.0
 
     var colours: [BridgeColour]
-    /// From 0.05, the slowest drift, to 1.
+    /// The show's pace: from 0.05, the calmest, to 1. The scene is given `sceneSpeed`.
     var speed: Double
 
     init(colours: [BridgeColour], speed: Double) {
@@ -82,6 +82,12 @@ struct BridgeShow: Equatable, Sendable {
             },
             speed: Self.rounded(Self.clamped(speed * speedSetting), places: 3)
         )
+    }
+
+    /// The `speed` of the scene. Lights that drift at less than about 0.65 seem to stand still, so the
+    /// paces are spread over what is left: a calm show still moves slower than a lively one.
+    var sceneSpeed: Double {
+        Self.rounded(0.65 + 0.35 * pow(Self.clamped(speed), 1.5), places: 3)
     }
 
     /// The one brightness a show has on the bridge.

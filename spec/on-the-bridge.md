@@ -41,7 +41,7 @@ below follow from it.
     without colour gets the brightness alone);
   - `palette.color`: the show's bridge colours (section 3), each with its brightness; `palette.dimming`:
     one entry, the mean brightness; `palette.color_temperature` and `palette.effects`: empty;
-  - `speed`: the show's bridge speed (section 3);
+  - `speed`: worked out from the show's pace (section 3);
   - `metadata`: the name and the new mark.
 
   Making the scene for the first time is the same content in a `POST`, with `group`.
@@ -54,7 +54,7 @@ below follow from it.
 ## 3. A show's colours and pace for the bridge
 
 [`bridge-shows.json`](bridge-shows.json) lists, for every built-in show except Live Sound, the colours
-(hue 0…360, saturation 0…1, brightness 0…1; nine at most) and a speed from 0 to 1. Every app takes them
+(hue 0…360, saturation 0…1, brightness 0…1; nine at most) and a pace (`speed`) from 0.05 to 1. Every app takes them
 from its own catalogue and tests that they are the ones in that file.
 
 A show made in the editor, from a link or from the community gallery:
@@ -62,11 +62,16 @@ A show made in the editor, from a link or from the community gallery:
 - **Colours:** the colours of its steps in the order they first appear, a colour counting as the same when
   hue, saturation and brightness all round to the same hundredth. If there are more than nine, nine of
   them evenly spread over that list, the first and the last included.
-- **Speed:** from the mean length of a step, `s` seconds: `clamp(1 − log2(s) / 5, 0.05, 1)`. One second or
+- **Pace:** from the mean length of a step, `s` seconds: `clamp(1 − log2(s) / 5, 0.05, 1)`. One second or
   less is 1; four seconds is 0.6; thirty seconds is 0.05.
 
-The show's own speed setting multiplies the speed (the result is kept between 0.05 and 1); its brightness
+The show's own speed setting multiplies the pace (the result is kept between 0.05 and 1); its brightness
 setting multiplies every brightness.
+
+**The pace is not what the bridge is given.** Lights that drift at a low `speed` seem to stand still
+(section 8), so the scene's `speed` is `0.65 + 0.35 × pace^1.5`, rounded to three places: every show
+visibly moves, a calm one still slower than a lively one. The slowest is 0.654, Rainbow Wheel 0.756 and
+Disco 1. The same function in every app; the `paces` of the shared cases hold them together.
 
 ## 4. Handing over
 
@@ -190,8 +195,12 @@ room, with requests as written above.
 
 Seen in the room by its owner during that check: the colours drift smoothly.
 
-Not checked on a real bridge: how fast each speed is; a palette of fewer than
-five or of nine colours; writing `metadata` into an existing scene; lights without colour, and lights
+How fast each `speed` looks, checked on 2026-12-30 with two colour lights, the eight colours of Rainbow
+Wheel and somebody watching, about 40 seconds each: at 0.45 the lights all but stand still, at 0.55 they
+are far too slow, 0.65 is good, 0.75 very good, 1 fast. The `duration` of the recall makes no difference to
+it. The bridge says `dynamic_palette` at every speed, so it cannot tell that a show looks frozen.
+
+Not checked on a real bridge: other palettes at these speeds; a palette of fewer than five or of nine colours; writing `metadata` into an existing scene; lights without colour, and lights
 that cannot drift; a zone; more than one bridge.
 
 ## 9. Two devices, one room

@@ -54,7 +54,7 @@ enum SceneContent {
                 "color_temperature": [[String: Any]](),
                 "effects": [String](),
             ] as [String: Any],
-            "speed": show.speed,
+            "speed": show.sceneSpeed,
         ]
         if let mark {
             content["metadata"] = ["name": name, "appdata": prefix + mark]
@@ -120,9 +120,11 @@ final class SceneKeeper {
         var mark: String
     }
 
-    init(api: HueAPI, queue: CommandQueue) {
+    /// `earlier` is the keeper of the same bridge before it was found at another address.
+    init(api: HueAPI, queue: CommandQueue, after earlier: SceneKeeper? = nil) {
         self.api = api
         self.queue = queue
+        replaced = earlier?.replaced ?? [:]
     }
 
     /// Every scene of the bridge as it is now. One request.

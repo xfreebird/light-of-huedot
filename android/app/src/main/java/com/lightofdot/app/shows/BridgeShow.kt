@@ -4,6 +4,7 @@ import com.lightofdot.app.core.DotColor
 import com.lightofdot.app.core.Rgb
 import kotlin.math.floor
 import kotlin.math.log2
+import kotlin.math.pow
 
 /** One colour a bridge is given for a show: [hue] 0…360, [saturation] and [brightness] 0…1. */
 data class BridgeColour(val hue: Double, val saturation: Double, val brightness: Double) {
@@ -23,6 +24,12 @@ data class BridgeShow(val colours: List<BridgeColour>, val speed: Double) {
 
     /** The brightness every light starts from, and the one brightness of the scene: the mean of the colours'. */
     val meanBrightness: Double get() = colours.sumOf { it.brightness } / colours.size
+
+    /**
+     * The `speed` of the scene; [speed] is the show's pace. Lights that drift at less than about 0.65 seem to
+     * stand still, so the paces are spread over what is left: a calm show still moves slower than a lively one.
+     */
+    val sceneSpeed: Double get() = thousandth(0.65 + 0.35 * speed.coerceIn(MIN_SPEED, MAX_SPEED).pow(1.5))
 
     /**
      * This with the show's own settings: its speed setting multiplies the pace, which stays between 0.05 and

@@ -315,7 +315,7 @@ final class CarryOnTests: XCTestCase {
         XCTAssertTrue(BridgeMark.isMark(mark(of: scene)), scene.appdata ?? "")
         XCTAssertEqual(scene.lights, ["l4", "l5", "l6"], "an action for each light the show drives")
         XCTAssertEqual(scene.colours, ShowCatalog.onTheBridge["campfire"]?.colours.count)
-        XCTAssertEqual(scene.speed, 0.7)
+        XCTAssertEqual(scene.speed, 0.855)
         XCTAssertEqual(scene.active, "inactive", "putting the show there hands nothing over")
 
         // The show never waits for the scene: its lights were told first.
@@ -345,12 +345,12 @@ final class CarryOnTests: XCTestCase {
         XCTAssertEqual(first.id, "old")
         XCTAssertNotEqual(first.appdata, "lohd.aaaaaaaaaaa", "the mark is chosen anew")
         XCTAssertEqual(first.lights, ["l4", "l5", "l6"])
-        XCTAssertEqual(first.speed, 0.7)
+        XCTAssertEqual(first.speed, 0.855)
 
         await play("ocean", in: "kitchen", on: model, bridge)
         let second = try XCTUnwrap(bridge.ownScenes(of: "kitchen").first)
         XCTAssertNotEqual(second.appdata, first.appdata, "each start has its own mark")
-        XCTAssertEqual(second.speed, 0.3)
+        XCTAssertEqual(second.speed, 0.708)
         XCTAssertEqual(bridge.sceneWrites.map(\.method), ["PUT", "PUT"], "one request for each start")
         XCTAssertEqual(bridge.now.scenes.first { $0.id == "relax" }?.appdata, nil)
         model.stopAll()
@@ -388,12 +388,12 @@ final class CarryOnTests: XCTestCase {
         let model = await model(on: bridge)
         model.setTuning(ShowTuning(speed: 0.5, brightness: 0.5), for: "campfire")
         await play("campfire", in: "kitchen", on: model, bridge)
-        XCTAssertEqual(try XCTUnwrap(bridge.ownScenes(of: "kitchen").first?.speed), 0.35, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(bridge.ownScenes(of: "kitchen").first?.speed), 0.722, accuracy: 0.001)
 
         // Changed while the show plays: it is written again when the place is handed over.
         model.setTuning(ShowTuning(speed: 1, brightness: 0.5), for: "campfire")
         await leave(model)
-        XCTAssertEqual(try XCTUnwrap(bridge.ownScenes(of: "kitchen").first?.speed), 0.7, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(bridge.ownScenes(of: "kitchen").first?.speed), 0.855, accuracy: 0.001)
         XCTAssertEqual(model.sessions.map(\.isOnBridge), [true])
         await model.stopAndSettle()
     }
@@ -544,7 +544,7 @@ final class CarryOnTests: XCTestCase {
         let first = bridge.ownScenes(of: "kitchen").first?.appdata
         _ = await model.play(showID: "ocean", placeID: "kitchen")
         XCTAssertNotEqual(bridge.ownScenes(of: "kitchen").first?.appdata, first)
-        XCTAssertEqual(bridge.ownScenes(of: "kitchen").first?.speed, 0.3)
+        XCTAssertEqual(bridge.ownScenes(of: "kitchen").first?.speed, 0.708)
         XCTAssertEqual(bridge.recalls.count, 2)
         XCTAssertEqual(model.sessions.map(\.show.id), ["ocean"])
         XCTAssertEqual(model.sessions.map(\.isOnBridge), [true])
@@ -634,7 +634,7 @@ final class CarryOnTests: XCTestCase {
         await play("campfire", in: "kitchen", on: model, bridge)
         let scene = try XCTUnwrap(bridge.ownScenes(of: "kitchen").first)
         XCTAssertEqual(scene.appdata, "lohd.aaaaaaaaaaa", "the scene keeps the mark it has")
-        XCTAssertEqual(scene.speed, 0.7, "and has the show all the same")
+        XCTAssertEqual(scene.speed, 0.855, "and has the show all the same")
 
         await leave(model)
         XCTAssertEqual(model.sessions.map(\.isOnBridge), [true])

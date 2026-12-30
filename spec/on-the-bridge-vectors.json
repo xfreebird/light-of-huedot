@@ -1,5 +1,5 @@
 {
-  "about": "Cases for spec/on-the-bridge.md, written by tools/on_the_bridge.py. 'shows' (section 3): the steps of a show made in the editor, as the apps store them (hue 0…1), and what the bridge is given: colours as [hue 0…360, saturation, brightness] and the speed; compare numbers within 0.001. 'cases' (section 5): the mark the app remembered; its scene in that place as the bridge has it now (null when it is gone); 'other' says whether another scene that has one of these lights reports dynamic_palette; then each light of the place in order: is it on, does it still drift, can it drift at all. Expected: 'playing' or 'over', and the lights (by position, from 0) that are given the colour and brightness they had before.",
+  "about": "Cases for spec/on-the-bridge.md, written by tools/on_the_bridge.py. 'shows' (section 3): the steps of a show made in the editor, as the apps store them (hue 0…1), and what the bridge is given: colours as [hue 0…360, saturation, brightness] and the speed; compare numbers within 0.001. 'paces' (section 3): a show's pace and the speed written into the scene. 'cases' (section 5): the mark the app remembered; its scene in that place as the bridge has it now (null when it is gone); 'other' says whether another scene that has one of these lights reports dynamic_palette; then each light of the place in order: is it on, does it still drift, can it drift at all. Expected: 'playing' or 'over', and the lights (by position, from 0) that are given the colour and brightness they had before.",
   "shows": [
     {
       "name": "two slow steps",
@@ -537,6 +537,71 @@
           ]
         ],
         "speed": 0.8
+      }
+    }
+  ],
+  "paces": [
+    {
+      "name": "the slowest",
+      "pace": 0.05,
+      "expect": {
+        "speed": 0.654
+      }
+    },
+    {
+      "name": "meditation",
+      "pace": 0.08,
+      "expect": {
+        "speed": 0.658
+      }
+    },
+    {
+      "name": "aurora",
+      "pace": 0.25,
+      "expect": {
+        "speed": 0.694
+      }
+    },
+    {
+      "name": "rainbow wheel",
+      "pace": 0.45,
+      "expect": {
+        "speed": 0.756
+      }
+    },
+    {
+      "name": "running dot",
+      "pace": 0.6,
+      "expect": {
+        "speed": 0.813
+      }
+    },
+    {
+      "name": "rock",
+      "pace": 0.9,
+      "expect": {
+        "speed": 0.949
+      }
+    },
+    {
+      "name": "the fastest",
+      "pace": 1.0,
+      "expect": {
+        "speed": 1.0
+      }
+    },
+    {
+      "name": "below the range",
+      "pace": 0.01,
+      "expect": {
+        "speed": 0.654
+      }
+    },
+    {
+      "name": "above the range",
+      "pace": 1.5,
+      "expect": {
+        "speed": 1.0
       }
     }
   ],

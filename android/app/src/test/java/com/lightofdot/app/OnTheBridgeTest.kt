@@ -226,7 +226,8 @@ class OnTheBridgeTest {
             ),
             command.body["palette"],
         )
-        assertEquals(0.6, command.body["speed"])
+        // Not the pace itself: at a low speed the lights seem to stand still.
+        assertEquals(0.813, command.body["speed"])
         assertEquals(mapOf("name" to "Light of Huedot", "appdata" to "lohd.k3v9x0a7q2m"), command.body["metadata"])
         // It is JSON the bridge can read.
         assertEquals(4, JSONObject(HueJson.encode(command.body)).getJSONArray("actions").length())

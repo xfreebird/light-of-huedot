@@ -22,6 +22,13 @@ public sealed record BridgeShow(double Speed, IReadOnlyList<BridgeColour> Colour
     public double MeanBrightness => Colours.Count == 0 ? 0.5 : Colours.Average(colour => colour.Brightness);
 
     /// <summary>
+    /// The <c>speed</c> of the scene; <see cref="Speed"/> is the show's pace. Lights that drift at less than about
+    /// 0.65 seem to stand still, so the paces are spread over what is left: a calm show still moves slower than a
+    /// lively one.
+    /// </summary>
+    public double SceneSpeed => Rounded(0.65 + 0.35 * Math.Pow(Math.Clamp(Speed, SlowestSpeed, FullSpeed), 1.5), 3);
+
+    /// <summary>
     /// What the bridge is given for a show: for a built-in show what the catalogue says, for one made in the
     /// editor what its steps give. Null for a show that follows sound, which cannot be carried on.
     /// </summary>

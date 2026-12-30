@@ -210,7 +210,7 @@ public sealed partial class AppModel
                 ["color_temperature"] = new List<object?>(),
                 ["effects"] = new List<object?>(),
             },
-            ["speed"] = show.Speed,
+            ["speed"] = show.SceneSpeed,
             ["metadata"] = Metadata(session),
         };
     }

@@ -444,7 +444,7 @@ class HandoverTest {
         val tuned = aurora.bridge!!.tunedBy(rig.tuning)
         // The mark is the one of this start: the same show, as it is now.
         assertEquals(OnTheBridge.write(sceneId, rig.lightsOf(kitchen), tuned, "mark0000001").body, requests[0].body)
-        assertEquals(tuned.speed, rig.bridge.scenes[sceneId]!!.speed)
+        assertEquals(tuned.sceneSpeed, rig.bridge.scenes[sceneId]!!.speed)
         assertEquals(OnTheBridge.handOver(sceneId).body, requests[1].body)
     }
 

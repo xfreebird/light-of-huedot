@@ -73,6 +73,21 @@ class BridgeShowTest {
     }
 
     @Test
+    fun everyPaceIsASpeedAtWhichTheLightsVisiblyMove() {
+        val paces = vectors.getJSONArray("paces")
+        assertTrue("The file has paces", paces.length() >= 9)
+        for (i in 0 until paces.length()) {
+            val case = paces.getJSONObject(i)
+            val speed = BridgeShow(emptyList(), case.getDouble("pace")).sceneSpeed
+            assertEquals(case.getString("name"), case.getJSONObject("expect").getDouble("speed"), speed, TOLERANCE)
+        }
+        for (show in ShowCatalog.all) {
+            val bridge = show.bridge ?: continue
+            assertTrue(show.id, bridge.sceneSpeed in 0.65..1.0)
+        }
+    }
+
+    @Test
     fun theCatalogueCarriesTheColoursAndSpeedsOfTheSharedFile() {
         val carried = ShowCatalog.all.filter { it.bridge != null }
         // Every show of the file is in the catalogue, and the catalogue has no values of its own.

@@ -80,6 +80,20 @@ final class OnTheBridgeTests: XCTestCase {
         XCTAssertNil(ShowCatalog.onTheBridge["sound"], "nothing but the app can play the show that listens")
     }
 
+    func testEveryPaceIsASpeedAtWhichTheLightsVisiblyMove() throws {
+        let paces = try XCTUnwrap(try json("on-the-bridge-vectors")["paces"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(paces.count, 9)
+        for entry in paces {
+            let name = try XCTUnwrap(entry["name"] as? String)
+            let expect = try XCTUnwrap(entry["expect"] as? [String: Any])
+            let show = BridgeShow(colours: [], speed: try XCTUnwrap(number(entry["pace"])))
+            XCTAssertEqual(show.sceneSpeed, try XCTUnwrap(number(expect["speed"])), accuracy: 0.001, name)
+        }
+        for (id, show) in ShowCatalog.onTheBridge {
+            XCTAssertTrue((0.65...1).contains(show.sceneSpeed), id)
+        }
+    }
+
     func testTheShowsOwnSettingsCount() {
         let show = BridgeShow(colours: [
             BridgeColour(hue: 10, saturation: 1, brightness: 0.8),
@@ -157,7 +171,7 @@ final class OnTheBridgeTests: XCTestCase {
         let lights = [light("a"), light("b"), light("white", colour: false), light("c"), light("d")]
         let content = SceneContent.show(show, lights: lights, mark: "k3v9x0a7q2m")
         XCTAssertEqual(Set(content.keys), ["actions", "palette", "speed", "metadata"])
-        XCTAssertEqual(content["speed"] as? Double, 0.45)
+        XCTAssertEqual(content["speed"] as? Double, 0.756, "not the pace itself: at 0.45 lights seem to stand still")
         XCTAssertEqual(content["metadata"] as? [String: String], ["name": "Light of Huedot", "appdata": "lohd.k3v9x0a7q2m"])
 
         let actions = try XCTUnwrap(content["actions"] as? [[String: Any]])

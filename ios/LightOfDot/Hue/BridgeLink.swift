@@ -66,7 +66,7 @@ final class BridgeLink: Identifiable {
             try await api.send(command)
         }
         self.queue = queue
-        scenes = SceneKeeper(api: api, queue: queue)
+        scenes = SceneKeeper(api: api, queue: queue, after: scenes)
     }
 }
 

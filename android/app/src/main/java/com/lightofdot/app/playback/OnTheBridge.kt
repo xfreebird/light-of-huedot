@@ -80,7 +80,7 @@ object OnTheBridge {
         return linkedMapOf(
             "actions" to actions,
             "palette" to palette,
-            "speed" to show.speed,
+            "speed" to show.sceneSpeed,
             "metadata" to metadata(mark),
         )
     }

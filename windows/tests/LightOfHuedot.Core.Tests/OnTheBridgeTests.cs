@@ -49,6 +49,20 @@ public class OnTheBridgeTests
     }
 
     [Fact]
+    public void EveryPaceIsASpeedAtWhichTheLightsVisiblyMove()
+    {
+        using var document = JsonDocument.Parse(Repo.Read("spec", "on-the-bridge-vectors.json"));
+        var paces = document.RootElement.GetProperty("paces").EnumerateArray().ToList();
+        Assert.Equal(9, paces.Count);
+        foreach (var each in paces)
+        {
+            var speed = new BridgeShow(each.GetProperty("pace").GetDouble(), []).SceneSpeed;
+            Assert.True(Math.Abs(each.GetProperty("expect").GetProperty("speed").GetDouble() - speed) <= Close, each.GetProperty("name").GetString());
+        }
+        Assert.All(BridgeShow.BuiltIn, show => Assert.InRange(show.Value.SceneSpeed, 0.65, 1.0));
+    }
+
+    [Fact]
     public void EveryCaseOfTheSharedCasesIsDecidedTheSame()
     {
         using var document = JsonDocument.Parse(Repo.Read("spec", "on-the-bridge-vectors.json"));
@@ -152,7 +166,7 @@ public class OnTheBridgeTests
         Assert.Matches("^lohd\\.[a-z0-9]{11}$", scene.GetProperty("metadata").GetProperty("appdata").GetString());
 
         var aurora = BridgeShow.Of(ShowCatalog.ById("aurora")!)!;
-        Assert.Equal(aurora.Speed, scene.GetProperty("speed").GetDouble(), 3);
+        Assert.Equal(aurora.SceneSpeed, scene.GetProperty("speed").GetDouble(), 3);
         var palette = scene.GetProperty("palette");
         Assert.Equal(aurora.Colours.Count, palette.GetProperty("color").GetArrayLength());
         Assert.Equal(

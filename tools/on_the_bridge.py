@@ -50,6 +50,11 @@ def speed_of(steps, setting=1.0):
     return round(min(max(speed * setting, 0.05), 1.0), 3)
 
 
+def scene_speed(pace):
+    """Section 3: the `speed` of the scene. Lights drift visibly from about 0.65 on; below that they seem to stand still."""
+    return round(0.65 + 0.35 * min(max(pace, 0.05), 1.0) ** 1.5, 3)
+
+
 def take_over(mark, scene, other, lights):
     """Section 5. Returns ("playing" | "over", positions of the lights to be given their old state)."""
     if scene is not None and scene["appdata"] != "lohd." + mark:
@@ -67,6 +72,8 @@ def take_over(mark, scene, other, lights):
 
 
 def expected(document):
+    for case in document["paces"]:
+        yield case, {"speed": scene_speed(case["pace"])}
     for case in document["shows"]:
         yield case, {"colours": colours_of(case["steps"]), "speed": speed_of(case["steps"], case.get("speedSetting", 1.0))}
     for case in document["cases"]:
@@ -82,7 +89,7 @@ def main():
             case["expect"] = value
         text = json.dumps(document, indent=2, ensure_ascii=False)
         VECTORS.write_text(text + "\n")
-        print(f"on the bridge: {len(document['shows'])} shows and {len(document['cases'])} cases written")
+        print(f"on the bridge: {len(document['paces'])} paces, {len(document['shows'])} shows and {len(document['cases'])} cases written")
         return 0
     if command != "check":
         print(__doc__)
@@ -99,7 +106,7 @@ def main():
     if wrong:
         print("on the bridge: these do not match:", "; ".join(wrong))
         return 1
-    print(f"on the bridge: {len(document['shows'])} shows, {len(document['cases'])} cases and "
+    print(f"on the bridge: {len(document['paces'])} paces, {len(document['shows'])} shows, {len(document['cases'])} cases and "
           f"{len(built_in)} built-in shows, everything in step")
     return 0
 

@@ -97,12 +97,12 @@ Written on 2026-12-29 in the evening, after build 9 was sent.
 | Piece | State |
 |---|---|
 | Features | complete on `main` on every platform: iPhone, iPad, Watch, Mac, Apple TV, Vision Pro, Android, Windows, Linux |
-| Builds | build 9 for iPhone, iPad, Watch, Mac, Apple TV and Vision Pro, on TestFlight, and for Android. Windows has build 9 for the Store, and Linux as packages |
+| Builds | build 10 for iPhone, iPad, Watch, Mac, Apple TV and Vision Pro, on TestFlight, and for Android on the closed test: shows carried by the bridge visibly move, and old marks no longer end a show. The versions in review are still build 9. Windows has build 9 for the Store, and Linux as packages |
 | App Store: iPhone, iPad, Watch | **sent for review** again with build 9 and new texts |
 | App Store: Mac | **sent for review** again with build 9 and new texts |
 | App Store: Apple TV | **sent for review** again with build 9 and new texts |
 | App Store: Vision Pro | **sent for review** again with build 9 and new texts; "Contains High Motion" is answered "No" |
-| Google Play | build 7 **passed review** and was published to the closed test; build 9 and the new description are **in review**; build 6 is live on internal testing |
+| Google Play | build 7 **passed review** and was published to the closed test; build 10 was sent to it on 2026-12-30 in place of build 9; build 6 is live on internal testing |
 | Microsoft Store | first submission **in certification** again with build 9 (package 1.0.9.0), new texts and eight new pictures; it is published by itself when it passes |
 | Website | the downloads page leads to the stores only; Linux, which has no store, has its packages there (GitHub release `v1.0.0-9`; the files for Mac, Android and Windows were taken off GitHub). A store button appears with `python3 tools/downloads.py store <platform>` once that store has published the app |
 
